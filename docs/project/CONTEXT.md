@@ -56,10 +56,6 @@ PiG Standard is the optional curated Piglet at
 or build it explicitly. A Package can distribute its Resources but cannot own
 or activate the Piglet.
 
-## Pig Porter
-
-Pig Porter is the local interactive and headless workbench for upstream-first parity work. It is a Piglet Resource in this repository. It does not define PiG product behavior.
-
 ## Divergence
 
 A divergence is an intentional user-visible or interoperability difference from the pinned Pi behavior. `docs/parity/DIVERGENCES.md` records each approved divergence. Language mechanics and implementation details that do not change observable behavior are not divergences.

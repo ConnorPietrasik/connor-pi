@@ -44,7 +44,7 @@ func TestPublicPackageLayout(t *testing.T) {
 			t.Errorf("retired path %s still exists", oldPath)
 		}
 	}
-	for _, currentPath := range []string{"agent", "ai", "coding", "tui", "piglets/standard", "piglets/porter"} {
+	for _, currentPath := range []string{"agent", "ai", "coding", "tui", "piglets/standard"} {
 		if info, err := os.Stat(filepath.Join(root, currentPath)); err != nil || !info.IsDir() {
 			t.Errorf("public path %s is not a directory", currentPath)
 		}

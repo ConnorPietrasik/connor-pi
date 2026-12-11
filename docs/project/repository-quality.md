@@ -400,30 +400,6 @@ directive, so `go install github.com/Pi-in-Go/PiG/cmd/pig@vX.Y.Z` works; a
 checkout builds it through `go.work`, and `test/gomodule` keeps its `go.sum`
 pinned to the published nested module hashes.
 
-## Pig Porter standard
-
-Pig Porter has one procedure authority:
-
-```text
-piglets/porter/skills/pig-porter/SKILL.md
-```
-
-Its maintained entry points are:
-
-```bash
-make porter
-make porter-task TASK="inventory <family>"
-make porter-campaign MODE=verify FAMILIES="<family> ..."
-make porter-check
-make porter-smoke
-```
-
-The extension adapts typed requests. Deterministic Go packages calculate facts
-and evidence. The Skill defines the agent procedure. Campaign workers remain
-read-only. Source-changing work remains serialized. A maintainer owns every Git
-operation.
-
-Brief or restart active agents after changing their instructions.
 
 ## Setup Skill
 
@@ -543,9 +519,6 @@ automation/
 ### Maintain through Make
 
 ```text
-automation/porter/run-pig-porter.sh
-automation/porter/run-pig-porter-campaign.sh
-automation/porter/verify-pig-porter-local.sh
 automation/gen/mirror-upstream.sh
 automation/gen/generate-model-catalogs.sh
 automation/dev/stage-clipboard-png.sh
@@ -611,12 +584,11 @@ The initial-publication cleanup is complete when:
 
 1. obsolete automation is absent;
 2. Make exposes every maintained workflow;
-3. Pig Porter has one procedure authority;
-4. every maintained module passes independently;
-5. authored prose contains no unclassified em dash;
-6. production comments contain no phase or roadmap residue;
-7. stale paths and contradictory claims are absent;
-8. public opaque types are resolved or explicitly accepted as release blockers;
+3. every maintained module passes independently;
+4. authored prose contains no unclassified em dash;
+5. production comments contain no phase or roadmap residue;
+6. stale paths and contradictory claims are absent;
+7. public opaque types are resolved or explicitly accepted as release blockers;
 9. documentation links and drift checks pass;
 10. the website builds without unexpected remote requests;
 11. the frozen source tree passes the required local security and provenance

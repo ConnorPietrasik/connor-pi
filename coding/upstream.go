@@ -1,8 +1,6 @@
 // UpstreamVersion, UpstreamPackageVersion and UpstreamCommit are the exact upstream Pi pin.
-// The CLI, parity runner, source mirror, generated inventories, and Pig Porter consume
-// them. The pin lives in .upstream/pin; `make pin-bump PI_UPSTREAM_REF=<tag|commit>`
-// regenerates internal/coding/pigversion/pigversion.go and every other derived file,
-// then the upgrade workflow in piglets/porter/skills/pig-porter/SKILL.md applies.
+// The CLI and the parity runner consume them. The pin lives in .upstream/pin;
+// internal/coding/pigversion/pigversion.go carries the committed values.
 package coding
 
 import "github.com/Pi-in-Go/PiG/internal/coding/pigversion"

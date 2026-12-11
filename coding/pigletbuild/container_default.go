@@ -14,8 +14,7 @@ import (
 // the native builder, so it builds when the host lacks Go, a Pig source, or the requested target.
 const defaultContainerBuilderName = "container"
 
-// defaultContainerImage is the digest-pinned Go image of the ci-go CI image
-// (automation/images/ci-go/Dockerfile GO_IMAGE). It is public, so the builder works without a
+// defaultContainerImage is the digest-pinned Go image the container builder pulls. It is public, so the builder works without a
 // registry login.
 const defaultContainerImage = "golang:1.27.4-alpine3.24@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf"
 

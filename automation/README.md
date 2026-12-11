@@ -15,7 +15,6 @@ that twice.
 | `gen/` | generators, vendoring, and the upstream mirror | `make upstream-mirror`, `make model-catalogs`, `make knowledge-graph` |
 | `release/` | release manifest and SBOM checks | release workflow |
 | `porter/` | Pig Porter runners | `make porter*` |
-| `images/` | CI container images | `ci-images` workflow |
 | `make/` | make fragments the root `Makefile` includes | `make help-parity` |
 
 Every script finds the repository root from its own location, so it works from
@@ -107,7 +106,6 @@ The automation writes only where the environment allows. Set these when the defa
 | `check-dco.sh` | Every commit in a pull request carries a DCO sign-off, or a later commit by the same author retroactively signs it off (format in the script header and `.github/CONTRIBUTING.md`; `dco-identities.txt` maps one person's identities). `test_check_dco.py` covers it against disposable repositories. |
 | `check-npm-lock-integrity.py` | npm lockfiles pin integrity hashes. |
 | `npm-locked.py` | Installs locked npm dependencies when manifest content changes; refuses replacement through a shared symlink. With `PIG_NODE_MODULES_STORE` set, installs each manifest once per host under that directory and links `node_modules` to it. |
-| `build-ci-image.sh`, `seed-ci-image-bases.sh` | Build and seed the CI container images in `images/`. |
 
 ## pin
 

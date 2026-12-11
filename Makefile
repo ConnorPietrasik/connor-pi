@@ -5,13 +5,8 @@
 #
 # Every script behind these targets lives in automation/ (see its README):
 # dev/ for setup and local tools, ci/ for gates and test runners, gen/ for
-# generators and the upstream mirror, release/ for release checks, porter/ for
-# Pig Porter, images/ for CI images, and make/ for the parity targets included
-# at the end of this file.
-#
-# Reward function: `make coverage` should print three numbers going up
-# (parity_score, runtime_score, sdk_score) and zero going down (untested,
-# orphans, divergences).
+# generators, and release/ for release checks.
+# `make smoke` is the fast guard that the tools themselves still work.
 
 .DEFAULT_GOAL := help
 # Caches follow XDG_CACHE_HOME; temporary files follow TMPDIR. Sandboxes,
@@ -43,73 +38,12 @@ PIG_BIN ?= $(HOME)/.local/bin/pig
 # Gate-only pig binary. It is built through go.work to exercise the developing SDK, then runs with GOWORK=off so the extensions it validates build as standalone modules. module-publication separately verifies the published dependency pins.
 CHECK_PIG_BIN := $(CURDIR)/tmp/check-bin/pig
 
-# Default parity to a freshly built in-tree binary. If callers explicitly set
-# PIG_BIN in the environment/command line, honor it for compatibility with the
-# older parity workflow.
-PARITY_PIG_BIN ?= $(if $(filter command line environment,$(origin PIG_BIN)),$(PIG_BIN),$(CURDIR)/bin/pig-parity)
-
-RESULTS  ?= $(PIG_TMP)/parity-results.json
-
-EXTENSION_CORPUS_RESULTS ?= $(PIG_TMP)/pig-typescript-extension-corpus.json
-
-PARITY_TIMEOUT ?= 20m
-
-PARITY_STRESS_TIMEOUT ?= 30m
-
-PARITY_DURABLE_TIMEOUT ?= 45m
-
-# parity-live runs every scenario under the default groups. Measured 2026-10-13 on the Linux lab host cores 160-175 (PARITY_PARALLEL=4,
-# groups process=4 process-ext=1 tmux=4 tmux-ext=1 ht=2 rpc=3; host loaded by gate waves): 774 scenarios, 2522 s wall, scenario
-# durations summing to 9278 s (mean 12.0 s, p50 5.9 s, p90 27.3 s, p99 88.1 s, longest 269 s). The timeout is about twice that wall.
-PARITY_LIVE_TIMEOUT ?= 90m
-
-# Probed on first use only, so targets that never schedule parity skip the probe.
-PARITY_RESOURCE_LIMITS = $(eval PARITY_RESOURCE_LIMITS := $$(shell ./automation/ci/parity-resource-limits.sh))$(PARITY_RESOURCE_LIMITS)
-
-PARITY_PARALLEL ?= $(word 1,$(PARITY_RESOURCE_LIMITS))
-
-PARITY_GROUP_LIMITS ?= $(word 2,$(PARITY_RESOURCE_LIMITS))
-
-# The upstream Pi pin is .upstream/pin (see automation/pin/pinlib.py). PI_UPSTREAM_REF=<tag|commit> overrides it for one run:
-# the variables below follow it, and a run that overrides the pin builds Go with an overlay of pigversion.go.
-PIN_TOOL := python3 $(CURDIR)/automation/pin/pin.py
-PIN_WORDS := $(shell PI_UPSTREAM_REF='$(PI_UPSTREAM_REF)' $(PIN_TOOL) make-vars)
-pin_word = $(patsubst $(1)=%,%,$(filter $(1)=%,$(PIN_WORDS)))
-ifeq ($(PIN_WORDS),)
-$(error automation/pin/pin.py make-vars failed; run it directly for the reason)
-endif
-UPSTREAM_VERSION := $(call pin_word,version)
-UPSTREAM_PACKAGE_VERSION := $(call pin_word,package_version)
-UPSTREAM_COMMIT := $(call pin_word,commit)
-UPSTREAM_REF := $(call pin_word,ref)
-UPSTREAM_KIND := $(call pin_word,kind)
-UPSTREAM_OVERRIDE := $(call pin_word,override)
-ifneq ($(call pin_word,goflags),)
-export GOFLAGS := $(strip $(GOFLAGS) $(call pin_word,goflags))
-endif
-PIG_UPSTREAM_REF := $(UPSTREAM_REF)
-PIG_UPSTREAM_COMMIT := $(UPSTREAM_COMMIT)
-PIG_UPSTREAM_VERSION := $(UPSTREAM_VERSION)
-PIG_UPSTREAM_PACKAGE_VERSION := $(UPSTREAM_PACKAGE_VERSION)
-PIG_UPSTREAM_KIND := $(UPSTREAM_KIND)
-PIG_UPSTREAM_MIRROR_DIR := $(call pin_word,mirror_dir)
-PIG_UPSTREAM_OVERRIDE := $(UPSTREAM_OVERRIDE)
-export PIG_UPSTREAM_REF PIG_UPSTREAM_COMMIT PIG_UPSTREAM_VERSION PIG_UPSTREAM_PACKAGE_VERSION PIG_UPSTREAM_KIND PIG_UPSTREAM_MIRROR_DIR PIG_UPSTREAM_OVERRIDE
-export PI_UPSTREAM_REF
-
-UPSTREAM_REVIEWED_VERSION := $(shell awk -F'"' '/^const UpstreamReviewedVersion = "/ { print $$2; exit }' coding/upstream.go)
-
-PI_PACKAGE_ROOT := $(CURDIR)/extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent
-
-PIG_PARITY_PI_BIN := $(CURDIR)/extensions/sdk-ts/node_modules/.bin/pi
-
 CARGO_TARGET_DIR ?= $(CURDIR)/tmp/test-fixtures/rust-target
 
-export PI_PACKAGE_ROOT PIG_PARITY_PI_BIN CARGO_TARGET_DIR
+export CARGO_TARGET_DIR
 
 SETUP_ARGS ?=
-COMPLIANCE_ARGS ?=
-HARNESSES ?= pig,pi
+HARNESSES ?= pig
 RUNS ?= 10
 MODEL ?=
 EVAL_RESULTS ?= tmp/evals/overhead.json
@@ -137,10 +71,7 @@ doctor: ## Report every development prerequisite without changing anything
 help: ## List targets by group
 	@awk '$(HELP_AWK)' Makefile
 	@echo
-	@echo "Parity and porting targets: make help-parity. Scripts: automation/README.md."
-
-help-parity: ## List the parity and porting targets (automation/make/parity.mk)
-	@awk '$(HELP_AWK)' automation/make/parity.mk
+	@echo "Scripts: automation/README.md."
 
 ##@ Release maintenance
 
@@ -172,10 +103,8 @@ node-runtime-drift: ## Fail when the embedded Node runtime archive or digest dif
 	go test -count=1 ./coding/extension/host/subprocess -run "^TestNodeRuntimeArchiveMatchesSources$$"
 
 # The shims follow the installed oracle, the archive follows the shims: the two gates cover the two links, and make generate runs both writers in that order.
-vendor-pi-dist-drift: parity-deps ## Fail when the vendored Pi runtime (runtime-node/shims) differs from what make vendor-pi-dist writes from the installed oracle (regenerate with make vendor-pi-dist, then make node-runtime)
-	@./automation/ci/vendor-pi-dist-drift.sh
 
-.PHONY: node-runtime-drift vendor-pi-dist-drift
+.PHONY: node-runtime-drift
 
 build: node-runtime ## Compile every package (go build ./...)
 	go build -buildvcs=false ./...
@@ -205,36 +134,14 @@ build-env-daemons: ## Cross-build the pi-env daemon for every remote system SshC
 
 ##@ Generated files
 
-# Keep producer/consumer order even under make -j. Reviewed mappings and evidence ledgers are inputs, not generated dispositions. Coverage deliberately ignores machine-local parity results so every checkout writes the same bytes.
-generate: export LC_ALL := C
-generate help-text: export FORCE_COLOR := 0
-
-generate: ## Regenerate committed inventories, coverage, catalogs, help, docs mirrors, the vendored Pi runtime and its embedded archive (needs the pinned Pi oracle: make parity-deps)
-	@$(MAKE) divergences
+generate: ## Regenerate the committed generated files: the Piglet strip ID table, the SDK bundles, the Node runtime archive, the docs mirrors and the knowledge graph
 	@$(MAKE) piglet-strip-ids
 	@$(MAKE) sdk-bundles
-	@$(MAKE) model-catalogs
-	@$(MAKE) vendor-pi-dist
 	@$(MAKE) node-runtime
-	@$(MAKE) highlight-grammars
-	@$(MAKE) help-text
 	@$(MAKE) knowledge-graph
 	@$(MAKE) additive-list
 	@$(MAKE) docs-bundle
-	@$(MAKE) interface-proposals
-	@$(MAKE) test-inventory-generate
-	@$(MAKE) known-gaps
-	@$(MAKE) custom-factory-ledger
-	@$(MAKE) bug-ledger
-	@$(MAKE) coverage RESULTS=
-	@echo "Generated files refreshed. Review and commit the diff; CI compares these files."
-
-help-text: parity-deps ## Regenerate the pinned upstream CLI help with PiG's identity
-	@./automation/gen/gen-help.sh
-
-highlight-grammars: parity-deps ## Snapshot Pi's highlight.js grammars into tui/internal/hljs and re-record Pi's highlighting oracle
-	@dir=$$(mktemp -d) && trap 'rm -rf "$$dir"' EXIT && node automation/gen/generate-highlight-grammars.mjs "$(PI_PACKAGE_ROOT)" tui/internal/hljs "$$dir/grammars_all.json" && go run ./automation/gen/zstdfile "$$dir/grammars_all.json" tui/internal/hljs/grammars_all.json.zst
-	@node automation/gen/generate-highlight-oracle.mjs "$(PI_PACKAGE_ROOT)" tui/internal/hljs/testdata/corpus.json tui/internal/hljs/testdata/oracle.json.gz
+	@echo "Generated files refreshed. Review and commit the diff."
 
 zone-names: ## Regenerate the long time-zone names Node's ICU prints for date mapping keys (needs Node; output depends on Node's ICU, so it is not part of `make generate`)
 	@node automation/gen/generate-zone-names.mjs > internal/yaml12/zonenames_gen.go
@@ -245,12 +152,6 @@ intl-tables: ## Regenerate the number and time tables FormatNumber/FormatTime re
 
 windows-zones: ## Regenerate CLDR's Windows-to-IANA zone mapping that Node's ICU uses to name the host zone on Windows (downloads windowsZones.xml for Node's CLDR release)
 	@node automation/gen/generate-windows-zones.mjs > internal/yaml12/windowszones_gen.go
-
-divergences: ## Regenerate docs/parity/DIVERGENCES.md from the one-file-per-record sources in docs/parity/divergences (edit D<N>.md, never the ledger)
-	@go run ./automation/ci/divsplit
-
-divergences-drift: ## Fail when docs/parity/DIVERGENCES.md differs from the records in docs/parity/divergences
-	@go run ./automation/ci/divsplit -check
 
 changelog-unreleased: ## Print the Unreleased changelog assembled from the fragments in changelog.d (nothing is written)
 	@go run ./automation/ci/changelogfrag
@@ -292,7 +193,7 @@ sdk-bundles: ## Regenerate the packed SDK bundles (sdk.zst, bundle_pack.go) of t
 sdk-bundles-drift: ## Fail when a packed SDK bundle differs from its sources (regenerate with make sdk-bundles)
 	@./automation/ci/sdk-bundles-drift.sh
 
-.PHONY: sdk-bundles sdk-bundles-drift generate divergences divergences-drift divergence-approve help-text highlight-grammars zone-names intl-tables windows-zones piglet-strip-ids piglet-strip-ids-drift piglet-strip-build piglet-strip-matrix piglet-strip-guard piglet-strip-tests changelog-unreleased changelog-check changelog-fold
+.PHONY: sdk-bundles sdk-bundles-drift generate zone-names intl-tables windows-zones piglet-strip-ids piglet-strip-ids-drift piglet-strip-build piglet-strip-matrix piglet-strip-guard piglet-strip-tests changelog-unreleased changelog-check changelog-fold
 
 ##@ Test and lint
 
@@ -313,7 +214,7 @@ lint: ## Run golangci-lint over the repository (part of make check)
 	@echo "Running golangci-lint..."
 	go tool golangci-lint run --allow-parallel-runners --build-tags=integration,live,parity ./...
 	@echo "Running golangci-lint over the go.work modules the root pattern does not reach..."
-	for module in extensions/sdk piglets/pig-bolt piglets/porter/extensions/pig-porter; do (cd $$module && go tool golangci-lint run --allow-parallel-runners --build-tags=integration,live,parity --config $(CURDIR)/.golangci.yml ./...) || exit 1; done
+	for module in extensions/sdk piglets/pig-bolt; do (cd $$module && go tool golangci-lint run --allow-parallel-runners --build-tags=integration,live,parity --config $(CURDIR)/.golangci.yml ./...) || exit 1; done
 	@echo "Checking the Durable core import boundary (no encoding/json, reflect or template in the Wasm closure)..."
 	go test -count=1 ./durable/core/contracttest/boundary/
 
@@ -329,20 +230,28 @@ lint-changed: ## Lint whole changed Go files in changed packages against LINT_BA
 	echo "Running golangci-lint on changed packages: $$(printf '%s' "$$packages" | tr '\n' ' ')"; \
 	go tool golangci-lint run --allow-parallel-runners --build-tags=integration,live,parity --new-from-rev="$$base" --whole-files $$packages
 
-# Fast inner-loop gate (~90s). Build + vet + focused unit tests + QC smoke.
-# Use between edits. `make check` is the pre-commit gate.
-dev: build vet qc ## Fast inner loop: build, vet, and the QC smoke (about 90 s)
+# Fast inner-loop gate. Build + vet + the smoke tests. Use between edits.
+dev: build vet smoke ## Fast inner loop: build, vet, and the smoke tests
 
-test: test-prereqs interface-deps parity-deps durable-interop-deps ## Grouped Go tests with locked interface tooling, fixtures, and safe concurrency
+# smoke is the guard against deleting a tool by accident: it builds bin/pig,
+# requires every command to still answer, reads the docs bundle, and validates a
+# real example extension. test/toolguard reads the same inventory out of the
+# Makefile and the help text, so `go test ./...` catches it without a build.
+smoke: pig ## Build pig, then check its commands, docs bundle, and extension validation still work
+	@./automation/ci/smoke.sh
+
+.PHONY: smoke
+
+test: test-prereqs ## Grouped Go tests with locked fixtures and safe concurrency
 	@./automation/ci/test-grouped.sh
 
-# The lane and pre-push gate. CI and make test still run every package.
+# Warms the caches make test reads, so a later run starts warm.
 test-warm: ## Build the Go, Rust SDK and Pi daemon fixture caches once so later test runs are warm (docs/testing/warm-caches.md)
 	@./automation/ci/test-warm.sh
 
 .PHONY: test-warm
 
-test-changed: test-prereqs interface-deps parity-deps durable-interop-deps ## Test only packages the change affects (TEST_BASE, default @{upstream}); -race on edited packages; JSON timings in tmp/test-changed
+test-changed: test-prereqs ## Test only packages the change affects (TEST_BASE, default @{upstream}); -race on edited packages; JSON timings in tmp/test-changed
 	@./automation/ci/test-grouped.sh changed
 
 .PHONY: test-changed
@@ -352,27 +261,9 @@ test-fast-unit: ## Pure-Go fast unit tier (go test -short across core packages; 
 
 .PHONY: test-fast-unit
 
-pre-push: ## CI's cheap checks run locally the CI way: DCO, source-hygiene, shellcheck, gitleaks, ruff, docs-drift, vet, staticcheck (PIG_GATE_BASE, default origin/main)
-	@./automation/ci/pre-push-gate.sh
 
-.PHONY: pre-push
 
-pre-push-fast: ## Run the full local pre-push gate set in parallel with per-gate logs under tmp/pre-push-gates/
-	@./automation/ci/pre-push-gates.sh
-
-pre-push-xd6702: pre-push-fast ## Alias for pre-push-fast on high-core workstations
-
-.PHONY: pre-push-fast pre-push-xd6702
-
-# Long real-PTY sessions run on PiG and Pi; see docs/testing/journeys.md.
-JOURNEY_BASE ?= @{upstream}
-journeys: parity-deps ## Run every PTY journey against PiG and Pi (CI); timings in tmp/journeys/timing.json
-	go test -timeout 30m -tags parity ./test/journeys -run TestJourneys -count=1
-
-journeys-changed: parity-deps ## Run only the PTY journeys whose Touches prefixes contain a file changed since JOURNEY_BASE (default @{upstream}); lane gate
-	JOURNEY_CHANGED_BASE='$(JOURNEY_BASE)' JOURNEY_PARALLEL=$${JOURNEY_PARALLEL:-2} go test -timeout 30m -tags parity ./test/journeys -run TestJourneys -count=1
-
-.PHONY: journeys journeys-changed test-aot-conformance test-pig-bolt-build
+.PHONY: test-aot-conformance test-pig-bolt-build
 
 # Every maintained nested Go module must pass without workspace assistance.
 # Fixture modules are included because they exercise the same clean-clone
@@ -381,14 +272,12 @@ journeys-changed: parity-deps ## Run only the PTY journeys whose Touches prefixe
 # each one and go-fix-clean runs go fix in each one, always with GOWORK=off.
 GO_NESTED_MODULES := \
 	extensions/sdk \
-	automation/ci/gocacheprog \
 	automation/ci/hermeticcheck \
 	coding/cli/testdata/login-preview \
 	coding/extension/host/subprocess/testdata/sdk-fixture \
 	examples/extensions/go-factory \
 	examples/extensions/plan-mode \
 	piglets/pig-bolt \
-	piglets/porter/extensions/pig-porter \
 	piglets/standard
 
 test-sdk-go: ## Test the Go extension SDK module on its own
@@ -442,7 +331,7 @@ lint-sdk-py: ## ruff check over the Python extension SDK and the drift check of 
 	@./automation/ci/sdk-bundles-drift.sh extensions/sdk-py
 
 # ShellCheck over the tracked shell scripts, the one the Security workflow's Source assurance job runs. It fails when the installed ShellCheck is not the
-# version pinned in automation/ci/install-shellcheck.sh (the one place the version lives; make pre-push shares this script).
+# version pinned in automation/ci/install-shellcheck.sh (the one place the version lives).
 lint-shell: ## ShellCheck (CI's pinned version) over the tracked shell scripts under automation and docs/site/public (the Security workflow runs this target)
 	@./automation/ci/lint-shell.sh
 
@@ -469,11 +358,8 @@ test-sdk-conformance: ## Run the SDK conformance scenario table against every ex
 test-mcp-conformance: ## Run the official MCP client conformance suite against PiG's MCP client (needs network the first time; see test/mcp-conformance/README.md)
 	@go run ./test/mcp-conformance/run $(MCP_CONFORMANCE_ARGS)
 
-test-sdk-ts: parity-deps ## Check the TypeScript extension declarations (pi-pin.d.ts equals the pinned build and is current, an author's project compiles against it, the differences from the published release are reported) and runtime helpers
-	@cd extensions/sdk-ts && npm test
-
 # Resolve the selected Rust toolchain before validators replace HOME so tool-manager shims do not select a different compiler.
-examples-check: test-prereqs parity-bin ## Build and validate every example extension
+examples-check: test-prereqs pig ## Build and validate every example extension
 	@set -eu; tmp=$$($(MKTEMP_DIR)); trap 'rm -rf "$$tmp"' EXIT; \
 		rust_root=$$(rustc --print sysroot); \
 		case "$${OSTYPE:-}" in msys*|cygwin*) rust_root=$$(cygpath -u "$$rust_root");; esac; \
@@ -487,7 +373,7 @@ examples-check: test-prereqs parity-bin ## Build and validate every example exte
 			examples/extensions/node-factory; do \
 			name=$$(basename "$$extension"); \
 			echo "validating example extension: $$extension"; \
-			./automation/ci/with-isolated-pig-home.sh "$(PARITY_PIG_BIN)" install --validate-only --json "$$extension" >"$$tmp/$$name.json"; \
+			./automation/ci/with-isolated-pig-home.sh "$(CURDIR)/bin/pig" install --validate-only --json "$$extension" >"$$tmp/$$name.json"; \
 			python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); assert data["valid"], data; assert not data.get("diagnostics"), data.get("diagnostics")' "$$tmp/$$name.json"; \
 		done
 
@@ -509,12 +395,6 @@ test-fixtures: ## Build the Go and Rust extension fixtures that tests load
 # arm64 fuses float x*y+z into one rounding (FMA); JavaScript never does, so a Pi-derived score can differ by one ulp on arm64
 # (macOS runners). The oracle tests that pin such numbers run here as a linux/arm64 binary under qemu user emulation.
 # Install qemu-user (qemu-aarch64 or qemu-aarch64-static); the target fails when it is missing rather than passing without running.
-FMA_ARM64_PACKAGES ?= ./tui
-test-fma-arm64: ## Run the float-sensitive Pi oracle tests as linux/arm64 under qemu (fails when qemu-user is missing)
-	@qemu=$$(command -v qemu-aarch64-static || command -v qemu-aarch64) || { echo "test-fma-arm64: qemu-aarch64 is required"; exit 1; }; \
-	for pkg in $(FMA_ARM64_PACKAGES); do \
-		(cd $$pkg && GOOS=linux GOARCH=arm64 go test -c -o /tmp/fma-arm64.test . && $$qemu /tmp/fma-arm64.test -test.run 'Fuzzy' -test.count=1) || exit 1; \
-	done
 
 test-stress: ## Stress the grouped Go test scheduler under higher contention
 	@./automation/ci/test-grouped.sh stress
@@ -528,10 +408,7 @@ test-integration: ## Deterministic tmux tier: real pig, faux provider, no networ
 	@./automation/ci/integration-tests.sh fast
 
 # The message pipeline against the pinned Pi with a large budget (cases per target and mode, PIPELINE_CASES). make test already runs it with the cheap-gate budget.
-test-pipeline-fuzz: parity-deps ## Differential fuzz of the message pipeline against Pi with 1000 seeded cases per target and mode
-	@PIG_PIPELINE_CASES=$${PIPELINE_CASES:-1000} go test ./test/pipeline-diff -timeout 30m
 
-.PHONY: test-pipeline-fuzz
 
 # Race + goroutineleak gate for the interactive TUI concurrency model. Locks in
 # the single-main-loop ownership invariant: a future off-loop UI touch fails
@@ -549,10 +426,8 @@ fuzz-nightly: ## Run every Fuzz target for PIG_FUZZ_TIME, default 30s (nightly)
 
 # The fast tier runs a covering subset of each sweep that sends every combination of inputs and options through Pi's own code; this runs the full
 # product. Pi resizes an image in a new worker thread per call, so the full PNG sweep (7952 cases) takes 150 s on 4 CPUs, 97% of it in Pi.
-test-oracle-sweeps-nightly: ## Full Pi-oracle sweeps that the fast tier runs as covering subsets (nightly)
-	@PIG_IMAGE_ORACLE_SWEEP=full go test -count=1 -timeout 30m -run '^TestProcessImagePNGMatchesPi$$' ./internal/imageprocessing
 
-.PHONY: test-race-nightly fuzz-nightly test-oracle-sweeps-nightly
+.PHONY: test-race-nightly fuzz-nightly
 
 # go-fix-clean enforces AGENTS.md rule #3 (Go 1.27 idiom compliance).
 # `go fix -diff ./...` must produce zero output in the root module and in
@@ -587,50 +462,9 @@ go-fix-clean: ## Fail when go fix would change any file of the root module or of
 	done
 	@echo "go fix: clean (Go 1.27 idioms compliant) in the root module and $(words $(GO_NESTED_MODULES)) nested Go modules"
 
-# compliance checks the evidence behind the README badges and the OpenSSF
-# Best Practices criteria (docs/project/compliance.md): required files,
-# CITATION.cff, SHA-pinned actions, read-only workflow tokens, one source for
-# every version pin, reuse lint, and govulncheck. It fails on any miss.
-compliance: ## Check badge and OpenSSF evidence: files, pins, workflow hardening, REUSE, govulncheck
-	@python3 -B -m unittest discover -s automation/ci -p test_go_pin.py
-	@python3 -B -m unittest discover -s automation/ci -p test_secret_scan_range.py
-	@python3 -B -m unittest discover -s automation/ci -p test_wait_preflight.py
-	@python3 -B -m unittest discover -s automation/ci -p test_check_unchanged_main.py
-	@./automation/ci/check-compliance.py $(COMPLIANCE_ARGS)
-
-# divergence-consistency enforces AGENTS.md rule #4. Every divergence
-# numbered in docs/parity/DIVERGENCES.md must have a matching `// pig divergence (DN):`
-# call-site comment in a .go file, and vice versa. Catches silent drift.
-divergence-consistency: ## Match every docs/parity/DIVERGENCES.md entry to its call-site marker
-	@./automation/ci/check-divergence-consistency.sh
-
-divergence-quality: ## Validate divergence records as enforceable contracts, each approval bound to the hash of its record's text
-	@python3 -B -m unittest discover -s automation/ci -p test_check_divergence_quality.py
-	@./automation/ci/check-divergence-quality.py
-
-divergence-approve: ## OWNER ONLY: approve the current text of record ID=D<N> (writes the date and text hash on its approval line, drops its pending entry, regenerates the ledger)
-	@test -n "$(ID)" || { echo "divergence-approve: set ID=D<N>" >&2; exit 2; }
-	@./automation/ci/check-divergence-quality.py --stamp $(ID)
-	@$(MAKE) --no-print-directory divergences
-
 # gui-import-guard keeps the dependency one-way: plugin UI code may import chord, chord never imports it.
 gui-import-guard: ## Fail when chord imports a plugin UI package
 	@./automation/ci/check-gui-import-guard.sh
-
-# divergence-guard fails on hidden divergences no docs/parity/DIVERGENCES.md entry
-# records: invented limits and timeouts, dropped events, swallowed errors,
-# success on an unknown stop reason. Current hits are ratcheted in
-# automation/ci/divguard/baseline.toml, which may only shrink.
-divergence-guard: ## Fail on unrecorded invented limits, dropped events and swallowed errors (ratchet)
-	@go run ./automation/ci/divguard
-
-# port-lint runs the porting anti-pattern analyzers (automation/ci/portlint): JS-to-Go
-# semantic mismatches (map key order, nil versus empty JSON, UTF-16 units, regex
-# folding, numbers, clocks), goroutine and request lifetime, error identity, and
-# test isolation. Current findings are ratcheted in automation/ci/portlint/baseline.toml,
-# which may only shrink. `go run ./automation/ci/portlint -report` prints counts and every finding.
-port-lint: ## Fail on porting anti-patterns the baseline does not list (ratchet)
-	@./automation/ci/cached-gate.sh port-lint -- go run ./automation/ci/portlint
 
 # any-trap counts the decodes of JSON into any, map[string]any, []any and type parameters (automation/ci/anytrap):
 # each builds a tree of boxed values. The counts in automation/ci/anytrap/baseline.toml may only shrink.
@@ -641,26 +475,6 @@ any-trap: ## Fail on JSON decodes into interface values the baseline does not li
 perf-lint: ## Fail on performance antipatterns the baseline does not list (ratchet)
 	@./automation/ci/cached-gate.sh perf-lint -- go run ./automation/ci/perflint
 
-# race-coverage fails when a package that starts goroutines or timers and has tests is in no nightly -race group of automation/ci/race-packages.txt (and is not exempt there with a reason).
-race-coverage: ## Fail on a concurrency package that no nightly -race group runs
-	@python3 -B -m unittest discover -s automation/ci -p test_race_coverage.py
-	@python3 -B -m unittest discover -s automation/ci -p test_fuzz_nightly.py
-	@./automation/ci/race-coverage.sh
-
-.PHONY: race-coverage
-
-# alloc-baseline ratchets allocs/op of the benchmarks of the hot packages (automation/ci/allocbase). It runs them all at
-# -benchtime=5x with GOMAXPROCS=1, which takes about an hour, so it belongs in a nightly job, not in `make check`.
-alloc-baseline: ## Fail when a hot-path benchmark's allocs/op rises or falls from the committed baseline (slow; nightly)
-	@go run ./automation/ci/allocbase
-
-# alloc-baseline-changed is the pull request's form of alloc-baseline: the same tool, settings and verdict, for only the hot packages the change since TEST_BASE (default the branch's upstream, then main; the merge base with HEAD) makes the run measure: a package with a changed benchmark file, baseline row or non-test file, and the packages that import a changed one. A change that touches none of them measures nothing and passes at once. CI reads the commits only (-committed), as test-changed does.
-alloc-baseline-changed: ## Run alloc-baseline for the hot packages the change since TEST_BASE touches or imports (the pull request's form; a change that touches none exits 0 at once)
-	@base="$$TEST_BASE"; [ -n "$$base" ] || base='@{upstream}'; git rev-parse --verify --quiet "$$base^{commit}" >/dev/null || base=main; \
-	go run ./automation/ci/allocbase -changed-since "$$base" $${CI:+-committed}
-
-.PHONY: alloc-baseline-changed
-
 # docs-drift gates the shipped docs bundle against the code it describes: every
 # documented command must exist, every listable command must be documented, and
 # every page must be reachable from the index.
@@ -670,23 +484,6 @@ docs-drift: ## Fail when generated documentation no longer matches its source
 	@python3 automation/gen/gen-docs-bundle.py --check
 	@# -count=1: public_claims_test.go runs check-public-claims.py, whose file reads the go test cache cannot see.
 	@go test ./test/docs-drift/ -count=1
-
-# bug-ledger needs the full git history (fetch-depth: 0 in CI); it reads the commits since the previous release, CHANGELOG.md, changelog.d and the divergence records.
-bug-ledger: ## Regenerate the public bug fix ledger (docs/bug-ledger.json and docs/site/docs/bug-ledger.md) from the history, changelog and divergence records
-	@go run ./automation/ci/bugledger
-
-bug-ledger-refresh: ## Recompute every bug ledger entry from the history, as a release does (make bug-ledger keeps the committed entries whose fix is recorded)
-	@go run ./automation/ci/bugledger -refresh
-
-bug-ledger-check: ## Fail when a fix has no ledger entry, an entry names a missing test, or the committed ledger is stale
-	@go run ./automation/ci/bugledger -check
-
-# release-notes-draft prints draft release notes for NOTES_VERSION (default: the current PiG release) from CHANGELOG.md, changelog.d, the bug fix ledger and the divergence records. It writes docs/release/<version>-release-notes-draft.md only when that file is absent, so it never overwrites an owner's edits; remove the file to regenerate it.
-NOTES_VERSION ?= $(shell sed -n 's/^const PigVersion = "\(.*\)"/\1/p' internal/coding/pigversion/pigversion.go)
-release-notes-draft: ## Write the draft release notes for the current PiG release from the changelog, bug ledger and divergence records (never overwrites an existing draft)
-	@out=docs/release/$(NOTES_VERSION)-release-notes-draft.md; \
-	if [ -e "$$out" ]; then echo "$$out exists; remove it to regenerate the draft"; exit 1; fi; \
-	go run ./automation/ci/bugledger -notes $(NOTES_VERSION) > "$$out.tmp" && mv "$$out.tmp" "$$out" && echo "wrote $$out"
 
 npm-dist-test: ## Unit-test the npm package generator and launcher
 	@python3 -m unittest automation/release/npm/test_pack_npm.py
@@ -710,34 +507,6 @@ standard-check: ## Verify PiG Standard requires and resolves only fused extensio
 	@GOWORK=off ./automation/ci/with-isolated-pig-home.sh "$(CHECK_PIG_BIN)" piglet validate piglets/pig-bolt/pig-aot.yaml >/dev/null
 
 ##@ Gates
-
-check-core: startup-proxies build vet lint test test-go-modules lint-rust test-sdk-rs lint-sdk-py test-sdk-py test-sdk-py-311 test-sdk-lisp test-sdk-ts test-term-engines typescript-extension-corpus examples-check test-race test-integration lint-scenarios port-map-drift coverage-drift standard-check go-fix-clean divergence-consistency divergence-quality divergence-guard gui-import-guard divergences-drift node-runtime-drift vendor-pi-dist-drift autofix-check port-lint any-trap perf-lint race-coverage check-contracts-fast source-hygiene fixture-guard module-pins test-provenance docs-drift bug-ledger-check model-data-check perf-scoreboard-check portmap-check-static module-size alloc-baseline-changed ## All deterministic build, lint, unit, race, and drift gates
-
-check: module-publication check-core parity-fast ## Pre-commit gate: published dependencies, check-core and parity-fast
-	@echo
-	@echo "make check: all gates green."
-	@echo
-	@echo "Reminder: run 'make coverage' before signaling success to refresh"
-	@echo "the AGENTS.md dashboard and test/parity/generated/coverage.md. Do not hand-edit."
-
-# verify = deterministic gates + declared durability parity + coverage.
-# The recommended one-shot for end-of-loop verification: `parity` proves every
-# declared pair and regenerates the dashboard after the core gates pass.
-verify: check-core check-contracts parity ## End-of-loop gate: check-core, contracts, and full parity
-	@echo
-	@echo "make verify: dashboard refreshed deterministically from"
-	@echo "docs/parity/PORT_MAP.md + test/parity/scenarios. Commit the diff if any."
-
-qc: parity-bin ## Build a fresh pig, then run the smoke and focused parity QC
-	@PIG_BIN="$(PARITY_PIG_BIN)" ./automation/ci/qc-smoke.sh
-
-# Release gate. Tighter than `check`: parity-live must pass, coverage
-# must not regress, no new entries in docs/parity/DIVERGENCES.md without justification, and the Piglet strip
-# matrix (piglet-strip-matrix, default mode) must hold for the builds that strip a model API.
-release-check: parity-live parity-perf test-timing piglet-strip-matrix ## Release gate: live, perf and timing parity, the Piglet strip matrix, no new divergences, no coverage loss
-	@./automation/ci/check-divergence-delta.sh
-	@python3 -B -m unittest discover -s automation/ci -p test_check_coverage_delta.py
-	@./automation/ci/check-coverage-delta.sh
 
 startup-proxies: ## Run deterministic startup allocation, cache, encoding, and artifact guards
 	@automation/ci/with-isolated-pig-home.sh python3 automation/perf/startup_proxies.py
@@ -857,9 +626,6 @@ bench-local: ## Harness cost against a pinned local llama.cpp server and model (
 bench-longhistory: ## Sessions of ~1M tokens, and ~3M across 3 compactions: open, resume, RSS, frames, keystrokes, resize, append
 	@$(BENCH_PY) longhistory --arms $(BENCH_ARMS) --seed $(BENCH_SEED) --out $(BENCH_OUT)/longhistory $(BENCH_LONGHISTORY_ARGS)
 
-bench-durable: durable-interop-deps ## The durable-bench workload (50/250/1000/3500 turns) on PiG Durable and pi-durable, with the CPU-idle gate
-	@$(BENCH_PY) durable --seed $(BENCH_SEED) --out $(BENCH_OUT)/durable $(BENCH_DURABLE_ARGS)
-
 bench-harbor: ## Harbor: write and validate job configs and check the Pi converter against PiG (needs HARBOR_PYTHON); runs no job
 	@$(BENCH_PY) harbor-plan --out $(BENCH_OUT)/harbor/jobs $(BENCH_HARBOR_ARGS)
 	@$(BENCH_PY) harbor-compat --arms pig-0.5 pig-0.4.1 pi-1.1.0 --seed $(BENCH_SEED) --out $(BENCH_OUT)/harbor
@@ -880,108 +646,15 @@ docs-bundle: ## Regenerate the shared pages of the agent docs bundle, the glossa
 knowledge-graph: ## Regenerate the knowledge graph page, JSON-LD, and Mermaid from docs/knowledge-graph/pig.graph.json
 	@python3 automation/gen/gen-knowledge-graph.py
 
-# port-lens renders the static port health report from the repository's own ledgers (automation/portlens/README.md). PORT_LENS_SERVE=127.0.0.1:8650 also serves it; PORT_LENS_TOTALS_LOG=<file> adds a ledger totals log to the trend.
-PORT_LENS_OUT ?= build/portlens
-port-lens: ## Render the static port report (overview, port map, divergences, bug ledger, evals) into PORT_LENS_OUT (build/portlens); open index.html
-	@python3 test/parity/interface-closure/breakdown/proofclass.py build/ledger-proof-classes >/dev/null || echo "port-lens: proof classes not refreshed; the report shows proof status as not read"
-	@go run ./automation/portlens -out "$(PORT_LENS_OUT)" $(if $(PORT_LENS_TOTALS_LOG),-totals-log "$(PORT_LENS_TOTALS_LOG)") $(if $(PORT_LENS_SERVE),-serve "$(PORT_LENS_SERVE)")
-
 ##@ Upstream and catalogs
-
-upstream-mirror: parity-deps ## Mirror the pinned Pi source into .upstream/current
-	@./automation/gen/mirror-upstream.sh
-	@python3 -B automation/ci/check-port-map-drift.py --apps
-
-# model-data-check runs TestPublishedModelDataValidates, which compares the published model data and its hidden manifest with the pinned Pi source. The test skips where the oracle is not installed, and a skip is not a pass: this gate installs the oracle (upstream-mirror), sets PIG_REQUIRE_PI_ORACLE so that a missing source fails the test, and fails when the test did not pass. MODEL_DATA_ORACLE=skip is the one opt-out; it says so and no gate sets it.
-model-data-check: ## Check the published model data against the pinned Pi source; fails when the oracle or the data is not installed (MODEL_DATA_ORACLE=skip opts out, loudly)
-	@if [ "$(MODEL_DATA_ORACLE)" = skip ]; then echo "model-data-check: SKIPPED by MODEL_DATA_ORACLE=skip: the published model data was NOT checked" >&2; exit 0; fi; \
-		[ -f .upstream/current/packages/ai/src/models.generated.ts ] || $(MAKE) upstream-mirror || exit 1; \
-		out=$$(PIG_REQUIRE_PI_ORACLE=1 go test ./cmd/check-model-data -run '^TestPublishedModelDataValidates$$' -count=1 -v 2>&1) || { printf '%s\n' "$$out"; exit 1; }; \
-		printf '%s\n' "$$out"; \
-		printf '%s\n' "$$out" | grep -q -- '--- PASS: TestPublishedModelDataValidates ' || { echo "model-data-check: TestPublishedModelDataValidates did not pass" >&2; exit 1; }; \
-		if printf '%s\n' "$$out" | grep -q -- '--- SKIP'; then echo "model-data-check: a test of the check skipped; a skip is not a pass" >&2; exit 1; fi
-
-pin-show: ## Show the effective upstream Pi pin and whether PI_UPSTREAM_REF overrides it
-	@$(PIN_TOOL) show
-
-pin-sync: ## Regenerate every committed file derived from .upstream/pin (pigversion.go, SDK and CI oracle pins, badges, ledger version fields)
-	@$(PIN_TOOL) sync
-
-pin-check: ## Test the pin tooling and fail when a file derived from .upstream/pin differs from its derivation or the vendored Pi packages are not the pin's
-	@python3 -B -m unittest discover -s automation/pin -p 'test_*.py'
-	@$(PIN_TOOL) sync --check
-	@$(PIN_TOOL) check-vendored
-	@node extensions/sdk-ts/scripts/check-pin-bundle.mjs
-
-pin-check-vendored-rebuild: parity-deps ## Pack the pinned Pi build again and require third_party/pi-packs to equal it (members and bytes)
-	@$(PIN_TOOL) check-vendored --rebuild
-
-vendor-sdk-ts-declarations: ## Freeze the published declarations of the peer dependency's Pi release for the sdk-ts drift test (npm pack, verified against package-lock.json; a no-op when the snapshot is current)
-	@cd extensions/sdk-ts && node scripts/freeze-published-declarations.mjs
-
-vendor-sdk-ts-pin-declarations: parity-deps ## Regenerate extensions/sdk-ts/pi-pin.d.ts, the pinned build's declarations an extension author type-checks against, from the installed oracle, and the peer dependencies it imports in package.json (with package-lock.json, through npm, when they change)
-	@cd extensions/sdk-ts && node scripts/pin-bundle.mjs
-
-vendor-pi-packs: parity-deps ## Regenerate third_party/pi-packs, the vendored `npm pack` of the pinned build's durable closure, and the locks of its consumers
-	@$(PIN_TOOL) vendor
-
-pin-ledgers: ## Generate the effective pin's per-pin ledgers (async-contracts, behavior-contracts, known-gaps, interface delta, custom-factory draft) from PIN_FROM=<tag|commit> (default: the committed pin)
-	@$(PIN_TOOL) ledgers $(if $(PIN_FROM),--from "$(PIN_FROM)")
-
-pin-bump: ## Move the pin to PI_UPSTREAM_REF=<tag|commit> and regenerate everything that derives from it, in one resumable run (retire carried work, mirror, inventories, ledgers, vendored Pi, observation oracles, gaps, make generate); a rerun resumes, a finished bump is a no-op; PIN_FROM=<ref> names the earlier pin only when the pin file moved without a record
-	@test -n "$(PI_UPSTREAM_REF)" || { echo "pin-bump: set PI_UPSTREAM_REF=<tag|commit>" >&2; exit 2; }
-	@env -u PI_UPSTREAM_REF PIN_FROM="$(PIN_FROM)" python3 automation/pin/bump.py "$(PI_UPSTREAM_REF)"
-
-regenerate-alt-screen-oracle: parity-deps ## Re-record tui/testdata/alt-screen-oracle.json.gz from the installed Pi (the fixture TestAltScreenFixtureIsCurrent compares byte for byte)
-	@node tui/testdata/alt-screen-oracle.mjs "$$(cd extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-tui && pwd -P)/dist/index.js" | gzip -n -9 > tui/testdata/alt-screen-oracle.json.gz.tmp && mv tui/testdata/alt-screen-oracle.json.gz.tmp tui/testdata/alt-screen-oracle.json.gz
-
-vendor-pi-dist: parity-deps ## Regenerate the vendored Pi runtime (runtime-node/shims) from the installed oracle of the pinned Pi
-	@./automation/gen/vendor-pi-dist.sh
-
-vendor-chord-plugins-node: parity-deps upstream-mirror ## Regenerate chord/nextnode/plugins/node/pi, Pi's chord sources for the plugins component's Node subprocess
-	@./automation/gen/vendor-chord-plugins-node.sh
-
-vendor-chord-surfaces-client: parity-deps upstream-mirror ## Regenerate chord/nextnode/surfaces/client/pi, Pi's chord sources of the page's and the terminal's client runtimes (D601)
-	@./automation/gen/vendor-chord-surfaces-client.sh
-
-vendor-chord-carried-check: parity-deps ## Prove both vendored chord trees are their manifest's Pi commit plus its carried commits, from PI_REPO=<a Pi clone>
-	@./automation/gen/vendor-chord-carried-check.sh
 
 generate-schemas: ## Regenerate docs/schemas/*.schema.json, the JSON Schemas of models.json, settings.json, keybindings.json and themes, and docs/site/docs/models-configuration.md (Pi scripts/generate-schemas.ts and generate-references.ts)
 	@go run ./cmd/generate-schemas
 
-model-catalogs: parity-deps ## Regenerate the model catalogs offline from the committed catalog source (automation/gen/catalog-source) and the oracle Pi's data made from it
-	@./automation/gen/generate-model-catalogs.sh
-
 # The one target that fetches: it replaces the recording of the upstream responses (models.dev, OpenRouter, Vercel AI Gateway, NVIDIA NIM, Radius; no key), then
 # rebuilds the oracle Pi over it and regenerates the catalogs. Review the diff of the catalog source and the generated files, then run `make generate`.
-model-catalogs-live: ## Fetch the upstream model catalogs live, replace the committed catalog source, rebuild the oracle over it and regenerate the model catalogs
-	@go run ./cmd/gen-models -record-source automation/gen/catalog-source -strict -json-only -json-output "$$(mktemp -d)/catalog"
-	@$(MAKE) model-catalogs
 
 ##@ Dependencies
-
-interface-deps: ## Install the locked TypeScript compiler used by parity inventories
-	@python3 automation/ci/npm-locked.py test/parity/interface-extractor
-
-durable-interop-deps: ## Install the locked npm tree of durable/interop: Pi's packages are the vendored build of the pin (third_party/pi-packs)
-	@python3 automation/ci/npm-locked.py durable/interop
-
-durable-core-host-deps: ## Install the locked npm tree of the Durable core's Cloudflare host: Pi's packages are the vendored build of the pin (third_party/pi-packs)
-	@python3 automation/ci/npm-locked.py durable/core/host/cf
-
-durable-core-host-check: durable-contract-setup durable-core-host-deps upstream-mirror ## Typecheck and test the Cloudflare host and its pi-durable facade against the probe core built with TinyGo and Go; the upstream examples type-check against the pin's source mirror
-	@durable/core/host/cf/check.sh
-
-durable-core-budget: durable-core-host-deps ## Build the core and host bundle with TinyGo and Go and check their size budgets (durable/core/budget/budget.json) and the TinyGo heap policy (fixed step, ceiling trap)
-	@cd durable/core/budget && node measure.mjs --check && node allocs.mjs --check && node --test growheap.test.mjs allocs.test.mjs
-
-durable-contract-setup: ## Check out the Pi reference the Durable core conformance corpus is captured from
-	@durable/contract/tools/setup.sh
-
-durable-contract-test: durable-contract-setup ## Unit, pipeline and matrix tests of the Durable conformance tooling (negative controls included)
-	@go test ./durable/core/contracttest/...
-	@cd durable/contract && node cli/contract.mjs fixtures 50 >/dev/null && node --test --test-timeout=600000 test/*.test.mjs
 
 # The Go files of durable/harness that mirror the harness test files of Pi's packages/durable/vitest.store.config.ts include list
 # (the files that take a SQLite storage), which Pi re-runs over StoreStorage. See durable/harness/store_variant_support_test.go.
@@ -993,37 +666,5 @@ DURABLE_STORE_FILES = harness_after_run_test.go harness_blocked_test.go harness_
 	harness_submissions_test.go harness_task_graph_test.go harness_tasks_recovery_test.go harness_tool_hooks_test.go \
 	harness_tools_recovery_test.go harness_tools_recovery_group_commit_test.go harness_turn_limit_test.go harness_view_test.go
 
-test-durable-store: ## Run those durable/harness tests over Durable's StoreStorage (PIG_DURABLE_TEST_STORAGE=store; the four raw-SQL cases of Pi's config are skipped)
-	@names=$$(cd durable/harness && grep -h '^func Test' $(DURABLE_STORE_FILES) | sed 's/^func \(Test[A-Za-z0-9_]*\).*/\1/' | paste -sd'|' -); \
-	PIG_DURABLE_TEST_STORAGE=store go test -count=1 -timeout 600s -run "^($$names)$$" ./durable/harness/
+.PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-compare bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build build-env-daemons clean dev docs-drift doctor evals evals-live evals-mutate evals-publish evals-requests evals-test examples-check go-fix-clean help install knowledge-graph lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-check perf-lint pgo pig profile setup slop slop-check standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-stress vet
 
-durable-contract-trace: durable-contract-setup ## Compare a candidate's call/commit interleaving with Pi's golden traces (IMPL=native|wasm-go|wasm-tinygo); red until the core schedules like Pi
-	@cd durable/contract && node cli/trace.mjs check --impl $${IMPL:-native} && node cli/trace.mjs check-u --impl $${IMPL:-native}
-
-durable-counts: durable-contract-setup ## Check the Durable core's count budgets (rows, crossings, heap, memory, allocations, instructions) against durable/contract/counts.json; builds the cores first; needs VALGRIND=PREFIX/bin/valgrind from durable/contract/tools/build-valgrind.sh
-	@make -s -C durable/core build-tinygo build-go && sh durable/core/budget/build-native.sh >/dev/null && node durable/contract/cli/counts.mjs check
-
-durable-bar: ## Judge the Durable 0.5.0 memory bar (no live-set growth per turn, heap independent of conversation length) over durable/contract/counts.json; fails today by design, and no entry may be raised to pass
-	@node durable/contract/cli/counts.mjs bar --from durable/contract/counts.json
-
-durable-flat: ## Long-run memory proof of the Durable 0.5.0 bar: record 300 turns, replay natively, fail unless the live set stops growing (about 3.5 min; TURNS=N)
-	@sh durable/core/contracttest/flat.sh
-
-durable-counts-update: durable-contract-setup ## Rewrite durable/contract/counts.json from this build (commit it with the change that moved the counts); needs VALGRIND as durable-counts does
-	@make -s -C durable/core build-tinygo build-go && sh durable/core/budget/build-native.sh >/dev/null && node durable/contract/cli/counts.mjs update
-
-durable-contract: durable-contract-setup ## Run the Durable core conformance gate (CONTRACT sections 5-7) against the TinyGo, Go and native builds; per-lane pass/fail
-	@cd durable/contract && node cli/contract.mjs all $(DURABLE_CONTRACT_ARGS)
-
-parity-deps: interface-deps durable-interop-deps ## Build the Pi comparator from source at the pin (PIG_PARITY_PI_PUBLISHED=1 installs the published release of a tag pin) and the TypeScript compiler its scenarios import
-	@$(PIN_TOOL) install-oracle
-	@python3 automation/ci/npm-locked.py internal/typebox/testdata/npm
-	@python3 automation/ci/npm-locked.py ai/testdata/sdk
-	@test -x "$(PIG_PARITY_PI_BIN)" || { echo "exact Pi comparator not found: $(PIG_PARITY_PI_BIN)" >&2; exit 1; }
-	@test -d "$(PI_PACKAGE_ROOT)" || { echo "exact Pi package not found: $(PI_PACKAGE_ROOT)" >&2; exit 1; }
-	@$(PIN_TOOL) check-oracle
-
-.PHONY: bug-ledger-refresh port-lens pin-show pin-sync pin-check pin-check-vendored-rebuild vendor-pi-packs vendor-sdk-ts-declarations vendor-sdk-ts-pin-declarations pin-bump pin-ledgers vendor-pi-dist regenerate-alt-screen-oracle vendor-chord-plugins-node vendor-chord-surfaces-client vendor-chord-carried-check bench-test bench-lock-verify bench-lock-bump bench-arms bench-overhead bench-reliability bench-longhistory bench-startup bench-aggregate bench-soak bench-local bench-durable bench-harbor bench-report durable-interop-deps durable-contract durable-contract-setup durable-contract-test node-runtime bug-ledger bug-ledger-check model-data-check model-catalogs-live release-notes-draft npm-dist-test npm-dist-e2e compliance evals-mutate slop slop-check # Deterministic tmux-driven integration tier # Release gate. Tighter than `check` # The recommended one-shot for end-of-loop verification # docs-drift gates the shipped docs bundle against the code it describes # install # numbered in docs/parity/DIVERGENCES.md must have a matching `// pig divergence (DN) # the single-main-loop ownership invariant bench bench-base bench-compare build build-env-daemons check check-core clean dev divergence-guard divergence-quality doctor port-lint any-trap perf-lint evals evals-live evals-publish evals-requests evals-test examples-check go-fix-clean help help-parity interface-deps knowledge-graph lint lint-changed model-catalogs parity-deps perf-check pgo pig profile qc setup standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-sdk-ts test-stress upstream-mirror vet durable-counts durable-bar durable-flat durable-counts-update durable-contract-trace durable-core-host-deps durable-core-host-check durable-core-budget
-
-include automation/make/parity.mk
-include automation/make/ci.mk

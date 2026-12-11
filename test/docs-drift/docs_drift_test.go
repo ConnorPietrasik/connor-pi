@@ -99,7 +99,6 @@ func TestDocumentedSlashCommandsExist(t *testing.T) {
 		"/locate":    "command of the asker extension the reader writes in event-bus.md",
 		"/ask":       "command of the tour extension the reader writes in first-extension.md",
 		// piglets/README.md and piglets/standard/README.md document the commands their Piglets register.
-		"/pig-porter":   "the porter Piglet's command (piglets/porter)",
 		"/angry-pigs":   "the PiG Standard game extension (piglets/standard)",
 		"/bun-runtime":  "the PiG Standard Bun runtime extension (piglets/standard/extensions/bunruntime)",
 		"/bolt-runtime": "the pig-bolt Piglet's compiled-extensions runtime extension (piglets/pig-bolt/extensions/boltruntime)",

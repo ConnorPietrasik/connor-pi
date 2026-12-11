@@ -35,7 +35,6 @@ if [[ "$rust_only" -eq 0 ]]; then
   go list -export -f '' ./... >/dev/null
   go list -trimpath -export -f '' ./... >/dev/null
   CGO_ENABLED=0 go list -trimpath -export -f '' ./... >/dev/null
-  (cd piglets/porter/extensions/pig-porter && GOWORK=off CGO_ENABLED=0 go list -trimpath -export -f '' ./... >/dev/null)
 fi
 if ! command -v cargo >/dev/null 2>&1; then
   if [[ "$rust_only" -eq 1 ]]; then

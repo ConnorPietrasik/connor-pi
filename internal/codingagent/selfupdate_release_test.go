@@ -241,7 +241,7 @@ func TestBuiltInTrustRootAcceptsBase64EncodedPEM(t *testing.T) {
 }
 
 // docs/site/public/install.sh writes this receipt after a verified install;
-// keep the two in step (test/ci-images covers the installer side).
+// keep the two in step.
 func TestInstallerReceiptFormatValidates(t *testing.T) {
 	requireStandaloneSelfUpdateTier(t)
 	home := t.TempDir()

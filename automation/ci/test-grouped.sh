@@ -88,7 +88,6 @@ SERIAL_PKGS=(
 # Tree-wide invariant guard packages that the light PR run (TEST_CHANGED_FOR=fast-parallel) always runs, even when the diff did not touch them directly.
 GUARD_PKGS=(
   ./internal/testenv
-  ./test/ci-images
   ./test/docs-drift
 )
 # Core packages exercised by the pure-Go fast-unit tier (go test -short).
@@ -253,7 +252,6 @@ if [[ "${PIG_GO_WARMED:-0}" != 1 && ( -n "${CI:-}" || "${PIG_GO_WARM:-0}" == 1 )
   go list -export -f '' ./... >/dev/null
   go list -trimpath -export -f '' ./... >/dev/null
   CGO_ENABLED=0 go list -trimpath -export -f '' ./... >/dev/null
-  (cd piglets/porter/extensions/pig-porter && GOWORK=off CGO_ENABLED=0 go list -trimpath -export -f '' ./... >/dev/null)
 fi
 
 echo "[test-grouped] mode=$MODE"

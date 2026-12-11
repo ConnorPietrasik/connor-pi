@@ -72,15 +72,16 @@ func TestBuildGoPackedCellKeepsRequiredWorkspaceVersions(t *testing.T) {
 	t.Run("workspace-roots", check)
 }
 
-func BenchmarkRenderGoModPorterWorkspace(b *testing.B) {
+// BenchmarkRenderGoModBoltWorkspace measures rendering one workspace extension's go.mod: the shape a Piglet extension in go.work takes.
+func BenchmarkRenderGoModBoltWorkspace(b *testing.B) {
 	root, err := filepath.Abs("../../../..")
 	if err != nil {
 		b.Fatal(err)
 	}
 	extensions := []GoExtension{{
-		Name: "pig-porter", Root: root, ModulePath: "github.com/Pi-in-Go/PiG",
-		Package:          "github.com/Pi-in-Go/PiG/piglets/porter/extensions/pig-porter",
-		WorkspaceModules: []string{filepath.Join(root, "piglets", "porter", "extensions", "pig-porter")},
+		Name: "pig-bolt", Root: root, ModulePath: "github.com/Pi-in-Go/PiG",
+		Package:          "github.com/Pi-in-Go/PiG/piglets/pig-bolt",
+		WorkspaceModules: []string{filepath.Join(root, "piglets", "pig-bolt")},
 	}}
 	sdkRoot := filepath.Join(root, "extensions", "sdk")
 	b.ReportAllocs()

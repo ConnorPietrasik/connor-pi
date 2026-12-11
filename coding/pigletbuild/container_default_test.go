@@ -38,20 +38,6 @@ func testDefaultContainer(release string, lookPath executableLookup, run contain
 	return builder
 }
 
-func TestDefaultContainerImageIsTheCIGoImageBase(t *testing.T) {
-	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("..", "..", "automation", "images", "ci-go", "Dockerfile"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "\nARG GO_IMAGE="+defaultContainerImage+"\n") {
-		t.Fatalf("default container image %s is not the ci-go GO_IMAGE pin", defaultContainerImage)
-	}
-	if !containerImagePattern.MatchString(defaultContainerImage) {
-		t.Fatalf("default container image %s is not digest-pinned", defaultContainerImage)
-	}
-}
-
 func TestDefaultContainerEngineSelection(t *testing.T) {
 	cases := []struct {
 		name   string
