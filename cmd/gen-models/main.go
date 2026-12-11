@@ -1030,8 +1030,7 @@ func emitClassifiers(path, src string, rows []modelRow) error {
 }
 
 // writeSourceHeader writes the Source line and, when src belongs to a pi-ai package, the Upstream line that names the
-// package version the catalog was generated from. ai.TestGeneratedCatalogsRecordPinnedUpstream compares that line
-// with pigversion.UpstreamVersion, so a pin bump without regeneration fails.
+// package version the catalog was generated from.
 func writeSourceHeader(b *strings.Builder, src string) {
 	fmt.Fprintf(b, "// Source: %s\n", basename(src))
 	if version := publishedPackageVersion(src); version != "" {

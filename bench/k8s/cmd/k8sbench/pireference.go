@@ -16,17 +16,22 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
-// piPin is the Pi build the reference packages come from: .upstream/pin, as pigversion records it.
+// piPin is the Pi build the reference packages come from. Nothing is committed:
+// PIG_PI_REF, PIG_PI_COMMIT, PIG_PI_PACKAGE_VERSION and PIG_PI_VERSION name it,
+// and an unset one leaves the reference unconfigured.
 type piPin struct {
 	Ref, Commit, PackageVersion, Version string
 }
 
 func committedPiPin() piPin {
-	return piPin{Ref: pigversion.UpstreamRef, Commit: pigversion.UpstreamCommit, PackageVersion: pigversion.UpstreamPackageVersion, Version: pigversion.UpstreamVersion}
+	return piPin{
+		Ref:            os.Getenv("PIG_PI_REF"),
+		Commit:         os.Getenv("PIG_PI_COMMIT"),
+		PackageVersion: os.Getenv("PIG_PI_PACKAGE_VERSION"),
+		Version:        os.Getenv("PIG_PI_VERSION"),
+	}
 }
 
 var releaseRef = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$`)

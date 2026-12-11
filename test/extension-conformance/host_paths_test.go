@@ -35,7 +35,7 @@ func TestConformance_HostPathsAgreeAcrossSDKs(t *testing.T) {
 		}
 		return &subprocess.ShellInfo{Shell: config.Path, Args: config.Args, CommandTransport: config.CommandTransport}
 	}
-	conformanceHostInfo = subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.UpstreamPackageVersion, PackageDir: packageDir, Shell: shell}
+	conformanceHostInfo = subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.Version, PackageDir: packageDir, Shell: shell}
 	t.Cleanup(func() { conformanceHostInfo = subprocess.HostInfo{} })
 
 	existing := filepath.Join(t.TempDir(), "custom-shell")

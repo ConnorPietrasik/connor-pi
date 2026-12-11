@@ -245,8 +245,8 @@ func TestMainScreenFixtureIsCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Version != pigversion.UpstreamPackageVersion {
-		t.Fatalf("installed Pi %q (%v), want %s", manifest.Version, err, pigversion.UpstreamPackageVersion)
+	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Version != pigversion.PigVersion {
+		t.Fatalf("installed Pi %q (%v), want %s", manifest.Version, err, pigversion.PigVersion)
 	}
 	dist, err := filepath.Abs(filepath.Join(root, "node_modules/@earendil-works/pi-tui/dist/index.js"))
 	if err != nil {
@@ -270,7 +270,7 @@ func TestMainScreenFixtureIsCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(generated, committed) {
-		t.Fatalf("testdata/main-screen-oracle.json.gz is not the output of the installed Pi %s: regenerate it with node tui/testdata/main-screen-oracle.mjs <pi-tui dist/index.js> | gzip", pigversion.UpstreamVersion)
+		t.Fatalf("testdata/main-screen-oracle.json.gz is not the output of the installed Pi %s: regenerate it with node tui/testdata/main-screen-oracle.mjs <pi-tui dist/index.js> | gzip", pigversion.PigVersion)
 	}
 }
 

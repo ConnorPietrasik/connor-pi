@@ -131,7 +131,7 @@ func TestReplacementAndWebSocketBodiesMatchPiOnTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/request_body_member_order.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/request_body_member_order.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(job)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

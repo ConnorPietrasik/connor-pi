@@ -27,7 +27,7 @@ func runPiOracle[R any](ctx context.Context, script string, probes any) ([]R, er
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, "node", "testdata/"+script, pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(ctx, "node", "testdata/"+script, pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

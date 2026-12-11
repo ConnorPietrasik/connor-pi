@@ -298,7 +298,7 @@ func TestSettingsSelectorMatchesPi(t *testing.T) {
 		t.Fatal(err)
 	}
 	piCursorDescription := "Use the terminal cursor instead of Pi's drawn cursor"
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/settings_selector.mjs", pigversion.UpstreamPackageVersion, piCursorDescription, d2Text(piCursorDescription))
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/settings_selector.mjs", pigversion.PigVersion, piCursorDescription, d2Text(piCursorDescription))
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

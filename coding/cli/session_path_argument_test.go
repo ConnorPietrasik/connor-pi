@@ -117,7 +117,7 @@ func TestPrintSessionPathCreatesSessionLikePi(t *testing.T) {
 	if err := json.Unmarshal(metadata, &pkg); err != nil {
 		t.Fatal(err)
 	}
-	if pkg.Version != pigversion.UpstreamPackageVersion {
+	if pkg.Version != pigversion.PigVersion {
 		t.Fatalf("Pi version=%q", pkg.Version)
 	}
 	fauxProvider, err := filepath.Abs("../../test/parity/testdata/test-faux-provider.ts")

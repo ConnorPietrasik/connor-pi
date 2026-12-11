@@ -73,19 +73,12 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// PigVersion is pig's own release line. UpstreamVersion is the pi build this
-// build targets (a release tag, or a pinned commit as 1.1.0+42a3497d), and
-// UpstreamPackageVersion the version that build's package.json files report.
-// The literals live in internal/coding/pigversion/pigversion.go, generated
-// from .upstream/pin;
-// coding/upstream.go aliases it, so the parity runner (and this constant)
-// can import it without depending on package main.
+// PigVersion and Version are PiG's release line and displayed version. The
+// literals live in internal/coding/pigversion/pigversion.go, which coding
+// aliases so packages that cannot import package main read the same values.
 const (
-	PigVersion      = coding.PigVersion
-	UpstreamVersion = coding.UpstreamVersion
-	// UpstreamPackageVersion is what Pi's own `--version` and user agent report.
-	UpstreamPackageVersion = coding.UpstreamPackageVersion
-	Version                = coding.Version
+	PigVersion = coding.PigVersion
+	Version    = coding.Version
 
 	startupSDKLockTimeout = 2 * time.Second
 )
@@ -125,10 +118,9 @@ func selfUpdateVersion() string {
 	return PigVersion
 }
 
-// cliVersionString is the `pig --version` output: what `pi --version` prints, the package version of the pinned Pi build.
-// PiG's own release is in `pig version`, the help and diagnostics banner and the interactive startup line.
+// cliVersionString is the `pig --version` output: PiG's own release.
 func cliVersionString() string {
-	return UpstreamPackageVersion
+	return Version
 }
 
 // versionString returns pig's self-identification string for help
@@ -139,8 +131,8 @@ func versionString() string {
 }
 
 func detailedVersionString() string {
-	return fmt.Sprintf("pig: %s\nupstream pi: %s\ngo: %s\nplatform: %s/%s\nbuild: %s",
-		PigVersion, UpstreamVersion, runtime.Version(), runtime.GOOS, runtime.GOARCH, buildIdentity())
+	return fmt.Sprintf("pig: %s\ngo: %s\nplatform: %s/%s\nbuild: %s",
+		PigVersion, runtime.Version(), runtime.GOOS, runtime.GOARCH, buildIdentity())
 }
 
 // ─── Extension Loading ────────────────────────────────────────────────────────
@@ -1630,7 +1622,7 @@ func Main(cliArgs []string, options *MainOptions) {
 		InitialMessage:         initialMessage,
 		InitialImages:          initialImages,
 		InitialMessages:        extraMessages,
-		AppVersion:             UpstreamPackageVersion,
+		AppVersion:             Version,
 		// A frame comes due between the stream's wake-ups; the runtime's timer would draw it up to a millisecond late (codingagent kernelFrameTimer).
 		KernelFrameDeadline: true,
 		// pig additive (D91): a Piglet Binary's fused frontend member.

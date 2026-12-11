@@ -631,7 +631,7 @@ func TestSessionGraphAgentSessionServicesAcrossSDKs(t *testing.T) {
 	t.Setenv("PIG_USE_PI_DIRS", "")
 	newRig := func(t testing.TB) *sessionGraphRig {
 		r := newSessionGraphRigWithChildren(t)
-		r.host.SetHostInfo(subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.UpstreamPackageVersion})
+		r.host.SetHostInfo(subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.Version})
 		return r
 	}
 	eachSessionGraphSDKWith(t, newRig, func(t *testing.T, r *sessionGraphRig, _ string) {

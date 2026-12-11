@@ -265,7 +265,7 @@ func piDialogOracle(t *testing.T, probes []dialogProbe) []dialogProbeResult {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/extension_dialogs.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/extension_dialogs.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

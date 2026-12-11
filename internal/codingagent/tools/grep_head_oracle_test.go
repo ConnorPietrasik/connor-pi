@@ -71,7 +71,7 @@ func TestGrepContextOutputMatchesPi(t *testing.T) {
 		t.Fatal(err)
 	}
 	agentDir := t.TempDir()
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/grep.mjs", pigversion.UpstreamPackageVersion, dir)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/grep.mjs", pigversion.PigVersion, dir)
 	cmd.Env = append(os.Environ(), "PI_CODING_AGENT_DIR="+agentDir, "PI_OFFLINE=1", "HOME="+agentDir)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer

@@ -72,7 +72,7 @@ func TestProgramStatusReporterRandomSequencesMatchPi(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", script, pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", script, pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

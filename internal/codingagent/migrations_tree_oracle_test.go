@@ -137,7 +137,7 @@ func compareMigrationTrees(t *testing.T, fixtures []map[string]*string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/migrations_tree.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/migrations_tree.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

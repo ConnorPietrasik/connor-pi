@@ -39,9 +39,8 @@ func TestDiagnoseSectionHeaders(t *testing.T) {
 			t.Errorf("missing section %q in:\n%s", want, out)
 		}
 	}
-	// The pin names the Pi release PiG targets, not a parity result.
-	if want := "\nupstream-pin:      " + UpstreamVersion + "\n"; !strings.Contains(out, want) || strings.Contains(out, "upstream-parity") {
-		t.Errorf("want %q and no upstream-parity label in:\n%s", want, out)
+	if strings.Contains(out, "upstream") {
+		t.Errorf("diagnose still names an upstream pin:\n%s", out)
 	}
 	// Built-in tool names should appear (sorted).
 	for _, tool := range []string{"bash", "edit", "find", "grep", "ls", "read", "write"} {

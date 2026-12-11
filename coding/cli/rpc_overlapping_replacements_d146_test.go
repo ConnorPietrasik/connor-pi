@@ -105,7 +105,7 @@ func startD146(t *testing.T, side string, touch bool) (p *rpcProcess, target, lo
 		t.Fatal(err)
 	}
 	var pkg struct{ Version string }
-	if err := json.Unmarshal(metadata, &pkg); err != nil || pkg.Version != pigversion.UpstreamPackageVersion {
+	if err := json.Unmarshal(metadata, &pkg); err != nil || pkg.Version != pigversion.PigVersion {
 		t.Fatalf("Pi version = %q, %v", pkg.Version, err)
 	}
 	env := append([]string{"HOME=" + home, "PI_HOME=" + filepath.Join(home, ".pi"), "PI_CODING_AGENT_DIR=" + filepath.Join(home, "agent"), "PI_SKIP_VERSION_CHECK=1"}, probeEnv...)

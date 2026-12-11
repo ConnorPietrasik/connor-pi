@@ -32,7 +32,7 @@ func TestHighlightFailureMatchesPi(t *testing.T) {
 		fence("", "no language"),
 	}
 	input, _ := json.Marshal(probes)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/highlight_failure.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/highlight_failure.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

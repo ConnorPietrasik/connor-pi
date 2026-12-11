@@ -26,7 +26,6 @@ func runDiagnose(w io.Writer, binaryPath string) {
 	// ─── Build info ──────────────────────────────────────
 	_, _ = fmt.Fprintf(w, "pig diagnostics\n%s\n", hr)
 	_, _ = fmt.Fprintf(w, "pig-version:       %s\n", PigVersion)
-	_, _ = fmt.Fprintf(w, "upstream-pin:      %s\n", UpstreamVersion)
 	_, _ = fmt.Fprintf(w, "build:             %s\n", buildIdentity())
 	_, _ = fmt.Fprintf(w, "go runtime:        %s\n", runtime.Version())
 	_, _ = fmt.Fprintf(w, "platform:          %s/%s\n", runtime.GOOS, runtime.GOARCH)

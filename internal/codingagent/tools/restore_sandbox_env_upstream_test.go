@@ -187,7 +187,7 @@ type upstreamToolCase struct {
 // upstreamToolCases reads the compiler-derived case inventory of one pinned upstream test file.
 func upstreamToolCases(t *testing.T, path string) []upstreamToolCase {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "test", "parity", "interfaces", "upstream-tests-v"+pigversion.UpstreamVersion+".json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "test", "parity", "interfaces", "upstream-tests-v"+pigversion.PigVersion+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}

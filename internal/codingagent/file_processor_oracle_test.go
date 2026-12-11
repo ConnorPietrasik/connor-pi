@@ -63,7 +63,7 @@ func TestProcessCLIFileArgumentsMatchesPi(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/file_processor.mjs", pigversion.UpstreamPackageVersion, work)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/file_processor.mjs", pigversion.PigVersion, work)
 	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer

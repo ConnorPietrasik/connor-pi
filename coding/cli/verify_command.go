@@ -16,7 +16,6 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/Pi-in-Go/PiG/coding"
 	"github.com/Pi-in-Go/PiG/coding/piglet/signature"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/linkerexec"
@@ -64,7 +63,6 @@ type verifyTarget struct {
 
 type verifyIdentity struct {
 	PigVersion    string `json:"pigVersion"`
-	Upstream      string `json:"upstreamPi"`
 	Go            string `json:"go"`
 	Platform      string `json:"platform"`
 	Build         string `json:"build"`
@@ -177,7 +175,7 @@ func runVerifyCommand(args []string, stdout, stderr io.Writer) int {
 
 func binaryIdentity() verifyIdentity {
 	identity := verifyIdentity{
-		PigVersion: PigVersion, Upstream: coding.UpstreamVersion, Go: runtime.Version(),
+		PigVersion: PigVersion, Go: runtime.Version(),
 		Platform: runtime.GOOS + "/" + runtime.GOARCH, Build: Build, PigletRelease: PigletBinaryVersion,
 	}
 	if info, ok := debug.ReadBuildInfo(); ok {
@@ -385,7 +383,7 @@ func verifyInstalledPackages() []verifyTarget {
 
 func writeVerifyText(stdout io.Writer, report verifyReport) {
 	id := report.Identity
-	_, _ = fmt.Fprintf(stdout, "pig %s+%s %s %s %s, build %s\n", id.PigVersion, id.Upstream, id.Go, id.Platform, id.Revision, id.Build)
+	_, _ = fmt.Fprintf(stdout, "pig %s %s %s %s, build %s\n", id.PigVersion, id.Go, id.Platform, id.Revision, id.Build)
 	for _, target := range report.Targets {
 		_, _ = fmt.Fprintf(stdout, "\n%s (%s)\n", target.Path, target.Kind)
 		if target.SHA256 != "" {

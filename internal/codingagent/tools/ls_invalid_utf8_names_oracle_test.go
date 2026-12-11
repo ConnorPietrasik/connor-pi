@@ -32,7 +32,7 @@ func TestLsSkipsNamesThatAreNotValidUTF8LikePi(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/real_fs_tool.mjs", pigversion.UpstreamPackageVersion, "ls", dir, "{}")
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/real_fs_tool.mjs", pigversion.PigVersion, "ls", dir, "{}")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()

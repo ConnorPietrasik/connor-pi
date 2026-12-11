@@ -43,22 +43,17 @@ func versionChildEnv(t *testing.T) []string {
 	return env
 }
 
-// --version prints Pi's own `--version` output, the package version of the pinned build, and nothing else; PIG_VERSION_FORMAT no longer exists.
-func TestCLIVersionStringIsPisBareVersion(t *testing.T) {
-	for _, format := range []string{"", "pi", "upstream"} {
-		t.Run("format="+format, func(t *testing.T) {
-			t.Setenv("PIG_VERSION_FORMAT", format)
-			if got := cliVersionString(); got != UpstreamPackageVersion {
-				t.Fatalf("cliVersionString() = %q, want %q", got, UpstreamPackageVersion)
-			}
-		})
+// --version prints PiG's own release and nothing else.
+func TestCLIVersionStringIsPiGVersion(t *testing.T) {
+	if got := cliVersionString(); got != PigVersion {
+		t.Fatalf("cliVersionString() = %q, want %q", got, PigVersion)
 	}
-	if want := PigVersion + "+" + strings.ReplaceAll(UpstreamVersion, "+", "."); Version != want {
-		t.Fatalf("Version = %q, want %q", Version, want)
+	if Version != PigVersion {
+		t.Fatalf("Version = %q, want %q", Version, PigVersion)
 	}
 }
 
-func TestVersionFlagsPrintPisVersionWhileVersionCommandNamesBoth(t *testing.T) {
+func TestVersionFlagsPrintPiGVersionAndVersionCommandNamesIt(t *testing.T) {
 	binary := buildPigBinaryForSignalTest(t)
 	for _, flag := range []string{"--version", "-v"} {
 		t.Run(flag, func(t *testing.T) {
@@ -67,8 +62,8 @@ func TestVersionFlagsPrintPisVersionWhileVersionCommandNamesBoth(t *testing.T) {
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
 			output, err := cmd.Output()
-			if err != nil || stderr.Len() != 0 || string(output) != UpstreamPackageVersion+"\n" {
-				t.Fatalf("exit error=%v stdout=%q stderr=%q, want %q", err, output, stderr.String(), UpstreamPackageVersion+"\n")
+			if err != nil || stderr.Len() != 0 || string(output) != PigVersion+"\n" {
+				t.Fatalf("exit error=%v stdout=%q stderr=%q, want %q", err, output, stderr.String(), PigVersion+"\n")
 			}
 		})
 	}
@@ -79,10 +74,13 @@ func TestVersionFlagsPrintPisVersionWhileVersionCommandNamesBoth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"pig: " + PigVersion + "\n", "upstream pi: " + UpstreamVersion + "\n", "go: ", "platform: "} {
+	for _, want := range []string{"pig: " + PigVersion + "\n", "go: ", "platform: "} {
 		if !strings.Contains(string(output), want) {
 			t.Fatalf("pig version = %q, missing %q", output, want)
 		}
+	}
+	if strings.Contains(string(output), "upstream") {
+		t.Fatalf("pig version = %q, still names an upstream pin", output)
 	}
 }
 
@@ -176,10 +174,10 @@ func TestReadPipedStdinTrimsContent(t *testing.T) {
 	}
 }
 
-func TestVersionStringIncludesPigAndUpstreamVersions(t *testing.T) {
+func TestVersionStringLeadsWithPiGVersion(t *testing.T) {
 	got := versionString()
-	if !strings.HasPrefix(got, "pig "+PigVersion+"+"+strings.ReplaceAll(UpstreamVersion, "+", ".")+" [") {
-		t.Fatalf("versionString() does not lead with the composite version: %q", got)
+	if !strings.HasPrefix(got, "pig "+PigVersion+" [") {
+		t.Fatalf("versionString() does not lead with the release version: %q", got)
 	}
 	if !strings.Contains(got, runtime.Version()) {
 		t.Fatalf("versionString() missing Go runtime: %q", got)
@@ -213,7 +211,7 @@ func TestDetailedVersionStringIncludesPigAndUpstreamVersions(t *testing.T) {
 	if first, _, _ := strings.Cut(got, "\n"); first != "pig: "+PigVersion {
 		t.Fatalf("detailedVersionString() first line = %q, want %q", first, "pig: "+PigVersion)
 	}
-	for _, want := range []string{"pig: " + PigVersion, "upstream pi: " + UpstreamVersion, "go: " + runtime.Version()} {
+	for _, want := range []string{"pig: " + PigVersion, "go: " + runtime.Version()} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("detailedVersionString() missing %q: %q", want, got)
 		}

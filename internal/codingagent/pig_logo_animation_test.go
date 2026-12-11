@@ -176,7 +176,7 @@ func TestPigLogoAnimationMatchesPinnedPi(t *testing.T) {
 			closeStep(closeMs + 1300)
 
 			input := map[string]any{
-				"upstream": pigversion.UpstreamVersion, "width": tc.width, "height": tc.height,
+				"upstream": pigversion.PigVersion, "width": tc.width, "height": tc.height,
 				"screen": options.screen, "logoColumn": tc.logoColumn, "logoRow": tc.logoRow,
 				"foreground": tc.foreground, "background": tc.bg, "appearance": tc.appearance,
 				"theme": theme, "colorMode": string(tui.ActiveTheme().GetColorMode()),

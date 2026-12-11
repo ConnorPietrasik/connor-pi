@@ -43,7 +43,7 @@ func TestMissingSessionCLIComparedWithPi(t *testing.T) {
 	if err := json.Unmarshal(metadata, &pkg); err != nil {
 		t.Fatal(err)
 	}
-	if pkg.Version != pigversion.UpstreamPackageVersion {
+	if pkg.Version != pigversion.PigVersion {
 		t.Fatalf("Pi version=%q", pkg.Version)
 	}
 	node, err := exec.LookPath("node")

@@ -38,7 +38,7 @@ func TestTypeScriptDeclarationsPinUpstreamAndExposePiGLogin(t *testing.T) {
 
 	// The constant, not the text of pigversion.go, so a PI_UPSTREAM_REF run (a Go overlay of that file) checks its own pin.
 	// npm dependencies name the package version (1.1.0), not a commit pin's display version (1.1.0+42a3497d).
-	wantVersion := pigversion.UpstreamPackageVersion
+	wantVersion := pigversion.PigVersion
 	const piPackage = "@earendil-works/pi-coding-agent"
 	if got := manifest.PeerDependencies[piPackage]; got != wantVersion {
 		t.Errorf("peer dependency %s = %q, want %q", piPackage, got, wantVersion)

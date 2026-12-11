@@ -86,7 +86,7 @@ func check(t *testing.T, cases ...validationCase) [][]bool {
 	if err := os.WriteFile(input, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/validate_schema.mjs", pigversion.UpstreamPackageVersion, input)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/validate_schema.mjs", pigversion.PigVersion, input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()

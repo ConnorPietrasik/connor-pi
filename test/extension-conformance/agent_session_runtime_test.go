@@ -35,7 +35,7 @@ func agentSessionRuntimeRig(t *testing.T) func(testing.TB) *sessionGraphRig {
 	t.Setenv("PIG_USE_PI_DIRS", "")
 	return func(t testing.TB) *sessionGraphRig {
 		r := newSessionGraphRigWithChildren(t)
-		r.host.SetHostInfo(subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.UpstreamPackageVersion})
+		r.host.SetHostInfo(subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.Version})
 		return r
 	}
 }

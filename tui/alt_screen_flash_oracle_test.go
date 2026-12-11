@@ -7,12 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
-	"os/exec"
-	"reflect"
 	"testing"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type flashOp struct {
@@ -32,37 +28,6 @@ type flashStep struct {
 // alt-screen-flash.ts against pinned pi-tui with a manual clock: flash adds an entry and asks for a render, an elapsed timer removes its entry
 // and asks again (a negative duration is zero, entries expire independently in any order), dispose clears them without a render, and render
 // draws each message in reverse video with a space either side, cut to the width.
-func TestAltScreenFlashContainerMatchesPi(t *testing.T) {
-	probes := flashProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/alt_screen_flash.mjs", pigversion.UpstreamPackageVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected [][]flashStep
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	failures := 0
-	for i, ops := range probes {
-		got := runFlashProbe(ops)
-		if !reflect.DeepEqual(got, expected[i]) {
-			if failures++; failures <= 4 {
-				t.Errorf("probe %d %s:\n  Pig %+v\n  Pi  %+v", i, mustJSON(ops), got, expected[i])
-			}
-		}
-	}
-	if failures > 4 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
-}
 
 // flashClock is a manual clock for the container's removal timers: advance fires every live timer due by then in due-time order.
 type flashClock struct {

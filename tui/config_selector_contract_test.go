@@ -60,7 +60,7 @@ func runConfigContractOracle(t *testing.T, probes []configContractProbe) []confi
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	// --single-threaded: see TestConfigSelectorMatchesPi (nodejs/node#64274).
-	cmd := exec.CommandContext(ctx, "node", "--single-threaded", "testdata/config_selector_contract.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(ctx, "node", "--single-threaded", "testdata/config_selector_contract.mjs", pigversion.PigVersion)
 	cmd.WaitDelay = 10 * time.Second
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer

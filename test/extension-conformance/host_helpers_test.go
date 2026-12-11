@@ -27,7 +27,7 @@ func TestConformance_HostHelpersAgreeAcrossSDKs(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
 	t.Setenv("PIG_USE_PI_DIRS", "")
-	conformanceHostInfo = subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.UpstreamPackageVersion}
+	conformanceHostInfo = subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.Version}
 	t.Cleanup(func() { conformanceHostInfo = subprocess.HostInfo{} })
 	var copyMu sync.Mutex
 	var copied []string

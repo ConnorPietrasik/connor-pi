@@ -50,7 +50,7 @@ func startPiRPCFaux(t *testing.T, env []string, args ...string) *rpcProcess {
 		t.Fatal(err)
 	}
 	var pkg struct{ Version string }
-	if err := json.Unmarshal(metadata, &pkg); err != nil || pkg.Version != pigversion.UpstreamPackageVersion {
+	if err := json.Unmarshal(metadata, &pkg); err != nil || pkg.Version != pigversion.PigVersion {
 		t.Fatalf("Pi version = %q, %v", pkg.Version, err)
 	}
 	node, err := exec.LookPath("node")

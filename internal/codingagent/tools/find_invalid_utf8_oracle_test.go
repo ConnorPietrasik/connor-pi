@@ -28,7 +28,7 @@ func TestFindOnNamesThatAreNotValidUTF8MatchesPi(t *testing.T) {
 			t.Skipf("file system refuses the name %q: %v", name, err)
 		}
 		for _, args := range []string{`{"pattern":"*"}`, `{"pattern":"**/*"}`} {
-			cmd := exec.CommandContext(t.Context(), "node", "testdata/real_fs_tool.mjs", pigversion.UpstreamPackageVersion, "find", dir, args)
+			cmd := exec.CommandContext(t.Context(), "node", "testdata/real_fs_tool.mjs", pigversion.PigVersion, "find", dir, args)
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
 			output, err := cmd.Output()

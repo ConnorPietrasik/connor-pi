@@ -43,8 +43,7 @@ func runSelfUpdateFixture(record string) (int, bool) {
 		return code, true
 	case "pig":
 		if len(os.Args) == 2 && os.Args[1] == "version" {
-			// `pig --version` prints Pi's version, so the fixture answers the command that names PiG's own release.
-			fmt.Printf("pig: %s\nupstream pi: %s\ngo: go0\nplatform: test/test\nbuild: dev\n", os.Getenv(selfUpdateFixtureVersionEnv), UpstreamVersion)
+			fmt.Printf("pig: %s\ngo: go0\nplatform: test/test\nbuild: dev\n", os.Getenv(selfUpdateFixtureVersionEnv))
 			return 0, true
 		}
 		return 2, true

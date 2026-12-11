@@ -21,7 +21,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	_ "github.com/Pi-in-Go/PiG/internal/tlsdistrust" // hardens http.DefaultClient, which the generator's source fetches use (pig additive (D191))
 )
 
@@ -210,7 +209,7 @@ func packSource(recorded, dir, fetchedAt string, merges []sourceMerge) error {
 	if len(index) == 0 {
 		return errors.New("no response was recorded")
 	}
-	meta := sourceMeta{FetchedAt: fetchedAt, PiCommit: pigversion.UpstreamCommit, PiOverlayCommit: piOverlayCommit, Merges: merges}
+	meta := sourceMeta{FetchedAt: fetchedAt, PiOverlayCommit: piOverlayCommit, Merges: merges}
 	var raw bytes.Buffer
 	zipped := gzip.NewWriter(&raw)
 	archive := tar.NewWriter(zipped)

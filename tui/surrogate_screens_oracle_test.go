@@ -105,7 +105,7 @@ func TestSurrogateRowsMatchPiScreens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := piOracleCommand(t, "testdata/surrogate_screens.mjs", pigversion.UpstreamPackageVersion)
+	cmd := piOracleCommand(t, "testdata/surrogate_screens.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

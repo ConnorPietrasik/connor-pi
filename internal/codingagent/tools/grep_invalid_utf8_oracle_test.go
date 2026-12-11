@@ -65,7 +65,7 @@ func TestGrepOnBytesThatAreNotValidUTF8MatchesPi(t *testing.T) {
 		requests = append(requests, request{single, args, false}, request{nameOnly, args, false})
 	}
 	for _, r := range requests {
-		cmd := exec.CommandContext(t.Context(), "node", "testdata/real_fs_tool.mjs", pigversion.UpstreamPackageVersion, "grep", r.dir, r.args)
+		cmd := exec.CommandContext(t.Context(), "node", "testdata/real_fs_tool.mjs", pigversion.PigVersion, "grep", r.dir, r.args)
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		output, err := cmd.Output()

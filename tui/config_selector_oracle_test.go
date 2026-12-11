@@ -163,7 +163,7 @@ func TestConfigSelectorMatchesPi(t *testing.T) {
 	// and the failure shows the last stage it reached.
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "--single-threaded", "testdata/config_selector.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(ctx, "node", "--single-threaded", "testdata/config_selector.mjs", pigversion.PigVersion)
 	cmd.WaitDelay = 10 * time.Second // after a kill, a descendant holding the pipes does not keep Output waiting
 	cmd.Stdin = bytes.NewReader(input)
 	stderr := &oracleStages{progress: make(chan struct{}, 1)}

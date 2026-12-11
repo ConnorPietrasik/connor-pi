@@ -46,7 +46,7 @@ func TestModelsJSONPromptCacheSchemaMatchesPi(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/model_config.mjs", pigversion.UpstreamPackageVersion, dir)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/model_config.mjs", pigversion.PigVersion, dir)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()

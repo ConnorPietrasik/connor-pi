@@ -146,7 +146,7 @@ func compareExternalEditorWithPi(t *testing.T, newKit func(t *testing.T, dir str
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", script0, pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", script0, pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

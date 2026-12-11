@@ -23,7 +23,7 @@ func TestConformance_HostConfigurationAgreesAcrossSDKs(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
 	t.Setenv("PIG_USE_PI_DIRS", "")
-	info := subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.UpstreamPackageVersion}
+	info := subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: ".pig", Version: coding.Version}
 	conformanceHostInfo = info
 	t.Cleanup(func() { conformanceHostInfo = subprocess.HostInfo{} })
 	wantJSON, err := json.Marshal(map[string]string{"agentDir": info.AgentDir, "configDirName": info.ConfigDirName, "version": info.Version, "factoryAgentDir": info.AgentDir})

@@ -17,7 +17,7 @@ import (
 )
 
 // pinnedPiPackages is where `make parity-deps` installs the Pi
-// release named by coding.UpstreamVersion.
+// release named by coding.PigVersion.
 var pinnedPiPackages = filepath.Join("..", "..", "..", "..", "extensions", "sdk-ts", "node_modules", "@earendil-works", "pi-coding-agent")
 
 func readPinned(t *testing.T, parts ...string) []byte {
@@ -209,8 +209,8 @@ func TestVendoredPiDistMatchesThePinnedPackage(t *testing.T) {
 		if err := json.Unmarshal(readPinned(t, append(dist[:len(dist)-1:len(dist)-1], "package.json")...), &manifest); err != nil {
 			t.Fatal(err)
 		}
-		if manifest.Version != coding.UpstreamPackageVersion {
-			t.Fatalf("installed %s %s, pinned Pi %s: run make parity-deps", pkg, manifest.Version, coding.UpstreamPackageVersion)
+		if manifest.Version != coding.Version {
+			t.Fatalf("installed %s %s, pinned Pi %s: run make parity-deps", pkg, manifest.Version, coding.Version)
 		}
 	}
 	shims := filepath.Join("runtime-node", "shims")
@@ -843,8 +843,8 @@ func TestHarnessEntryIsNamedLikePinnedPi(t *testing.T) {
 	if err := json.Unmarshal(data, &harness); err != nil {
 		t.Fatal(err)
 	}
-	if harness.Name != pinned.Name || harness.Version != coding.UpstreamPackageVersion || pinned.Version != coding.UpstreamPackageVersion {
-		t.Fatalf("harness package %s@%s, pinned Pi %s@%s, UpstreamVersion %s", harness.Name, harness.Version, pinned.Name, pinned.Version, coding.UpstreamPackageVersion)
+	if harness.Name != pinned.Name || harness.Version != coding.Version || pinned.Version != coding.Version {
+		t.Fatalf("harness package %s@%s, pinned Pi %s@%s, UpstreamVersion %s", harness.Name, harness.Version, pinned.Name, pinned.Version, coding.Version)
 	}
 	if _, ok := pinned.Bin["pi"]; !ok || harness.Bin["pi"] != "cli.mjs" {
 		t.Fatalf("harness bin %v, pinned bin %v", harness.Bin, pinned.Bin)

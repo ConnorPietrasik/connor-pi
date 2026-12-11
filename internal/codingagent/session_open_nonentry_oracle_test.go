@@ -52,7 +52,7 @@ func TestSessionOpenKeepsRecordsThatAreNotEntriesAsPiDoes(t *testing.T) {
 		lines[i] = c.lines
 	}
 	in, _ := json.Marshal(lines)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/session_open.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/session_open.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

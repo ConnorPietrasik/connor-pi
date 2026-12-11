@@ -356,7 +356,7 @@ func flushExtensionHostRegistrations(host *subprocess.Host, registry *coding.Mod
 // process starts with. An unresolvable home directory leaves the agent directory empty and the SDKs report it as unavailable.
 func extensionHostInfo() subprocess.HostInfo {
 	agentDir, _ := codingagent.ResolveAgentDir()
-	return subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: codingagent.ConfigDirName(), Version: coding.UpstreamPackageVersion, PackageDir: extensionPackageDir(), Shell: sync.OnceValue(extensionShellInfo)}
+	return subprocess.HostInfo{AgentDir: agentDir, ConfigDirName: codingagent.ConfigDirName(), Version: coding.Version, PackageDir: extensionPackageDir(), Shell: sync.OnceValue(extensionShellInfo)}
 }
 
 // extensionPackageDir is Pi's getPackageDir() (config.ts) for a compiled binary: PI_PACKAGE_DIR when set (a leading ~ expanded, as Pi's normalizePath does), else the

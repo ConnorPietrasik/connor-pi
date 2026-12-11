@@ -44,13 +44,13 @@ func run(args []string, stdin *os.File, stdout, stderr *os.File) int {
 			_, _ = fmt.Fprintln(stderr, usage)
 			return 2
 		}
-		if err := daemon.Serve(stdin, stdout, args[index+1], daemon.Options{Version: pigversion.UpstreamPackageVersion}); err != nil {
+		if err := daemon.Serve(stdin, stdout, args[index+1], daemon.Options{Version: pigversion.PigVersion}); err != nil {
 			_, _ = fmt.Fprintf(stderr, "pi-env: %v\n", err)
 			return 1
 		}
 		return 0
 	case "--version":
-		_, _ = fmt.Fprintf(stdout, "pi-env %s\n", pigversion.UpstreamPackageVersion)
+		_, _ = fmt.Fprintf(stdout, "pi-env %s\n", pigversion.PigVersion)
 		return 0
 	case "agent", "install", "enroll", "status", "uninstall":
 		return runAgentCommand(args[0], args[1:], stdin, stdout, stderr)
@@ -161,7 +161,7 @@ func runRelayForeground(state agent.State, stderr io.Writer) int {
 		Logger:   logger,
 		RunEnvSession: func(r io.Reader, w io.Writer, _ string, onSilence func()) error {
 			return daemon.ServeSession(r, w, daemon.Options{
-				Version:   pigversion.UpstreamPackageVersion,
+				Version:   pigversion.PigVersion,
 				Forwards:  fwds,
 				OnSilence: onSilence,
 			})

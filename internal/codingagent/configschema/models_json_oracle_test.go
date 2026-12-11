@@ -77,7 +77,7 @@ func TestModelsJSONValidationMatchesPiModelConfigLoad(t *testing.T) {
 	if err := os.WriteFile(input, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/model_config_errors.mjs", pigversion.UpstreamPackageVersion, input)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/model_config_errors.mjs", pigversion.PigVersion, input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()

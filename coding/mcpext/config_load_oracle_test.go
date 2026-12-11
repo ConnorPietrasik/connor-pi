@@ -118,7 +118,7 @@ func TestLoadMcpConfigMatchesPiOnRandomFiles(t *testing.T) {
 		cases = append(cases, scopes{file(), file(), rng.Intn(5) != 0})
 	}
 	in, _ := json.Marshal(cases)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/mcp_config_load.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/mcp_config_load.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

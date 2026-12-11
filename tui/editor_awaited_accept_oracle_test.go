@@ -164,7 +164,7 @@ func compareAwaitedAcceptProbesWithPi(t *testing.T, script string, probes []awai
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := tui.PiOracleCommand(t, "testdata/"+script, pigversion.UpstreamPackageVersion)
+	cmd := tui.PiOracleCommand(t, "testdata/"+script, pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

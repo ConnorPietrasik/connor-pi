@@ -249,14 +249,8 @@ func versionCommandField(out, key string) string {
 // composite version (coding.Version).
 func pigVersionIdentity(out string) (string, bool) {
 	pig := versionCommandField(out, "pig")
-	pi := versionCommandField(out, "upstream pi")
-	switch {
-	case pig == "":
+	if pig == "" {
 		return "", false
-	case pi == "":
-		return "pig " + pig, true
-	default:
-		// Semver allows one plus sign, so a commit pin's "1.1.0+42a3497d" joins as build metadata "1.1.0.42a3497d", as in Version.
-		return fmt.Sprintf("pig %s+%s", pig, strings.ReplaceAll(pi, "+", ".")), true
 	}
+	return "pig " + pig, true
 }

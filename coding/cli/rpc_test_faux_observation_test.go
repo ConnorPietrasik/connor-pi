@@ -41,8 +41,8 @@ func TestTestFauxRPCObservation(t *testing.T) {
 	if err := json.Unmarshal(data, &oracle); err != nil {
 		t.Fatal(err)
 	}
-	if oracle.Pi != coding.UpstreamVersion {
-		t.Fatalf("test-faux oracle pins Pi %s; current Pi %s requires a fresh oracle", oracle.Pi, coding.UpstreamVersion)
+	if oracle.Pi != coding.PigVersion {
+		t.Fatalf("test-faux oracle pins Pi %s; current Pi %s requires a fresh oracle", oracle.Pi, coding.PigVersion)
 	}
 	runs := 3
 	if value := os.Getenv("PIG_TEST_FAUX_RPC_RUNS"); value != "" {

@@ -26,7 +26,7 @@ func TestGetPackageDirMatchesPi(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", script, pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", script, pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home)
 	var stderr bytes.Buffer

@@ -13,7 +13,7 @@ import (
 // theme.ts Theme.fg/bg/getFgAnsi/getBgAnsi, the text attributes and the thinking and bash border colours for every
 // token of the built-in dark and light themes in truecolor and 256-color mode, against the pinned Pi.
 func TestBuiltinThemeTokensMatchPi(t *testing.T) {
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/theme_tokens.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/theme_tokens.mjs", pigversion.PigVersion)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()
@@ -94,7 +94,7 @@ func TestBuiltinThemeTokensMatchPi(t *testing.T) {
 
 // The embedded theme_dark.json and theme_light.json are the pinned Pi's dark.json and light.json byte for byte.
 func TestBuiltinThemeFilesMatchPiBytes(t *testing.T) {
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/theme_builtin_files.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/theme_builtin_files.mjs", pigversion.PigVersion)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()

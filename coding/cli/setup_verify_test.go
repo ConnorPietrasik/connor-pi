@@ -59,7 +59,7 @@ func TestVerifyReportsTheBinaryDigestAndIdentity(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &report); err != nil {
 		t.Fatalf("decode: %v\n%s", err, out)
 	}
-	if !report.Verified || report.Identity.PigVersion == "" || report.Identity.Upstream == "" || len(report.Targets) != 1 || report.Targets[0].Kind != "binary" || len(report.Targets[0].SHA256) != 64 {
+	if !report.Verified || report.Identity.PigVersion == "" || len(report.Targets) != 1 || report.Targets[0].Kind != "binary" || len(report.Targets[0].SHA256) != 64 {
 		t.Fatalf("report = %+v", report)
 	}
 }

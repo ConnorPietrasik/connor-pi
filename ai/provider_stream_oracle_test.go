@@ -204,7 +204,7 @@ func providerResponseOracle(t *testing.T, pi [4]string, d120 bool, bodies [][][]
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "--disable-warning=ExperimentalWarning", "testdata/provider_stream_oracle.mjs", pigversion.UpstreamPackageVersion, pi[0], pi[1], pi[2], pi[3])
+	cmd := exec.CommandContext(t.Context(), "node", "--disable-warning=ExperimentalWarning", "testdata/provider_stream_oracle.mjs", pigversion.PigVersion, pi[0], pi[1], pi[2], pi[3])
 	cmd.Stdin = bytes.NewReader(payload)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

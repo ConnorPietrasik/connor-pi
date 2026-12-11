@@ -100,8 +100,8 @@ func piModelRegistryObjects(t *testing.T, program ...map[string]any) []map[strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Version != pigversion.UpstreamPackageVersion {
-		t.Fatalf("installed Pi %q (%v), want %s", manifest.Version, err, pigversion.UpstreamPackageVersion)
+	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Version != pigversion.PigVersion {
+		t.Fatalf("installed Pi %q (%v), want %s", manifest.Version, err, pigversion.PigVersion)
 	}
 	encoded, err := json.Marshal(program)
 	if err != nil {

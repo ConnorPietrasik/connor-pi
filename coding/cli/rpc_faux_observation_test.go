@@ -194,8 +194,8 @@ func readFauxRPCOracle(t testing.TB) fauxRPCOracle {
 // upstream: packages/coding-agent/src/modes/rpc/rpc-mode.ts:354-363; packages/ai/src/providers/faux.ts:streamWithDeltas.
 func TestFauxRPCObservation(t *testing.T) {
 	oracle := readFauxRPCOracle(t)
-	if oracle.Pi != coding.UpstreamVersion {
-		t.Fatalf("faux oracle pins Pi %s; current Pi %s requires a fresh oracle", oracle.Pi, coding.UpstreamVersion)
+	if oracle.Pi != coding.PigVersion {
+		t.Fatalf("faux oracle pins Pi %s; current Pi %s requires a fresh oracle", oracle.Pi, coding.PigVersion)
 	}
 	runs := 1
 	if os.Getenv("PIG_FAUX_RPC_RUNS") != "" {

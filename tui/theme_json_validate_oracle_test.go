@@ -119,7 +119,7 @@ func compareThemeValidation(t *testing.T, docs []string) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/theme_json_validate.mjs", pigversion.UpstreamPackageVersion, dir)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/theme_json_validate.mjs", pigversion.PigVersion, dir)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()

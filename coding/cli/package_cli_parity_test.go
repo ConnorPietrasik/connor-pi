@@ -27,7 +27,7 @@ func TestPackageCLIComparedWithPi(t *testing.T) {
 	version := exec.CommandContext(t.Context(), pi, "--version")
 	version.Env = append(os.Environ(), "HOME="+t.TempDir(), "PI_CODING_AGENT_DIR="+t.TempDir(), "PIG_CODING_AGENT_DIR="+t.TempDir())
 	out, err := version.Output()
-	if err != nil || strings.TrimSpace(string(out)) != coding.UpstreamPackageVersion {
+	if err != nil || strings.TrimSpace(string(out)) != coding.Version {
 		t.Fatalf("Pi pin: %q, %v", out, err)
 	}
 	pig := buildPigBinaryForSignalTest(t)

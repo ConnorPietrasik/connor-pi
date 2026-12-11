@@ -192,7 +192,7 @@ func TestPiDurableInstallRefusesAnIncompleteVendoredSet(t *testing.T) {
 // bench/k8s/image/pi-durable's lock resolves pi-durable, pi-ai and chord from the packs it lists, with their sha512.
 func TestCommittedPinHasADurableReference(t *testing.T) {
 	pin := committedPiPin()
-	if pin.Version != pigversion.UpstreamVersion {
+	if pin.Version != pigversion.PigVersion {
 		t.Fatalf("pin %+v", pin)
 	}
 	read := func(v any, path ...string) {
@@ -330,7 +330,7 @@ func TestCheckInstalledVersion(t *testing.T) {
 	// fakeAgentBundle's coding agent passes its pins but reports 9.8.7; its pi-durable is set to the committed pin, which -check reads.
 	agents := fakeAgentBundle(t)
 	durable := filepath.Join(agents, "pi-durable", "node_modules", "@earendil-works", "pi-durable", "package.json")
-	if err := os.WriteFile(durable, []byte(`{"name":"@earendil-works/pi-durable","version":"`+pigversion.UpstreamPackageVersion+`"}`), 0o644); err != nil {
+	if err := os.WriteFile(durable, []byte(`{"name":"@earendil-works/pi-durable","version":"`+pigversion.PigVersion+`"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := cmdPiPackages([]string{"-check", agents}, io.Discard, func(string) string { return "" }); err == nil || !strings.Contains(err.Error(), "the installed @earendil-works/pi-coding-agent is 9.8.7") {

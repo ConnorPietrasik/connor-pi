@@ -60,7 +60,7 @@ func TestSettingsLoadMatchesPiOnCorruptedFiles(t *testing.T) {
 		cases = append(cases, scopes{content(), content()})
 	}
 	in, _ := json.Marshal(cases)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/settings_load.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/settings_load.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

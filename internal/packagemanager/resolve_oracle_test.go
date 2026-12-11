@@ -149,7 +149,7 @@ func TestResolveMatchesPiOnRandomFixtures(t *testing.T) {
 		fixtures = append(fixtures, fixture{files, builtin})
 	}
 	in, _ := json.Marshal(fixtures)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/resolve.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/resolve.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

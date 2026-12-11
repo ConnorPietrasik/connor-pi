@@ -529,7 +529,7 @@ An exact standalone is an executable `main.lisp` that builds an extension with `
 
 Export one Pi-compatible default extension function. Pig packs Node factories into one shared Node process unless an extension is isolated. Import the canonical API from `@earendil-works/pi-coding-agent`. Pig supplies the compatible runtime module.
 
-Use `@michaelkinsy/pig-extension-types` during development when the extension uses a PiG-only API such as `ui.setLogin`. The declaration package pins the exact Pi version from `coding.UpstreamVersion`; it does not provide a second runtime implementation. See `extensions/sdk-ts/README.md`.
+Use `@michaelkinsy/pig-extension-types` during development when the extension uses a PiG-only API such as `ui.setLogin`. The declaration package pins the exact Pi version it was generated from; it does not provide a second runtime implementation. See `extensions/sdk-ts/README.md`.
 
 A project that imports `@michaelkinsy/pig-extension-types` type-checks `@earendil-works/pi-coding-agent`, `pi-ai`, `pi-tui` and `pi-agent-core` against the Pi build PiG is pinned to, not against the installed release: the package's `pi-pin.d.ts` declares them, and no `tsconfig` entry is needed. The pin can be past the published release, so a member the pin has and the release lacks exists only in PiG, and an extension that uses it does not run on that Pi release. The comment at the top of `node_modules/@michaelkinsy/pig-extension-types/pi-pin.d.ts` lists those members.
 

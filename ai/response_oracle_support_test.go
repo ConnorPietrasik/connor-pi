@@ -104,7 +104,7 @@ func compareResponses(t *testing.T, module, apiName string, api ai.API, run func
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/api_response.mjs", pigversion.UpstreamPackageVersion, module, apiName)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/api_response.mjs", pigversion.PigVersion, module, apiName)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

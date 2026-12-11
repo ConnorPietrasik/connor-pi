@@ -34,7 +34,7 @@ func runCapturing(t *testing.T, args ...string) (code int, stdout, stderr string
 }
 
 func TestCommandLineMatchesPisDaemon(t *testing.T) {
-	if code, out, _ := runCapturing(t, "--version"); code != 0 || out != "pi-env "+pigversion.UpstreamPackageVersion+"\n" {
+	if code, out, _ := runCapturing(t, "--version"); code != 0 || out != "pi-env "+pigversion.PigVersion+"\n" {
 		t.Fatalf("--version: %d %q", code, out)
 	}
 	for _, args := range [][]string{nil, {"bogus"}, {"serve"}, {"serve", "--token"}} {

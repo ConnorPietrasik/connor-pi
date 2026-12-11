@@ -60,7 +60,7 @@ func TestProjectTrustStoreMatchesPi(t *testing.T) {
 		scripts = append(scripts, s)
 	}
 	input, _ := json.Marshal(scripts)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/trust_store.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/trust_store.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

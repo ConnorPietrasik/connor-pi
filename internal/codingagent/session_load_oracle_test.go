@@ -91,7 +91,7 @@ func TestLoadEntriesFromFileMatchesPiOnCorruptedFiles(t *testing.T) {
 		encoded[i] = base64.StdEncoding.EncodeToString(f)
 	}
 	in, _ := json.Marshal(encoded)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/session_load.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/session_load.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

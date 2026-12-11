@@ -10,16 +10,16 @@ import (
 	"testing"
 )
 
-func TestPigVersionIdentityNamesPigAndPi(t *testing.T) {
-	want := "pig " + PigVersion + "+" + strings.ReplaceAll(UpstreamVersion, "+", ".")
+func TestPigVersionIdentityNamesPig(t *testing.T) {
+	want := "pig " + PigVersion
 	if got, ok := pigVersionIdentity(detailedVersionString()); !ok || got != want {
 		t.Fatalf("pigVersionIdentity(detailedVersionString()) = %q, %v; want %q", got, ok, want)
 	}
 	if got, ok := pigVersionIdentity("pig: 1.2.3\n"); !ok || got != "pig 1.2.3" {
-		t.Fatalf("pigVersionIdentity without upstream = %q, %v", got, ok)
+		t.Fatalf("pigVersionIdentity = %q, %v", got, ok)
 	}
-	if _, ok := pigVersionIdentity(UpstreamVersion + "\n"); ok {
-		t.Fatal("pigVersionIdentity accepted --version output")
+	if _, ok := pigVersionIdentity("go: go1.27.4\n"); ok {
+		t.Fatal("pigVersionIdentity accepted output with no pig line")
 	}
 }
 
@@ -68,7 +68,7 @@ var Build = "dev"
 
 func Main(args []string) {
 	if len(args) > 0 && args[0] == "version" {
-		fmt.Fprint(os.Stdout, "pig: ` + PigVersion + `\nupstream pi: ` + UpstreamVersion + `\nbuild: ", Build, "\n")
+		fmt.Fprint(os.Stdout, "pig: ` + PigVersion + `\nbuild: ", Build, "\n")
 	}
 }
 `
@@ -127,11 +127,11 @@ func main() { cli.Main(os.Args[1:]) }
 	if err != nil {
 		t.Fatalf("built Pig version: %v", err)
 	}
-	wantVersion := "pig: " + PigVersion + "\nupstream pi: " + UpstreamVersion + "\nbuild: " + wantBuild + "\n"
+	wantVersion := "pig: " + PigVersion + "\nbuild: " + wantBuild + "\n"
 	if got := string(version); got != wantVersion {
 		t.Fatalf("built Pig version = %q, want explicit build identity %q", got, wantVersion)
 	}
-	if want := "installed: pig " + PigVersion + "+" + strings.ReplaceAll(UpstreamVersion, "+", ".") + " → " + target + "\n"; !strings.Contains(stdout.String(), want) {
+	if want := "installed: pig " + PigVersion + " → " + target + "\n"; !strings.Contains(stdout.String(), want) {
 		t.Fatalf("build output missing %q: %s", want, stdout.String())
 	}
 }

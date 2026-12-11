@@ -112,7 +112,7 @@ func TestPig3dAnimationMatchesPinnedPi(t *testing.T) {
 			closeStep(tc.closeMs + 1300)
 
 			input := map[string]any{
-				"upstream": pigversion.UpstreamVersion, "width": tc.width, "height": tc.height, "screen": screen,
+				"upstream": pigversion.PigVersion, "width": tc.width, "height": tc.height, "screen": screen,
 				"foreground": tc.foreground, "background": tc.bg, "appearance": tc.appearance,
 				"theme": theme, "colorMode": string(tui.ActiveTheme().GetColorMode()),
 				"columns": a.model.columns, "rows": a.model.rows, "pixels": pig3dOraclePixels(a.model),

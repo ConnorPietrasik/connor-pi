@@ -29,7 +29,7 @@ func TestGetMarkdownThemeMatchesPi(t *testing.T) {
 		}
 	}
 	input, _ := json.Marshal(probes)
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/markdown_theme.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/markdown_theme.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

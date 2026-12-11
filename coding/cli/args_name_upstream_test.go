@@ -93,7 +93,7 @@ func TestCLISelectsSessionBeforeNameValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	var pkg struct{ Version string }
-	if err := json.Unmarshal(metadata, &pkg); err != nil || pkg.Version != pigversion.UpstreamPackageVersion {
+	if err := json.Unmarshal(metadata, &pkg); err != nil || pkg.Version != pigversion.Version {
 		t.Fatalf("pinned Pi version=%q, err=%v", pkg.Version, err)
 	}
 	node, err := exec.LookPath("node")

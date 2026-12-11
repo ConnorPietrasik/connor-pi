@@ -193,7 +193,7 @@ func piMarkedBlockForms(ctx context.Context, sources []string, renderEvery int) 
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, "node", "testdata/markdown_marked_lexer.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(ctx, "node", "testdata/markdown_marked_lexer.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

@@ -89,7 +89,7 @@ func TestLoadedResourcesFormattingMatchesPi(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/loaded_resources.mjs", pigversion.UpstreamPackageVersion)
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/loaded_resources.mjs", pigversion.PigVersion)
 	cmd.Stdin = bytes.NewReader(input)
 	cmd.Env = append(os.Environ(), "HOME="+home)
 	var stderr bytes.Buffer
