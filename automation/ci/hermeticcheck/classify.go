@@ -150,8 +150,6 @@ var forbiddenRepoImportPrefixes = []struct {
 	code   string
 	reason string
 }{
-	{"/internal/pioracle", "oracle", "invokes the external Pi comparator binary"},
-	{"/internal/upstreammirror", "oracle", "reads external .upstream Pi mirror tree"},
 	{"/internal/browsertest", "external-tool", "launches external browser/websocket harness"},
 	{"/internal/npmpublish/npmtest", "external-tool", "builds/execs fake npm subprocess fixtures"},
 	{"/internal/nodespawn", "external-tool", "spawns Node/child processes"},

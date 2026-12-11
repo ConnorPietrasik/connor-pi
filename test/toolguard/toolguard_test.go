@@ -94,6 +94,28 @@ var requiredCommands = []string{
 // requiredPaths are the trees the tools depend on. `cmd/pig` is the binary, the
 // piglets and extension SDKs are what it loads at run time, and the docs bundle
 // is what `pig docs` reads.
+// testFloor is the minimum number of _test.go files each core package keeps. The
+// Pi-comparison corpus is gone, so these floors sit well below what the tree held
+// before; they exist so that a later cleanup cannot empty a package of tests
+// without noticing. A package that legitimately loses tests goes down here too.
+var testFloor = map[string]int{
+	"agent":                  120,
+	"ai":                     900,
+	"chord":                  5,
+	"codemode":               40,
+	"coding":                 500,
+	"coding/cli":             600,
+	"durable":                30,
+	"durable/harness":        140,
+	"extensions/sdk":         110,
+	"internal/codingagent":   1000,
+	"internal/jsonstringify": 5,
+	"internal/orderedjson":   5,
+	"mcp":                    60,
+	"schema":                 15,
+	"tui":                    600,
+}
+
 var requiredPaths = []string{
 	"agent",
 	"ai",
@@ -188,6 +210,22 @@ func TestMakefileScriptsExist(t *testing.T) {
 	}
 	if len(seen) == 0 {
 		t.Error("found no script references in the Makefile; scriptRe no longer matches it")
+	}
+}
+
+// TestCorePackagesKeepTests fails when a core package loses its test files, which
+// is how a cleanup campaign quietly deletes the behavior coverage it meant to keep.
+func TestCorePackagesKeepTests(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	for pkg, floor := range testFloor {
+		matches, err := filepath.Glob(filepath.Join(root, pkg, "*_test.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(matches) < floor {
+			t.Errorf("%s has %d test files, below the floor of %d; a cleanup deleted coverage it meant to keep", pkg, len(matches), floor)
+		}
 	}
 }
 

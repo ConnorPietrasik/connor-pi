@@ -2,7 +2,6 @@ package jsonseed
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json/jsontext"
 	"math"
 	"slices"
@@ -12,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
-	"github.com/Pi-in-Go/PiG/internal/pioracle"
 )
 
 // Member is one own property of a JSON.parse result: the key as UTF-16 code units (a Go string cannot tell "\ud800" from U+FFFD) and a
@@ -53,26 +51,6 @@ func NodeDocuments() [][]byte {
 	out := make([][]byte, len(docs))
 	for i, doc := range docs {
 		out[i] = []byte(doc)
-	}
-	return out
-}
-
-// NodeMembers is the own properties JSON.parse gives for each document, in Object.keys order.
-func NodeMembers(t testing.TB, docs [][]byte) [][]Member {
-	t.Helper()
-	encoded := make([]string, len(docs))
-	for i, doc := range docs {
-		encoded[i] = base64.StdEncoding.EncodeToString(doc)
-	}
-	var out [][]Member
-	pioracle.Run(t, `
-const describe = (v) => v === null ? "null" : typeof v === "number" ? (Object.is(v, -0) ? "-0" : String(v)) : "s:" + v;
-emit(input.map((b64) => {
-  const value = JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
-  return Object.keys(value).map((key) => ({ key: Array.from({ length: key.length }, (_, i) => key.charCodeAt(i)), value: describe(value[key]) }));
-}));`, encoded, &out)
-	if len(out) != len(docs) {
-		t.Fatalf("node returned %d results for %d documents", len(out), len(docs))
 	}
 	return out
 }
