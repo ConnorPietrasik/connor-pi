@@ -6,14 +6,12 @@
 // A run of the production native stack (sqlhost on SQLite, the driver, the bench workload on a fixture of N turns) is
 // recorded as the stream of everything the core was given: its events, the answers to its pig.read calls and the ids
 // pig.uuidv7 returned. The core is a pure function of that stream (ABI section 3, ADR D8: the clock and randomness are inputs),
-// so Replay drives the same core again with no storage, no model and no goroutines, as the native build and as the Go and
-// TinyGo Wasm builds, and counts what it costs: rows read and written, crossings, bytes allocated, mallocs, the live set, the
-// Wasm linear memory high-water and, on an instrumented module, Wasm instructions. Every count is a function of the stream
-// and the binary, never of the clock or the machine. A replay also compares each step with the step the recorded run produced,
+// so Replay drives the same core again with no storage, no model and no goroutines, and counts what it costs: rows read and
+// written, crossings, bytes allocated, mallocs and the live set. Every count is a function of the stream and the
+// binary, never of the clock or the machine. A replay also compares each step with the step the recorded run produced,
 // so a count is never reported for a core that behaved differently.
 //
-// The same stream is the deterministic replay of a trap report (host/cf/src/observe.ts writes it): a stream captured from a
-// failing Durable Object replays here under a debugger.
+// The same stream is the deterministic replay of a trap report: a stream captured from a failing run replays here under a debugger.
 package counts
 
 import (

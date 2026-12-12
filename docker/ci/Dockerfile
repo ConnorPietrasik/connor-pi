@@ -32,13 +32,12 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PIG_REQUIRE_ZSTD=1 \
     PIG_SBCL=/opt/pig-ci/sbcl/bin/sbcl \
     SBCL_HOME=/opt/pig-ci/sbcl/lib/sbcl \
-    TINYGO=/opt/pig-ci/tinygo/bin/tinygo \
     PIG_PI_BUILD_STORE=/opt/pig-ci/pi-builds \
     PIG_CI_ORACLE_ROOT=/opt/pig-ci/upstream \
     PIG_LIBXCB_PREFIX=/opt/pig-ci/libxcb \
     PKG_CONFIG_PATH=/opt/pig-ci/libxcb/lib/pkgconfig \
     LD_LIBRARY_PATH=/opt/pig-ci/libxcb/lib \
-    PATH="/opt/pig-ci/npm-toolchain/node_modules/.bin:/opt/pig-ci/node/bin:/opt/pig-ci/go/bin:/opt/pig-ci/cargo/bin:/opt/pig-ci/sbcl/bin:/opt/pig-ci/tinygo/bin:/opt/pig-ci/zstd/bin:/opt/pig-ci/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    PATH="/opt/pig-ci/npm-toolchain/node_modules/.bin:/opt/pig-ci/node/bin:/opt/pig-ci/go/bin:/opt/pig-ci/cargo/bin:/opt/pig-ci/sbcl/bin:/opt/pig-ci/zstd/bin:/opt/pig-ci/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 # Stage build inputs in /tmp/pig-ci-src and delete them before the image finishes.
 COPY .go-version .node-version /tmp/pig-ci-src/
@@ -57,7 +56,6 @@ COPY automation/ci/install-apt-packages.sh \
 COPY automation/ci/npm-toolchain/package.json \
      automation/ci/npm-toolchain/package-lock.json \
      /tmp/pig-ci-src/automation/ci/npm-toolchain/
-COPY durable/core/budget/tinygo-install.sh /tmp/pig-ci-src/durable/core/budget/tinygo-install.sh
 COPY automation/pin /tmp/pig-ci-src/automation/pin
 COPY automation/gen/mirror-upstream.sh \
      automation/gen/pi-post-release-backports.mjs \
@@ -119,13 +117,8 @@ RUN rust_ver="$(awk '$1 == "RUST_VERSION:" { print $2; exit }' /tmp/pig-ci-src/.
     rustup target add wasm32-unknown-unknown wasm32-wasip1 --toolchain "$rust_ver"; \
     test "$(rustc --version | cut -d' ' -f2)" = "$rust_ver"
 
-# 5. TinyGo, zstd, SBCL (all checksum-verified via automation/dev/toolchains.lock), and gremlins.
-RUN tinygo_bin="$(PIG_CI_PREBAKED=0 DCORE_TINYGO_CACHE=/tmp/tinygo-cache sh /tmp/pig-ci-src/durable/core/budget/tinygo-install.sh)"; \
-    tinygo_root="$(dirname "$(dirname "$tinygo_bin")")"; \
-    mv "$tinygo_root" /opt/pig-ci/tinygo; \
-    rm -rf /tmp/tinygo-cache; \
-    /opt/pig-ci/tinygo/bin/tinygo version; \
-    PIG_CI_PREBAKED=0 /tmp/pig-ci-src/automation/ci/install-zstd.sh /opt/pig-ci/zstd; \
+# 5. zstd, SBCL (all checksum-verified via automation/dev/toolchains.lock), and gremlins.
+RUN PIG_CI_PREBAKED=0 /tmp/pig-ci-src/automation/ci/install-zstd.sh /opt/pig-ci/zstd; \
     /opt/pig-ci/zstd/bin/zstd --version; \
     PIG_CI_PREBAKED=0 /tmp/pig-ci-src/automation/ci/install-sbcl.sh /opt/pig-ci/sbcl; \
     /opt/pig-ci/sbcl/bin/sbcl --version; \
@@ -155,7 +148,6 @@ RUN { \
       echo "NODE_VERSION=$(node --version)"; \
       echo "NPM_VERSION=$(npm --version)"; \
       echo "RUST_VERSION=$(rustc --version | cut -d' ' -f2)"; \
-      echo "TINYGO_VERSION=$(tinygo version)"; \
       echo "ZSTD_VERSION=$(zstd --version)"; \
       echo "SBCL_VERSION=$(sbcl --version)"; \
       echo "GREMLINS_VERSION=$(gremlins --version)"; \

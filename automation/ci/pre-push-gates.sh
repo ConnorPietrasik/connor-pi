@@ -26,36 +26,11 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-resolve_tinygo() {
-  if [ -n "${TINYGO:-}" ] && [ -x "${TINYGO}" ]; then
-    export TINYGO
-    return 0
-  fi
-  local found=""
-  if found=$(command -v tinygo 2>/dev/null) && [ -n "$found" ]; then
-    export TINYGO="$found"
-    return 0
-  fi
-  local cache="${DCORE_TINYGO_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/pig-dev/tinygo}"
-  local candidate
-  for candidate in "$cache"/tinygo*/bin/tinygo "$cache"/bin/tinygo /opt/pig-ci/tinygo/bin/tinygo /usr/local/bin/tinygo; do
-    if [ -x "$candidate" ]; then
-      export TINYGO="$candidate"
-      return 0
-    fi
-  done
-  return 0
-}
-
-resolve_tinygo
-
 declare -a gates=(
   "perf-lint"
   "modulesize-test"
   "module-size"
   "examples-check"
-  "durable-core-budget"
-  "ci-durable-contract-test"
   "release-binary-size"
   "bug-ledger-check"
   "coverage-drift"
@@ -72,8 +47,6 @@ run_gate_cmd() {
     modulesize-test)          go test -count=1 ./automation/release/modulesize ;;
     module-size)              make -s module-size ;;
     examples-check)           make -s examples-check ;;
-    durable-core-budget)      make -s durable-core-budget ;;
-    ci-durable-contract-test) make -s ci-durable-contract-test ;;
     release-binary-size)      go test -count=1 -run TestReleaseBinarySizeGate ./test/perfgate ;;
     bug-ledger-check)         make -s bug-ledger-check ;;
     coverage-drift)           make -s coverage-drift ;;

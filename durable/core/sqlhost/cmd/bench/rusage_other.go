@@ -5,10 +5,5 @@
 
 package main
 
-// haveRusage reports whether processCPU and peakResidentMB measure this process. Without getrusage the seed and sample
-// commands refuse to run; the traced and timed runs record no process CPU time.
-const haveRusage = false
-
+// processCPU reports no process CPU time: this platform has no getrusage, so the traced and timed runs record none.
 func processCPU() float64 { return 0 }
-
-func peakResidentMB() float64 { return 0 }

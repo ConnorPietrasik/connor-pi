@@ -38,11 +38,7 @@ ceiling 168
 ./durable/core/abi no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/core/abi/abitest no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/core/abi/spec no shared state: no sync, atomic, channel or cancellation in non-test code
-./durable/core/budget/coldhints no shared state: no sync, atomic, channel or cancellation in non-test code
-./durable/core/contracttest/binding no shared state: no sync, atomic, channel or cancellation in non-test code
-./durable/core/contracttest/boundary no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/core/contracttest/cmd/countgate no shared state: no sync, atomic, channel or cancellation in non-test code
-./durable/core/contracttest/fuel no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/core/contracttest/storehost no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/core/docs no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/core/history no shared state: no sync, atomic, channel or cancellation in non-test code

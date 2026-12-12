@@ -12,7 +12,7 @@ Modes, chosen by `detect()` and recorded in every result:
   cgroup-systemd  a transient scope from `systemd-run --user --scope` holds the tree; needs a user manager
   rusage          wait4 rusage for CPU and the largest process RSS after exit; while the tree runs, /proc
                   (Linux: CPU from each process's CPU-time clock, peak memory the sum of VmHWM) or ps (macOS)
-                  samples. No cgroup, so memory is the sum of RSS. A pod's cgroup is read-only, so bench/k8s uses this.
+                  samples. No cgroup, so memory is the sum of RSS.
 """
 import os
 import signal

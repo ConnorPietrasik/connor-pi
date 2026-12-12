@@ -52,7 +52,6 @@ case "$1" in
       automation/ci/fetch-pinned.sh
       automation/ci/npm-toolchain/package.json
       automation/ci/npm-toolchain/package-lock.json
-      durable/core/budget/tinygo-install.sh
       docker/ci/Dockerfile
       docker/ci/Dockerfile.dockerignore
     )

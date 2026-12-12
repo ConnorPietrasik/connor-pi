@@ -33,8 +33,6 @@
 !automation/pin/frozen/**
 !durable/
 !durable/core/
-!durable/core/budget/
-!durable/core/budget/tinygo-install.sh
 !extensions/
 !extensions/sdk-ts/
 !extensions/sdk-ts/package.json

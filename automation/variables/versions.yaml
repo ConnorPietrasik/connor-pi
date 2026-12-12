@@ -11,4 +11,3 @@ pi:
   package: 1.9.0
   version: 1.9.0
 sbcl: 2.6.9
-tinygo: 0.44.0

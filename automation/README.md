@@ -63,7 +63,7 @@ The automation writes only where the environment allows. Set these when the defa
 |---|---|
 | `setup.sh` | Installs the Go toolchain pinned by `.go-version`, starts the module-proxy fallback when proxy.golang.org is unreachable, and builds `bin/pig`. `--check` reports without changing anything, including a leaked `GOROOT`/`GOBIN` and Go TLS failures. Behind `make setup` and `make doctor`. |
 | `goproxy-github.py` | Serves the Go module proxy protocol from GitHub source archives and verifies every module against `go.sum`. Used only where proxy.golang.org is blocked. |
-| `toolchains.lock` | Pinned toolchain archives and SHA-256 digests: Go for `setup.sh`, TinyGo for `durable/core/budget/build-wasm.sh`. |
+| `toolchains.lock` | Pinned toolchain archives and SHA-256 digests: Go for `setup.sh`. |
 | `login-copilot.sh` | Interactive helper for signing pig in to GitHub Copilot. |
 | `parity-probe` | Launches upstream Pi or pig in tmux for side-by-side behavior checks. |
 | `stage-clipboard-png.sh` | Puts a PNG on the clipboard for manual paste tests. |

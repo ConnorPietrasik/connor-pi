@@ -52,7 +52,7 @@ func TestWarmTurnScaling(t *testing.T) {
 			if err := copyFile(fixture, work); err != nil {
 				t.Fatal(err)
 			}
-			o := k8sOptions(work, workloadStandard, func(ctx context.Context, s harness.Harness, _ *script, _ measured) error { return s.Close(ctx) })
+			o := benchOptions(work, workloadStandard, func(ctx context.Context, s harness.Harness, _ *script, _ measured) error { return s.Close(ctx) })
 			o.turns = turns
 			runtime.GC()
 			var a, b runtime.MemStats

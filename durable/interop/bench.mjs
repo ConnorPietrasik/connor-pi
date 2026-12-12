@@ -18,9 +18,9 @@ import { createRegistry, defineExtension, defineTool, Harness, section } from "@
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 
 // The pi-durable version that resolved here, for the result lines: durable/interop's lockfile, or another locked install
-// the script is copied next to (bench/k8s/image/pi-durable).
+// the script is copied next to.
 // BENCH_DURABLE_VERSION and BENCH_TARGET name another implementation of the same API that runs this program (the PiG
-// core through durable/core/host/cf/bench/pig-durable.mjs).
+// core through a bridge of its own).
 const piDurableVersion = process.env.BENCH_DURABLE_VERSION ?? JSON.parse(readFileSync(new URL("../package.json", import.meta.resolve("@earendil-works/pi-durable")), "utf8")).version;
 const benchTarget = process.env.BENCH_TARGET ?? "pi";
 
@@ -110,7 +110,7 @@ async function open(path) {
 	const respond = (transcript) => {
 		faux.appendResponses([respond]);
 		// The summarization request is not a scripted turn: answer it with the summary text and leave the script's state alone
-		// (durable/contract/lib/workload.mjs does the same).
+		// (the native workload does the same).
 		if (SUMMARIZES && transcript.messages.some((m) => m.role === "system" && (typeof m.content === "string" ? m.content : m.content.map((b) => b.text ?? "").join("")).startsWith(SUMMARIZATION_SYSTEM)))
 			return fauxAssistantMessage(SUMMARY);
 		state.seen = transcript.messages
@@ -132,8 +132,7 @@ async function open(path) {
 		description: "Look up record number n",
 		// What pi-schema's obj({ n: num() }) builds (pi-ai no longer exports TypeBox's Type).
 		parameters: { type: "object", properties: { n: { type: "number" } }, required: ["n"], additionalProperties: false },
-		// The result's text for the model: `output` from Pi's 42a3497d on, `content` in 1.1.0 and the durable contract's
-		// main (durable/contract/PIN), which durable-core runs this file against. Each ignores the other's field.
+		// The result's text for the model: `output` from Pi's 42a3497d on, `content` in 1.1.0. Each ignores the other's field.
 		execute: async ({ n }) => {
 			const text = [{ type: "text", text: payload(n) }];
 			return { output: text, content: text };

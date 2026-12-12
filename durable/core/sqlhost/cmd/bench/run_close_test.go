@@ -18,7 +18,7 @@ import (
 // fixture used to return from finish before Close, and the leaked host read the clock the next run reset (a data race under -race).
 func TestARunThatFailsClosesItsSession(t *testing.T) {
 	refused := errors.New("fixture refused")
-	o := k8sOptions(filepath.Join(t.TempDir(), "store.sqlite"), workloadStandard, func(context.Context, harness.Harness, *script, measured) error {
+	o := benchOptions(filepath.Join(t.TempDir(), "store.sqlite"), workloadStandard, func(context.Context, harness.Harness, *script, measured) error {
 		return refused
 	})
 	o.turns = 1

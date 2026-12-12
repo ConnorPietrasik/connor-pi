@@ -9,7 +9,7 @@ import (
 )
 
 // A sample line carries the process CPU time of the open and of each measured turn, as durable/interop/bench.mjs's
-// does, so bench/k8s's durable-native profile can gate on CPU time and report cpuWarm and cpuCold for both targets.
+// does, so the durable-native profile can gate on CPU time and report cpuWarm and cpuCold for both targets.
 func TestSampleReportsTheProcessCPUOfTheOpenAndEachTurn(t *testing.T) {
 	dir := t.TempDir()
 	if err := seed([]string{"-dir", dir, "-sizes", "50"}); err != nil {

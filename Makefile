@@ -215,11 +215,9 @@ lint: ## Run golangci-lint over the repository (part of make check)
 	go tool golangci-lint run --allow-parallel-runners --build-tags=integration,live,parity ./...
 	@echo "Running golangci-lint over the go.work modules the root pattern does not reach..."
 	for module in extensions/sdk piglets/pig-bolt; do (cd $$module && go tool golangci-lint run --allow-parallel-runners --build-tags=integration,live,parity --config $(CURDIR)/.golangci.yml ./...) || exit 1; done
-	@echo "Checking the Durable core import boundary (no encoding/json, reflect or template in the Wasm closure)..."
-	go test -count=1 ./durable/core/contracttest/boundary/
 
 # Like go list ./..., exclude testdata directories, including nested fixture modules, and packages whose Go files all carry a
-# build constraint for another platform (for example the wasm-only durable core), which golangci-lint cannot type-check natively.
+# build constraint for another platform, which golangci-lint cannot type-check natively.
 lint-changed: ## Lint whole changed Go files in changed packages against LINT_BASE (default main)
 	@base=$$(git merge-base HEAD "$(LINT_BASE)") || { echo "lint-changed: cannot find merge base with $(LINT_BASE)" >&2; exit 2; }; \
 	changed_go=$$({ git diff --name-only "$$base"...HEAD; git diff --name-only; git diff --name-only --cached; git ls-files --others --exclude-standard; } | awk '/\.go$$/ && !/(^|\/)testdata\//' | sort -u); \

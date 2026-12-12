@@ -389,7 +389,7 @@ def one_rpc(ctx, arm, case, path, facts):
             if mine and mine[-1].t_end:
                 added.append(ms(mine[-1].t_end, end[0]))
         s["append_turn_wall_ms"], s["append_turn_cpu_ms"] = stats.median(walls[1:]), stats.median(cpus[1:])
-        # Every turn, for runners that judge the first (cold) turn apart from the rest (bench/k8s).
+        # Every turn, for runners that judge the first (cold) turn apart from the rest.
         s["append_turn_walls_ms"], s["append_turn_cpus_ms"] = walls, cpus
         if added:
             s["append_harness_added_ms"] = stats.median(added[1:])

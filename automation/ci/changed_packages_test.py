@@ -262,8 +262,8 @@ class RepoRegressionTest(unittest.TestCase):
         self.assertNotIn("docs/site/docs/bug-ledger.md", res["unmapped"])
         self.assertNotIn("test/parity/interfaces/mapping-v1.6.0.json", res["unmapped"])
 
-        # Regression guard: docs/site/docs sibling false positives (internal/testenv, bench/k8s/..., etc.) must not be direct.
-        for must_not_be_direct in ("internal/testenv", "bench/k8s/cmd/k8sbench", "cmd/generate-schemas"):
+        # Regression guard: docs/site/docs sibling false positives (internal/testenv, etc.) must not be direct.
+        for must_not_be_direct in ("internal/testenv", "cmd/generate-schemas"):
             self.assertNotIn(must_not_be_direct, direct)
         self.assertLess(len(affected), 150, f"PR #570 affected unexpectedly wide: {len(affected)}")
 

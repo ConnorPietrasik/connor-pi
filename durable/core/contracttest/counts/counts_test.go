@@ -4,7 +4,6 @@
 package counts
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -18,7 +17,6 @@ import (
 	"github.com/Pi-in-Go/PiG/durable/core"
 	"github.com/Pi-in-Go/PiG/durable/core/abi"
 	"github.com/Pi-in-Go/PiG/durable/core/abi/abitest"
-	"github.com/Pi-in-Go/PiG/durable/core/contracttest/fuel"
 )
 
 const fixedUUID = "0190a6b2-0000-7000-8000-000000000001"
@@ -26,7 +24,7 @@ const fixedUUID = "0190a6b2-0000-7000-8000-000000000001"
 // recordSkeleton records the binding conformance script (open, rows, close, an event after close) through a native core.
 func recordSkeleton(t *testing.T) string {
 	t.Helper()
-	f, err := os.Open(filepath.Join("..", "binding", "testdata", "skeleton.events"))
+	f, err := os.Open(filepath.Join("testdata", "skeleton.events"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,28 +50,6 @@ func recordSkeleton(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return path
-}
-
-func goWasm(t *testing.T) []byte {
-	t.Helper()
-	if p := os.Getenv("DCORE_WASM_GO"); p != "" {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return b
-	}
-	out := filepath.Join(t.TempDir(), "core-go.wasm")
-	cmd := exec.Command("go", "build", "-buildmode=c-shared", "-trimpath", "-o", out, "../../cmd/corewasm")
-	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("go wasip1 build: %v\n%s", err, b)
-	}
-	b, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
 }
 
 // TestRecordingRoundTrip proves a recording groups into the events, uuids and marks it was written with, and that the native
@@ -139,51 +115,6 @@ func TestReplayRefusesADivergentCore(t *testing.T) {
 	}
 }
 
-// TestWasmReplayMatchesNative runs the same recording through the Go wasip1 build under wazero, plain and instrumented: both
-// must return the recorded steps, the instrumented module must count instructions, and the plain one the crossings and memory.
-func TestWasmReplayMatchesNative(t *testing.T) {
-	rec, err := Load(recordSkeleton(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	wasm := goWasm(t)
-	ctx := context.Background()
-	plain, err := ReplayWasm(ctx, rec, wasm, WasmOptions{Build: "go", Live: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	metered, err := ReplayWasm(ctx, rec, wasm, WasmOptions{Build: "go", Fuel: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := plain[0].M["go.calls"] + plain[1].M["go.calls"]; got < 4*2-2 {
-		t.Errorf("%d crossings for 4 events", got)
-	}
-	if plain[0].M["go.linearBytes"] == 0 || plain[0].M["go.liveBytes"] == 0 {
-		t.Errorf("linear memory %d, live heap %d", plain[0].M["go.linearBytes"], plain[0].M["go.liveBytes"])
-	}
-	if metered[0].M["go.fuel"] <= 0 || metered[1].M["go.fuel"] <= 0 {
-		t.Errorf("instructions %d, %d", metered[0].M["go.fuel"], metered[1].M["go.fuel"])
-	}
-	again, err := ReplayWasm(ctx, rec, wasm, WasmOptions{Build: "go", Fuel: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range metered {
-		if metered[i].M["go.fuel"] != again[i].M["go.fuel"] {
-			t.Errorf("interval %d: %d instructions, then %d: the count is not repeatable", i, metered[i].M["go.fuel"], again[i].M["go.fuel"])
-		}
-	}
-	// A recording of the wrong abi is refused before a step runs.
-	rec.ABI = strings.Repeat("0", 64)
-	if _, err := ReplayWasm(ctx, rec, wasm, WasmOptions{Build: "go"}); err == nil || !strings.Contains(err.Error(), "abi_id") {
-		t.Errorf("a recording of another abi_id replayed: %v", err)
-	}
-	if _, err := fuel.Instrument(wasm); err != nil {
-		t.Errorf("the shipped Go core does not instrument: %v", err)
-	}
-}
-
 func TestPhasesFoldsCountersAndGauges(t *testing.T) {
 	ivs := []Interval{
 		{"open", Metrics{"storage.events": 14, "tinygo.linearBytes": 100, "tinygo.liveBytes": 10}},
@@ -210,13 +141,12 @@ func TestPhasesFoldsCountersAndGauges(t *testing.T) {
 // alone: the native MemStats the replay reads stay in the replay report.
 func TestCellsAreTheContractsCells(t *testing.T) {
 	phases := map[string]Metrics{
-		"cold": {"storage.rowsRead": 7, "tinygo.fuel": 90, "tinygo.allocCalls": 5, "tinygo.allocRequestedBytes": 64, "tinygo.gcCycles": 2, "tinygo.linearBytes": 1 << 20, "native.mallocs": 4, "go.fuel": 80},
-		"warm": {"tinygo.fuel": 10, "tinygo.gcCycles": 7, "tinygo.liveGrowthPerTurn": 3, "turns": 5},
+		"cold": {"storage.rowsRead": 7, "native.allocCalls": 5, "native.allocRequestedBytes": 64, "native.gcCycles": 2, "native.liveBytes": 1 << 20, "native.mallocs": 4, "other.allocCalls": 80},
+		"warm": {"native.gcCycles": 7, "native.liveGrowthPerTurn": 3, "turns": 5},
 	}
 	got := Cells(1000, phases)
 	want := map[string]map[string]int64{
-		"wasm-tinygo/1000": {"cold.instructions": 90, "cold.allocCalls": 5, "cold.allocRequestedBytes": 64, "cold.gcCycles": 2, "warm.instructions": 10, "warm.gcCycles": 7, "warm.liveGrowthPerTurn": 3},
-		"wasm-go/1000":     {"cold.instructions": 80},
+		"native/1000": {"cold.allocCalls": 5, "cold.allocRequestedBytes": 64, "cold.gcCycles": 2, "warm.gcCycles": 7, "warm.liveGrowthPerTurn": 3},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%v", got)
@@ -234,8 +164,8 @@ func TestCellsAreTheContractsCells(t *testing.T) {
 }
 
 // TestReplayOfAProductionRun records the bench workload on the native stack (SQLite, driver, scripted model) in two processes,
-// seeding on an empty store and then reopening it, and replays both recordings through the native core and the Go wasip1 build:
-// every step, read and uuid the production run took must come out again. The first recording takes uuids (a conversation is
+// seeding on an empty store and then reopening it, and replays both recordings through the native core: every step, read and
+// uuid the production run took must come out again. The first recording takes uuids (a conversation is
 // created), the second reads the store back (pig.read).
 func TestReplayOfAProductionRun(t *testing.T) {
 	dir := t.TempDir()
@@ -261,8 +191,7 @@ func TestReplayOfAProductionRun(t *testing.T) {
 	}
 	seeded := run("seed", "--seed", "3", "--turns", "0")
 	reopened := run("reopen", "--turns", "2")
-	wasm := goWasm(t)
-	defer testDivergences(t, filepath.Join(dir, "seed.rec"), filepath.Join(dir, "reopen.rec"), wasm)
+	defer testDivergences(t, filepath.Join(dir, "seed.rec"), filepath.Join(dir, "reopen.rec"))
 	for name, rec := range map[string]*Recording{"seed": seeded, "reopen": reopened} {
 		var reads, uuids int
 		for i := range rec.Entries {
@@ -279,12 +208,8 @@ func TestReplayOfAProductionRun(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		wasmIvs, err := ReplayWasm(context.Background(), rec, wasm, WasmOptions{Build: "go"})
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if len(native) != len(wasmIvs) || (name == "reopen" && len(native) != 3) {
-			t.Errorf("%s: %d native intervals, %d wasm (the open and two turns)", name, len(native), len(wasmIvs))
+		if name == "reopen" && len(native) != 3 {
+			t.Errorf("%s: %d native intervals, want the open and two turns", name, len(native))
 		}
 		// The closing events after the last mark are not part of any interval.
 		end := rec.Marks[len(rec.Marks)-1].At
@@ -303,9 +228,8 @@ func TestReplayOfAProductionRun(t *testing.T) {
 }
 
 // testDivergences: a replay whose core takes other inputs than the recorded run, or returns another step, stops at that event
-// with a ReplayError, natively and under Wasm, whichever way the inputs differ. The seed recording takes uuids, the reopen
-// recording reads the store.
-func testDivergences(t *testing.T, seedRec, reopenRec string, wasm []byte) {
+// with a ReplayError, whichever way the inputs differ. The seed recording takes uuids, the reopen recording reads the store.
+func testDivergences(t *testing.T, seedRec, reopenRec string) {
 	if t.Failed() {
 		return
 	}
@@ -342,21 +266,15 @@ func testDivergences(t *testing.T, seedRec, reopenRec string, wasm []byte) {
 		}, "asked a different pig.read"},
 		{"another step", reopenRec, withRead, func(e *Entry) { e.Digest[0] ^= 1 }, "differs from the recorded step"},
 	} {
-		for _, build := range []string{"native", "go"} {
-			rec, err := Load(c.path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			c.alter(&rec.Entries[c.at])
-			if build == "native" {
-				_, err = ReplayNative(rec)
-			} else {
-				_, err = ReplayWasm(context.Background(), rec, wasm, WasmOptions{Build: "go"})
-			}
-			var rerr *ReplayError
-			if !errors.As(err, &rerr) || rerr.Entry != c.at || !strings.Contains(rerr.What, c.want) {
-				t.Errorf("%s, %s: %v; want a divergence at event %d: %s", c.name, build, err, c.at, c.want)
-			}
+		rec, err := Load(c.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.alter(&rec.Entries[c.at])
+		_, err = ReplayNative(rec)
+		var rerr *ReplayError
+		if !errors.As(err, &rerr) || rerr.Entry != c.at || !strings.Contains(rerr.What, c.want) {
+			t.Errorf("%s: %v; want a divergence at event %d: %s", c.name, err, c.at, c.want)
 		}
 	}
 }

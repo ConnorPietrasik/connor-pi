@@ -9,10 +9,9 @@ import (
 	"strings"
 )
 
-// MemoryLog appends one resident-memory sample per measured turn to the file the gate names in CONTRACT_MEM, as
-// {"turn":N,"rss":BYTES} lines. The gate bounds the growth per turn (durable/contract/lib/memory.mjs): a candidate that
-// allocates without bound fails its row with the numbers instead of trapping or being killed later. A nil *MemoryLog
-// records nothing.
+// MemoryLog appends one resident-memory sample per measured turn to the file the caller names in CONTRACT_MEM, as
+// {"turn":N,"rss":BYTES} lines. The caller bounds the growth per turn: a candidate that allocates without bound fails
+// with the numbers instead of trapping or being killed later. A nil *MemoryLog records nothing.
 type MemoryLog struct{ f *os.File }
 
 // OpenMemoryLog opens the log at path; an empty path yields a nil log.

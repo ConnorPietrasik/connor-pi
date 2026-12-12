@@ -558,47 +558,6 @@ gates = [
   { missing = "write/open/stat system calls per appended entry (strace-free count through an os.File wrapper or a syscall counter)", route = "go-native-perf" },
 ]
 
-# ---------------------------------------------------------------- Durable
-
-[[metric]]
-id = "durable.counts"
-area = "durable"
-title = "Durable warm and cold turn: statements, crossings, allocations, instructions; memory high-water"
-impact = 4
-owner = "dcore-perf"
-target = "no count above pi-durable's at 50, 1,000 and 3,500 turns; Wasm linear memory under 128 MB"
-basis = "pi-durable is Pi's implementation of the same Durable workload, so its counts are the reference. Crossings stay at Pi's observable hop count, so the lever is the cost of each crossing."
-gates = [
-  { branch = "dcore-integrate", path = "durable/contract/counts.json" },
-  { test = "bench/k8s/cmd/k8sbench:TestTrackerReportsRetainedMemoryAndGrowth" },
-]
-
-[[metric]]
-id = "durable.gc"
-area = "durable"
-title = "Durable GC cycles per turn (NumGC) and TinyGo allocation sites (-print-allocs)"
-impact = 3
-owner = "dcore-perf"
-target = "zero GC cycles per warm turn at 50 turns; no new heap allocation site in the step path"
-basis = "TinyGo 0.42 reports MemStats.NumGC; -print-allocs lists every heap allocation site, so a baseline diff catches a new one at build time."
-gates = [
-  { missing = "warm.numGCPerTurn in counts.json for wasm-tinygo, wasm-go and native", route = "dp-hops" },
-  { missing = "TinyGo -print-allocs baseline of the core step path, diffed in CI", route = "dcore-perf" },
-]
-
-[[metric]]
-id = "durable.time"
-area = "durable"
-title = "Durable warm and cold time and retained memory on the cluster"
-impact = 4
-owner = "dcore-perf"
-target = "no slower than pi-durable at every size"
-basis = "pi-durable runs the same workload on the same nodes; the exact-CV gate refuses a comparison whose noise exceeds the difference."
-gates = [
-  { test = "bench/k8s/cmd/k8sbench:TestTrackerReportsCPUPerTurn" },
-  { test = "bench/k8s/cmd/k8sbench:TestTrackerComparesMemory" },
-]
-
 # ---------------------------------------------------------------- process resources
 
 [[metric]]
@@ -785,13 +744,6 @@ gates = ["tui.keystroke_frame.bytes_per_history_message", "tui.stream_frame.byte
 missing = ""
 route = ""
 
-[[resource]]
-name = "Durable store and Wasm linear memory"
-growth = "linear memory high-water and live growth per turn"
-tests = ["bench/k8s/cmd/k8sbench:TestTrackerReportsRetainedMemoryAndGrowth"]
-gates = []
-missing = "warm.liveGrowthPerTurn and linear high-water are gated in counts.json on dcore-integrate, not in this tree"
-route = "dcore-perf"
 
 # ---------------------------------------------------------------- practices
 

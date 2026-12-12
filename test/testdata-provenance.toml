@@ -121,12 +121,6 @@ invariant = "TestScripts"
 why = "The durable ABI step bytes are PiG's own wire format (ABI section 12). The shim's Wasm conformance test replays the same scripts and compares the same bytes, so the golden is the byte contract between the native and Wasm hosts."
 
 [[golden]]
-paths = ["durable/core/contracttest/binding/testdata/*.steps"]
-owner = "pig"
-invariant = "TestBindingConformance"
-why = "The durable ABI step bytes are PiG's own wire format (ABI section 12). Every Wasm build must replay the script to these bytes, so the golden is the byte contract between the native and Wasm hosts."
-
-[[golden]]
 paths = ["coding/piglet/testdata/lineage/lineage_source.golden"]
 owner = "pig"
 invariant = "TestLineageOfASourceChainsRootFirstWithEachLinksChanges"
@@ -139,7 +133,7 @@ invariant = "TestTreeDepthLimitAndJSON"
 why = "Pi has no Piglets, so the text of `pig piglet tree` (D170) is PiG's own format. The invariant test asserts the depth limit and the JSON nodes as values; the snapshots add the exact box-drawing layout and markers (`*`, `[installed]`) a user reads."
 
 [[input]]
-paths = ["durable/core/probe/testdata/*.events", "durable/core/contracttest/binding/testdata/*.events"]
+paths = ["durable/core/probe/testdata/*.events", "durable/core/contracttest/counts/testdata/*.events"]
 
 # session-replaced-2860.lisp is the Lisp SDK realization of the fixture program that session-replaced-2860.{mjs,py} and the -go and -rs
 # directories realize: a test program (the bodies of Pi's 2860-replaced-session-context.test.ts cases), not expected output. Those

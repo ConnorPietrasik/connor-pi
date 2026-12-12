@@ -2,31 +2,21 @@
 // SPDX-License-Identifier: MIT
 
 // Command countgate measures what the Durable core costs on a recorded workload (package counts): bytes allocated, mallocs,
-// Wasm instructions on an instrumented module, native instructions under callgrind, and the growth of the live set per turn.
-// durable/contract/cli/counts.mjs runs it for each build and size and holds the results to the committed baseline, next to the
-// counts of its own (rows, crossings, heap, linear memory).
+// and the growth of the live set per turn.
 //
-//	countgate measure --rec FILE --size N [--tinygo core.wasm] [--go core.wasm]   cells of the replays of one recording
-//	countgate instructions --rec FILE --size N   the native instructions of the core's steps, under callgrind (Valgrind)
-//	countgate replay --rec FILE [--tinygo core.wasm] [--go core.wasm]   replay a recording (a trap report's ring), print what it cost
+//	countgate measure --rec FILE --size N   cells of the replays of one recording
+//	countgate replay --rec FILE   replay a recording (a trap report's ring), print what it cost
 //	countgate flat --rec FILE   the live set after each turn of a long recording through the native core; fails unless it is flat (the Durable 0.5.0 bar)
-//	countgate replay-native FILE         replay the recording through the native core, nothing else (the callgrind subject)
+//	countgate replay-native FILE         replay the recording through the native core, nothing else
 //
 // Every replay compares each step with the step of the recorded run and stops at the first difference.
 package main
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
-	"regexp"
-	"strconv"
-	"strings"
 
 	"github.com/Pi-in-Go/PiG/durable/core/contracttest/counts"
 )
@@ -45,8 +35,6 @@ func main() {
 		err = flat(os.Args[2:])
 	case "replay-native":
 		err = replayNative(os.Args[2:])
-	case "instructions":
-		err = instructions(os.Args[2:])
 	default:
 		usage()
 	}
@@ -57,7 +45,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: countgate measure|instructions|replay|replay-native ...")
+	fmt.Fprintln(os.Stderr, "usage: countgate measure|replay|flat|replay-native ...")
 	os.Exit(2)
 }
 
@@ -65,8 +53,6 @@ func measure(args []string) error {
 	fs := flag.NewFlagSet("measure", flag.ExitOnError)
 	rec := fs.String("rec", "", "recording (bench --record)")
 	size := fs.Int("size", 0, "turns of history in the fixture the recording started from")
-	tinygo := fs.String("tinygo", "", "the TinyGo core module")
-	gowasm := fs.String("go", "", "the Go wasip1 core module")
 	out := fs.String("out", "", "report file (default stdout)")
 	settle := fs.Int("settle", 0, "warm turns to leave out of the warm phase before it is folded (counts.SettleWarm)")
 	_ = fs.Parse(args)
@@ -81,34 +67,6 @@ func measure(args []string) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
-	for _, b := range []struct{ name, path string }{{"tinygo", *tinygo}, {"go", *gowasm}} {
-		if b.path == "" {
-			continue
-		}
-		wasm, err := os.ReadFile(b.path)
-		if err != nil {
-			return err
-		}
-		// Each pass perturbs the run it measures, so each measure has its own: allocator listeners, mem_stats collections and
-		// the instrumented binary. The plain pass's crossings and memory are the authority for the build.
-		passes := []counts.WasmOptions{{Build: b.name, Allocs: b.name == "tinygo"}, {Build: b.name, Live: true}, {Build: b.name, Fuel: true}}
-		var merged []counts.Interval
-		for _, p := range passes {
-			got, err := counts.ReplayWasm(ctx, r, wasm, p)
-			if err != nil {
-				return err
-			}
-			if merged == nil {
-				merged = got
-			} else if merged, err = counts.Merge(merged, got); err != nil {
-				return err
-			}
-		}
-		if ivs, err = counts.Merge(ivs, merged); err != nil {
-			return err
-		}
-	}
 	//portlint:allow all count-gate report with no Pi counterpart: counts.mjs parses it, so member order and HTML escaping are not observed
 	data, err := json.MarshalIndent(counts.Cells(*size, counts.Phases(counts.SettleWarm(ivs, *settle))), "", "\t")
 	if err != nil {
@@ -122,14 +80,12 @@ func measure(args []string) error {
 	return os.WriteFile(*out, data, 0o644)
 }
 
-// replay runs a recording through the native core and each Wasm core given, step by step, and prints what each interval cost.
+// replay runs a recording through the native core, step by step, and prints what each interval cost.
 // It is the deterministic local replay of a trap: a core that traps or panics on the recorded events does it here, under a
 // debugger if the caller wants one, and a divergence from a recorded step is reported with its event.
 func replay(args []string) error {
 	fs := flag.NewFlagSet("replay", flag.ExitOnError)
 	rec := fs.String("rec", "", "recording (bench --record, or the host's FlightRecorder.recording())")
-	tinygo := fs.String("tinygo", "", "the TinyGo core module")
-	gowasm := fs.String("go", "", "the Go wasip1 core module")
 	_ = fs.Parse(args)
 	if *rec == "" {
 		return fmt.Errorf("replay needs --rec")
@@ -144,23 +100,6 @@ func replay(args []string) error {
 		return err
 	}
 	fmt.Println("native: replayed")
-	for _, b := range []struct{ name, path string }{{"tinygo", *tinygo}, {"go", *gowasm}} {
-		if b.path == "" {
-			continue
-		}
-		wasm, err := os.ReadFile(b.path)
-		if err != nil {
-			return err
-		}
-		got, err := counts.ReplayWasm(context.Background(), r, wasm, counts.WasmOptions{Build: b.name, Allocs: b.name == "tinygo"})
-		if err != nil {
-			return err
-		}
-		fmt.Printf("%s: replayed\n", b.name)
-		if ivs, err = counts.Merge(ivs, got); err != nil {
-			return err
-		}
-	}
 	//portlint:allow all count-gate report with no Pi counterpart: counts.mjs parses it, so member order and HTML escaping are not observed
 	data, err := json.MarshalIndent(counts.Phases(ivs), "", "\t")
 	if err != nil {
@@ -214,61 +153,4 @@ func replayNative(args []string) error {
 	}
 	_, err = counts.ReplayNative(r)
 	return err
-}
-
-var irLine = regexp.MustCompile(`Collected\s*:\s*(\d+)`)
-
-// instructions runs the native replay under callgrind, Valgrind's instruction-counting tool (cachegrind's engine with a
-// collection switch), and reports the instructions the core's Step executed: callgrind collects only inside Session.Step
-// (--toggle-collect), so the replay's own decoding and the Go runtime's start-up are not in the figure. VALGRIND names the
-// executable, the pinned release from durable/contract/tools/build-valgrind.sh; without it the command refuses rather than
-// count with another valgrind, since the baseline names the release. The Go runtime preempts with signals that callgrind
-// cannot follow, so the run turns asynchronous preemption off, and it runs one P: the instructions of runtime threads are
-// the only noise left.
-func instructions(args []string) error {
-	fs := flag.NewFlagSet("instructions", flag.ExitOnError)
-	rec := fs.String("rec", "", "recording")
-	size := fs.Int("size", 0, "fixture size")
-	_ = fs.Parse(args)
-	valgrind := os.Getenv("VALGRIND")
-	if valgrind == "" {
-		return errors.New("instructions needs the pinned valgrind: sh durable/contract/tools/build-valgrind.sh PREFIX, then VALGRIND=PREFIX/bin/valgrind")
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	//nolint:gosec // G204 (class c): program is the VALGRIND env var (operator-set pinned valgrind; errors if unset), with os.Executable as the target and fixed flags.
-	cmd := exec.Command(valgrind, "--tool=callgrind", "--callgrind-out-file=/dev/null",
-		"--toggle-collect=*durable/core.(*Session).Step", self, "replay-native", *rec)
-	cmd.Env = append(os.Environ(), "GOMAXPROCS=1", "GOGC=400", "GODEBUG=asyncpreemptoff=1")
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return err
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	var ir int64
-	sc := bufio.NewScanner(stderr)
-	var tail []string
-	for sc.Scan() {
-		tail = append(tail, sc.Text())
-		if m := irLine.FindStringSubmatch(sc.Text()); m != nil {
-			ir, _ = strconv.ParseInt(m[1], 10, 64)
-		}
-	}
-	if err := cmd.Wait(); err != nil {
-		return fmt.Errorf("%w\n%s", err, strings.Join(tail, "\n"))
-	}
-	if ir == 0 {
-		return fmt.Errorf("callgrind reported no instructions:\n%s", strings.Join(tail, "\n"))
-	}
-	//portlint:allow all count-gate report with no Pi counterpart: counts.mjs parses it, so member order and HTML escaping are not observed
-	data, err := json.MarshalIndent(map[string]map[string]int64{"native/" + strconv.Itoa(*size): {"instructions": ir}}, "", "\t")
-	if err != nil {
-		return err
-	}
-	fmt.Printf("%s\n", data)
-	return nil
 }

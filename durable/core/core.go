@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 // Package core is PiG's synchronous Durable core (docs/plan/durable-core, ADR-0001): one deterministic state machine
-// per Session that takes an ABI 1 event and returns a step of commits, reads, notices and effects. The same source
-// builds natively, as a Go wasip1 reactor and as a TinyGo wasip1 reactor (-scheduler=none); cmd/corewasm is the Wasm
-// binding and sqlhost the native host.
+// per Session that takes an ABI 1 event and returns a step of commits, reads, notices and effects. sqlhost is its
+// native host.
 //
 // Rules for every package under durable/core except cmd, host, contract and the abi/spec and abi/abitest tooling
 // (purity_test.go enforces them): no reflection, no encoding/json, no fmt, no os, time, sync or net, no goroutines,
@@ -21,7 +20,7 @@
 //	session   line, scheduler, tasks, documents, inbox, forks, ...     dcore-session
 //	turn      generation and tool tasks                                dcore-loop
 //	core      event routing and read deferral (this package)           integrator
-//	cmd/corewasm, sqlhost, driver, host/cf, probe, budget (tooling)    dcore-host
+//	sqlhost, driver, probe (tooling)                     dcore-host
 //
 // Imports only point down this list (abi at the bottom, core at the top).
 package core

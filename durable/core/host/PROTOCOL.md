@@ -1,8 +1,8 @@
 # Host protocol: what the hosts send and expect beyond ABI.md
 
-Status: ratified, 2026-10-07, by the integrator (dcore-int) for the production core; written by dcore-host and dcore-cfhost. ABI.md fixes the event, effect and notice kinds, the binary layouts and the `api` table (section 8.1). It leaves the JSON payload bodies of most events to the core. This file is the bodies the hosts in this repository (`host/cf/src`, `sqlhost`) send and the core reads. A hosts-versus-core disagreement is a bug in whichever side departs from this file. A change to a body is a seam change: the integrator edits this file and merges it forward. `abi_id` does not cover these bodies.
+Status: ratified, 2026-10-07, by the integrator (dcore-int) for the production core; written by dcore-host and dcore-cfhost. ABI.md fixes the event, effect and notice kinds, the binary layouts and the `api` table (section 8.1). It leaves the JSON payload bodies of most events to the core. This file is the bodies the host in this repository (`sqlhost`) sends and the core reads. A hosts-versus-core disagreement is a bug in whichever side departs from this file. A change to a body is a seam change: the integrator edits this file and merges it forward. `abi_id` does not cover these bodies.
 
-Code of record: `host/cf/src/protocol.ts` (shapes), `host/cf/src/effects.ts` (effects), `host/cf/src/facade/` (events and transactions).
+Code of record: `sqlhost` (the Go host) and the core's driver.
 
 ## Events
 

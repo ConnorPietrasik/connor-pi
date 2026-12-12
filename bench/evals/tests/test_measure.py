@@ -169,8 +169,8 @@ class MeasureTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "reads /proc and the process CPU clock")
     def test_rusage_meter_measures_a_running_tree(self):
-        # A pod's cgroup is read-only, so bench/k8s runs under this meter, and longhistory reads the CPU time, the peak RSS
-        # and the current RSS while the agent runs. Clock ticks would make every CPU time a multiple of 10 ms.
+        # longhistory reads the CPU time, the peak RSS and the current RSS while the agent runs. Clock ticks would make
+        # every CPU time a multiple of 10 ms.
         meter = cgroup.new_meter("rusage")
         script = os.path.join(self.tmp, "hold.py")
         with open(script, "w") as f:  # the measured process is a grandchild: 100 MiB touched, then about 0.3 s of CPU, then idle

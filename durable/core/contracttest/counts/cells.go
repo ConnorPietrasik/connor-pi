@@ -5,17 +5,17 @@ package counts
 
 import "strconv"
 
-// implOf names the builds as durable/contract/impls.toml does.
-var implOf = map[string]string{"native": "native", "tinygo": "wasm-tinygo", "go": "wasm-go"}
+// implOf names the build as the count gate's cells do.
+var implOf = map[string]string{"native": "native"}
 
-// exported are the counts this package adds to the cells of durable/contract/cli/counts.mjs (which counts rows, crossings,
-// the heap, linear memory and the allocator's own totals itself), by metric. The calls of the allocator that replay counts by
+// exported are the counts this package adds to the cells of the count baseline (which counts rows, crossings, the heap and the
+// allocator's own totals itself), by metric. The calls of the allocator that replay counts by
 // name are a different quantity from the runtime's own totals (requested bytes, not blocks), so they have names of their own.
 var exported = map[string]string{
-	"fuel": "instructions", "liveGrowthPerTurn": "liveGrowthPerTurn", "allocCalls": "allocCalls", "allocRequestedBytes": "allocRequestedBytes", "gcCycles": "gcCycles",
+	"liveGrowthPerTurn": "liveGrowthPerTurn", "allocCalls": "allocCalls", "allocRequestedBytes": "allocRequestedBytes", "gcCycles": "gcCycles",
 }
 
-// Cells turns the phases of a size into the flattened cells of the contract's count baseline: "impl/size" to "cold.metric" and
+// Cells turns the phases of a size into the flattened cells of the count baseline: "impl/size" to "cold.metric" and
 // "warm.metric". Only the counts that replay measures and the contract's own counters do not are exported; "turns" and the
 // per-interval gauges stay in the report.
 func Cells(size int, phases map[string]Metrics) map[string]map[string]int64 {

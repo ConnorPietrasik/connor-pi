@@ -7,15 +7,6 @@
 # A row names a host other than go.dev: Google's download host, which serves the go.dev archive, or actions/go-versions.
 go	1.27.4	linux	amd64	dl.google.com	https://dl.google.com/go/go1.27.4.linux-amd64.tar.gz	7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 #
-# tinygo rows pin the TinyGo that builds the Durable core: durable/core/budget/build-wasm.sh refuses any other version, and
-# tinygo-install.sh downloads the archive and checks its digest. The pin is the version the runtime fork in
-# durable/core/budget/tinygo applies to. Changing it means porting that fork (its README lists each change). These rows are
-# not a fallback for setup.sh: no index covers them.
-tinygo	0.44.0	linux	amd64	tinygo-org/tinygo	https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.linux-amd64.tar.gz	ed0f45543a49ff2a99120a5a1b8814a0750e1fda1a66f8e2a0a172576134aaf9
-tinygo	0.44.0	linux	arm64	tinygo-org/tinygo	https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.linux-arm64.tar.gz	48cece9e1e886a176caad0918182d90f8348ad3084774e6239f42e5e11e40990
-tinygo	0.44.0	darwin	amd64	tinygo-org/tinygo	https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.darwin-amd64.tar.gz	405b8241e20825cd3e7267706eb27c4f40fe372f3548a4d7f80ef2eb640957a7
-tinygo	0.44.0	darwin	arm64	tinygo-org/tinygo	https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.darwin-arm64.tar.gz	696a37db149c2c37ed0da96cc1f2cca2630fca0c4dd19823a2a481c9b4a6a748
-#
 # sbcl rows pin the Steel Bank Common Lisp that builds and runs Lisp extension images (automation/ci/install-sbcl.sh). Pig's pinned SBCL is
 # the official 2.6.9 binary on Linux amd64 and Windows amd64; macOS arm64 has no 2.6.9 binary, so the release source is built there, bootstrapped by
 # the 2.4.0 binary (the newest arm64-darwin binary SBCL publishes). Images are saved uncompressed (about 40 MB, started in about 9 ms). The source row is checked against the signed manifest sbcl-2.6.9-crhodes.asc (key D6839CA0
