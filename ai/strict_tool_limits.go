@@ -9,7 +9,7 @@ import (
 	"sync"
 )
 
-// strictToolLimitErrorMessages are the messages Claude rejects a request with, on the Anthropic API and on Bedrock, when its strict
+// strictToolLimitErrorMessages are the messages Claude rejects a request with, on the Anthropic API, when its strict
 // tools exceed its limits. Observed limits: 20 strict tools, and 16 optional or union-typed parameters across all strict tools.
 // Mirrors upstream STRICT_TOOL_LIMIT_ERROR_MESSAGES.
 var strictToolLimitErrorMessages = []string{
@@ -31,7 +31,7 @@ const maxSessionsOverStrictToolLimits = 10_000
 // strictToolLimitSessions is upstream sessionsOverStrictToolLimits: the sessions whose strict tools Claude rejected for exceeding its
 // limits, oldest first like a JavaScript Set. Their later requests send "prefer" tools non-strict right away: the tool set rarely changes
 // between turns, so trying strict again would only repeat the rejection, and switching back to strict later would rewrite the tool
-// definitions and miss the prompt cache. Shared by the Anthropic and Bedrock providers, which run the same Claude limits.
+// definitions and miss the prompt cache. The Anthropic provider runs Claude's limits.
 var strictToolLimitSessions = struct {
 	mu    sync.Mutex
 	set   map[string]*list.Element

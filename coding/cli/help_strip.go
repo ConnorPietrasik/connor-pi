@@ -136,11 +136,6 @@ func stripHelpExtensionInit(line string) (string, bool) {
 // helpEnvProviderStripped reports whether the environment variable a help row names belongs to a built-in provider
 // that offers no model under the strip.
 func helpEnvProviderStripped(name string) bool {
-	// upstream: packages/ai/src/env-api-keys.ts:getEnvApiKey special-cases amazon-bedrock with its AWS_ credential chain, and
-	// packages/coding-agent/src/cli/args.ts lists the AWS_ rows (AWS_REGION included) as Amazon Bedrock's.
-	if strings.HasPrefix(name, "AWS_") {
-		return ai.ProviderStripped("amazon-bedrock")
-	}
 	// FindEnvKeys reports the provider's variables that hold a value; giving name one asks whether it is one of them,
 	// whatever the shell sets.
 	probe := map[string]string{name: name}

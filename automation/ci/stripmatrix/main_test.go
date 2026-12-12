@@ -98,7 +98,7 @@ func TestPickSetFollowsSetsAndSet(t *testing.T) {
 }
 
 func TestWholePackageTestArgsNameTimeout(t *testing.T) {
-	set := tagSet{tags: []string{"pig_strip_bedrock_converse_stream"}}
+	set := tagSet{tags: []string{"pig_strip_mistral_conversations"}}
 	for _, tc := range []struct {
 		name string
 		args []string

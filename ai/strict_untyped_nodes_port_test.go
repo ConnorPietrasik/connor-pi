@@ -70,9 +70,6 @@ func strictWireAPIs() []strictWireAPI {
 // requestOfTool sends one request with the tool and returns the first request body the endpoint saw (nil when it saw none) and the stream's result.
 func requestOfTool(t *testing.T, api strictWireAPI, tool ToolSchema) (map[string]any, AssistantMessage) {
 	t.Helper()
-	t.Setenv("AWS_ACCESS_KEY_ID", "test-access-key")
-	t.Setenv("AWS_SECRET_ACCESS_KEY", "test-secret-key")
-	t.Setenv("AWS_REGION", "us-east-1")
 	var first map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)

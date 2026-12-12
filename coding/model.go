@@ -262,7 +262,7 @@ func lookupGeneratedModel(providerID, modelID string) (*ai.GeneratedModel, bool)
 // is upstream's options.apiKey: it owns the request ahead of runtime, stored,
 // configured, and environment credentials. The Anthropic leaf retains the selected model's reasoning metadata and limits instead of resolving it again from the built-in catalog.
 // apiLeaf selects the pi-ai API implementation for apiKind itself. Pi's compat stream() and streamSimple() dispatch on model.api through the api registry and never consult the provider an extension registered under the model's provider id (packages/ai/src/compat.ts:278-293, stream at 252), so an API leaf must not re-enter that provider's streamSimple callback.
-// A built-in provider whose upstream constructor wraps its API streams (cloudflareStreams for the Cloudflare providers) has the wrapper
+// A built-in provider whose upstream constructor wraps its API streams (withOpenCodeSessionHeader for the OpenCode providers) has the wrapper
 // applied, as when its models run through the registered provider. An API leaf is the API implementation alone, which sends the model's
 // endpoint as given (openai-completions.ts:795), so it is not wrapped.
 func buildProviderForEntry(providerID, modelID string, apiKind ai.API, entry icodingagent.ModelEntry, svcs *AgentSessionServices, explicitKey string, resolvedAuth, apiLeaf bool) (ai.Provider, error) {

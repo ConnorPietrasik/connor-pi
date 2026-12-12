@@ -546,9 +546,9 @@ type RPCUsage struct {
 }
 
 // MarshalJSON writes the members in the order Pi's providers create them. The OpenAI and Google providers build usage as one literal with reasoning
-// before totalTokens (openai-completions.ts:1549-1557, openai-responses-shared.ts:566-574, google-generative-ai.ts:233-249). The Anthropic and Bedrock
-// providers build input, output, cacheRead, cacheWrite, totalTokens and cost, then assign cacheWrite1h and, for Anthropic, reasoning
-// (anthropic-messages.ts:589-596, :684, :851; bedrock-converse-stream.ts:143-150, :715). Only those two providers report cacheWrite1h, so its presence
+// before totalTokens (openai-completions.ts:1549-1557, openai-responses-shared.ts:566-574, google-generative-ai.ts:233-249). The Anthropic
+// provider builds input, output, cacheRead, cacheWrite, totalTokens and cost, then assigns cacheWrite1h and reasoning
+// (anthropic-messages.ts:589-596, :684, :851). It is the only provider that reports cacheWrite1h, so its presence
 // selects the appended order.
 func (u RPCUsage) MarshalJSON() ([]byte, error) {
 	// A usage that came from an ai.Usage writes the order its producer created: combineUsage (usage-totals.ts:31-51) creates the splits

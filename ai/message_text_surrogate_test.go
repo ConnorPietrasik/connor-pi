@@ -57,7 +57,7 @@ func TestMessageTextSanitizesLoneSurrogatesOnTheWire(t *testing.T) {
 				AssistantMessage{Content: []AssistantContentBlock{TextContent{Text: "assistant: " + text}}, API: model.API, Provider: model.Provider, Model: model.ID, StopReason: StopReasonStop, Timestamp: 2},
 				UserMessage{Content: UserContentBlocks{TextContent{Text: "user-block: " + text}}, Timestamp: 3},
 			}}
-			options := StreamOptions{ModelCost: model.ToModel().CostRates(), Transport: TransportSSE, Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}}
+			options := StreamOptions{ModelCost: model.ToModel().CostRates(), Transport: TransportSSE}
 			stream, err := provider.Stream(t.Context(), NormalizeContext(request), options)
 			if err != nil {
 				t.Fatal(err)

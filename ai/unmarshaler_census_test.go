@@ -45,7 +45,7 @@ func readCensusAssistant() (any, error) {
 	return message, err
 }
 
-// unmarshalerCensus classes every receiver of UnmarshalJSON in ai, ai/providers/bedrock and agent. A receiver that is not here fails the
+// unmarshalerCensus classes every receiver of UnmarshalJSON in ai and agent. A receiver that is not here fails the
 // census by name: its author classes it, and a receiver whose strings reach a session line, an RPC line or a request gets a probe.
 var unmarshalerCensus = map[string]readCensusRow{
 	"ai.AssistantMessage": {probe: readCensusAssistant, units: 5},

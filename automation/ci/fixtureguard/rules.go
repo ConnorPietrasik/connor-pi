@@ -49,7 +49,7 @@ var (
 	// HAR headers are {"name":"x-request-id","value":"..."} objects, so the value follows a second key.
 	requestIDHAR = regexp.MustCompile(`(?i)\b(?:` + requestIDKeys + `)\\*"\s*,\s*\\*"value\\*"\s*:\s*\\*"([0-9A-Za-z:._-]{` + strconv.Itoa(requestIDMin) + `,})`)
 
-	// Bedrock and Vertex route Anthropic ids through an infix (toolu_bdrk_01..., toolu_vrtx_...).
+	// Some Anthropic-compatible gateways route ids through an infix (toolu_..._01...).
 	providerID   = regexp.MustCompile(`chatcmpl-[A-Za-z0-9]{16,}|\b(?:toolu|req)_(?:[a-z]{4}_)?(?:01)?[A-Za-z0-9]{16,}|\bmsg_(?:[a-z]{4}_)?(?:01)?[A-Za-z0-9]{20,}|\bresp_[0-9a-f]{24,}|\brs_[0-9a-f]{24,}|\bcall_[A-Za-z0-9]{20,}|\bfc_[0-9a-f]{24,}|\bgen-[0-9]{9,}-[A-Za-z0-9]{10,}`)
 	providerTime = regexp.MustCompile(`"(?:created|created_at)"\s*:\s*(?:(1[6-9][0-9]{8})\b|"20[2-3][0-9]-[0-9]{2}-[0-9]{2}T[0-9:]{8}\.([0-9]{3})[0-9]*)`)
 

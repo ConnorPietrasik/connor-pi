@@ -97,7 +97,7 @@ func githubCopilotGPT6Luna() ChatModel {
 }
 
 // The authenticated Copilot catalog lists this decision model on /v1/systemone (checked 2026-11-02) without
-// a context window or price, and GitHub's Copilot pricing page does not list it. These are Azure's values,
+// a context window or price, and GitHub's Copilot pricing page does not list it. These are another host's values,
 // which OpenRouter and Vercel AI Gateway also list.
 func githubCopilotMicrosoftDecision1() *Obj {
 	return O(

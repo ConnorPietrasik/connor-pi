@@ -10,9 +10,9 @@ import (
 // redundant supportsDeveloperRole: false from openai-completions compat metadata.
 // Expectations are derived directly from Pi b82477b7b catalog files:
 //
-//	families/kimi.ts, providers/{ant-ling,azure,baseten,cerebras,cloudflare-ai-gateway,
-//	cloudflare-workers-ai,deepseek,fireworks,github-copilot,huggingface,moonshotai,
-//	nvidia,opencode,openrouter,qwen-token-plan,together,zai}.ts
+//	families/kimi.ts, providers/{ant-ling,baseten,cerebras,deepseek,fireworks,
+//	github-copilot,huggingface,moonshotai,nvidia,opencode,openrouter,
+//	qwen-token-plan,together,zai}.ts
 func TestCatalogOmitsRedundantSupportsDeveloperRole(t *testing.T) {
 	assertNoSupportsDeveloperRole := func(t *testing.T, name string, obj *Obj) {
 		t.Helper()
@@ -41,11 +41,8 @@ func TestCatalogOmitsRedundantSupportsDeveloperRole(t *testing.T) {
 	//    touched by Pi b82477b7b.
 	touchedProviders := map[string]bool{
 		"ant-ling":                      true,
-		"azure":                         true,
 		"baseten":                       true,
 		"cerebras":                      true,
-		"cloudflare-ai-gateway":         true,
-		"cloudflare-workers-ai":         true,
 		"deepseek":                      true,
 		"fireworks":                     true,
 		"github-copilot":                true,

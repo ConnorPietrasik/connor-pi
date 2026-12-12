@@ -54,7 +54,7 @@ func TestProviderErrorBodyRegressionUpstream(t *testing.T) {
 
 func providerErrorBodyResult(t *testing.T, provider Provider) string {
 	t.Helper()
-	stream, err := provider.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserContentBlocks{TextContent{Text: "hi"}}}}}), StreamOptions{Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}})
+	stream, err := provider.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserContentBlocks{TextContent{Text: "hi"}}}}}), StreamOptions{})
 	// Go's direct provider setup failure is returned as an error; ModelRuntime turns it into the terminal ErrorEvent.
 	if err != nil {
 		return err.Error()

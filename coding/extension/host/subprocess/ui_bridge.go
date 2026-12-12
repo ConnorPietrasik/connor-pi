@@ -4840,8 +4840,7 @@ func (b *UIBridge) handleComplete(ctx context.Context, actions *HostCallbacks, a
 	return &CallResultPayload{Result: result}, nil
 }
 
-// orderRequestMetadata replaces a requestMetadata object with its *orderedjson.Object, so the provider keeps the extension's key order
-// (Bedrock writes requestMetadata in the object's order).
+// orderRequestMetadata replaces a requestMetadata object with its *orderedjson.Object, so the provider keeps the extension's key order.
 func orderRequestMetadata(request map[string]any, raw json.RawMessage) {
 	if request == nil || len(raw) == 0 {
 		return

@@ -945,7 +945,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "List of provider slugs to exclusively use for this request, for example [\"bedrock\", \"anthropic\"]."
+              "description": "List of provider slugs to exclusively use for this request, for example [\"anthropic\", \"openai\"]."
             },
             "order": {
               "type": "array",

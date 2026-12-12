@@ -28,7 +28,7 @@ func perCallBuiltinAPIKeyAuth(providerID string) (*APIKeyAuth, bool) {
 func TestBuiltinAPIKeyAuthIsOneSharedMethodPerProvider(t *testing.T) {
 	ids := slices.Sorted(maps.Keys(builtinAPIKeyNames()))
 	ids = append(ids, slices.Sorted(maps.Keys(builtinAPIKeyAuthMethods))...)
-	env := map[string]string{"AWS_PROFILE": "work", "CLOUDFLARE_API_KEY": "cf", "CLOUDFLARE_ACCOUNT_ID": "acct", "CLOUDFLARE_GATEWAY_ID": "gw", "GOOGLE_CLOUD_API_KEY": "gk"}
+	env := map[string]string{}
 	for _, providerID := range ids {
 		if vars := getAPIKeyEnvVars(providerID); len(vars) > 0 {
 			env[vars[0]] = "key-" + providerID

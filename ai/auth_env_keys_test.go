@@ -4,8 +4,6 @@ package ai
 // packages/ai/test/qwen-token-plan-models.test.ts are in qwen_token_plan_models_test.go.
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -15,9 +13,7 @@ import (
 func clearEnvKeyVars(t *testing.T) {
 	t.Helper()
 	names := []string{"COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", AnthropicAuthTokenEnv, AnthropicOAuthTokenEnv, AnthropicAPIKeyEnv,
-		"GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION",
-		"AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_BEARER_TOKEN_BEDROCK",
-		"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_WEB_IDENTITY_TOKEN_FILE"}
+		"GOOGLE_API_KEY"}
 	for provider := range envAPIKeyVars() {
 		names = append(names, getAPIKeyEnvVars(provider)...)
 	}
@@ -185,21 +181,6 @@ func TestEnvAPIKeysTableMatchesUpstream(t *testing.T) {
 			t.Errorf("%s: scoped GetEnvAPIKey = %q", provider, got)
 		}
 	}
-}
-
-func TestEnvAPIKeysAmbientCredentials(t *testing.T) {
-	clearEnvKeyVars(t)
-	t.Setenv("AWS_ACCESS_KEY_ID", "id")
-	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret")
-
-	adc := filepath.Join(t.TempDir(), "adc.json")
-	if err := os.WriteFile(adc, []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	vertexEnv := map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": adc, "GCLOUD_PROJECT": "p"}
-	vertexEnv["GOOGLE_CLOUD_LOCATION"] = "us-central1"
-	vertexEnv["GOOGLE_APPLICATION_CREDENTIALS"] = filepath.Join(t.TempDir(), "missing.json")
-	vertexEnv["GOOGLE_CLOUD_API_KEY"] = "vertex-key"
 }
 
 func BenchmarkGetEnvAPIKey(b *testing.B) {

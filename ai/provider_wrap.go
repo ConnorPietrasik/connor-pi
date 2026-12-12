@@ -83,7 +83,7 @@ func (p *wrappedStreamsProvider) Stream(ctx context.Context, transcript Transcri
 }
 
 // WrapBuiltinProvider applies to a per-model provider the wrapper that the built-in provider's upstream constructor puts on its API
-// streams (providers/cloudflare-workers-ai.ts:20, providers/cloudflare-ai-gateway.ts:22-24: cloudflareStreams), the same table that
+// streams (providers/opencode.ts, opencode-go.ts: withOpenCodeSessionHeader), the same table that
 // registers the built-in providers uses. A provider without a wrapper, or whose API is not one of the HTTP providers that carry an
 // endpoint, is returned as it is.
 func WrapBuiltinProvider(providerID string, provider Provider) Provider {

@@ -82,7 +82,7 @@ func TestProviderSendSeamChecksEveryAPIsRequest(t *testing.T) {
 			send := func(messages []Message) []string {
 				ctx, collector := requestvalidity.Collect(t.Context())
 				stream, err := provider.Stream(ctx, NormalizeContext(Context{Messages: messages}), StreamOptions{
-					Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}, Transport: TransportSSE,
+					Transport: TransportSSE,
 				})
 				if err == nil && stream != nil {
 					_ = stream.Result()

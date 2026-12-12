@@ -497,7 +497,7 @@ A Binary built without a model API runs without that API's provider. A provider 
 
 ```text
 $ pig-core --model mistral/codestral-latest -p hi
-Error: Provider mistral: API mistral-conversations is stripped from the Piglet "pig-core" (strip.apis: mistral-conversations); to keep it, remove google-vertex from strip.apis in the Piglet manifest and rebuild
+Error: Provider mistral: API mistral-conversations is stripped from the Piglet "pig-core" (strip.apis: mistral-conversations); to keep it, remove mistral-conversations from strip.apis in the Piglet manifest and rebuild
 ```
 
 A `--models` pattern that matches only its models prints `Warning: No models match pattern "mistral/*"`. A saved default model of a stripped provider (`defaultProvider` and `defaultModel` in settings) is not available, so the session starts on the first available model.

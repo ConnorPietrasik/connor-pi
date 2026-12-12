@@ -132,7 +132,7 @@ func TestTotalTokensUpstream(t *testing.T) {
 				}
 			}()
 			request := Context{SystemPrompt: totalTokensSystemPrompt(), Messages: []Message{UserMessage{Content: UserText("What is 2 + 2? Reply with just the number."), Timestamp: 1}}}
-			options := StreamOptions{IsReasoning: model.Reasoning, ReasoningEffort: tc.effort, ModelCost: model.ToModel().CostRates(), Transport: TransportSSE, Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}}
+			options := StreamOptions{IsReasoning: model.Reasoning, ReasoningEffort: tc.effort, ModelCost: model.ToModel().CostRates(), Transport: TransportSSE}
 			complete := func() *AssistantMessage {
 				stream, err := provider.Stream(t.Context(), NormalizeContext(request), options)
 				if err != nil {

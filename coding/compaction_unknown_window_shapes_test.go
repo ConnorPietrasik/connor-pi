@@ -113,9 +113,9 @@ func TestUnknownWindowAfterReplyAcrossProviderShapes(t *testing.T) {
 			return &model
 		}, true},
 		{"built-in catalog model with its window", func(t *testing.T, _ *AgentSessionServices, provider ai.Provider) *ai.Model {
-			entry, ok := ai.LookupModelExact("azure/gpt-6-astra")
+			entry, ok := ai.LookupModelExact("ant-ling/Ling-3.0-flash")
 			if !ok {
-				t.Fatal("the generated catalog no longer has azure/gpt-6-astra: pick another catalogued model")
+				t.Fatal("the generated catalog no longer has ant-ling/Ling-3.0-flash: pick another catalogued model")
 			}
 			model := entry.ToModel()
 			model.Provider = provider

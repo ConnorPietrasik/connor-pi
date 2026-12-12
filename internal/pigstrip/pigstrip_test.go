@@ -7,10 +7,10 @@ import (
 
 func TestTagMapsIDsToBuildTags(t *testing.T) {
 	for id, want := range map[string]string{
-		"mcp":                     "pig_strip_mcp",
-		"llama.cpp":               "pig_strip_llama_cpp",
-		"bedrock-converse-stream": "pig_strip_bedrock_converse_stream",
-		"node-extensions":         "pig_strip_node_extensions",
+		"mcp":                   "pig_strip_mcp",
+		"llama.cpp":             "pig_strip_llama_cpp",
+		"mistral-conversations": "pig_strip_mistral_conversations",
+		"node-extensions":       "pig_strip_node_extensions",
 	} {
 		if got := Tag(id); got != want {
 			t.Errorf("Tag(%q) = %q, want %q", id, got, want)

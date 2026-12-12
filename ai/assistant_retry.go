@@ -56,7 +56,7 @@ var retryableProviderErrorPattern = buildProviderErrorPattern([]string{
 	"admission ceiling",
 	"rate.?limit",
 	"too many requests",
-	// formatBedrockError uses this prefix for ThrottlingException (#12573, Pi 84975815b4).
+	// A provider that reports a throttled request prefixes it with "ThrottlingError:" (#12573, Pi 84975815b4).
 	"^throttling error:",
 	// OpenAI 429 `slow_down` (Codex) and Alibaba Qwen throttle wording (#12240, #2952).
 	"rate increased too quickly",

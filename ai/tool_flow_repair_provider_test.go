@@ -36,7 +36,7 @@ func TestRepairToolFlowReachesEveryProviderPayload(t *testing.T) {
 				if api == APIOpenAICodexResponses {
 					apiKey = codexToken()
 				}
-				options := StreamOptions{APIKey: apiKey, RepairToolFlow: repair, Env: ProviderEnv{"AWS_REGION": "us-east-1", "AWS_ACCESS_KEY_ID": "k", "AWS_SECRET_ACCESS_KEY": "s"}, OnPayload: func(value any, _ *Model) (any, error) {
+				options := StreamOptions{APIKey: apiKey, RepairToolFlow: repair, OnPayload: func(value any, _ *Model) (any, error) {
 					encoded, err := json.Marshal(value)
 					if err != nil {
 						t.Error(err)

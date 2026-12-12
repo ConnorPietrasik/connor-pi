@@ -93,7 +93,7 @@ func captureImageToolPayload(t *testing.T, provider Provider, request Context) s
 	t.Helper()
 	captured := ""
 	sentinel := errors.New("payload captured")
-	stream, err := provider.Stream(t.Context(), NormalizeContext(request), StreamOptions{Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}, Transport: TransportSSE, OnPayload: func(payload any, _ *Model) (any, error) {
+	stream, err := provider.Stream(t.Context(), NormalizeContext(request), StreamOptions{Transport: TransportSSE, OnPayload: func(payload any, _ *Model) (any, error) {
 		raw, err := json.Marshal(payload)
 		if err != nil {
 			return nil, err

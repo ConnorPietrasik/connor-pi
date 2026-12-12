@@ -2,26 +2,21 @@ package ai
 
 import "sync"
 
-// builtinProviderNames mirrors the `name` field of every built-in provider in
-// upstream packages/ai/src/providers/*.ts. Upstream renders this name in the
-// login selector (interactive-mode.ts:getLoginProviderOptions) and in login
-// status labels, so the port must use the same strings.
+// builtinProviderNames mirrors the `name` field of every provider in
+// GeneratedProviders, one key per catalog provider and no others. It renders in
+// the login selector (interactive-mode.ts:getLoginProviderOptions) and in login
+// status labels, so the strings match upstream's for the providers this fork ships.
 var builtinProviderNames = sync.OnceValue(func() map[string]string {
 	return map[string]string{
-		"amazon-bedrock":                "Amazon Bedrock",
 		"ant-ling":                      "Ant Ling",
 		"anthropic":                     "Anthropic",
-		"azure":                         "Azure",
 		"baseten":                       "Baseten",
 		"cerebras":                      "Cerebras",
-		"cloudflare-ai-gateway":         "Cloudflare AI Gateway",
-		"cloudflare-workers-ai":         "Cloudflare Workers AI",
 		"deepseek":                      "DeepSeek",
 		"fireworks":                     "Fireworks",
 		"github-copilot":                "GitHub Copilot",
 		"google":                        "Google",
 		"google-ai-ultra":               "Google AI Ultra plan",
-		"google-vertex":                 "Google Vertex AI",
 		"groq":                          "Groq",
 		"huggingface":                   "Hugging Face",
 		"kimi-coding":                   "Kimi For Coding",

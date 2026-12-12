@@ -886,8 +886,6 @@ type StreamOptions struct {
 	ReasoningSummary string `json:"reasoningSummary,omitempty"`
 	// PromptMode is the raw Mistral prompt mode, independent of provider-neutral Thinking.
 	PromptMode string `json:"promptMode,omitempty"`
-	// rawThinking makes the Bedrock provider send the thinking budget and output cap it is given: the API module's stream (bedrock-converse-stream.ts stream) does no budget lowering, only streamSimple does.
-	rawThinking bool
 	// IsReasoning indicates whether the model supports extended reasoning.
 	// Used by providers to decide developer vs system role and reasoning_effort gating.
 	// Mirrors upstream model.reasoning field.
@@ -911,7 +909,7 @@ type StreamOptions struct {
 	Identity *ClientIdentity `json:"identity,omitempty"`
 	// Signal carries the request lifetime to extension-owned provider callbacks. Native Provider.Stream implementations receive the same lifetime as their context argument.
 	Signal context.Context `json:"-"`
-	// APIKey is the request credential; ModelRuntime and direct StreamSimple construct the selected API provider with it. Bedrock also accepts it directly as a bearer token.
+	// APIKey is the request credential; ModelRuntime and direct StreamSimple construct the selected API provider with it.
 	APIKey string
 	// CacheRetention requests a provider-supported prompt-cache lifetime. Empty leaves the option unset.
 	CacheRetention CacheRetention
@@ -920,7 +918,7 @@ type StreamOptions struct {
 	// DisableContinuation keeps the request from using or recording server-side continuation state, such as Anthropic message threads. Set it for replays such as cache warming, which must not replace the state of the real conversation. Providers that keep no continuation state ignore it.
 	DisableContinuation bool
 	// ToolChoice selects provider-neutral automatic/no-tool behavior (a ToolChoice or its string) or a
-	// provider-specific choice object. Anthropic and Bedrock also accept "any" and
+	// provider-specific choice object. Anthropic also accepts "any" and
 	// {"type":"tool","name":...}. Pi sends the caller's object with its members in the caller's order; a Go map
 	// is written with its keys sorted, so a caller that has an order passes the object's JSON text
 	// (json.RawMessage), as the extension bridge does, or a struct.
@@ -930,11 +928,6 @@ type StreamOptions struct {
 	// Metadata contains optional provider request metadata. Providers extract
 	// recognized fields and ignore the rest.
 	Metadata map[string]any
-	// AzureAPIVersion, AzureResourceName, AzureBaseURL and AzureDeploymentName are the per-request Azure endpoint options (AzureEndpointOptions, api/azure-openai-config.ts:7). Each outranks the matching AZURE_OPENAI_* variable.
-	AzureAPIVersion     string `json:"azureApiVersion,omitempty"`
-	AzureResourceName   string `json:"azureResourceName,omitempty"`
-	AzureBaseURL        string `json:"azureBaseUrl,omitempty"`
-	AzureDeploymentName string `json:"azureDeploymentName,omitempty"`
 	// Transport requests a provider-specific streaming transport.
 	// Empty lets the provider choose its default.
 	Transport Transport

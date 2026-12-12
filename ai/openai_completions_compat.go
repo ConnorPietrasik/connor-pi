@@ -26,10 +26,6 @@ func detectOpenAICompletionsCompat(providerID, baseURL, modelID string) OpenAICo
 	//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
 	isOpenRouter := providerID == "openrouter" || has("openrouter.ai")
 	//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
-	isCloudflareWorkersAI := providerID == "cloudflare-workers-ai" || has("api.cloudflare.com")
-	//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
-	isCloudflareAIGateway := providerID == "cloudflare-ai-gateway" || has("gateway.ai.cloudflare.com")
-	//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
 	isNvidia := providerID == "nvidia" || has("integrate.api.nvidia.com")
 	//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
 	isAntLing := providerID == "ant-ling" || has("api.ant-ling.com")
@@ -40,8 +36,8 @@ func detectOpenAICompletionsCompat(providerID, baseURL, modelID string) OpenAICo
 	//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
 	isNonStandard := isNvidia || isCerebras || providerID == "xai" || has("api.x.ai") || isTogether || has("chutes.ai") || isDeepSeek || isZai || isMoonshot ||
 		//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
-		providerID == "opencode" || has("opencode.ai") || isCloudflareWorkersAI || isCloudflareAIGateway || isAntLing
-	useMaxTokens := has("chutes.ai") || isDeepSeek || isMoonshot || isCloudflareAIGateway || isTogether || isNvidia || isAntLing || isZai
+		providerID == "opencode" || has("opencode.ai") || isAntLing
+	useMaxTokens := has("chutes.ai") || isDeepSeek || isMoonshot || isTogether || isNvidia || isAntLing || isZai
 	//portlint:allow providerliteral detectCompat special-cases these providers by name and base URL in Pi (openai-completions.ts:1593-1694)
 	isGrok := providerID == "xai" || has("api.x.ai")
 	// The developer role is OpenAI's. Other hosts' chat templates often reject it (#10741),
@@ -77,7 +73,7 @@ func detectOpenAICompletionsCompat(providerID, baseURL, modelID string) OpenAICo
 	return OpenAICompat{
 		SupportsStore:                               new(!isNonStandard),
 		SupportsDeveloperRole:                       new(isOpenAI),
-		SupportsReasoningEffort:                     new(!isGrok && !isZai && !isMoonshot && !isTogether && !isCloudflareAIGateway && !isNvidia && !isAntLing),
+		SupportsReasoningEffort:                     new(!isGrok && !isZai && !isMoonshot && !isTogether && !isNvidia && !isAntLing),
 		SupportsUsageInStreaming:                    new(true),
 		SupportsFinishReason:                        new(true),
 		MaxTokensField:                              maxTokensField,
@@ -98,7 +94,7 @@ func detectOpenAICompletionsCompat(providerID, baseURL, modelID string) OpenAICo
 		CacheControlFormat:             cacheControlFormat,
 		SendSessionAffinityHeaders:     new(isOpenRouter),
 		SessionAffinityFormat:          sessionAffinityFormat,
-		SupportsLongCacheRetention:     new(!isTogether && !isCloudflareWorkersAI && !isCloudflareAIGateway && !isNvidia && !isAntLing),
+		SupportsLongCacheRetention:     new(!isTogether && !isNvidia && !isAntLing),
 	}
 }
 

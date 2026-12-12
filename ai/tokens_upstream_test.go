@@ -88,7 +88,7 @@ func TestTokensOnAbortUpstream(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			options := StreamOptions{IsReasoning: model.Reasoning, ModelCost: model.ToModel().CostRates(), ReasoningEffort: tc.effort, Transport: TransportSSE, Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}}
+			options := StreamOptions{IsReasoning: model.Reasoning, ModelCost: model.ToModel().CostRates(), ReasoningEffort: tc.effort, Transport: TransportSSE}
 			if tc.googleThinking {
 				options.GoogleThinking = &GoogleThinkingOptions{Enabled: true}
 			}

@@ -17,7 +17,6 @@ func TestUpstreamCompatDetection(t *testing.T) {
 		{"x", "https://llm.chutes.ai/v1", true, true},
 		{"xai", "https://api.x.ai/v1", true, false},
 		{"cerebras", "https://api.cerebras.ai/v1", true, false},
-		{"x", "https://gateway.ai.cloudflare.com/v1/a/b/openai", true, true},
 		{"zai-coding-cn", "https://open.bigmodel.cn/api", true, true},
 	}
 	for _, c := range cases {

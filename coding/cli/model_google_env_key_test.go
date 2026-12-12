@@ -16,35 +16,23 @@ import (
 )
 
 // Pi's google provider authenticates only from GEMINI_API_KEY
-// (providers/google.ts envApiKeyAuth), and google-vertex only from
-// GOOGLE_CLOUD_API_KEY, else ADC (providers/google-vertex.ts). Neither reads
-// GOOGLE_API_KEY, and Vertex never borrows the Gemini key.
+// (providers/google.ts envApiKeyAuth). It reads no GOOGLE_API_KEY.
 func TestBuildModelGoogleKeysMatchUpstreamEnvVars(t *testing.T) {
 	type row struct {
 		name, provider string
 		env            map[string]string
 		wantKey        string
 	}
-	rows := append([]row{
+	rows := []row{
 		{name: "google ignores GOOGLE_API_KEY", provider: "google", env: map[string]string{"GOOGLE_API_KEY": "google-api"}},
 		{name: "google reads GEMINI_API_KEY", provider: "google", env: map[string]string{"GEMINI_API_KEY": "gemini", "GOOGLE_API_KEY": "google-api"}, wantKey: "gemini"},
-	}, whenVertex(
-		row{name: "vertex ignores Gemini and GOOGLE_API_KEY", provider: "google-vertex", env: map[string]string{"GEMINI_API_KEY": "gemini", "GOOGLE_API_KEY": "google-api"}},
-		row{name: "vertex reads GOOGLE_CLOUD_API_KEY", provider: "google-vertex", env: map[string]string{"GEMINI_API_KEY": "gemini", "GOOGLE_CLOUD_API_KEY": "cloud"}, wantKey: "cloud"},
-	)...)
+	}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, name := range []string{"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_CLOUD_API_KEY"} {
+			for _, name := range []string{"GEMINI_API_KEY", "GOOGLE_API_KEY"} {
 				t.Setenv(name, tc.env[name])
 			}
 			keys := make(chan string, 1)
-			t.Setenv("GOOGLE_CLOUD_PROJECT", "test-project")
-			t.Setenv("GOOGLE_CLOUD_LOCATION", "us-central1")
-			adc := filepath.Join(t.TempDir(), "adc.json")
-			if err := os.WriteFile(adc, []byte(`{"type":"authorized_user","client_id":"test-client","client_secret":"test-secret","refresh_token":"test-refresh"}`), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", adc)
 			ctx := context.WithValue(t.Context(), oauth2.HTTPClient, &http.Client{Transport: googleEnvKeyTokenTransport{t}})
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				select {

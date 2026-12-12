@@ -89,7 +89,7 @@ func OpenRouterRoutingSchema() *Schema {
 
 func VercelGatewayRoutingSchema() *Schema {
 	return OpenObject([]Prop{
-		Optional("only", Array(String(), D(`List of provider slugs to exclusively use for this request, for example ["bedrock", "anthropic"].`))),
+		Optional("only", Array(String(), D(`List of provider slugs to exclusively use for this request, for example ["anthropic", "openai"].`))),
 		Optional("order", Array(String(), D(`List of provider slugs to try in order, for example ["anthropic", "openai"].`))),
 	}, D("Vercel AI Gateway routing preferences. Controls which upstream providers the gateway routes requests to. See https://vercel.com/docs/ai-gateway/models-and-providers/provider-options."))
 }

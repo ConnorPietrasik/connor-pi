@@ -69,8 +69,7 @@ func modelProviders(listing string) string {
 // stripLeakProviderEnv authenticates the providers each stripped API owns, with Anthropic as the provider no strip
 // removes.
 var stripLeakProviderEnv = map[string]string{
-	"ANTHROPIC_API_KEY": "x", "MISTRAL_API_KEY": "x", "GOOGLE_CLOUD_API_KEY": "x",
-	"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "y", "AWS_REGION": "us-east-1",
+	"ANTHROPIC_API_KEY": "x", "MISTRAL_API_KEY": "x",
 }
 
 // cliLeakSurfaces are the surfaces cmd/pig renders in this process from its registries.

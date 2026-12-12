@@ -103,7 +103,7 @@ func TestRequestBuildLeavesTheTranscriptUnchanged(t *testing.T) {
 				transcript := NormalizeContext(Context{Messages: richTranscriptMessages(model, variant.removal), Frozen: frozen})
 				before := cloneMessages(transcript.messages)
 				built := 0
-				options := StreamOptions{APIKey: "matrix-key", Transport: TransportSSE, Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}, OnPayload: func(any, *Model) (any, error) { built++; return nil, errors.New("stop") }}
+				options := StreamOptions{APIKey: "matrix-key", Transport: TransportSSE, OnPayload: func(any, *Model) (any, error) { built++; return nil, errors.New("stop") }}
 				for range 2 {
 					if stream, err := provider.Stream(invalidRequest(t), transcript, options); err == nil && stream != nil {
 						_ = stream.Result()

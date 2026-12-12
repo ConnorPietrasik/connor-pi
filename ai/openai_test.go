@@ -665,7 +665,7 @@ func TestDetectCompat_Together(t *testing.T) {
 	}
 }
 
-func TestDetectCompat_MoonshotAndCloudflare(t *testing.T) {
+func TestDetectCompat_Moonshot(t *testing.T) {
 	moonshot := DetectCompat("moonshotai", "https://api.moonshot.ai/v1")
 	if moonshot == nil {
 		t.Fatal("expected non-nil compat for moonshot")
@@ -675,20 +675,6 @@ func TestDetectCompat_MoonshotAndCloudflare(t *testing.T) {
 	}
 	if moonshot.SupportsStrictMode == nil || *moonshot.SupportsStrictMode {
 		t.Fatal("moonshot should disable strict mode")
-	}
-
-	gateway := DetectCompat("cloudflare-ai-gateway", "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/compat")
-	if gateway == nil {
-		t.Fatal("expected non-nil compat for cloudflare ai gateway")
-	}
-	if gateway.SupportsLongCacheRetention == nil || *gateway.SupportsLongCacheRetention {
-		t.Fatal("cloudflare ai gateway should disable long cache retention")
-	}
-	if gateway.SupportsReasoningEffort == nil || *gateway.SupportsReasoningEffort {
-		t.Fatal("cloudflare ai gateway should disable reasoning_effort")
-	}
-	if gateway.SupportsStrictMode == nil || *gateway.SupportsStrictMode {
-		t.Fatal("cloudflare ai gateway should disable strict mode")
 	}
 }
 

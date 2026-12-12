@@ -9,14 +9,14 @@ import (
 
 // A model id another provider catalogs must not lend that provider's API to an extension provider's model.
 func TestBuildModelIgnoresOtherProvidersCatalog(t *testing.T) {
-	if _, ok := ai.LookupModelExact("azure/gpt-6-astra"); !ok {
-		t.Fatal("the generated catalog no longer has azure/gpt-6-astra: pick another model id that one provider catalogs and the test's extension provider does not")
+	if _, ok := ai.LookupModelExact("ant-ling/Ling-3.0-flash"); !ok {
+		t.Fatal("the generated catalog no longer has ant-ling/Ling-3.0-flash: pick another model id that one provider catalogs and the test's extension provider does not")
 	}
 	services := newTestServices(t)
-	if err := services.Registry().RegisterExtensionProvider("proxy", extension.ProviderConfig{BaseURL: "http://127.0.0.1:1/v1", API: ai.APIOpenAIResponses, APIKey: "test-key", Models: []extension.ProviderModelConfig{{ID: "gpt-6-astra", Name: "GPT 6 Astra", Input: []string{"text"}}}}); err != nil {
+	if err := services.Registry().RegisterExtensionProvider("proxy", extension.ProviderConfig{BaseURL: "http://127.0.0.1:1/v1", API: ai.APIOpenAIResponses, APIKey: "test-key", Models: []extension.ProviderModelConfig{{ID: "Ling-3.0-flash", Name: "Ling 3.0 Flash", Input: []string{"text"}}}}); err != nil {
 		t.Fatal(err)
 	}
-	model, err := BuildModel("proxy/gpt-6-astra", services)
+	model, err := BuildModel("proxy/Ling-3.0-flash", services)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,7 +26,6 @@ func TestCatalogReasoningEffortDetection(t *testing.T) {
 		{"custom", "https://api.moonshot.ai/v1", false},
 		{"custom", "https://api.together.ai/v1", false},
 		{"custom", "https://api.together.xyz/v1", false},
-		{"custom", "https://gateway.ai.cloudflare.com/v1/a/b", false},
 		{"custom", "https://integrate.api.nvidia.com/v1", false},
 		{"custom", "https://api.ant-ling.com/v1", false},
 	} {

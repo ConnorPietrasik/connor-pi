@@ -38,9 +38,6 @@ func recordingEndpoint(t *testing.T) (*httptest.Server, func() observedRequest) 
 // that API from the model's fields, whatever model.api says, and a setup failure ends the stream with an error event (lazy.ts lazyStream, :43-60)
 // instead of failing the call.
 func TestLazyAPIEntryPointsRouteToTheirOwnAPIUpstream(t *testing.T) {
-	t.Setenv("AWS_ACCESS_KEY_ID", "test-access-key")
-	t.Setenv("AWS_SECRET_ACCESS_KEY", "test-secret-key")
-	t.Setenv("AWS_REGION", "us-east-1")
 	cases := []struct {
 		name   string
 		api    func() *ProviderStreams
@@ -111,11 +108,9 @@ func TestLazyAPIEntryPointsRouteToTheirOwnAPIUpstream(t *testing.T) {
 // lazy.ts createSetupErrorMessage: a setup failure (here a missing API key, `No API key for provider: ${model.provider}`) comes back as the
 // terminal error message of a stream the call already returned, carrying the model's api, provider and id with zero usage.
 func TestLazyAPIEntryPointsReportSetupFailuresOnTheStreamUpstream(t *testing.T) {
-	for _, key := range []string{"OPENAI_API_KEY", "MISTRAL_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "AZURE_OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"} {
+	for _, key := range []string{"OPENAI_API_KEY", "MISTRAL_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "GEMINI_API_KEY"} {
 		t.Setenv(key, "")
 	}
-	t.Setenv("GOOGLE_CLOUD_PROJECT", "")
-	t.Setenv("GCLOUD_PROJECT", "")
 	cases := []struct {
 		name string
 		api  func() *ProviderStreams

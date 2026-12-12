@@ -567,7 +567,7 @@ func TestModelRegistryDelegatesToBoundRuntime(t *testing.T) {
 
 func TestGeneratedOverridePreservesPresenceAndPartialFields(t *testing.T) {
 	agentDir := t.TempDir()
-	config := `{"providers":{"cloudflare-ai-gateway":{"modelOverrides":{"gpt-5.6-luna":{"name":"Configured Luna","reasoning":false,"thinkingLevelMap":{"high":"configured-high"},"input":[],"cost":{"input":0},"contextWindow":321000,"maxTokens":1234,"samplingParams":{"temperature":0},"compat":{"supportsStrictMode":false}}}}}}`
+	config := `{"providers":{"openai":{"modelOverrides":{"gpt-5.6-luna":{"name":"Configured Luna","reasoning":false,"thinkingLevelMap":{"high":"configured-high"},"input":[],"cost":{"input":0},"contextWindow":321000,"maxTokens":1234,"samplingParams":{"temperature":0},"compat":{"supportsStrictMode":false}}}}}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -576,7 +576,7 @@ func TestGeneratedOverridePreservesPresenceAndPartialFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(services.Close)
-	model := services.ModelRuntime().GetModel("cloudflare-ai-gateway", "gpt-5.6-luna")
+	model := services.ModelRuntime().GetModel("openai", "gpt-5.6-luna")
 	if model == nil {
 		t.Fatal("known generated model is absent")
 	}
@@ -615,7 +615,7 @@ func TestGeneratedOverridePreservesPresenceAndPartialFields(t *testing.T) {
 	}
 	var catalogModel *ai.Model
 	for _, candidate := range services.ModelRuntime().GetModels() {
-		if candidate.ProviderMeta.ProviderID == "cloudflare-ai-gateway" && candidate.ID == "gpt-5.6-luna" {
+		if candidate.ProviderMeta.ProviderID == "openai" && candidate.ID == "gpt-5.6-luna" {
 			catalogModel = candidate
 			break
 		}
@@ -630,7 +630,7 @@ func TestGeneratedOverridePreservesPresenceAndPartialFields(t *testing.T) {
 
 func TestGeneratedOverrideCanClearCostTiers(t *testing.T) {
 	agentDir := t.TempDir()
-	config := `{"providers":{"cloudflare-ai-gateway":{"modelOverrides":{"gpt-5.6-luna":{"cost":{"tiers":[]}}}}}}`
+	config := `{"providers":{"openai":{"modelOverrides":{"gpt-5.6-luna":{"cost":{"tiers":[]}}}}}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -639,7 +639,7 @@ func TestGeneratedOverrideCanClearCostTiers(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(services.Close)
-	model := services.ModelRuntime().GetModel("cloudflare-ai-gateway", "gpt-5.6-luna")
+	model := services.ModelRuntime().GetModel("openai", "gpt-5.6-luna")
 	if model == nil {
 		t.Fatal("known generated model is absent")
 	}
@@ -782,7 +782,7 @@ func TestModelRegistryChangeListenerDetachDrainsActivePublication(t *testing.T) 
 
 func TestGeneratedProviderOverlayAppearsInFullCatalog(t *testing.T) {
 	agentDir := t.TempDir()
-	config := `{"providers":{"cloudflare-ai-gateway":{"baseUrl":"https://proxy.invalid/v1","headers":{"X-Configured":"yes"},"compat":{"supportsStrictMode":false}}}}`
+	config := `{"providers":{"openai":{"baseUrl":"https://proxy.invalid/v1","headers":{"X-Configured":"yes"},"compat":{"supportsStrictMode":false}}}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -791,7 +791,7 @@ func TestGeneratedProviderOverlayAppearsInFullCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(services.Close)
-	direct := services.ModelRuntime().GetModel("cloudflare-ai-gateway", "gpt-5.6-luna")
+	direct := services.ModelRuntime().GetModel("openai", "gpt-5.6-luna")
 	if direct == nil {
 		t.Fatal("direct lookup returned nil")
 	}
@@ -800,7 +800,7 @@ func TestGeneratedProviderOverlayAppearsInFullCatalog(t *testing.T) {
 	}
 	var catalogModelFound bool
 	for _, model := range services.ModelRuntime().GetModels() {
-		if model.ProviderMeta.ProviderID != "cloudflare-ai-gateway" || model.ID != "gpt-5.6-luna" {
+		if model.ProviderMeta.ProviderID != "openai" || model.ID != "gpt-5.6-luna" {
 			continue
 		}
 		catalogModelFound = true

@@ -150,7 +150,7 @@ The store is for small state such as IDs, cursors, or summaries. One value may h
 
 ## Models
 
-`models` reaches the model catalog and runs non-LLM models with the session's credentials: classifiers, which answer typed questions about JSON state and, for some models, images, and image models, which generate images. Chat models are listed but cannot be run from scripts. PiG lists OpenRouter's image models under the `openrouter` provider. Its built-in catalog also lists classifier models under `cloudflare-workers-ai`, `opencode`, `openrouter`, `typesafe` and `vercel-ai-gateway` (see [Providers](providers.md)); an extension can register a provider that lists more.
+`models` reaches the model catalog and runs non-LLM models with the session's credentials: classifiers, which answer typed questions about JSON state and, for some models, images, and image models, which generate images. Chat models are listed but cannot be run from scripts. PiG lists OpenRouter's image models under the `openrouter` provider. Its built-in catalog also lists classifier models under `opencode`, `openrouter`, `typesafe` and `vercel-ai-gateway` (see [Providers](providers.md)); an extension can register a provider that lists more.
 
 ```ts
 type ModelType = "chat" | "image" | "classifier";

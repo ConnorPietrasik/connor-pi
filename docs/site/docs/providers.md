@@ -2,29 +2,24 @@
 
 PiG speaks to inference providers through the provider registry shared with its Pi compatibility model. Each built-in provider has a Go implementation under `ai/` that handles authentication, request shaping, and stream parsing. Extensions can register additional providers through the public extension API. See [Extensions](/docs/latest/extensions).
 
-Most hosted providers accept an API key, and some also accept a browser or device sign-in through OAuth. Amazon Bedrock and Google Vertex AI can also use ambient cloud credentials. Run `/login` or `pig login --list` to see the sign-in methods for each provider.
+Most hosted providers accept an API key, and some also accept a browser or device sign-in through OAuth. Run `/login` or `pig login --list` to see the sign-in methods for each provider.
 
 ## Built-in providers
 
 Extensions written in Go, Rust or Python reach Provider objects across a process boundary, so some of Pi's in-heap Provider behavior is not available to them (D78). Registered native Provider methods are callable across processes. Go, Rust and Python `getProvider` cannot retrieve every built-in or composed raw Provider object and report the unavailable carrier as an error. A registered configuration that such an extension reads is a snapshot, not a live alias of the author's object, so property writes do not synchronize. Node extensions in one process keep Pi's behavior. Normal model selection, authentication, refresh, cancellation and registration cleanup are unchanged.
 
-PiG ships the same built-in chat providers and classifier models as Pi 1.9.0. `typesafe` has only classifier models, and `cloudflare-workers-ai`, `openai`, `opencode`, `openrouter` and `vercel-ai-gateway` list them beside their chat models. The provider key is the first part of a `provider/model` spec. The wire column lists the APIs that the provider's built-in chat models use.
+PiG ships the same built-in chat providers and classifier models as Pi 1.9.0. `typesafe` has only classifier models, and `openai`, `opencode`, `openrouter` and `vercel-ai-gateway` list them beside their chat models. The provider key is the first part of a `provider/model` spec. The wire column lists the APIs that the provider's built-in chat models use.
 
 | Provider key | Name | Wire | Credential |
 |---|---|---|---|
-| `amazon-bedrock` | Amazon Bedrock | `bedrock-converse-stream` | AWS credential chain or `AWS_BEARER_TOKEN_BEDROCK`. See [Amazon Bedrock](#amazon-bedrock). |
 | `ant-ling` | Ant Ling | `openai-completions` | `ANT_LING_API_KEY` |
 | `anthropic` | Anthropic | `anthropic-messages` | `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`, `ANTHROPIC_AUTH_TOKEN`, workload identity federation, or OAuth. See [Anthropic workload identity federation](#anthropic-workload-identity-federation). |
-| `azure` | Azure | `azure-openai-responses`, `openai-completions` | `AZURE_OPENAI_API_KEY` plus an endpoint. See [Azure OpenAI](#azure-openai). |
 | `baseten` | Baseten | `openai-completions` | `BASETEN_API_KEY` |
 | `cerebras` | Cerebras | `openai-completions` | `CEREBRAS_API_KEY` |
-| `cloudflare-ai-gateway` | Cloudflare AI Gateway | `anthropic-messages`, `openai-completions`, `openai-responses` | `CLOUDFLARE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_GATEWAY_ID` |
-| `cloudflare-workers-ai` | Cloudflare Workers AI | `openai-completions` | `CLOUDFLARE_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` |
 | `deepseek` | DeepSeek | `openai-completions` | `DEEPSEEK_API_KEY` |
 | `fireworks` | Fireworks | `anthropic-messages`, `openai-completions` | `FIREWORKS_API_KEY` |
 | `github-copilot` | GitHub Copilot | `anthropic-messages`, `openai-completions`, `openai-responses` | OAuth via `pig login github-copilot`, or `COPILOT_GITHUB_TOKEN` |
 | `google` | Google Gemini | `google-generative-ai` | `GEMINI_API_KEY` |
-| `google-vertex` | Google Vertex AI | `google-vertex` | `GOOGLE_CLOUD_API_KEY` or Application Default Credentials. See [Google Vertex AI](#google-vertex-ai). |
 | `groq` | Groq | `openai-completions` | `GROQ_API_KEY` |
 | `huggingface` | Hugging Face | `openai-completions` | `HF_TOKEN` |
 | `kimi-coding` | Kimi For Coding | `anthropic-messages` | `KIMI_API_KEY` or OAuth |
@@ -93,13 +88,13 @@ Anthropic Messages requests differ from Pi 1.9.0 in two places:
 
 Mistral requests include `prompt_cache_key` and an automatic `x-affinity` header when the request has a session ID and cache retention is not `none`. Explicit affinity headers remain unchanged, including an empty header. Replayed assistant messages use `prefix: false`; they are completed turns, not completion prefixes. The request timeout covers only the wait for the response headers, so a long stream is not aborted after 60 seconds. A request that gets no headers in time fails with `Mistral response headers timed out after <N>ms`. Pi 1.9.0 does the same; Pi 1.1.0 applied the timeout to the whole request ([Pi #10609](https://github.com/earendil-works/pi/issues/10609)).
 
-Google Gemini and Vertex requests encode the system instruction as user-role content, matching Pi's Google SDK. They omit the tool-calling mode when no explicit choice or strict tool schema requires it. Explicit `none` and `any` choices take precedence over strict `VALIDATED` mode. For Gemini 2.x models, PiG sends the images of a run of tool results after the last function response of the run, so all function responses of one model turn stay in one user turn. Pi sends each image right after its result, which Gemini 2.x rejects after parallel tool calls (D115).
+Google Gemini requests encode the system instruction as user-role content, matching Pi's Google SDK. They omit the tool-calling mode when no explicit choice or strict tool schema requires it. Explicit `none` and `any` choices take precedence over strict `VALIDATED` mode. For Gemini 2.x models, PiG sends the images of a run of tool results after the last function response of the run, so all function responses of one model turn stay in one user turn. Pi sends each image right after its result, which Gemini 2.x rejects after parallel tool calls (D115).
 
 ## Authentication
 
-Provider authentication can require several replies. Bedrock supports a bearer token, an AWS profile, or the existing AWS credential chain. Vertex supports an API key, Application Default Credentials, or a service-account file, with project and location prompts. Cloudflare requests an account ID and, for AI Gateway, a gateway ID after the key. Provider-scoped settings are stored in the credential's `env` object, not in the chat transcript.
+Provider authentication can require several replies. Provider-scoped settings are stored in the credential's `env` object, not in the chat transcript.
 
-API keys are stored as entered. Leading and trailing spaces are preserved. An explicitly empty stored Cloudflare key does not fall back to `CLOUDFLARE_API_KEY`. An empty Vertex key does not select `GOOGLE_CLOUD_API_KEY`; Vertex still checks its cloud credentials. Use `/logout` to remove a stored credential and return to environment-only authentication. Provider searches include authentication method names. A provider without credentials is labelled `not configured`. A credential for another authentication type is labelled `API key configured`, `subscription configured`, or `account configured` in the provider list. OAuth sign-ins backed by a subscription are labelled `subscription`; other OAuth sign-ins, such as Radius and OpenRouter, are labelled `account`.
+API keys are stored as entered. Leading and trailing spaces are preserved. Use `/logout` to remove a stored credential and return to environment-only authentication. Provider searches include authentication method names. A provider without credentials is labelled `not configured`. A credential for another authentication type is labelled `API key configured`, `subscription configured`, or `account configured` in the provider list. OAuth sign-ins backed by a subscription are labelled `subscription`; other OAuth sign-ins, such as Radius and OpenRouter, are labelled `account`.
 
 PiG stores credentials in `~/.pig/agent/auth.json`. Agent startup creates a missing file containing `{}` with owner-only permissions (mode `0600` on POSIX; an owner-only DACL on Windows, D68). Startup leaves existing contents and permissions unchanged. Stored credentials take precedence over environment fallback; a runtime API key can override them for the current process.
 
@@ -111,7 +106,7 @@ Interactive login prompts marked as secret use PiG's `maskSecretInput` setting (
 
 Run `/login <provider>` with a provider ID or display name to configure that provider. Argument completion shows each provider's supported methods. A provider with one method opens that flow directly. A provider with several methods opens its own method selector. An unmatched argument opens a searchable provider list.
 
-Run `/login` without an argument to choose an authentication method first. The last option, **Sign in with Radius**, starts the Radius sign-in directly and shows its status. Press Escape in its provider list to return to the method selector. Press Escape at a sign-in method prompt, such as Anthropic's, Radius's, Amazon Bedrock's or Google Vertex AI's, or close a provider's setup note, to return to the menu the login was started from. Keep answering the prompts inside the login dialog until it reports completion. Escape in a key or text prompt aborts the login and leaves existing credentials unchanged. Pi reports this cancellation as `Failed to save API key for <Name>: This operation was aborted`.
+Run `/login` without an argument to choose an authentication method first. The last option, **Sign in with Radius**, starts the Radius sign-in directly and shows its status. Press Escape in its provider list to return to the method selector. Press Escape at a sign-in method prompt, such as Anthropic's or Radius's, or close a provider's setup note, to return to the menu the login was started from. Keep answering the prompts inside the login dialog until it reports completion. Escape in a key or text prompt aborts the login and leaves existing credentials unchanged. Pi reports this cancellation as `Failed to save API key for <Name>: This operation was aborted`.
 
 Run `/logout` to remove a stored API-key or OAuth credential. The list excludes environment-only credentials. A successful logout also removes the provider's `--api-key` override for the current run. If stored-credential deletion fails or is cancelled, the override remains available. Logout does not change environment variables or `models.json`. If no credentials are stored, PiG reports that there is nothing to remove instead of opening an empty picker.
 
@@ -140,11 +135,11 @@ A stored API-key credential can include an `env` object. Its values take precede
 
 ```json
 {
-  "cloudflare-workers-ai": {
+  "anthropic": {
     "type": "api_key",
     "key": "...",
     "env": {
-      "CLOUDFLARE_ACCOUNT_ID": "account-id"
+      "ANTHROPIC_WORKSPACE_ID": "workspace-id"
     }
   }
 }

@@ -66,7 +66,7 @@ func TestProviderResponseBoundaries(t *testing.T) {
 				defer func() { _ = provider.Close() }()
 				var observations []ProviderResponse
 				sentinel := errors.New("response observer rejected")
-				options := StreamOptions{Transport: TransportSSE, Env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}, OnResponse: func(ctx context.Context, response ProviderResponse, model *Model) error {
+				options := StreamOptions{Transport: TransportSSE, OnResponse: func(ctx context.Context, response ProviderResponse, model *Model) error {
 					if ctx == nil || model == nil || model.ID != "probe" {
 						t.Errorf("callback context/model = %v/%#v", ctx, model)
 					}

@@ -331,9 +331,6 @@ func NewStreamToolCallDelta(index int, id, name, argumentsDelta string) StreamTo
 	return streamToolCallDelta{index: index, id: id, name: name, argumentsDelta: argumentsDelta}
 }
 
-// RawThinking reports whether the provider sends the thinking options as given, as the API's own stream does, instead of through the simple stream's levels and budgets.
-func (o StreamOptions) RawThinking() bool { return o.rawThinking }
-
 // SignatureEmpty reports whether the thinking block carries an empty signature a provider streamed, as opposed to none.
 func (c ThinkingContent) SignatureEmpty() bool { return c.thinkingSignatureEmpty }
 

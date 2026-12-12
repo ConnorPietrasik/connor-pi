@@ -62,7 +62,7 @@ const (
 	censusSettings      = "a value of the model or client configuration, not text of a user, a model, a tool or an extension"
 )
 
-// marshalerCensus classes every receiver of MarshalJSON or MarshalJSONTo in ai, ai/providers/bedrock and agent. A receiver that is not here fails
+// marshalerCensus classes every receiver of MarshalJSON or MarshalJSONTo in ai and agent. A receiver that is not here fails
 // the census by name: its author classes it, and a receiver a provider request can hold gets a probe.
 // The probes of the Mistral receivers are in marshaler_census_mistral_test.go, which a build that strips mistral-conversations does not have; its
 // twin marshaler_census_mistral_stripped_test.go classes the same receivers there, as the census parses every source file whatever its build tags.
@@ -159,7 +159,7 @@ func marshalerReceivers(t *testing.T) map[string][]marshalerMethod {
 	return censusReceivers(t, "MarshalJSON", "MarshalJSONTo")
 }
 
-// censusReceivers parses the non-test files of ai, ai/providers/bedrock and agent and returns the methods of each receiver that are named in methods.
+// censusReceivers parses the non-test files of ai and agent and returns the methods of each receiver that are named in methods.
 func censusReceivers(t *testing.T, methods ...string) map[string][]marshalerMethod {
 	t.Helper()
 	receivers := map[string][]marshalerMethod{}

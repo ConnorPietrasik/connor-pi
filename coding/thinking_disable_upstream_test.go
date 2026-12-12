@@ -39,10 +39,7 @@ func thinkingDisableCases() []thinkingDisableCase {
 		{name: "disables thinking for Gemini 3.x", provider: "google", model: "gemini-3-flash-preview", keyEnv: "PIG_LIVE_GEMINI_API_KEY", field: "thinkingConfig", want: `{"thinkingLevel":"MINIMAL"}`, maxTokens: 160},
 		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:115
 		{name: "does not error when thinking is off for Gemini 3.1 Pro", provider: "google", model: "gemini-3.1-pro-preview", keyEnv: "PIG_LIVE_GEMINI_API_KEY", field: "thinkingConfig", want: `{"thinkingLevel":"LOW"}`, maxTokens: 512, minPongs: 20},
-	}, whenVertex([]thinkingDisableCase{
-		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:139
-		{name: "disables thinking for Gemini 3.x", provider: "google-vertex", model: "gemini-3-flash-preview", keyEnv: "PIG_LIVE_VERTEX_API_KEY", field: "thinkingConfig", want: `{"thinkingLevel":"MINIMAL"}`, maxTokens: 160},
-	}...), []thinkingDisableCase{
+	}, []thinkingDisableCase{
 		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:147
 		{name: "disables thinking for Responses reasoning models", provider: "openai", model: "gpt-5.4-mini", keyEnv: "PIG_LIVE_OPENAI_API_KEY", field: "reasoning", want: `{"effort":"none"}`, maxTokens: 160, noTemperature: true},
 		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:155

@@ -79,7 +79,7 @@ func ModelsJSON(apiKey string, keyed ...string) []byte {
 		id := ProviderPrefix + row.Provider
 		baseURL := row.BaseURL
 		if baseURL == "" {
-			// A shipped entry of the azure provider has no base URL (the resource comes from the environment); models.json requires one.
+			// A catalog entry whose provider takes its endpoint from the environment has no base URL; models.json requires one.
 			baseURL = "https://fixture.invalid"
 		}
 		provider := providers[id]

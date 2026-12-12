@@ -46,7 +46,7 @@ func TestCompletionsRequestAnthropicCacheControl(t *testing.T) {
 }
 
 func TestCompletionsRequestAnthropicCacheLongRetentionAutoDetection(t *testing.T) {
-	for _, providerID := range []string{"together", "cloudflare-workers-ai", "cloudflare-ai-gateway"} {
+	for _, providerID := range []string{"together"} {
 		t.Run(providerID, func(t *testing.T) {
 			body := captureShapeRequest(t, func(url string) Provider {
 				return NewOpenAIProvider(OpenAIConfig{BaseURL: url, APIKey: "test", Model: "test", ProviderID: providerID, Compat: &OpenAICompat{CacheControlFormat: "anthropic"}})
