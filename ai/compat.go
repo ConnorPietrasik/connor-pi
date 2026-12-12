@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 )
 
@@ -129,11 +128,8 @@ var builtinAPIs = []struct {
 	{APIOpenAICompletions, OpenAICompletionsAPI},
 	{APIOpenAIResponses, OpenAIResponsesAPI},
 	{APIOpenAICodexResponses, OpenAICodexResponsesAPI},
-	{APIAzureOpenAIResponses, AzureOpenAIResponsesAPI},
 	{APIGoogleGenerativeAI, GoogleGenerativeAIAPI},
-	{APIGoogleVertex, GoogleVertexAPI},
 	{APIMistralConversations, MistralConversationsAPI},
-	{APIBedrockConverseStream, BedrockConverseStreamAPI},
 	{APIPiMessages, PiMessagesAPI},
 }
 
@@ -190,21 +186,17 @@ func compatModels() *Models {
 
 func hasExplicitAPIKey(apiKey string) bool { return trimJSWhitespace(apiKey) != "" }
 
-// withEnvAPIKey fills the request key from the provider's environment variables unless the request has one, as compat.ts withEnvApiKey does. An ambient-authentication marker is not a key.
+// withEnvAPIKey fills the request key from the provider's environment variables unless the request has one, as compat.ts withEnvApiKey does.
 func withEnvAPIKey(model *Model, options StreamOptions) StreamOptions {
 	if hasExplicitAPIKey(options.APIKey) {
 		return options
 	}
 	apiKey := GetEnvAPIKey(modelProviderID(model), options.Env)
-	if apiKey == "" || apiKey == envAuthenticated {
+	if apiKey == "" {
 		return options
 	}
 	options.APIKey = apiKey
 	return options
-}
-
-func hasResolvedCloudflareAuth(options StreamOptions) bool {
-	return hasExplicitAPIKey(options.APIKey) || options.Headers["cf-aig-authorization"] != nil
 }
 
 // builtinProviderForModel returns the catalog provider that serves a model through the built-in API implementation, or nil when the API's registered implementation was replaced.
@@ -258,13 +250,6 @@ func compatStream(ctx context.Context, model *Model, request Context, simple boo
 		return nil, transcript.err
 	}
 	if builtin := builtinProviderForModel(model); builtin != nil {
-		// upstream: packages/ai/src/compat.ts:stream special-cases the cloudflare- provider prefix: without a resolved key or gateway header the catalog's own auth resolution runs.
-		if strings.HasPrefix(modelProviderID(model), "cloudflare-") && !hasResolvedCloudflareAuth(opts) {
-			if simple {
-				return compatModels().StreamSimple(ctx, model, request, opts), nil
-			}
-			return compatModels().Stream(ctx, model, request, opts), nil
-		}
 		stream := builtin.Stream
 		if simple {
 			stream = builtin.StreamSimple

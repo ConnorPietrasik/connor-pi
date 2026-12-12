@@ -4,17 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding"
-	"github.com/Pi-in-Go/PiG/internal/requestvalidity"
 )
 
 // sessionOp is one operation on a session positioned at an entry of a tree.
@@ -200,82 +196,6 @@ func newOpsSession(t *testing.T, services *coding.AgentSessionServices) (*coding
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	return s, provider
-}
-
-// TestSessionOperationsSendValidRequests builds seeded session trees, runs each operation (navigate with and without a branch summary, fork, compact, resume) at every entry of the tree, sends a prompt, and requires that
-//   - the request every provider receives meets the message contract (the checker of internal/requestvalidity, at the faux provider's send seam), and
-//   - the history the session sent through PiG's pipeline produces the request Pi's pipeline produces for it (TestPipelineMatchesPi's rules).
-//
-// PIG_SESSION_SEEDS sets the trees (2 by default, 20 in CI).
-func TestSessionOperationsSendValidRequests(t *testing.T) {
-	trees := envInt("PIG_SESSION_SEEDS", map[bool]int{true: 20, false: 2}[os.Getenv("CI") != ""])
-	first := uint64(envInt("PIG_PIPELINE_SEED", 1))
-	home := t.TempDir()
-	t.Setenv("PIG_HOME", home)
-	agentDir := filepath.Join(home, "agent")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(`{"compaction":{"enabled":false,"keepRecentTokens":1},"retry":{"enabled":true,"maxRetries":2,"baseDelayMs":1}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	services, err := coding.CreateAgentSessionServices(coding.CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: agentDir})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(services.Close)
-	collector := requestvalidity.CollectAll(t)
-	h := newHarness(t)
-	compared := 0
-	ran := map[string]int{}
-	skipped := map[string]int{}
-	for tree := range trees {
-		seed := first + uint64(tree)
-		probe, _ := newOpsSession(t, services)
-		points := len(buildSessionTree(t, probe, seed))
-		for point := range points {
-			for _, op := range sessionOps {
-				s, provider := newOpsSession(t, services)
-				ids := buildSessionTree(t, s, seed)
-				if !op.apply(t, s, provider, ids[point]) {
-					continue
-				}
-				ran[op.name]++
-				history := sessionHistoryCase(t, s, seed, "continue from here")
-				if o := h.judge(history); judgedBad(history, o, history.Mode) {
-					encoded, _ := json.Marshal(history.Messages)
-					t.Errorf("seed %d point %d %s: PiG's pipeline and Pi's differ on the session's history (%s): %s\npig violations: %v\npi violations: %v\nhistory: %s", seed, point, op.name, signature(o), truncate(o.Detail, 600), o.PigViolations, o.PiViolations, truncate(string(encoded), 3000))
-				}
-				compared++
-				seen := len(collector.Violations())
-				before := len(provider.requests)
-				if _, err := s.Send(t.Context(), "continue from here"); err != nil {
-					t.Errorf("seed %d point %d %s: Send: %v", seed, point, op.name, err)
-					continue
-				}
-				if provider.CallCount() == 0 {
-					// The operation replaced the session's model, so this send did not reach the faux provider.
-					skipped[op.name]++
-					continue
-				}
-				if strings.HasSuffix(op.name, "+retry") && len(provider.requests)-before < 2 {
-					t.Errorf("seed %d point %d %s: the failed send was not retried (%d requests)", seed, point, op.name, len(provider.requests)-before)
-				}
-				for _, request := range provider.requests[min(before, len(provider.requests)):] {
-					if problem := handoffToolFlowError(request); problem != "" {
-						t.Errorf("seed %d point %d %s: the agent handed the provider a broken tool flow: %s", seed, point, op.name, problem)
-					}
-				}
-				if violations := collector.Violations()[seen:]; len(violations) > 0 {
-					t.Errorf("seed %d point %d %s: the provider received a request its contract rejects:\n  %s", seed, point, op.name, strings.Join(violations, "\n  "))
-				}
-			}
-		}
-	}
-	t.Logf("operations run: %v; sends that did not reach the faux provider: %v; histories compared with Pi: %d", ran, skipped, compared)
-	if ran["navigate"] == 0 || ran["navigate+summary"] == 0 || ran["fork"] == 0 {
-		t.Fatalf("operations that must run did not: %v", ran)
-	}
 }
 
 // sessionHistoryCase is the history the session's next Send hands its pipeline, the agent's messages plus the new prompt, as a differential case for the Anthropic target. Pi's pipeline receives the same messages, so the comparison holds PiG's convertToLlm, NormalizeMessages and converter to Pi's for every history a session operation produces.

@@ -10,14 +10,12 @@ import (
 
 // strippedAPIProviders names the catalog provider each strippable API serves alone: stripping the API leaves that provider without a model.
 var strippedAPIProviders = map[string]string{
-	string(APIBedrockConverseStream): "amazon-bedrock",
-	string(APIGoogleVertex):          "google-vertex",
-	string(APIMistralConversations):  "mistral",
+	string(APIMistralConversations): "mistral",
 }
 
 // BuiltStrippedAPIs lists the model APIs this test binary is built without: the API of each pig_strip_<api> build tag, from the tagged twins strip_built_<api>_test.go and strip_built_<api>_stripped_test.go. It is empty in the default build.
 func BuiltStrippedAPIs() []string {
-	return slices.Concat(bedrockBuiltStripped, googleVertexBuiltStripped, mistralBuiltStripped)
+	return slices.Concat(mistralBuiltStripped)
 }
 
 // BuiltStrippedProviders lists the catalog providers this test binary is built without: the provider of each of BuiltStrippedAPIs.

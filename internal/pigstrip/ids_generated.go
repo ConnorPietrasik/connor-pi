@@ -50,8 +50,6 @@ var knownIDs = map[string][]string{
 		"tool-search",
 	},
 	ListAPIs: {
-		"bedrock-converse-stream",
-		"google-vertex",
 		"mistral-conversations",
 	},
 	ListFeatures: {

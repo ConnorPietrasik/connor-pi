@@ -92,7 +92,6 @@ type ModelCompat struct {
 	CacheControlFormat                          string                     `json:"cacheControlFormat,omitempty"`
 	SendSessionAffinityHeaders                  *bool                      `json:"sendSessionAffinityHeaders,omitempty"`
 	SupportsStrictMode                          *bool                      `json:"supportsStrictMode,omitempty"`
-	SupportsReasoningReplay                     *bool                      `json:"supportsReasoningReplay,omitempty"`
 	SupportsStrictTools                         *bool                      `json:"supportsStrictTools,omitempty"`
 	SupportsOpenAIGrammarTools                  *bool                      `json:"supportsOpenAIGrammarTools,omitempty"`
 	SupportsExplicitPromptCacheMode             *bool                      `json:"supportsExplicitPromptCacheMode,omitempty"`
@@ -1250,9 +1249,6 @@ func compatLiteral(jsonText string) string {
 	}
 	if compat.SupportsStrictMode != nil {
 		fields = append(fields, fmt.Sprintf("SupportsStrictMode:%s", boolPtrLit(*compat.SupportsStrictMode)))
-	}
-	if compat.SupportsReasoningReplay != nil {
-		fields = append(fields, fmt.Sprintf("SupportsReasoningReplay:%s", boolPtrLit(*compat.SupportsReasoningReplay)))
 	}
 	if compat.SupportsStrictTools != nil {
 		fields = append(fields, fmt.Sprintf("SupportsStrictTools:%s", boolPtrLit(*compat.SupportsStrictTools)))

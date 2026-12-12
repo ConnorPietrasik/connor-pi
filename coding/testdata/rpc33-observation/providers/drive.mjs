@@ -13,7 +13,7 @@ const fixture = api === 'test-faux';
 const testFauxExtension = new URL('../../../../test/parity/testdata/test-faux-provider.ts', import.meta.url).pathname;
 const srv = fixture ? null : spawn(nodeBin, [new URL('./server.mjs', import.meta.url).pathname, api], {stdio:['ignore','pipe','inherit']});
 const port = fixture ? 0 : await new Promise(r => createInterface({input: srv.stdout}).once('line', l => r(l.trim())));
-const baseUrl = api === 'google-generative-ai' ? `http://127.0.0.1:${port}/v1beta` : api === 'anthropic-messages' || api === 'pi-messages' || api === 'bedrock-converse-stream' ? `http://127.0.0.1:${port}` : `http://127.0.0.1:${port}/v1`;
+const baseUrl = api === 'google-generative-ai' ? `http://127.0.0.1:${port}/v1beta` : api === 'anthropic-messages' || api === 'pi-messages' ? `http://127.0.0.1:${port}` : `http://127.0.0.1:${port}/v1`;
 const isPig = !bin.endsWith('.js');
 const sortKeys = v => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])])) : v;
 const canonical = message => sortKeys( JSON.parse(JSON.stringify(message, (key, value) => key === 'timestamp' && typeof value === 'number' ? 0 : typeof value === 'string' && key === 'id' ? value.replace(/^(\w+)_\d{13}_\d+$/, '$1_<ms>_<n>') : value)));
@@ -25,7 +25,7 @@ for (let run = 0; run < runs; run++) {
   if (api === 'openai-codex-responses') writeFileSync(join(agent, 'settings.json'), JSON.stringify({transport: 'sse'}));
   writeFileSync(join(agent, 'models.json'), JSON.stringify({providers:{p:{api, baseUrl, apiKey, models:[{id:'strict',name:'strict',reasoning:false,input:['text'],cost:{input:0,output:0,cacheRead:0,cacheWrite:0},contextWindow:128000,maxTokens:1000}]}}}));
   writeFileSync(join(dir, 'parity-read-target.txt'), 'x\n');
-  const child = spawn(isPig ? bin : nodeBin, [...(isPig ? [] : [bin]), '--mode', 'rpc', '--offline', '--no-extensions', ...(fixture && !isPig ? ['-e', testFauxExtension] : []), '--model', fixture ? 'test-faux/faux-1' : 'p/strict', '--no-context-files', '--no-skills', '--session-dir', join(dir, 's')], {cwd: dir, env: {...process.env, HOME: dir, PI_CODING_AGENT_DIR: agent, PIG_CODING_AGENT_DIR: agent, PIG_HOME: join(dir, 'pighome'), ...(fixture ? {PIG_TEST_FAUX: '1'} : {}), ...(api === 'bedrock-converse-stream' ? {AWS_BEDROCK_SKIP_AUTH: '1', AWS_BEDROCK_FORCE_HTTP1: '1'} : {})}, stdio:['pipe','pipe','inherit']});
+  const child = spawn(isPig ? bin : nodeBin, [...(isPig ? [] : [bin]), '--mode', 'rpc', '--offline', '--no-extensions', ...(fixture && !isPig ? ['-e', testFauxExtension] : []), '--model', fixture ? 'test-faux/faux-1' : 'p/strict', '--no-context-files', '--no-skills', '--session-dir', join(dir, 's')], {cwd: dir, env: {...process.env, HOME: dir, PI_CODING_AGENT_DIR: agent, PIG_CODING_AGENT_DIR: agent, PIG_HOME: join(dir, 'pighome'), ...(fixture ? {PIG_TEST_FAUX: '1'} : {})}, stdio:['pipe','pipe','inherit']});
   let start = null;
   const settled = await new Promise(resolve => {
     const timer = setTimeout(() => resolve(false), 20000);

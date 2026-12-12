@@ -1113,10 +1113,6 @@ func captureToolChangesForResponsesProviders(t *testing.T, compat *OpenAIRespons
 	out["openai-responses"] = capture("openai-responses", func(client *http.Client) { openai.client = client }, func() (*AssistantMessageEventStream, error) {
 		return openai.Stream(context.Background(), transcript, StreamOptions{})
 	})
-	azure := NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: "test-key", Model: "custom-deployment", IsReasoning: true, Compat: compat}).(*openAIResponsesProvider)
-	out["azure-openai-responses"] = capture("azure-openai-responses", func(client *http.Client) { azure.client = client }, func() (*AssistantMessageEventStream, error) {
-		return azure.Stream(context.Background(), transcript, StreamOptions{AzureBaseURL: "https://example.test/openai/v1", AzureResourceName: "acme"})
-	})
 	codex := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestToken(t, "acc_test"), Model: "custom-model", ProviderID: "openai-codex", Compat: compat, ModelMetadata: &Model{ID: "custom-model", DisplayName: "custom-model", ProviderMeta: ProviderMetadata{API: APIOpenAICodexResponses, ProviderID: "openai-codex", Reasoning: true}, Input: []string{"text"}, Capabilities: ModelCapabilities{ContextWindow: 400000, MaxOutputTokens: 128000, MaxThinking: ThinkingLevelHigh}}}).(*openAIResponsesProvider)
 	// The Codex transport sends its body in its own wire form, which the Codex tests decode with codexUpstreamBody.
 	var codexBody map[string]json.RawMessage

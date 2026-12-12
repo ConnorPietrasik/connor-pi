@@ -8,11 +8,14 @@ import (
 )
 
 // A per-model provider wrapped with its built-in stream wrapper must send every request through the provider's own HTTP client.
-// Pi's cloudflareStreams (cloudflare-stream.ts:21-28) only swaps the model it dispatches; the API module keeps the fetch it was given. A
-// request-scoped provider with a fresh client drops the configured transport and opens a new connection pool for each request. A provider
-// without a registered wrapper keeps its endpoint as given, whatever the env holds.
+// Pi's wrappers only swap the model or a header they dispatch with (providers/opencode.ts: withOpenCodeSessionHeader); the API module keeps
+// the fetch it was given. A request-scoped provider with a fresh client drops the configured transport and opens a new connection pool for
+// each request. A provider without a registered wrapper, and one whose wrapper only adds a header, both keep the endpoint they were
+// configured with, whatever the request env holds.
 func TestWrapBuiltinProviderSendsThroughTheProvidersClient(t *testing.T) {
-	const template = "https://gateway.test/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}"
+	const baseURL = "https://provider.test/v1"
+	// No API resolves a base URL from the env, so the endpoint stays the configured one even when the env names another.
+	env := ProviderEnv{"OPENAI_BASE_URL": "https://elsewhere.test", "ANTHROPIC_BASE_URL": "https://elsewhere.test"}
 	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIAnthropicMessages} {
 		t.Run(string(api), func(t *testing.T) {
 			var urls []string
@@ -31,27 +34,24 @@ func TestWrapBuiltinProviderSendsThroughTheProvidersClient(t *testing.T) {
 			suffix := "/chat/completions"
 			switch api {
 			case APIOpenAICompletions:
-				p := NewOpenAIProvider(OpenAIConfig{BaseURL: template, APIKey: "fixture", Model: "test", ProviderID: "cloudflare-ai-gateway"}).(*openAIProvider)
+				p := NewOpenAIProvider(OpenAIConfig{BaseURL: baseURL, APIKey: "fixture", Model: "test", ProviderID: "custom"}).(*openAIProvider)
 				p.client = client
 				provider = p
 			case APIOpenAIResponses:
-				p := NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: template, APIKey: "fixture", Model: "test", ProviderID: "cloudflare-ai-gateway"}).(*openAIResponsesProvider)
+				p := NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: baseURL, APIKey: "fixture", Model: "test", ProviderID: "custom"}).(*openAIResponsesProvider)
 				p.client = client
 				provider = p
 				suffix = "/responses"
 			case APIAnthropicMessages:
-				p := NewAnthropicProvider(AnthropicConfig{BaseURL: template, APIKey: "fixture", Model: "test", ProviderID: "cloudflare-ai-gateway"}).(*anthropicProvider)
+				p := NewAnthropicProvider(AnthropicConfig{BaseURL: baseURL, APIKey: "fixture", Model: "test", ProviderID: "custom"}).(*anthropicProvider)
 				p.client = client
 				provider = p
 				suffix = "/v1/messages"
 			}
-			env := ProviderEnv{"CLOUDFLARE_ACCOUNT_ID": "acct", "CLOUDFLARE_GATEWAY_ID": "gate"}
 			input := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hello")}}})
-			for _, request := range []struct {
-				providerID string
-				env        ProviderEnv
-			}{{"cloudflare-ai-gateway", env}, {"cloudflare-ai-gateway", nil}, {"custom", env}} {
-				stream, err := WrapBuiltinProvider(request.providerID, provider).Stream(t.Context(), input, StreamOptions{Env: request.env})
+			// "opencode" carries a registered wrapper, "custom" carries none; both go through the provider's client at its own endpoint.
+			for _, providerID := range []string{"opencode", "custom"} {
+				stream, err := WrapBuiltinProvider(providerID, provider).Stream(t.Context(), input, StreamOptions{Env: env})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -59,56 +59,9 @@ func TestWrapBuiltinProviderSendsThroughTheProvidersClient(t *testing.T) {
 					t.Fatalf("result=%#v", result)
 				}
 			}
-			want := []string{"https://gateway.test/acct/gate" + suffix, template + suffix, template + suffix}
+			want := []string{baseURL + suffix, baseURL + suffix}
 			if strings.Join(urls, "\n") != strings.Join(want, "\n") {
 				t.Fatalf("requests through the provider's client = %q, want %q", urls, want)
-			}
-		})
-	}
-}
-
-// The wrapper reads the env Pi's Models.applyAuth hands it: the auth resolution env under the request env (models.ts:868, then the
-// provider's cloudflareStreams at cloudflare-stream.ts:23-26). A per-model provider holds the resolution env as its configured Env, so a
-// request without an env still resolves the endpoint from it, and a request env wins per field.
-func TestWrapBuiltinProviderResolvesTheEndpointFromTheConfiguredEnv(t *testing.T) {
-	const template = "https://gateway.test/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}"
-	configured := ProviderEnv{"CLOUDFLARE_ACCOUNT_ID": "stored-acct", "CLOUDFLARE_GATEWAY_ID": "stored-gate"}
-	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIAnthropicMessages} {
-		t.Run(string(api), func(t *testing.T) {
-			var urls []string
-			client := &http.Client{Transport: openAITestRoundTripperFunc(func(request *http.Request) (*http.Response, error) {
-				urls = append(urls, request.URL.Scheme+"://"+request.URL.Host+request.URL.Path)
-				return &http.Response{StatusCode: http.StatusBadRequest, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"fixture"}}`))}, nil
-			})}
-			var provider Provider
-			suffix := "/chat/completions"
-			switch api {
-			case APIOpenAICompletions:
-				p := NewOpenAIProvider(OpenAIConfig{BaseURL: template, APIKey: "fixture", Model: "test", ProviderID: "cloudflare-ai-gateway", Env: configured}).(*openAIProvider)
-				p.client = client
-				provider = p
-			case APIOpenAIResponses:
-				p := NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: template, APIKey: "fixture", Model: "test", ProviderID: "cloudflare-ai-gateway", Env: configured}).(*openAIResponsesProvider)
-				p.client = client
-				provider = p
-				suffix = "/responses"
-			case APIAnthropicMessages:
-				p := NewAnthropicProvider(AnthropicConfig{BaseURL: template, APIKey: "fixture", Model: "test", ProviderID: "cloudflare-ai-gateway", Env: configured}).(*anthropicProvider)
-				p.client = client
-				provider = p
-				suffix = "/v1/messages"
-			}
-			input := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hello")}}})
-			for _, env := range []ProviderEnv{nil, {"CLOUDFLARE_GATEWAY_ID": "request-gate"}} {
-				stream, err := WrapBuiltinProvider("cloudflare-ai-gateway", provider).Stream(t.Context(), input, StreamOptions{Env: env})
-				if err != nil {
-					t.Fatal(err)
-				}
-				stream.Result()
-			}
-			want := []string{"https://gateway.test/stored-acct/stored-gate" + suffix, "https://gateway.test/stored-acct/request-gate" + suffix}
-			if strings.Join(urls, "\n") != strings.Join(want, "\n") {
-				t.Fatalf("endpoints = %q, want %q", urls, want)
 			}
 		})
 	}

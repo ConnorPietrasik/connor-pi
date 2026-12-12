@@ -14,7 +14,7 @@ import (
 func firstRequestURL(t *testing.T, model *ai.Model) string {
 	t.Helper()
 	var target string
-	fetch := &http.Client{Transport: cloudflareCompatTransport(func(request *http.Request) (*http.Response, error) {
+	fetch := &http.Client{Transport: compatTransport(func(request *http.Request) (*http.Response, error) {
 		if target == "" {
 			target = request.URL.String()
 		}

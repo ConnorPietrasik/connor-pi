@@ -157,13 +157,6 @@ data: [DONE]
 			want: `{"input":100000,"output":100000,"cacheRead":0,"cacheWrite":0,"reasoning":0,"totalTokens":200000,"cost":{"input":0.7999999999999999,"output":4,"cacheRead":0,"cacheWrite":0,"total":4.8,"totalFromProvider":false}}`,
 		},
 		{
-			name: "azure ignores service tier", kind: "azure", spec: "azure/gpt-5.5",
-			body: `data: {"type":"response.completed","response":{"id":"resp_1","status":"completed","service_tier":"priority","usage":{"input_tokens":100000,"output_tokens":100000,"total_tokens":200000,"input_tokens_details":{"cached_tokens":0}}}}
-
-`,
-			want: `{"input":100000,"output":100000,"cacheRead":0,"cacheWrite":0,"reasoning":0,"totalTokens":200000,"cost":{"input":0.5,"output":3,"cacheRead":0,"cacheWrite":0,"total":3.5,"totalFromProvider":false}}`,
-		},
-		{
 			// 1.1.0 providers/data/google.json gives gemini-2.5-pro a >200000-token tier (2.5/15/0.25); calculateCost (models.js) selects it from input+cacheRead+cacheWrite = 250000.
 			name: "google generative ai", kind: "google", spec: "google/gemini-2.5-pro",
 			body: `data: {"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":250000,"candidatesTokenCount":1000,"thoughtsTokenCount":500,"cachedContentTokenCount":50000,"totalTokenCount":251500}}
@@ -226,8 +219,6 @@ func usageCostProvider(kind string, spec []string, baseURL string) Provider {
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "k", Model: modelID, BaseURL: baseURL, ProviderID: providerID})
 	case "codex":
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestTokenForAccount("usage-cost"), Model: modelID, BaseURL: baseURL, ProviderID: providerID})
-	case "azure":
-		return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: "k", Model: modelID, BaseURL: baseURL, ProviderID: providerID})
 	case "google":
 		return NewGoogleProvider(GoogleConfig{APIKey: "k", Model: modelID, BaseURL: baseURL, ProviderID: providerID})
 	case "mistral":

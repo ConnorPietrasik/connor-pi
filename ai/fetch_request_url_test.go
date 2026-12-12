@@ -12,7 +12,7 @@ import (
 )
 
 // Codex hands resolveCodexUrl's text to fetch (openai-codex-responses.ts:400, 641-646) and Azure's SDK client hands its URL to fetch: undici's Request constructor parses it with the URL parser, so an upper-case scheme, a space or a dot segment reaches the server as the serialized URL, and the fragment is not sent. A URL with credentials is refused with fetch's TypeError, which Codex reports as is and the SDK as a connection error.
-func TestCodexAndAzureRequestTargetIsParsedLikeFetch(t *testing.T) {
+func TestCodexRequestTargetIsParsedLikeFetch(t *testing.T) {
 	var mu sync.Mutex
 	var targets []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -34,8 +34,6 @@ func TestCodexAndAzureRequestTargetIsParsedLikeFetch(t *testing.T) {
 		{APIOpenAICodexResponses, upper + "/a b/./c", "/a%20b/c/codex/responses", ""},
 		{APIOpenAICodexResponses, upper + "/x#frag", "/x", ""},
 		{APIOpenAICodexResponses, credentialed, "", "Request cannot be constructed from a URL that includes credentials: " + credentialed + "/codex/responses"},
-		{APIAzureOpenAIResponses, upper + "/openai/v1", "/openai/v1/responses?api-version=v1", ""},
-		{APIAzureOpenAIResponses, credentialed + "/openai/v1", "", "Connection error."},
 	} {
 		t.Run(string(test.api)+" "+test.base, func(t *testing.T) {
 			mu.Lock()

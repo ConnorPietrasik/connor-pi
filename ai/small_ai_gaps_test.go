@@ -259,38 +259,6 @@ func TestPiMessagesResponseErrorCarriesCodeAndDetails(t *testing.T) {
 	}
 }
 
-// cloudflare-stream.ts cloudflareClassifier substitutes the account and gateway placeholders of the model's base URL from the request env before dispatch, and passes the model through untouched when nothing changes.
-// Pi: packages/ai/src/providers/cloudflare-stream.ts:31-36.
-func TestCloudflareClassifierResolvesPlaceholdersBeforeDispatch(t *testing.T) {
-	var seen []*ClassifierModel
-	var seenOptions []ClassifierOptions
-	inner := &ProviderClassifier{Classify: func(_ context.Context, model *ClassifierModel, _ ClassifierContext, options ClassifierOptions) (ClassifierResult, error) {
-		seen = append(seen, model)
-		seenOptions = append(seenOptions, options)
-		return ClassifierResult{}, errors.New("inner called")
-	}}
-	classifier := CloudflareClassifier(inner)
-	model := &ClassifierModel{BaseURL: CloudflareAIGatewayCompatBaseURL}
-	_, err := classifier.Classify(context.Background(), model, ClassifierContext{}, ClassifierOptions{Env: ProviderEnv{"CLOUDFLARE_ACCOUNT_ID": "acct", "CLOUDFLARE_GATEWAY_ID": "gw"}})
-	if err == nil || err.Error() != "inner called" {
-		t.Fatalf("error = %v, want the inner classifier's", err)
-	}
-	if want := "https://gateway.ai.cloudflare.com/v1/acct/gw/compat"; seen[0].BaseURL != want {
-		t.Fatalf("resolved base URL = %q, want %q", seen[0].BaseURL, want)
-	}
-	if seenOptions[0].Env["CLOUDFLARE_GATEWAY_ID"] != "gw" {
-		t.Fatalf("the inner classifier received options %+v, want the caller's", seenOptions[0])
-	}
-	if model.BaseURL != CloudflareAIGatewayCompatBaseURL {
-		t.Fatalf("the caller's model was modified: %q", model.BaseURL)
-	}
-	plain := &ClassifierModel{BaseURL: "https://example.invalid/v1"}
-	_, _ = classifier.Classify(context.Background(), plain, ClassifierContext{}, ClassifierOptions{Env: ProviderEnv{"CLOUDFLARE_ACCOUNT_ID": "acct"}})
-	if seen[1] != plain {
-		t.Fatal("a model without placeholders was copied instead of passed through")
-	}
-}
-
 // getImageProviders lists providers in a stable order whatever the registry's iteration order is.
 func TestGetImageProvidersSortsAMultiProviderRegistry(t *testing.T) {
 	saved := imageModelRegistry

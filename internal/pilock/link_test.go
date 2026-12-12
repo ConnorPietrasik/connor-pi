@@ -162,24 +162,3 @@ if (api === 'sync') {
 	}
 	return strings.TrimSpace(string(out))
 }
-
-// The oracle for TestAcquireFollowsALinkLockPathAsProperLockfileDoes, on the same fixtures.
-func TestProperLockfileOnLinkLockPathUpstream(t *testing.T) {
-	for _, kind := range linkKinds {
-		for _, api := range []string{"sync", "async"} {
-			t.Run(kind+"/"+api, func(t *testing.T) {
-				path := filepath.Join(t.TempDir(), "auth.json")
-				createLockTarget(t, path)
-				linkLockPath(t, path, kind)
-				got := runProperLockfile(t, path, api)
-				want := linkOutcome(kind)
-				if want != "acquired" {
-					want = "code=" + want
-				}
-				if !strings.HasPrefix(got, want) || (want != "acquired" && !strings.HasPrefix(got, want+" ")) {
-					t.Fatalf("proper-lockfile %s on a %s link: %q, want %s", api, kind, got, want)
-				}
-			})
-		}
-	}
-}

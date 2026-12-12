@@ -13,7 +13,6 @@ import (
 func TestClassifierResponseNullMembersAreNotStringsOrArrays(t *testing.T) {
 	pick := ClassifierContext{State: JsonObject{}, Questions: ClassifierQuestions{{ID: "pick", Question: ClassifierChoiceQuestion{Instructions: "Pick", Criteria: clsChoices("a", "", "b", "")}}}}
 	typesafe := ClassifierModel{ID: "jev", API: ClassifierAPITypesafeSystemOne, Provider: "typesafe", BaseURL: "https://api.typesafe.test/v1"}
-	cloudflare := ClassifierModel{ID: "typesafe/jev", API: ClassifierAPICloudflareWorkersAISystemOne, Provider: "cloudflare-workers-ai", BaseURL: "https://api.cloudflare.test/ai"}
 	reply := func(body string) ClassifierOptions {
 		return ClassifierOptions{APIKey: "key", APIKeySet: true, MaxRetries: new(0), Fetch: clsClient(func(*http.Request) (*http.Response, error) { return clsJSON(200, body), nil })}
 	}
@@ -30,31 +29,6 @@ func TestClassifierResponseNullMembersAreNotStringsOrArrays(t *testing.T) {
 			t.Errorf("error=%q", result.ErrorMessage)
 		}
 	})
-	t.Run("Cloudflare error entries without a string message are skipped", func(t *testing.T) {
-		result := ClassifyCloudflareWorkersAISystemOne(t.Context(), cloudflare, pick, reply(`{"success":false,"errors":[{"message":null},{"message":"bad input"}]}`))
-		if result.ErrorMessage != "Cloudflare Workers AI error: bad input" {
-			t.Errorf("error=%q", result.ErrorMessage)
-		}
-		result = ClassifyCloudflareWorkersAISystemOne(t.Context(), cloudflare, pick, reply(`{"success":false,"errors":null}`))
-		if result.ErrorMessage != "Cloudflare Workers AI request failed" {
-			t.Errorf("null errors: error=%q", result.ErrorMessage)
-		}
-	})
-	for _, tc := range []struct{ state, want string }{
-		{`null`, "null"},
-		{`1.0`, "1"},
-		{`{"a":1}`, "[object Object]"},
-		{`[1,null,"a",[2,3]]`, "1,,a,2,3"},
-		{`true`, "true"},
-		{`"Running"`, "Running"},
-	} {
-		t.Run("a run state "+tc.state+" is shown as String(state)", func(t *testing.T) {
-			result := ClassifyCloudflareWorkersAISystemOne(t.Context(), cloudflare, pick, reply(`{"success":true,"result":{"state":`+tc.state+`,"result":{}}}`))
-			if want := "Cloudflare Workers AI run did not complete (state: " + tc.want + ")"; result.ErrorMessage != want {
-				t.Errorf("error=%q want %q", result.ErrorMessage, want)
-			}
-		})
-	}
 
 	llama := func(t *testing.T, path, body string) ClassifierResult {
 		t.Helper()

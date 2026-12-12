@@ -59,12 +59,6 @@ func TestOpenAICompletionsInstructionRoleDefaultsToSystem(t *testing.T) {
 		openRouterDeepSeek := toolChoiceModel(t, "openrouter", "deepseek/deepseek-v4-pro", false)
 		openRouterOpenAI := toolChoiceModel(t, "openrouter", "openai/gpt-5.2-codex", false)
 		openRouterAnthropic := toolChoiceModel(t, "openrouter", "anthropic/claude-fable-5.1:batch", false)
-		azureBaseURL := "https://my-resource.openai.azure.com/openai/v1"
-		azureDeepSeek := toolChoiceModel(t, "azure", "deepseek-v4-pro", false)
-		azureDeepSeek.ProviderMeta.BaseURL = azureBaseURL
-		azureHost := localToolChoiceModel("gpt-5.5", "GPT-5.5")
-		azureHost.ProviderMeta.ProviderID = "my-azure"
-		azureHost.ProviderMeta.BaseURL = azureBaseURL
 		xiaomi := toolChoiceModel(t, "xiaomi", "mimo-v2.6-pro", false)
 
 		for _, tc := range []struct {
@@ -76,8 +70,6 @@ func TestOpenAICompletionsInstructionRoleDefaultsToSystem(t *testing.T) {
 			{"openrouter deepseek", openRouterDeepSeek},
 			{"openrouter openai", openRouterOpenAI},
 			{"openrouter anthropic", openRouterAnthropic},
-			{"azure deepseek", azureDeepSeek},
-			{"azure custom host", azureHost},
 			{"xiaomi mimo", xiaomi},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
@@ -230,7 +222,7 @@ func TestOpenAICompletionsInstructionRoleDefaultsToSystem(t *testing.T) {
 }
 
 // TestOpenAICompletionsInstructionRoleRealPathsWithoutCatalogCompat exercises the real provider
-// constructors (NewCopilotProvider, directAPIProvider for Azure, and LookupBuiltInProvider)
+// constructors (NewCopilotProvider, directAPIProvider and LookupBuiltInProvider)
 // with a compat that LACKS SupportsDeveloperRole (matching the regenerated catalog after Pi b82477b7b).
 // Each must detect from the model's own provider ID and base URL as given (before NewOpenAIProvider
 // defaults empty BaseURL to api.openai.com and empty ProviderID to "openai"), and serialize role "system".
@@ -317,56 +309,6 @@ func TestOpenAICompletionsInstructionRoleRealPathsWithoutCatalogCompat(t *testin
 		assertFirstRoleSystem(t, body)
 	})
 
-	t.Run("Azure direct provider with empty model BaseURL and AZURE_OPENAI_BASE_URL sends system", func(t *testing.T) {
-		t.Setenv("AZURE_OPENAI_DEPLOYMENT_NAME_MAP", "")
-		t.Setenv("AZURE_OPENAI_RESOURCE_NAME", "")
-		t.Setenv("AZURE_OPENAI_BASE_URL", "https://my-resource.services.ai.azure.com")
-
-		generated, ok := LookupModelExact("azure/deepseek-v4-pro")
-		if !ok {
-			t.Fatal("missing catalog model azure/deepseek-v4-pro")
-		}
-		model := generated.ToModel()
-		model.ProviderMeta.BaseURL = ""
-		if model.ProviderMeta.Compat != nil {
-			compatCopy := *model.ProviderMeta.Compat
-			compatCopy.SupportsDeveloperRole = nil
-			model.ProviderMeta.Compat = &compatCopy
-		}
-		provider, err := directAPIProvider(model, "test-key", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var body []byte
-		fetch := &http.Client{Transport: openAITestRoundTripperFunc(func(r *http.Request) (*http.Response, error) {
-			var readErr error
-			body, readErr = io.ReadAll(r.Body)
-			if readErr != nil {
-				return nil, readErr
-			}
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-				Body:       io.NopCloser(strings.NewReader("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")),
-			}, nil
-		})}
-		stream, err := provider.Stream(t.Context(), NormalizeContext(hi()), StreamOptions{
-			Fetch:           fetch,
-			APIKey:          "test-key",
-			ReasoningEffort: "low",
-			IsReasoning:     true,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for range stream.Events(t.Context()) {
-		}
-		if len(body) == 0 {
-			t.Fatal("did not capture Azure directAPIProvider serialized request body")
-		}
-		assertFirstRoleSystem(t, body)
-	})
-
 	t.Run("LookupBuiltInProvider omits ProviderID and sends system on third-party hosts", func(t *testing.T) {
 		factory, ok := LookupBuiltInProvider(APIOpenAICompletions)
 		if !ok {
@@ -417,12 +359,11 @@ func TestOpenAICompletionsInstructionRoleRealPathsWithoutCatalogCompat(t *testin
 		}
 	})
 
-	t.Run("withEndpoint preserves pre-default compat identity when ProviderID is empty", func(t *testing.T) {
-		provider := WrapBuiltinProvider("cloudflare-workers-ai", NewOpenAIProvider(OpenAIConfig{
-			BaseURL: "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1",
+	t.Run("WrapBuiltinProvider keeps a provider without a wrapper as it is", func(t *testing.T) {
+		provider := WrapBuiltinProvider("custom", NewOpenAIProvider(OpenAIConfig{
+			BaseURL: "https://gateway.test/v1",
 			APIKey:  "test-key",
 			Model:   "reasoning-model",
-			Env:     ProviderEnv{"CLOUDFLARE_ACCOUNT_ID": "acct"},
 			ModelMetadata: &Model{
 				ID:           "reasoning-model",
 				ProviderMeta: ProviderMetadata{API: APIOpenAICompletions, Reasoning: true},
@@ -456,63 +397,4 @@ func TestOpenAICompletionsInstructionRoleRealPathsWithoutCatalogCompat(t *testin
 		assertFirstRoleSystem(t, body)
 	})
 
-	t.Run("Azure direct provider detects compat from resolved AZURE_OPENAI_BASE_URL like Pi", func(t *testing.T) {
-		t.Setenv("AZURE_OPENAI_DEPLOYMENT_NAME_MAP", "")
-		t.Setenv("AZURE_OPENAI_RESOURCE_NAME", "")
-		t.Setenv("AZURE_OPENAI_BASE_URL", "https://api.openai.com/v1")
-
-		generated, ok := LookupModelExact("azure/deepseek-v4-pro")
-		if !ok {
-			t.Fatal("missing catalog model azure/deepseek-v4-pro")
-		}
-		model := generated.ToModel()
-		model.ProviderMeta.BaseURL = ""
-		if model.ProviderMeta.Compat != nil {
-			compatCopy := *model.ProviderMeta.Compat
-			compatCopy.SupportsDeveloperRole = nil
-			model.ProviderMeta.Compat = &compatCopy
-		}
-		provider, err := directAPIProvider(model, "test-key", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var body []byte
-		fetch := &http.Client{Transport: openAITestRoundTripperFunc(func(r *http.Request) (*http.Response, error) {
-			var readErr error
-			body, readErr = io.ReadAll(r.Body)
-			if readErr != nil {
-				return nil, readErr
-			}
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-				Body:       io.NopCloser(strings.NewReader("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")),
-			}, nil
-		})}
-		stream, err := provider.Stream(t.Context(), NormalizeContext(hi()), StreamOptions{
-			Fetch:           fetch,
-			APIKey:          "test-key",
-			ReasoningEffort: "low",
-			IsReasoning:     true,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for range stream.Events(t.Context()) {
-		}
-		if len(body) == 0 {
-			t.Fatal("did not capture Azure resolved-URL request body")
-		}
-		var req struct {
-			Messages []struct {
-				Role string `json:"role"`
-			} `json:"messages"`
-		}
-		if err := json.Unmarshal(body, &req); err != nil {
-			t.Fatalf("unmarshal serialized body=%s: %v", string(body), err)
-		}
-		if len(req.Messages) == 0 || req.Messages[0].Role != "developer" {
-			t.Fatalf("serialized messages=%+v (body=%s), want first role developer for resolved api.openai.com URL", req.Messages, string(body))
-		}
-	})
 }

@@ -41,9 +41,8 @@ func ReachableProviders() map[string]bool {
 // which credentials are detectable in the environment / auth.json /
 // model registry, without probing the network.
 //
-//   - every other provider: ModelRegistry.HasConfiguredAuth (models.json, then
+//   - every provider: ModelRegistry.HasConfiguredAuth (models.json, then
 //     Pi's checkProviderAuth over the stored auth.json credential and the environment)
-//   - amazon-bedrock, google-vertex, cloudflare-*: their resolvers' env signals (Pi reads no shared AWS config file)
 //
 // agentDir is the pig config dir (typically ~/.pig/agent). auth.json
 // and models.json are read from there.

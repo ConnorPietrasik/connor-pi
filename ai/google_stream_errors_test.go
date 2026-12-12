@@ -29,20 +29,6 @@ func TestGoogleStreamPromptBlockVsIncompleteStream(t *testing.T) {
 			expectedBlockError: "Google prompt blocked: PROHIBITED_CONTENT. Safety rating: HARM_CATEGORY_SEXUALLY_EXPLICIT (HIGH)",
 			expectedEmptyError: "Google stream ended without a finish reason after receiving 0 chunks",
 		},
-		{
-			name: "Google Vertex",
-			newProvider: func(baseURL string) Provider {
-				return NewGoogleProvider(GoogleConfig{
-					APIKey:  "test-key",
-					Model:   "test-model",
-					BaseURL: baseURL,
-					api:     APIGoogleVertex,
-				})
-			},
-			feedbackJSON:       `{"blockReason":"PROHIBITED_CONTENT","blockReasonMessage":"Blocked by policy","safetyRatings":[{"category":"HARM_CATEGORY_SEXUALLY_EXPLICIT","probability":"HIGH"}]}`,
-			expectedBlockError: "Google Vertex prompt blocked: PROHIBITED_CONTENT. Blocked by policy. Safety rating: HARM_CATEGORY_SEXUALLY_EXPLICIT (HIGH)",
-			expectedEmptyError: "Google Vertex stream ended without a finish reason after receiving 0 chunks",
-		},
 	}
 
 	for _, tc := range cases {

@@ -4,11 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os/exec"
-	"reflect"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type toolPathProbe struct {
@@ -59,50 +55,6 @@ func toolPathProbes() []toolPathProbe {
 		}
 	}
 	return probes
-}
-
-// renderToolPath (core/tools/render-utils.ts) against pinned Pi: a null path is the invalid-arg text, an empty one the muted "..." or the fallback,
-// otherwise the accent path with the home directory shortened (as a path-segment prefix since Pi 1be312b4; see toolPathProbes) and, with hyperlink support, an OSC 8 link to the file URL
-// of the path resolved against the working directory (spaces, unicode and reserved characters percent-encoded as pathToFileURL does).
-func TestRenderToolPathMatchesPi(t *testing.T) {
-	probes := toolPathProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/render_tool_path.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected []toolPathResult
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	previousCaps, previousTheme := GetCapabilities(), ActiveTheme()
-	t.Cleanup(func() {
-		SetCapabilities(previousCaps)
-		storeActiveTheme(previousTheme)
-	})
-	failures := 0
-	for i, probe := range probes {
-		out := renderToolPathProbe(t, probe)
-		got := toolPathResult{Out: &out}
-		if !reflect.DeepEqual(got, expected[i]) {
-			if failures++; failures <= 5 {
-				g, _ := json.Marshal(got)
-				e, _ := json.Marshal(expected[i])
-				p, _ := json.Marshal(probe)
-				t.Errorf("%s:\n  Pig %s\n  Pi  %s", p, g, e)
-			}
-		}
-	}
-	if failures > 5 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
 }
 
 // TestRenderToolPathProbeDump prints the corpus for the Pi side of the render-tool-path parity scenario.

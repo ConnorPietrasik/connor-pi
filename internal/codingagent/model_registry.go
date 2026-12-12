@@ -1785,9 +1785,8 @@ func (r *ModelRegistry) hasStoredCredential(providerID string) bool {
 // checkProviderAuth is Pi's checkAuth for a provider that the credential store and the environment configure
 // (models.ts:651-674 checkProviderAuth). A stored OAuth credential counts only when the provider has an OAuth method, and it
 // hides any API key otherwise. A stored api_key credential and the environment go through the provider's API-key auth:
-// envApiKeyAuth uses the stored key only when it resolves non-empty and otherwise reads the env vars (auth/helpers.ts:18-28),
-// and the Bedrock and Cloudflare resolvers also need their env targets. A provider without built-in auth counts an env key or
-// a non-empty stored key.
+// envApiKeyAuth uses the stored key only when it resolves non-empty and otherwise reads the env vars (auth/helpers.ts:18-28).
+// A provider without built-in auth counts an env key or a non-empty stored key.
 func (r *ModelRegistry) checkProviderAuth(ctx context.Context, providerID string) bool {
 	credential := r.storedCredentialLocked(ctx, providerID)
 	if credential != nil && credential.Type == ai.CredentialOAuth {
@@ -2153,8 +2152,7 @@ func (r *ModelRegistry) HasAnyKey(providerID string) bool {
 
 // hasEnvAuth reports whether the environment configures request auth for providerID: the provider's built-in API-key auth
 // with no stored credential (models.ts:651-674 checkProviderAuth), or an env API key for a provider without built-in auth.
-// The resolvers count ANTHROPIC_AUTH_TOKEN and anthropic workload identity federation although they resolve no API key, and
-// a Cloudflare API key only with its account (and gateway) ids.
+// The resolvers count ANTHROPIC_AUTH_TOKEN and anthropic workload identity federation although they resolve no API key.
 func hasEnvAuth(providerID string) bool {
 	auth, err := ai.BuiltinProviderAuth(providerID)
 	if err != nil {

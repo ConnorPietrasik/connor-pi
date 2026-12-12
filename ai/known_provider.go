@@ -4,14 +4,11 @@ package ai
 type KnownProvider string
 
 const (
-	KnownProviderAmazonBedrock             KnownProvider = "amazon-bedrock"
 	KnownProviderAntLing                   KnownProvider = "ant-ling"
 	KnownProviderAnthropic                 KnownProvider = "anthropic"
 	KnownProviderGoogle                    KnownProvider = "google"
 	KnownProviderGoogleAIUltra             KnownProvider = "google-ai-ultra"
-	KnownProviderGoogleVertex              KnownProvider = "google-vertex"
 	KnownProviderOpenai                    KnownProvider = "openai"
-	KnownProviderAzure                     KnownProvider = "azure"
 	KnownProviderOpenaiCodex               KnownProvider = "openai-codex"
 	KnownProviderRadius                    KnownProvider = "radius"
 	KnownProviderTypesafe                  KnownProvider = "typesafe"
@@ -38,8 +35,6 @@ const (
 	KnownProviderOpencodeGo                KnownProvider = "opencode-go"
 	KnownProviderKimiCoding                KnownProvider = "kimi-coding"
 	KnownProviderMeta                      KnownProvider = "meta"
-	KnownProviderCloudflareWorkersAi       KnownProvider = "cloudflare-workers-ai"
-	KnownProviderCloudflareAiGateway       KnownProvider = "cloudflare-ai-gateway"
 	KnownProviderQwenTokenPlan             KnownProvider = "qwen-token-plan"
 	KnownProviderQwenTokenPlanCn           KnownProvider = "qwen-token-plan-cn"
 	KnownProviderQwenTokenPlanIndividual   KnownProvider = "qwen-token-plan-individual"

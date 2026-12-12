@@ -63,7 +63,6 @@ func TestOpenAIResponsesWireToolCallsOverrideCompleted(t *testing.T) {
 	}{
 		{name: "openai", api: APIOpenAIResponses, providerID: "openai"},
 		{name: "github-copilot", api: APIOpenAIResponses, providerID: "github-copilot"},
-		{name: "azure", api: APIAzureOpenAIResponses, providerID: "azure"},
 		{name: "codex", api: APIOpenAICodexResponses, providerID: "openai-codex"},
 	}
 	for _, test := range tests {
@@ -125,7 +124,6 @@ func TestGoogleWireFunctionCallOverridesStop(t *testing.T) {
 		providerID string
 	}{
 		{name: "generative-ai", api: APIGoogleGenerativeAI, providerID: "google"},
-		{name: "vertex", api: APIGoogleVertex, providerID: "google-vertex"},
 	}
 	const wire = `data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call-1","name":"read","args":{}}}]},"finishReason":"STOP"}]}
 `

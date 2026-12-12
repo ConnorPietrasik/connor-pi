@@ -35,9 +35,7 @@ func TestBuildModelUsesGeneratedProviderAPI(t *testing.T) {
 		{"openai-codex/gpt-5.6-sol", "*ai.openAIResponsesProvider", ""},
 		{"anthropic/claude-haiku-4-5", "*ai.anthropicProvider", ""},
 		{"google/gemini-3-flash-preview", "*ai.googleProvider", ""},
-		{"google-vertex/gemini-3-flash-preview", "*ai.googleVertexProvider", "google-vertex"},
 		{"mistral/codestral-latest", "*ai.mistralProvider", "mistral-conversations"},
-		{"amazon-bedrock/amazon.nova-2-lite-v1:0", "*bedrock.BedrockProvider", "bedrock-converse-stream"},
 		{"xai/grok-4.3", "*ai.openAIResponsesProvider", ""},
 	}
 

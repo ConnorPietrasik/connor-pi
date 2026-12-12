@@ -53,7 +53,7 @@ type OpenAIConfig struct {
 	SamplingParamsByThinkingLevelOrder map[ModelThinkingLevel][]string
 	// Env holds provider-scoped environment overrides that take precedence over
 	// the process environment when resolving provider configuration such as
-	// PI_CACHE_RETENTION and Cloudflare base-URL placeholders. Mirrors the
+	// PI_CACHE_RETENTION. Mirrors the
 	// upstream StreamOptions.env threaded into the provider.
 	Env ProviderEnv
 
@@ -74,11 +74,6 @@ type OpenAIConfig struct {
 	DynamicHeaders func(transcript TranscriptContext, opts StreamOptions) map[string]string
 	// pig additive (D36): opt in to TLS without certificate verification.
 	Insecure bool
-
-	// azure resolves the Azure endpoint and deployment per request (NewAzureCompletionsProvider).
-	azure *azureCompletionsEndpoint
-	// requestModel is the model sent on the wire (an Azure deployment name) without changing the logical model.
-	requestModel string
 }
 
 // OpenAICompat controls behavior for non-standard OpenAI-compatible endpoints
@@ -113,8 +108,6 @@ type OpenAICompat struct {
 	CacheControlFormat         string `json:"cacheControlFormat,omitempty"`
 	SendSessionAffinityHeaders *bool  `json:"sendSessionAffinityHeaders,omitempty"`
 	SupportsStrictMode         *bool  `json:"supportsStrictMode,omitempty"`
-	// SupportsReasoningReplay reports whether Bedrock Converse accepts reasoning blocks from earlier assistant messages (default true).
-	SupportsReasoningReplay *bool `json:"supportsReasoningReplay,omitempty"`
 	// OpenRouterRouting contains OpenRouter-specific routing config.
 	OpenRouterRouting  OpenRouterRouting                 `json:"openRouterRouting,omitempty"`
 	ChatTemplateKwargs map[string]ChatTemplateKwargValue `json:"chatTemplateKwargs,omitempty"`
@@ -219,7 +212,6 @@ func (p *openAIProvider) compat() *OpenAICompat {
 func NewOpenAIProvider(cfg OpenAIConfig) Provider {
 	compatProviderID := cfg.ProviderID
 	compatBaseURL := cfg.BaseURL
-	cfg = withAzureEndpoint(cfg)
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = "https://api.openai.com/v1"
 	}
@@ -1575,14 +1567,6 @@ func ConvertCompletionsMessages(model *Model, transcript TranscriptContext, comp
 
 // Stream returns before HTTP setup settles. Successful setup admits start before waiting for body data.
 func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContext, opts StreamOptions) (*AssistantMessageEventStream, error) {
-	if p.cfg.azure != nil {
-		resolved, err := p.cfg.azure.resolve(p, opts)
-		if err != nil {
-			// azure.ts azureStreams resolves the endpoint in lazyStream's setup, outside the API module.
-			return nil, &lazySetupError{err: err}
-		}
-		p = resolved
-	}
 	ctx = withProviderRequestOptions(ctx, opts)
 	// pig divergence (D48): the agent loop asks for the tool-flow repair.
 	if opts.RepairToolFlow {
@@ -1602,7 +1586,7 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 	}
 
 	req := oaiRequest{
-		Model:    cmp.Or(p.cfg.requestModel, p.cfg.Model),
+		Model:    p.cfg.Model,
 		Messages: msgs,
 		Stream:   true,
 	}
@@ -1902,11 +1886,7 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 	// The identity headers are the lowest layer: model, provider and request headers override them (utils/identity.ts getIdentityHeaders).
 	applyIdentityHeaders(httpReq.Header, ClientIdentityTarget{Provider: p.cfg.ProviderID, BaseURL: p.cfg.BaseURL}, opts.Identity)
 	if apiKey != "" {
-		if p.cfg.ProviderID == "cloudflare-ai-gateway" {
-			httpReq.Header.Set("cf-aig-authorization", "Bearer "+apiKey)
-		} else {
-			httpReq.Header.Set("Authorization", "Bearer "+apiKey)
-		}
+		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
 	}
 	for k, v := range p.cfg.ExtraHeaders {
 		if strings.EqualFold(k, "Host") {

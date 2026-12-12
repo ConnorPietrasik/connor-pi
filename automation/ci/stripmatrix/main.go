@@ -56,7 +56,7 @@ import (
 const aiPackage = "./ai/"
 
 // wholePackages have no test known to fail under a strip tag: the optional provider packages and the consumer of ai.BuiltinModels.
-var wholePackages = []string{"./ai/providers/...", "./ai/all/...", "./durable/harness/..."}
+var wholePackages = []string{"./durable/harness/..."}
 
 // guardPackages are what -guard vets in place of every package: package ai, the provider packages and the rest of its tree.
 const guardPackages = "./ai/..."

@@ -15,12 +15,6 @@ var (
 		Roles: []string{"system", "user", "assistant"}, ResultsInUserTurn: true, UniqueCallIDs: true,
 		IDPattern: lazyregexp.New(`^[a-zA-Z0-9_-]{1,64}$`), NonEmpty: true, LastRoles: []string{"user"},
 	}
-	// Bedrock Converse: toolResult blocks for every toolUse of the previous assistant message, in the next user message ("Expected toolResult blocks at messages.N.content for Ids"); roles alternate and start with user; toolUseId matches [a-zA-Z0-9_-]+ (max 64); content blocks are non-empty.
-	Bedrock = Contract{
-		API: "bedrock-converse-stream", Cite: "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html (ToolUseBlock, ToolResultBlock, Message)",
-		Roles: []string{"user", "assistant"}, ResultsInUserTurn: true, UniqueCallIDs: true,
-		IDPattern: lazyregexp.New(`^[a-zA-Z0-9_-]{1,64}$`), Alternate: true, FirstUser: true, NonEmpty: true, LastRoles: []string{"user"},
-	}
 	// OpenAI Chat Completions: the API answers "An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'" and rejects a tool message that does not answer the tool_calls of the message before it.
 	OpenAICompletions = Contract{
 		API: "openai-completions", Cite: "https://platform.openai.com/docs/api-reference/chat/create (messages: assistant tool_calls, tool tool_call_id)",
@@ -32,7 +26,7 @@ var (
 		Roles: []string{"system", "user", "assistant", "tool"}, LastRoles: []string{"user", "tool"},
 		IDPattern: lazyregexp.New(`^[a-zA-Z0-9]{9}$`),
 	}
-	// OpenAI Responses (also Azure and Codex): every function_call needs a function_call_output with the same call_id ("No tool output found for function call"), and every output needs an earlier call ("No tool call found for function call output with call_id"). That an output follows its call's assistant items with nothing between them is Pi's transformMessages invariant (transform-messages.ts closePendingToolCalls), not a documented API error.
+	// OpenAI Responses (also Codex): every function_call needs a function_call_output with the same call_id ("No tool output found for function call"), and every output needs an earlier call ("No tool call found for function call output with call_id"). That an output follows its call's assistant items with nothing between them is Pi's transformMessages invariant (transform-messages.ts closePendingToolCalls), not a documented API error.
 	OpenAIResponses = Contract{
 		API: "openai-responses", Cite: "https://platform.openai.com/docs/api-reference/responses/create (input: function_call, function_call_output)",
 		Roles: []string{"system", "developer", "user", "assistant", "tool"},
@@ -54,20 +48,16 @@ func ForAPI(api string) (Contract, bool) {
 	switch api {
 	case "anthropic-messages":
 		return Anthropic, true
-	case "bedrock-converse-stream":
-		return Bedrock, true
 	case "openai-completions":
 		return OpenAICompletions, true
 	case "mistral-conversations":
 		return Mistral, true
-	case "openai-responses", "azure-openai-responses", "openai-codex-responses":
+	case "openai-responses", "openai-codex-responses":
 		contract := OpenAIResponses
 		contract.API = api
 		return contract, true
-	case "google-generative-ai", "google-vertex":
-		contract := Google
-		contract.API = api
-		return contract, true
+	case "google-generative-ai":
+		return Google, true
 	}
 	return Contract{}, false
 }
@@ -87,9 +77,9 @@ func CheckBody(api string, body []byte) []Violation {
 		turns, err = chatTurns(body)
 	case "mistral-conversations":
 		turns, err = chatTurns(body)
-	case "openai-responses", "azure-openai-responses", "openai-codex-responses":
+	case "openai-responses", "openai-codex-responses":
 		turns, err = responsesTurns(body)
-	case "google-generative-ai", "google-vertex":
+	case "google-generative-ai":
 		turns, err = googleTurns(body)
 	default:
 		return []Violation{{Rule: "api-known", Detail: fmt.Sprintf("api %q has no JSON body projection", api)}}

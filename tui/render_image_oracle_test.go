@@ -4,12 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os/exec"
-	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type directImageProbe struct {
@@ -90,48 +86,6 @@ func directImageWithPig(probe directImageProbe) *directImageResult {
 		out.ImageID = &result.ImageID
 	}
 	return out
-}
-
-// renderImage (terminal-image.ts) against pinned Pi over every option: the default width of 80, the width and height limits, aspect-ratio
-// preservation for iTerm2, the kitty id and cursor-movement flag, three cell sizes, extreme aspect ratios and no protocol.
-func TestRenderImageMatchesPi(t *testing.T) {
-	probes := directImageProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/render_image.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected []*directImageResult
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	previousCaps, previousCells := GetCapabilities(), GetCellDimensions()
-	t.Cleanup(func() {
-		SetCapabilities(previousCaps)
-		SetCellDimensions(previousCells)
-	})
-	failures := 0
-	for i, probe := range probes {
-		got := directImageWithPig(probe)
-		if !reflect.DeepEqual(got, expected[i]) {
-			if failures++; failures <= 4 {
-				g, _ := json.Marshal(got)
-				e, _ := json.Marshal(expected[i])
-				p, _ := json.Marshal(probe)
-				t.Errorf("%s:\n  Pig %s\n  Pi  %s", p, g, e)
-			}
-		}
-	}
-	if failures > 4 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
 }
 
 // TestRenderImageProbeDump prints the corpus for the Pi side of the render-image parity scenario.

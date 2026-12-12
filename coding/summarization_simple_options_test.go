@@ -23,7 +23,6 @@ func TestSummarizationOfARegistryProviderIsASimpleStream(t *testing.T) {
 		{"plenty of room keeps the request", ai.APIOpenAICompletions, 200000, 800, 800, false},
 		{"anthropic thinking off", ai.APIAnthropicMessages, 200000, 800, 800, true},
 		{"google thinking off", ai.APIGoogleGenerativeAI, 200000, 800, 800, true},
-		{"vertex thinking off", ai.APIGoogleVertex, 200000, 800, 800, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			faux := ai.NewFauxProvider(ai.FauxConfig{})

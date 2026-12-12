@@ -78,7 +78,7 @@ func (r *ModelRegistry) SetModelsStore(store ai.ModelsStore) {
 // the composition error and keeps the base. A custom model's base URL comes from
 // the model, the provider, then the built-in model findModelDefaults picks
 // (provider-composer.ts modelFromJson), so a built-in provider whose models ship
-// without one, such as azure, needs a base URL in models.json too. The defaults
+// without one needs a base URL in models.json too. The defaults
 // come from the whole generated catalog: a stripped API's models are not offered
 // (ai.ListModels omits them), but their base URL still composes the entry.
 func (c *modelsConfig) recordComposeFailure(providerID, message string) {

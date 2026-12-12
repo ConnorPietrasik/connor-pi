@@ -14,30 +14,23 @@ func TestResponseIDUpstream(t *testing.T) {
 	for _, tc := range []struct {
 		name, provider, model string
 		api                   API
-		vertexADC             bool
 	}{
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:29
-		{"Google Provider/should expose responseId", "google", "gemini-2.5-flash", APIGoogleGenerativeAI, false},
-		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:42
-		{"Google Vertex Provider/should expose responseId with ADC", "google-vertex", "gemini-3-flash-preview", APIGoogleVertex, true},
-		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:46
-		{"Google Vertex Provider/should expose responseId with API key", "google-vertex", "gemini-3-flash-preview", APIGoogleVertex, false},
+		{"Google Provider/should expose responseId", "google", "gemini-2.5-flash", APIGoogleGenerativeAI},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:59
-		{"OpenAI Completions Provider/should expose responseId", "openai", "gpt-4o-mini", APIOpenAICompletions, false},
+		{"OpenAI Completions Provider/should expose responseId", "openai", "gpt-4o-mini", APIOpenAICompletions},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:67
-		{"OpenAI Responses Provider/should expose responseId", "openai", "gpt-5-mini", APIOpenAIResponses, false},
+		{"OpenAI Responses Provider/should expose responseId", "openai", "gpt-5-mini", APIOpenAIResponses},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:75
-		{"Anthropic Provider/should expose responseId", "anthropic", "claude-sonnet-4-5", APIAnthropicMessages, false},
-		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:85
-		{"Azure OpenAI Responses Provider/should expose responseId", "azure", "gpt-4o-mini", APIAzureOpenAIResponses, false},
+		{"Anthropic Provider/should expose responseId", "anthropic", "claude-sonnet-4-5", APIAnthropicMessages},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:93
-		{"Mistral Provider/should expose responseId", "mistral", "mistral-medium-latest", APIMistralConversations, false},
+		{"Mistral Provider/should expose responseId", "mistral", "mistral-medium-latest", APIMistralConversations},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:99
-		{"GitHub Copilot Provider/OpenAI path should expose responseId", "github-copilot", "gpt-5.3-codex", APIOpenAIResponses, false},
+		{"GitHub Copilot Provider/OpenAI path should expose responseId", "github-copilot", "gpt-5.3-codex", APIOpenAIResponses},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:104
-		{"GitHub Copilot Provider/Anthropic path should expose responseId", "github-copilot", "claude-sonnet-4.6", APIAnthropicMessages, false},
+		{"GitHub Copilot Provider/Anthropic path should expose responseId", "github-copilot", "claude-sonnet-4.6", APIAnthropicMessages},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:115
-		{"OpenAI Codex Provider/should expose responseId", "openai-codex", "gpt-6.1-sol", APIOpenAICodexResponses, false},
+		{"OpenAI Codex Provider/should expose responseId", "openai-codex", "gpt-6.1-sol", APIOpenAICodexResponses},
 	} {
 		if !BuiltAPI(tc.api) {
 			// A build with this API's pig_strip tag has no provider for the row.
@@ -46,20 +39,7 @@ func TestResponseIDUpstream(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			options := StreamOptions{Transport: TransportSSE}
-			if tc.vertexADC {
-				var adcOptions StreamOptions
-				ctx, adcOptions = vertexADCTestContext(t, &http.Client{Transport: openAITestRoundTripperFunc(func(request *http.Request) (*http.Response, error) {
-					if request.URL.Host != "oauth2.googleapis.com" {
-						t.Errorf("unexpected ADC endpoint: %s", request.URL)
-					}
-					return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"access_token":"response-id-adc","token_type":"Bearer","expires_in":3600}`))}, nil
-				})})
-				options.Env = adcOptions.Env
-			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-				if tc.vertexADC && request.Header.Get("Authorization") != "Bearer response-id-adc" {
-					t.Errorf("ADC credential did not reach response-ID request: %v", request.Header)
-				}
 				w.Header().Set("Content-Type", "text/event-stream")
 				_, _ = io.WriteString(w, responseIDWireFixture(tc.api))
 			}))
@@ -72,16 +52,8 @@ func TestResponseIDUpstream(t *testing.T) {
 				provider = NewOpenAIProvider(OpenAIConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
 			case APIOpenAIResponses:
 				provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
-			case APIAzureOpenAIResponses:
-				provider = NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
 			case APIMistralConversations:
 				provider = newMistralTestProvider(MistralConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL}, nil)
-			case APIGoogleVertex:
-				key := "test-key"
-				if tc.vertexADC {
-					key = ""
-				}
-				provider = newGoogleVertexTestProvider(GoogleVertexConfig{APIKey: key, ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL, Project: "test-project", Location: "us-central1"}, nil)
 			case APIGoogleGenerativeAI:
 				provider = NewGoogleProvider(GoogleConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
 			case APIOpenAICodexResponses:
@@ -130,11 +102,11 @@ func TestResponsesResponseMetadataUsesFinalIDWithoutModel(t *testing.T) {
 
 func responseIDWireFixture(api API) string {
 	switch api {
-	case APIGoogleGenerativeAI, APIGoogleVertex:
+	case APIGoogleGenerativeAI:
 		return "data: {\"responseId\":\"response-id-fixture\",\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"response id test\"}]},\"finishReason\":\"STOP\"}]}\n\n"
 	case APIAnthropicMessages:
 		return "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"response-id-fixture\",\"usage\":{}}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-	case APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses:
+	case APIOpenAIResponses, APIOpenAICodexResponses:
 		return "data: {\"type\":\"response.created\",\"response\":{\"id\":\"response-id-fixture\"}}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"response-id-fixture\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
 	default:
 		return "data: {\"id\":\"response-id-fixture\",\"choices\":[{\"delta\":{\"content\":\"response id test\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"

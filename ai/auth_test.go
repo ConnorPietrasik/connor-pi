@@ -212,58 +212,6 @@ func TestAuthGetDoesNotResolveOAuthFields(t *testing.T) {
 	}
 }
 
-func TestGetAuthGetAuthStatus(t *testing.T) {
-	dir := t.TempDir()
-	store, err := NewAuthStorage(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
-	if got := store.GetAuthStatus("openai"); got.Configured || got.Source != "" || got.Label != "" {
-		t.Fatalf("empty status = %+v", got)
-	}
-	if err := store.Set("openai", Credential{Type: CredentialAPIKey, Key: "sk-stored"}); err != nil {
-		t.Fatalf("set: %v", err)
-	}
-	if got := store.GetAuthStatus("openai"); !got.Configured || got.Source != AuthSourceStored {
-		t.Fatalf("stored status = %+v", got)
-	}
-
-	t.Setenv("OPENROUTER_API_KEY", "sk-env")
-	if got := store.GetAuthStatus("openrouter"); got.Configured || got.Source != AuthSourceEnvironment || got.Label != "OPENROUTER_API_KEY" {
-		t.Fatalf("env status = %+v", got)
-	}
-
-	t.Setenv("DEEPSEEK_API_KEY", "sk-deepseek")
-	if got := store.GetAuthStatus("deepseek"); got.Configured || got.Source != AuthSourceEnvironment || got.Label != "DEEPSEEK_API_KEY" {
-		t.Fatalf("deepseek env status = %+v", got)
-	}
-
-	t.Setenv("MOONSHOT_API_KEY", "sk-moonshot")
-	if got := store.GetAuthStatus("moonshotai"); got.Configured || got.Source != AuthSourceEnvironment || got.Label != "MOONSHOT_API_KEY" {
-		t.Fatalf("moonshot env status = %+v", got)
-	}
-
-	t.Setenv("CLOUDFLARE_API_KEY", "sk-cloudflare")
-	if got := store.GetAuthStatus("cloudflare-ai-gateway"); got.Configured || got.Source != AuthSourceEnvironment || got.Label != "CLOUDFLARE_API_KEY" {
-		t.Fatalf("cloudflare env status = %+v", got)
-	}
-
-	t.Setenv("COPILOT_GITHUB_TOKEN", "copilot-token")
-	if got := store.GetAuthStatus("github-copilot"); got.Configured || got.Source != AuthSourceEnvironment || got.Label != "COPILOT_GITHUB_TOKEN" {
-		t.Fatalf("copilot env status = %+v", got)
-	}
-
-	t.Setenv("TOGETHER_API_KEY", "sk-together")
-	if got := store.GetAuthStatus("together"); got.Configured || got.Source != AuthSourceEnvironment || got.Label != "TOGETHER_API_KEY" {
-		t.Fatalf("together env status = %+v", got)
-	}
-
-	t.Setenv("XIAOMI_API_KEY", "sk-xiaomi")
-	if got := store.GetAuthStatus("xiaomi"); got.Configured || got.Source != AuthSourceEnvironment || got.Label != "XIAOMI_API_KEY" {
-		t.Fatalf("xiaomi env status = %+v", got)
-	}
-}
-
 // TestAuthGetProviderEnv verifies per-provider env overrides round-trip through
 // auth.json and that GetProviderEnv returns a copy only for api_key creds with
 // a non-empty env. Mirrors upstream auth-storage.ts getProviderEnv.

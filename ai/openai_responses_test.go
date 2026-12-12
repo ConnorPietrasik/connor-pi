@@ -389,21 +389,12 @@ func TestResponsesConvertMessages_StoredSignatureThatIsNotJSON(t *testing.T) {
 func TestNormalizeResponsesToolCallIDProviderSets(t *testing.T) {
 	for _, tc := range []struct {
 		name, provider string
-		api            API
 		want           string
 	}{
-		{"azure provider on the Azure API", "azure", APIAzureOpenAIResponses, "call_1|fc_" + ShortHash("item_1")},
-		{"azure provider on the OpenAI API", "azure", APIOpenAIResponses, "call_1_item_1"},
-		{"openai provider on the Azure API", "openai", APIAzureOpenAIResponses, "call_1|fc_" + ShortHash("item_1")},
-		{"other provider on the Azure API", "github-copilot", APIAzureOpenAIResponses, "call_1_item_1"},
-		{"other provider on the OpenAI API", "github-copilot", APIOpenAIResponses, "call_1_item_1"},
+		{"other provider on the OpenAI API", "github-copilot", "call_1_item_1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			allowed := responsesToolCallProviders
-			if tc.api == APIAzureOpenAIResponses {
-				allowed = azureToolCallProviders
-			}
-			if got := normalizeResponsesToolCallID("call_1|item_1", allowed, tc.provider, true); got != tc.want {
+			if got := normalizeResponsesToolCallID("call_1|item_1", responsesToolCallProviders, tc.provider, true); got != tc.want {
 				t.Errorf("normalizeResponsesToolCallID = %q, want %q", got, tc.want)
 			}
 		})

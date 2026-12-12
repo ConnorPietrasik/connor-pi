@@ -11,11 +11,8 @@ func TestLookupBuiltInProvider(t *testing.T) {
 		APIAnthropicMessages,
 		APIGoogleGenerativeAI,
 		// providers:
-		APIAzureOpenAIResponses,
 		APIOpenAICodexResponses,
-		APIGoogleVertex,
 		// Bedrock stub (returns error on Stream but constructs successfully):
-		APIBedrockConverseStream,
 	} {
 		f, ok := LookupBuiltInProvider(api)
 		if !BuiltAPI(api) {
@@ -44,39 +41,10 @@ func TestLookupBuiltInProvider_NotRegistered(t *testing.T) {
 	}
 }
 
-// TestBedrockProviderConstructs verifies that the Bedrock provider can
-// be constructed via the built-in registry. We do NOT call Stream here
-// because that requires real AWS credentials and reaches a network
-// endpoint; live behaviour is covered by AWS SDK integration tests in
-// the user's environment.
-func TestBedrockProviderConstructs(t *testing.T) {
-	f, ok := LookupBuiltInProvider(APIBedrockConverseStream)
-	if !BuiltAPI(APIBedrockConverseStream) {
-		// A build with pig_strip_bedrock_converse_stream registers no Bedrock factory.
-		if ok {
-			t.Fatal("Bedrock provider registered in a build that strips bedrock-converse-stream")
-		}
-		return
-	}
-	if !ok {
-		t.Fatal("Bedrock provider not registered")
-	}
-	p := f("", "anthropic.claude-3-5-haiku-20241022-v1:0", "")
-	if p == nil {
-		t.Fatal("Bedrock factory returned nil")
-	}
-	if p.ID() != "amazon-bedrock" {
-		t.Errorf("ID() = %q, want amazon-bedrock", p.ID())
-	}
-	if err := p.Close(); err != nil {
-		t.Errorf("Close() = %v", err)
-	}
-}
-
 func TestRegisteredAPIs(t *testing.T) {
 	apis := RegisteredAPIs()
-	// 8 built-in providers currently registered (including Bedrock stub), less the APIs this build strips.
-	if want := 8 - len(BuiltStrippedAPIs()); len(apis) < want {
+	// 7 built-in APIs are registered, less the APIs this build strips.
+	if want := 7 - len(BuiltStrippedAPIs()); len(apis) < want {
 		t.Errorf("expected at least %d registered APIs, got %d", want, len(apis))
 	}
 	for _, api := range apis {

@@ -1,8 +1,7 @@
 package ai
 
-// Ports packages/ai/src/providers/all.ts (built-in model accessors and provider assembly), providers/typesafe.ts,
-// providers/cloudflare-workers-ai.ts and the classifier registrations of providers/{opencode,openrouter,
-// vercel-ai-gateway}.ts.
+// Ports packages/ai/src/providers/all.ts (built-in model accessors and provider assembly), providers/typesafe.ts
+// and the classifier registrations of providers/{opencode,openrouter,vercel-ai-gateway}.ts.
 //
 // Ports packages/ai/src/providers/github-copilot.ts (its classifier registration: builtinClassifiers, the typesafe-system-one entry).
 
@@ -77,8 +76,6 @@ func builtinClassifiers(provider string) ProviderClassifierMap {
 			ClassifierAPIOpenAIDecisions:   githubCopilotV1(OpenAIDecisionsAPI()),
 			ClassifierAPITypesafeSystemOne: githubCopilotV1(TypesafeSystemOneAPI()),
 		}
-	case "cloudflare-workers-ai": //portlint:allow providerliteral upstream builtin provider registry dispatches cloudflare-workers-ai classifier API
-		return ProviderClassifierMap{ClassifierAPICloudflareWorkersAISystemOne: CloudflareClassifier(CloudflareWorkersAISystemOneAPI())}
 	case "openai": //portlint:allow providerliteral the built-in registry entry for providers/openai.ts:31 `classifiers: { "openai-decisions": ... }`
 		return ProviderClassifierMap{ClassifierAPIOpenAIDecisions: OpenAIDecisionsAPI()}
 	}
@@ -102,9 +99,6 @@ var builtinFilterAllModels = map[string]func([]AnyModel, *Credential) []AnyModel
 var builtinStreamWrappers = map[string]func(*ProviderStreams) *ProviderStreams{
 	"opencode":    WithOpenCodeSessionHeader,
 	"opencode-go": WithOpenCodeSessionHeader,
-	// providers/cloudflare-workers-ai.ts:20 and cloudflare-ai-gateway.ts:22-24 wrap their API streams with cloudflareStreams.
-	"cloudflare-workers-ai": CloudflareStreams,
-	"cloudflare-ai-gateway": CloudflareStreams,
 }
 
 func withBuiltinStreamWrapper(id string, streams *ProviderStreams) *ProviderStreams {
@@ -145,24 +139,17 @@ func builtinProvider(id string) *ModelsProvider {
 // TypesafeProvider is the TypeSafe provider: classifier models only.
 func TypesafeProvider() *ModelsProvider { return builtinProvider("typesafe") }
 
-// CloudflareWorkersAIProvider is the Cloudflare Workers AI provider.
-func CloudflareWorkersAIProvider() *ModelsProvider { return builtinProvider("cloudflare-workers-ai") }
-
 // builtinProviderConstructors lists the per-provider constructors (providers/all.ts builtinModels): BuiltinProviders builds each provider through its own constructor.
 var builtinProviderConstructors = map[string]func() *ModelsProvider{
 	"all":                           BuiltinProvider,
-	"amazon-bedrock":                AmazonBedrockProvider,
 	"ant-ling":                      AntLingProvider,
 	"anthropic":                     AnthropicProvider,
-	"azure":                         AzureProvider,
 	"baseten":                       BasetenProvider,
 	"cerebras":                      CerebrasProvider,
-	"cloudflare-ai-gateway":         CloudflareAIGatewayProvider,
 	"deepseek":                      DeepseekProvider,
 	"fireworks":                     FireworksProvider,
 	"github-copilot":                GithubCopilotProvider,
 	"google":                        GoogleProvider,
-	"google-vertex":                 GoogleVertexProvider,
 	"groq":                          GroqProvider,
 	"huggingface":                   HuggingFaceProvider,
 	"kimi-coding":                   KimiCodingProvider,
@@ -193,7 +180,6 @@ var builtinProviderConstructors = map[string]func() *ModelsProvider{
 	"zai":                           ZaiProvider,
 	"zai-coding-cn":                 ZaiCodingCnProvider,
 	"typesafe":                      TypesafeProvider,
-	"cloudflare-workers-ai":         CloudflareWorkersAIProvider,
 }
 
 // BuiltinProviders returns every built-in provider, freshly constructed.

@@ -15,24 +15,10 @@ func TestStrippedAPIProviderBuildReportsStrip(t *testing.T) {
 		build func(t *testing.T) (Provider, error)
 	}{
 		{
-			api:  APIBedrockConverseStream,
-			want: "Provider amazon-bedrock: API bedrock-converse-stream is stripped from this Piglet (strip.apis: bedrock-converse-stream)",
-			build: func(t *testing.T) (Provider, error) {
-				return directAPIProvider(mustGeneratedModel(t, "amazon-bedrock", "amazon.nova-2-lite-v1:0").ToModel(), "", nil)
-			},
-		},
-		{
 			api:  APIMistralConversations,
 			want: "Provider mistral: API mistral-conversations is stripped from this Piglet (strip.apis: mistral-conversations)",
 			build: func(t *testing.T) (Provider, error) {
 				return directAPIProvider(mustGeneratedModel(t, "mistral", "codestral-latest").ToModel(), "key", nil)
-			},
-		},
-		{
-			api:  APIGoogleVertex,
-			want: "Provider google-vertex: API google-vertex is stripped from this Piglet (strip.apis: google-vertex)",
-			build: func(*testing.T) (Provider, error) {
-				return NewGoogleVertexAPIProvider(GoogleVertexConfig{APIKey: "key", Model: "gemini-2.5-flash"})
 			},
 		},
 	} {

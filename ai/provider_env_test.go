@@ -23,24 +23,3 @@ func TestGetProviderEnvValue(t *testing.T) {
 		t.Errorf("unset var should return empty: got %q", got)
 	}
 }
-
-// TestResolveCloudflareModel_UsesProviderEnv verifies explicit provider-scoped values replace endpoint placeholders while missing values remain unresolved, as in cloudflare-stream.ts.
-func TestResolveCloudflareModel_UsesProviderEnv(t *testing.T) {
-	const tmpl = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1"
-	t.Setenv("CLOUDFLARE_ACCOUNT_ID", "from-process")
-
-	// scoped value wins
-	if got := cloudflareResolve(tmpl, ProviderEnv{"CLOUDFLARE_ACCOUNT_ID": "scoped-acct"}); got != "https://api.cloudflare.com/client/v4/accounts/scoped-acct/ai/v1" {
-		t.Errorf("scoped env not used: got %q", got)
-	}
-
-	// The endpoint wrapper does not consult process.env.
-	if got := cloudflareResolve(tmpl, nil); got != tmpl {
-		t.Errorf("nil env resolved a placeholder: got %q", got)
-	}
-
-	t.Setenv("CLOUDFLARE_ACCOUNT_ID", "")
-	if got := cloudflareResolve(tmpl, nil); got != tmpl {
-		t.Errorf("missing env = %q; want unresolved template", got)
-	}
-}

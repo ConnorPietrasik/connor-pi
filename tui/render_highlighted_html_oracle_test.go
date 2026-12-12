@@ -6,13 +6,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math/rand/v2"
-	"os/exec"
-	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
+	"math/rand/v2"
+
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 )
 
@@ -125,45 +123,6 @@ func renderHighlightedHTMLProbe(probe highlightHTMLProbe) highlightHTMLResult {
 	}
 	out := RenderHighlightedHtml(probe.HTML, theme)
 	return highlightHTMLResult{Out: &out}
-}
-
-// renderHighlightedHtml (utils/syntax-highlight.ts) against pinned Pi: a run of text takes the formatter of its innermost span whose scope the theme maps
-// (exact, then the part before a dot, then the part before a dash), else the theme's default; each non-empty line is formatted alone; character references
-// are decoded; stray and unclosed tags are kept or dropped as Pi does.
-func TestRenderHighlightedHtmlMatchesPi(t *testing.T) {
-	probes := highlightHTMLProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/render_highlighted_html.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected []highlightHTMLResult
-	// A lone surrogate stays a lone surrogate on both sides (the rendered text keeps UTF-16 units until the terminal write encodes them).
-	if err := jsstring.UnmarshalKeepingSurrogates(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	failures := 0
-	for i, probe := range probes {
-		got := renderHighlightedHTMLProbe(probe)
-		if !reflect.DeepEqual(got, expected[i]) {
-			if failures++; failures <= 5 {
-				g, _ := jsstring.MarshalKeepingSurrogates(got)
-				e, _ := jsstring.MarshalKeepingSurrogates(expected[i])
-				p, _ := json.Marshal(probe)
-				t.Errorf("%s:\n  Pig %s\n  Pi  %s", p, g, e)
-			}
-		}
-	}
-	if failures > 5 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
 }
 
 // TestRenderHighlightedHtmlProbeDump prints the corpus for the Pi side of the render-highlighted-html parity scenario.

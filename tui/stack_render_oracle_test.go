@@ -1,15 +1,10 @@
 package tui
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"math/rand"
-	"os/exec"
-	"reflect"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type stackOracleChild struct {
@@ -137,43 +132,5 @@ func TestStackRenderParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		fmt.Printf("stack-observation:%s\n", line)
-	}
-}
-
-// HStack.render, VStack.render and ScrollView.render (components/h-stack.ts, v-stack.ts, stack.ts allocateStackSizes, scroll-view.ts: the content width and the scrollbar column) against pinned pi-tui: wrapped text and fixed rows (plain,
-// styled, wider than their column, empty) with basis, grow, shrink, min, max and visibility options, gaps and every alignment, at widths from 0 to 80.
-func TestStackRenderMatchesPi(t *testing.T) {
-	probes := stackOracleProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/stack_render.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected [][][]string
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	previous := GetCapabilities()
-	t.Cleanup(func() { SetCapabilities(previous) })
-	SetCapabilities(TerminalCapabilities{TrueColor: true})
-	failures := 0
-	for i, probe := range probes {
-		for j, got := range renderStackProbe(probe) {
-			if !reflect.DeepEqual(got, expected[i][j]) {
-				if failures++; failures <= 5 {
-					t.Errorf("%s stack %+v at width %d:\n  Pig %q\n  Pi  %q", probe.Kind, probe, probe.Widths[j], got, expected[i][j])
-				}
-			}
-		}
-	}
-	if failures > 5 {
-		t.Errorf("%d renders differ from Pi", failures)
 	}
 }

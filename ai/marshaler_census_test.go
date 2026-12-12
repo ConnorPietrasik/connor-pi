@@ -164,7 +164,7 @@ func censusReceivers(t *testing.T, methods ...string) map[string][]marshalerMeth
 	t.Helper()
 	receivers := map[string][]marshalerMethod{}
 	files := token.NewFileSet()
-	for _, directory := range []struct{ path, name string }{{".", "ai"}, {"providers/bedrock", "bedrock"}, {"../agent", "agent"}} {
+	for _, directory := range []struct{ path, name string }{{".", "ai"}, {"../agent", "agent"}} {
 		entries, err := os.ReadDir(directory.path)
 		if err != nil {
 			t.Fatal(err)

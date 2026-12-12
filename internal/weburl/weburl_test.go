@@ -81,16 +81,6 @@ func TestDisplayURL(t *testing.T) {
 	}
 }
 
-func TestWebURLMatchesNode(t *testing.T) {
-	checkAgainstNode(t, "testdata/web_url.mjs")
-}
-
-// A pipe read may end inside a multi-byte character. testdata/split_stdin.cjs hands the script its stdin one byte per chunk, so the cases with 2-, 3- and
-// 4-byte characters round-trip only when the script decodes its stdin as UTF-8 across chunks.
-func TestWebURLMatchesNodeWhenStdinSplitsEveryMultiByteCharacter(t *testing.T) {
-	checkAgainstNode(t, "--require", "./testdata/split_stdin.cjs", "testdata/web_url.mjs")
-}
-
 func checkAgainstNode(t *testing.T, nodeArgs ...string) {
 	t.Helper()
 	cases := webURLCases()

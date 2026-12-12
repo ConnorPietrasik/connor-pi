@@ -4,7 +4,6 @@ package ai
 
 import (
 	"context"
-	"os"
 	"slices"
 	"testing"
 	"time"
@@ -66,18 +65,6 @@ func TestTypeSafeImageClassificationLive(t *testing.T) {
 	t.Run("classifies images with jev-latest", func(t *testing.T) {
 		expectClassifierLiveColors(t, TypesafeProvider(), "jev-latest", ModelsClassifierOptions{ClassifierOptions: ClassifierOptions{APIKey: key, APIKeySet: true}})
 	})
-}
-
-// upstream: packages/ai/test/classifier-images-live.test.ts:describe.skipIf(!hasCloudflareWorkersAICredentials())
-func TestCloudflareWorkersAIImageClassificationLive(t *testing.T) {
-	key := testenv.RequireLiveEnv(t, "CLOUDFLARE_API_KEY", "CLOUDFLARE_ACCOUNT_ID")
-	for _, id := range []string{"@cf/cloudflare/clef", "@cf/cloudflare/clef-flash", "@cf/cloudflare/clef-omni", "typesafe/jev", "typesafe/jev-1.14.0"} {
-		t.Run("classifies images with "+id, func(t *testing.T) {
-			expectClassifierLiveColors(t, CloudflareWorkersAIProvider(), id, ModelsClassifierOptions{ClassifierOptions: ClassifierOptions{
-				APIKey: key, APIKeySet: true, Env: ProviderEnv{"CLOUDFLARE_ACCOUNT_ID": os.Getenv("CLOUDFLARE_ACCOUNT_ID")},
-			}})
-		})
-	}
 }
 
 // upstream: packages/ai/test/classifier-images-live.test.ts:describe.skipIf(!OPENROUTER_API_KEY)

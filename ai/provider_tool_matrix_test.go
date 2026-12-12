@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-
-	"github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream"
 )
 
 func writeMatrixToolCall(t *testing.T, w http.ResponseWriter, api API, id, name string, args JsonObject) {
@@ -47,38 +45,15 @@ func writeMatrixToolCall(t *testing.T, w http.ResponseWriter, api API, id, name 
 		sse(map[string]any{"id": "chatcmpl_tool", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": id, "type": "function", "function": map[string]any{"name": name, "arguments": string(arguments)}}}}, "finish_reason": nil}}})
 		sse(map[string]any{"id": "chatcmpl_tool", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": "tool_calls"}}, "usage": map[string]any{"prompt_tokens": 10, "completion_tokens": 6, "total_tokens": 16}})
 		write("data: [DONE]\n\n")
-	case APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses:
+	case APIOpenAIResponses, APIOpenAICodexResponses:
 		item := map[string]any{"type": "function_call", "id": "fc_" + id, "call_id": id, "name": name, "arguments": ""}
 		sse(map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item})
 		sse(map[string]any{"type": "response.function_call_arguments.delta", "output_index": 0, "delta": string(arguments)})
 		item["arguments"] = string(arguments)
 		sse(map[string]any{"type": "response.output_item.done", "output_index": 0, "item": item})
 		sse(map[string]any{"type": "response.completed", "response": map[string]any{"id": "resp_tool", "status": "completed", "output": []any{item}, "usage": map[string]any{"input_tokens": 10, "output_tokens": 6, "total_tokens": 16}}})
-	case APIGoogleGenerativeAI, APIGoogleVertex:
+	case APIGoogleGenerativeAI:
 		sse(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"role": "model", "parts": []any{map[string]any{"functionCall": map[string]any{"id": id, "name": name, "args": args}}}}, "finishReason": "STOP"}}, "usageMetadata": map[string]any{"promptTokenCount": 10, "candidatesTokenCount": 6, "totalTokenCount": 16}})
-	case APIBedrockConverseStream:
-		w.Header().Set("Content-Type", "application/vnd.amazon.eventstream")
-		encoder := eventstream.NewEncoder()
-		emit := func(kind string, value any) {
-			raw, err := json.Marshal(value)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			headers := eventstream.Headers{}
-			headers.Set(":message-type", eventstream.StringValue("event"))
-			headers.Set(":event-type", eventstream.StringValue(kind))
-			headers.Set(":content-type", eventstream.StringValue("application/json"))
-			if err := encoder.Encode(w, eventstream.Message{Headers: headers, Payload: raw}); err != nil {
-				t.Error(err)
-			}
-		}
-		emit("messageStart", map[string]any{"role": "assistant"})
-		emit("contentBlockStart", map[string]any{"contentBlockIndex": 0, "start": map[string]any{"toolUse": map[string]any{"toolUseId": id, "name": name}}})
-		emit("contentBlockDelta", map[string]any{"contentBlockIndex": 0, "delta": map[string]any{"toolUse": map[string]any{"input": string(arguments)}}})
-		emit("contentBlockStop", map[string]any{"contentBlockIndex": 0})
-		emit("messageStop", map[string]any{"stopReason": "tool_use"})
-		emit("metadata", map[string]any{"usage": map[string]any{"inputTokens": 10, "outputTokens": 6, "totalTokens": 16}})
 	default:
 		t.Errorf("unsupported tool matrix API %s", api)
 	}

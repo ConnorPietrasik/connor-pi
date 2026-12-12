@@ -3,7 +3,6 @@ package codingagent
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -30,15 +29,12 @@ func clearAllAuthEnv(t *testing.T) {
 	t.Helper()
 	for _, v := range []string{
 		"OPENAI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "OLLAMA_HOST",
-		"ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_BASE_URL",
-		"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_CLOUD_API_KEY", "GOOGLE_CLOUD_PROJECT",
-		"GCLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "MISTRAL_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
+		"ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN",
+		"GEMINI_API_KEY", "GOOGLE_API_KEY", "MISTRAL_API_KEY",
 		"DEEPSEEK_API_KEY", "CEREBRAS_API_KEY", "XAI_API_KEY", "AI_GATEWAY_API_KEY",
 		"ZAI_API_KEY", "MINIMAX_API_KEY", "MINIMAX_CN_API_KEY", "MOONSHOT_API_KEY",
-		"HF_TOKEN", "FIREWORKS_API_KEY", "OPENCODE_API_KEY", "KIMI_API_KEY", "CLOUDFLARE_API_KEY",
+		"HF_TOKEN", "FIREWORKS_API_KEY", "OPENCODE_API_KEY", "KIMI_API_KEY",
 		"COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
-		"AWS_BEARER_TOKEN_BEDROCK", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-		"AWS_PROFILE", "AWS_SESSION_TOKEN", "AWS_WEB_IDENTITY_TOKEN_FILE",
 		ai.AnthropicFederationRuleIDEnv, ai.AnthropicOrganizationIDEnv, ai.AnthropicIdentityTokenFileEnv,
 		ai.AnthropicServiceAccountIDEnv, ai.AnthropicWorkspaceIDEnv,
 	} {
@@ -48,8 +44,6 @@ func clearAllAuthEnv(t *testing.T) {
 
 func TestAuthenticatedProviders_NoAuth_EmptySet(t *testing.T) {
 	clearAllAuthEnv(t)
-	// Use a temp HOME so a developer's ~/.aws/{credentials,config}
-	// can't flip amazon-bedrock to authenticated under this test.
 	t.Setenv("HOME", t.TempDir())
 	dir := t.TempDir()
 	got := AuthenticatedProviders(dir)
@@ -118,16 +112,6 @@ func TestAuthenticatedProviders_AnthropicEnvVar_Includes(t *testing.T) {
 	}
 }
 
-func TestAuthenticatedProviders_AzureEnvVar_Includes(t *testing.T) {
-	clearAllAuthEnv(t)
-	t.Setenv("AZURE_OPENAI_API_KEY", "sk-azure")
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if !got["azure"] {
-		t.Errorf("expected azure ∈ AuthenticatedProviders via env, got %v", got)
-	}
-}
-
 func TestAuthenticatedProviders_GoogleEnvVar_Includes(t *testing.T) {
 	clearAllAuthEnv(t)
 	t.Setenv("GEMINI_API_KEY", "sk-google")
@@ -150,65 +134,6 @@ func TestAuthenticatedProviders_GoogleAPIKeyOnly_Excluded(t *testing.T) {
 	}
 }
 
-func TestAuthenticatedProviders_BedrockContainerCreds_Includes(t *testing.T) {
-	// Upstream checks AWS_CONTAINER_CREDENTIALS_RELATIVE_URI and
-	// AWS_CONTAINER_CREDENTIALS_FULL_URI for ECS task role support.
-	clearAllAuthEnv(t)
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/v2/credentials/xxx")
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if !got["amazon-bedrock"] {
-		t.Errorf("expected amazon-bedrock via AWS_CONTAINER_CREDENTIALS_RELATIVE_URI, got %v", got)
-	}
-}
-
-func TestAuthenticatedProviders_GoogleVertexEnvVar_Includes(t *testing.T) {
-	clearAllAuthEnv(t)
-	t.Setenv("GOOGLE_CLOUD_API_KEY", "sk-vertex")
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if !got["google-vertex"] {
-		t.Errorf("expected google-vertex ∈ AuthenticatedProviders via env, got %v", got)
-	}
-}
-
-func TestAuthenticatedProviders_GoogleVertexADC_Includes(t *testing.T) {
-	// Upstream caches ambient ADC discovery per process. Start with an empty cache.
-	if os.Getenv("PIG_TEST_ADC_CHILD") != "1" {
-		executable, err := os.Executable()
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.CommandContext(t.Context(), executable, "-test.run=^TestAuthenticatedProviders_GoogleVertexADC_Includes$", "-test.count=1")
-		cmd.Env = append(os.Environ(), "PIG_TEST_ADC_CHILD=1")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("ADC subprocess: %v\n%s", err, output)
-		}
-		return
-	}
-	clearAllAuthEnv(t)
-	home := t.TempDir()
-	// Upstream reads homedir()/.config/gcloud on every OS; Windows takes the
-	// home directory from USERPROFILE.
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	t.Setenv("GOOGLE_CLOUD_PROJECT", "proj-1")
-	t.Setenv("GOOGLE_CLOUD_LOCATION", "us-central1")
-	adcPath := filepath.Join(home, ".config", "gcloud", "application_default_credentials.json")
-	if err := os.MkdirAll(filepath.Dir(adcPath), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(adcPath, []byte(`{"client_id":"x"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if !got["google-vertex"] {
-		t.Errorf("expected google-vertex ∈ AuthenticatedProviders via ADC, got %v", got)
-	}
-}
-
 func TestAuthenticatedProviders_MistralEnvVar_Includes(t *testing.T) {
 	clearAllAuthEnv(t)
 	t.Setenv("MISTRAL_API_KEY", "sk-mistral")
@@ -223,10 +148,6 @@ func TestAuthenticatedProviders_AdditionalEnvProviders_AreDetected(t *testing.T)
 	clearAllAuthEnv(t)
 	t.Setenv("DEEPSEEK_API_KEY", "sk-deepseek")
 	t.Setenv("MOONSHOT_API_KEY", "sk-moonshot")
-	t.Setenv("CLOUDFLARE_API_KEY", "sk-cloudflare")
-	// cloudflare-auth.ts resolveCloudflareEnv also needs the account and gateway the key is for.
-	t.Setenv("CLOUDFLARE_ACCOUNT_ID", "account")
-	t.Setenv("CLOUDFLARE_GATEWAY_ID", "gateway")
 	dir := t.TempDir()
 	registry := NewModelRegistry(dir)
 
@@ -237,7 +158,6 @@ func TestAuthenticatedProviders_AdditionalEnvProviders_AreDetected(t *testing.T)
 		{provider: "deepseek", want: "sk-deepseek"},
 		{provider: "moonshotai", want: "sk-moonshot"},
 		{provider: "moonshotai-cn", want: "sk-moonshot"},
-		{provider: "cloudflare-ai-gateway", want: "sk-cloudflare"},
 	}
 	for _, tc := range cases {
 		if got := resolveAPIKeyFromEnv(tc.provider); got != tc.want {
@@ -293,37 +213,6 @@ func TestAuthenticatedProviders_OpenAICodexOAuth_IncludesProvider(t *testing.T) 
 	got := AuthenticatedProviders(dir)
 	if !got["openai-codex"] {
 		t.Errorf("expected openai-codex ∈ AuthenticatedProviders, got %v", got)
-	}
-}
-
-func TestAuthenticatedProviders_BedrockAuthDetected(t *testing.T) {
-	// amazon-bedrock is now a real reachable provider. When AWS auth
-	// signals are present, the picker should include it.
-	clearAllAuthEnv(t)
-	t.Setenv("AWS_ACCESS_KEY_ID", "AKIATEST")
-	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret")
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if !got["amazon-bedrock"] {
-		t.Errorf("expected amazon-bedrock ∈ AuthenticatedProviders with AWS_ACCESS_KEY_ID set, got %v", got)
-	}
-	if !ReachableProviders()["amazon-bedrock"] {
-		t.Errorf("amazon-bedrock must be in ReachableProviders")
-	}
-}
-
-func TestAuthenticatedProviders_BedrockNoAuth_Excluded(t *testing.T) {
-	// Without AWS auth signals, amazon-bedrock must NOT appear in the
-	// authenticated set even though it's reachable. This protects the
-	// picker from showing an option that would fail at first request.
-	clearAllAuthEnv(t)
-	// Use a temp HOME so the user's ~/.aws/{credentials,config} does not
-	// leak in and falsely report Bedrock as authenticated.
-	t.Setenv("HOME", t.TempDir())
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if got["amazon-bedrock"] {
-		t.Errorf("amazon-bedrock must not be authenticated without AWS env vars: %v", got)
 	}
 }
 

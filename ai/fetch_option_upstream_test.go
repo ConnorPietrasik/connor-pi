@@ -43,16 +43,12 @@ func fetchOptionProvider(api API, baseURL string) Provider {
 		return NewOpenAIProvider(OpenAIConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIOpenAIResponses:
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
-	case APIAzureOpenAIResponses:
-		return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIMistralConversations:
 		return newMistralTestProvider(MistralConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL}, nil)
 	case APIPiMessages:
 		return NewPiMessagesProvider(PiMessagesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIGoogleGenerativeAI:
 		return NewGoogleProvider(GoogleConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
-	case APIGoogleVertex:
-		return newGoogleVertexTestProvider(GoogleVertexConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL}, nil)
 	case APIOpenAICodexResponses:
 		token := "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"https://api.openai.com/auth":{"chatgpt_account_id":"account"}}`)) + ".signature"
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: token, Model: "test-model", BaseURL: baseURL})
@@ -95,11 +91,9 @@ func TestFetchOptionUpstream(t *testing.T) {
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:63
 		{"passes fetch through streamSimple to the Anthropic SDK", []API{APIAnthropicMessages}, false},
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:73
-		{"passes fetch through streamSimple to OpenAI SDK adapters", []API{APIOpenAICompletions, APIOpenAIResponses, APIAzureOpenAIResponses}, false},
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:103
 		{"uses fetch for Mistral, Codex SSE, and pi-messages HTTP requests", []API{APIMistralConversations, APIOpenAICodexResponses, APIPiMessages}, false},
 		// packages/ai/test/fetch-option.test.ts:124 (Pi f72f799a4: the Google adapters take a custom fetch; maxRetries 0 there, a 401 here is not retried)
-		{"passes fetch through streamSimple to the Google GenAI SDK adapters", []API{APIGoogleGenerativeAI, APIGoogleVertex}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var fallbackCalls, customCalls atomic.Int32
@@ -162,46 +156,6 @@ func TestFetchOptionUpstream(t *testing.T) {
 		result := GenerateImagesOpenRouter(t.Context(), ImageModel{ID: "test-model", API: APIImagesOpenRouter, Provider: ProviderImagesOpenRouter, BaseURL: fallback.URL, Output: []string{"image"}}, ImagesContext{Input: []ContentBlock{TextContent{Text: "draw"}}}, ProviderImagesOptions{APIKey: "test-key", Fetch: custom})
 		if result.StopReason != ImagesStopReasonError || customCalls.Load() != 1 || fallbackCalls.Load() != 0 || http.DefaultClient != ambient {
 			t.Fatalf("result=%+v custom=%d fallback=%d", result, customCalls.Load(), fallbackCalls.Load())
-		}
-	})
-	// #12746: the AWS SDK has no fetch hook, so a custom fetch must not be dropped silently.
-	// packages/ai/test/fetch-option.test.ts: "rejects a custom fetch for Amazon Bedrock"
-	t.Run("rejects a custom fetch for Amazon Bedrock", func(t *testing.T) {
-		if !BuiltAPI(APIBedrockConverseStream) {
-			t.Skip("bedrock-converse-stream is stripped from this build")
-		}
-		var customCalls, fallbackCalls atomic.Int32
-		fallback := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			fallbackCalls.Add(1)
-			w.WriteHeader(http.StatusUnauthorized)
-		}))
-		t.Cleanup(fallback.Close)
-		ambient := http.DefaultClient
-		custom := &http.Client{Transport: fetchOptionTransport(func(request *http.Request) (*http.Response, error) {
-			customCalls.Add(1)
-			return &http.Response{StatusCode: http.StatusUnauthorized, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"upstream rejected request"}}`)), Request: request}, nil
-		})}
-		model := &Model{
-			ID:           "test-model",
-			DisplayName:  "test-model",
-			Input:        []string{"text"},
-			Capabilities: ModelCapabilities{ContextWindow: 128000, MaxOutputTokens: 4096},
-			ProviderMeta: ProviderMetadata{ProviderID: "amazon-bedrock", API: APIBedrockConverseStream, BaseURL: fallback.URL},
-		}
-		maxRetries := 0
-		stream, err := BedrockConverseStreamAPI().StreamSimple(t.Context(), model, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hello"), Timestamp: 1}}}), StreamOptions{Fetch: custom, MaxRetries: &maxRetries})
-		if err != nil {
-			t.Fatalf("StreamSimple() error = %v", err)
-		}
-		result := stream.Result()
-		if result.StopReason != StopReasonError || !strings.Contains(result.ErrorMessage, "Custom fetch is not supported by the Amazon Bedrock adapter") {
-			t.Fatalf("result stopReason=%q errorMessage=%q", result.StopReason, result.ErrorMessage)
-		}
-		if customCalls.Load() != 0 || fallbackCalls.Load() != 0 {
-			t.Fatalf("custom/fallback calls = %d/%d, want 0/0", customCalls.Load(), fallbackCalls.Load())
-		}
-		if http.DefaultClient != ambient {
-			t.Fatal("global HTTP client was replaced")
 		}
 	})
 }

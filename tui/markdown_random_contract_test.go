@@ -3,7 +3,6 @@ package tui
 import (
 	"math/rand/v2"
 	"strings"
-	"testing"
 )
 
 // markdownRandomDocs are documents of one to five blocks drawn from a seeded generator, so the corpus is the same on every run: paragraphs (with indented
@@ -197,19 +196,4 @@ func markdownRandomProbesOf(seed uint64, count int) []markdownContractProbe {
 // markdownRandomProbes are the probes of TestMarkdownRandomDocsMatchPi.
 func markdownRandomProbes() []markdownContractProbe {
 	return markdownRandomProbesOf(20260101, 12000)
-}
-
-// TestMarkdownRandomDocsMatchPi requires the rows of markdownRandomProbes to equal pi-tui's.
-func TestMarkdownRandomDocsMatchPi(t *testing.T) {
-	probes := markdownRandomProbes()
-	differences, _ := markdownContractDifferences(t, probes)
-	reported := 0
-	for i, probe := range probes {
-		if reason, differs := differences[i]; differs {
-			if reported++; reported <= 20 {
-				t.Errorf("document %d (%q) differs from Pi: %s", i, probe.Text, reason)
-			}
-		}
-	}
-	t.Logf("%d of %d documents differ from Pi", len(differences), len(probes))
 }

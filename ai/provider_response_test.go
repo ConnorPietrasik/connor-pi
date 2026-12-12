@@ -31,9 +31,6 @@ func TestProviderResponseBoundaries(t *testing.T) {
 		{"responses", true, func(url string) Provider {
 			return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "key", Model: "probe", BaseURL: url})
 		}},
-		{"azure", true, func(url string) Provider {
-			return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: "key", Model: "probe", BaseURL: url})
-		}},
 		{"anthropic", true, func(url string) Provider {
 			return NewAnthropicProvider(AnthropicConfig{APIKey: "key", Model: "probe", BaseURL: url})
 		}},
@@ -46,10 +43,9 @@ func TestProviderResponseBoundaries(t *testing.T) {
 		{"codex-sse", true, func(url string) Provider {
 			return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestToken(t, "acct"), Model: "probe", BaseURL: url})
 		}},
-		{"bedrock", false, func(url string) Provider { return NewBedrockTestProvider("probe", "", url) }},
 	}
 	// A build with a pig_strip_<api> tag has no provider for that API's row.
-	strippable := map[string]API{"mistral": APIMistralConversations, "bedrock": APIBedrockConverseStream}
+	strippable := map[string]API{"mistral": APIMistralConversations}
 	for _, test := range cases {
 		if api, ok := strippable[test.name]; ok && !BuiltAPI(api) {
 			continue

@@ -26,7 +26,6 @@ func TestTotalTokensUpstream(t *testing.T) {
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:180
 		{"openai", "gpt-4o", "", false, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:199
-		{"azure", "gpt-4o-mini", "", false, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:224
 		{"google", "gemini-3-flash-preview", "", false, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:247
@@ -36,9 +35,7 @@ func TestTotalTokensUpstream(t *testing.T) {
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:289
 		{"cerebras", "gpt-oss-120b", "", false, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:312
-		{"cloudflare-workers-ai", "@cf/zai-org/glm-5.3", "", false, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:337
-		{"cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3", "", false, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:362
 		{"huggingface", "moonshotai/Kimi-K2.5", "", false, false, ""},
 		// .upstream/v0.99.1/packages/ai/test/total-tokens.test.ts:381 (0.99.1 moved Together to Kimi-K3)
@@ -85,7 +82,6 @@ func TestTotalTokensUpstream(t *testing.T) {
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:817
 		{"github-copilot", "claude-sonnet-4.6", "", true, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:842
-		{"amazon-bedrock", "global.anthropic.claude-sonnet-4-5-20250929-v1:0", "", false, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/total-tokens.test.ts:865
 		{"openai-codex", "gpt-6.1-sol", "", true, false, ""},
 	} {

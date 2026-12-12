@@ -10,16 +10,9 @@ import "testing"
 func TestInterleavedThinkingLiveUpstream(t *testing.T) {
 	for _, tc := range interleavedThinkingCases() {
 		t.Run(tc.name, func(t *testing.T) {
-			var p Provider
-			if tc.provider == "amazon-bedrock" {
-				// .upstream/v0.87.1/packages/ai/test/bedrock-utils.ts:13
-				requireBedrockLiveCredentials(t)
-				p = NewBedrockTestProvider(tc.id, "", "")
-			} else {
-				key := liveProviderKey(t, tc.provider)
-				model := mustGeneratedModel(t, tc.provider, tc.id)
-				p = NewAnthropicProvider(AnthropicConfig{APIKey: key, ProviderID: tc.provider, Model: tc.id, BaseURL: model.BaseURL, Compat: model.Compat})
-			}
+			key := liveProviderKey(t, tc.provider)
+			model := mustGeneratedModel(t, tc.provider, tc.id)
+			var p Provider = NewAnthropicProvider(AnthropicConfig{APIKey: key, ProviderID: tc.provider, Model: tc.id, BaseURL: model.BaseURL, Compat: model.Compat})
 			assertInterleavedThinking(t, p)
 		})
 	}

@@ -238,44 +238,6 @@ func TestDeclaredToolsAndTranscriptToolsFollowTheToolHistoryLikeUpstream(t *test
 	}
 }
 
-// packages/ai/src/api/azure-openai-config.ts resolveAzureConfig.
-func TestResolveAzureConfigPairsTheBaseURLWithTheAPIVersionLikeUpstream(t *testing.T) {
-	got, err := ResolveAzureConfig("https://res.openai.azure.com", StreamOptions{Env: ProviderEnv{}})
-	if err != nil || got != (AzureConfig{BaseURL: "https://res.openai.azure.com/openai/v1", APIVersion: "v1"}) {
-		t.Errorf("default = %+v, %v", got, err)
-	}
-	got, err = ResolveAzureConfig("", StreamOptions{Env: ProviderEnv{"AZURE_OPENAI_API_VERSION": "env-version"}, AzureAPIVersion: "2025-01-01", AzureResourceName: "acme"})
-	if err != nil || got != (AzureConfig{BaseURL: "https://acme.openai.azure.com/openai/v1", APIVersion: "2025-01-01"}) {
-		t.Errorf("option version wins = %+v, %v", got, err)
-	}
-	got, err = ResolveAzureConfig("", StreamOptions{Env: ProviderEnv{"AZURE_OPENAI_API_VERSION": "env-version"}, AzureBaseURL: "https://example.test/custom"})
-	if err != nil || got != (AzureConfig{BaseURL: "https://example.test/custom", APIVersion: "env-version"}) {
-		t.Errorf("env version = %+v, %v", got, err)
-	}
-	if _, err := ResolveAzureConfig("", StreamOptions{Env: ProviderEnv{}}); err == nil || !strings.Contains(err.Error(), "Azure OpenAI base URL is required") {
-		t.Errorf("missing endpoint error = %v", err)
-	}
-}
-
-// packages/ai/src/api/azure-openai-config.ts resolveDeploymentName.
-func TestResolveAzureDeploymentNameFollowsTheOptionThenTheMapLikeUpstream(t *testing.T) {
-	env := ProviderEnv{"AZURE_OPENAI_DEPLOYMENT_NAME_MAP": " gpt-4o = prod-4o , other=x=y, bad, =none, empty= ,gpt-4o=later"}
-	if got := ResolveAzureDeploymentName("gpt-4o", StreamOptions{Env: env, AzureDeploymentName: "explicit"}); got != "explicit" {
-		t.Errorf("explicit option = %q", got)
-	}
-	if got := ResolveAzureDeploymentName("gpt-4o", StreamOptions{Env: env}); got != "later" {
-		t.Errorf("later entry replaces an earlier one = %q", got)
-	}
-	if got := ResolveAzureDeploymentName("other", StreamOptions{Env: env}); got != "x" {
-		t.Errorf("split(\"=\", 2) drops the text after a second equals sign = %q", got)
-	}
-	for _, id := range []string{"empty", "bad", "unmapped"} {
-		if got := ResolveAzureDeploymentName(id, StreamOptions{Env: env}); got != id {
-			t.Errorf("%s falls back to the model id, got %q", id, got)
-		}
-	}
-}
-
 // packages/ai/src/api/simple-options.ts resolveSamplingParams.
 func TestResolveSamplingParamsMergesDefaultsLevelAndRequestInOrderLikeUpstream(t *testing.T) {
 	model := &Model{ID: "m", SamplingParams: SamplingParams{"temperature": 0.5, "top_p": 0.9}, SamplingParamsByThinkingLevel: SamplingParamsByThinkingLevel{"off": {"temperature": 0.2, "top_k": 4}}}
@@ -316,10 +278,6 @@ func TestUpstreamLiteralConstants(t *testing.T) {
 		{"ANTHROPIC_AUTH_TOKEN_ENV (env-api-keys.ts)", AnthropicAuthTokenEnv, "ANTHROPIC_AUTH_TOKEN"},
 		{"ANTHROPIC_OAUTH_TOKEN_ENV (env-api-keys.ts)", AnthropicOAuthTokenEnv, "ANTHROPIC_OAUTH_TOKEN"},
 		{"ANTHROPIC_API_KEY_ENV (env-api-keys.ts)", AnthropicAPIKeyEnv, "ANTHROPIC_API_KEY"},
-		{"CLOUDFLARE_WORKERS_AI_BASE_URL (api/cloudflare.ts)", CloudflareWorkersAIBaseURL, "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1"},
-		{"CLOUDFLARE_AI_GATEWAY_COMPAT_BASE_URL (api/cloudflare.ts)", CloudflareAIGatewayCompatBaseURL, "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/compat"},
-		{"CLOUDFLARE_AI_GATEWAY_OPENAI_BASE_URL (api/cloudflare.ts)", CloudflareAIGatewayOpenAIBaseURL, "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/openai"},
-		{"CLOUDFLARE_AI_GATEWAY_ANTHROPIC_BASE_URL (api/cloudflare.ts)", CloudflareAIGatewayAnthropicBaseURL, "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/anthropic"},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s = %v, want %v", tc.name, tc.got, tc.want)

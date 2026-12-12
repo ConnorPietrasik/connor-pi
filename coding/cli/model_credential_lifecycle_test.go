@@ -82,7 +82,7 @@ func TestBuildModelLogoutFallsBackToEnv(t *testing.T) {
 
 // These API kinds have no per-request key callback. Keep their shared builder's once-at-build resolution, including refresh errors, rather than silently dropping auth when startup stops pre-resolving it.
 func TestBuildModelResolvesStaticAPIKeyOnce(t *testing.T) {
-	for _, apiKind := range []ai.API{ai.APIOpenAICodexResponses, ai.APIAzureOpenAIResponses, ai.APIGoogleGenerativeAI, ai.APIGoogleVertex, ai.APIBedrockConverseStream, ai.APIMistralConversations} {
+	for _, apiKind := range []ai.API{ai.APIOpenAICodexResponses, ai.APIGoogleGenerativeAI, ai.APIMistralConversations} {
 		if pigstrip.Has(pigstrip.ListAPIs, string(apiKind)) {
 			continue // this build compiles the API out: a model on it is not built (the strip tests of this package hold that answer)
 		}

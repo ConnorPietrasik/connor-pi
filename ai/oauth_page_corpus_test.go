@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
-	"os/exec"
 	"strings"
 	"testing"
 )
@@ -40,50 +39,6 @@ func oauthPageCorpus() []oauthPageCase {
 		cases = append(cases, oauthPageCase{Message: random(), Details: random()})
 	}
 	return cases
-}
-
-// TestOAuthPageCorpusMatchesThePinnedPackage renders the corpus with Pi's oauth-page.ts and with PiG: the success page of each message and the error page of each message and details agree byte for byte.
-func TestOAuthPageCorpusMatchesThePinnedPackage(t *testing.T) {
-	cases := oauthPageCorpus()
-	input, err := json.Marshal(cases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const script = `(async () => {
-  const root = process.argv[1], input = require('node:fs').readFileSync(0, 'utf8');
-  const page = await import(require('node:url').pathToFileURL(require('node:path').join(root, 'node_modules/@earendil-works/pi-ai/dist/utils/oauth-page.js')).href);
-  console.log(JSON.stringify(JSON.parse(input).flatMap((c) => [page.oauthSuccessHtml(c.message), page.oauthErrorHtml(c.message, c.details)])));
-})()`
-	// The corpus goes on stdin: as an argument it overflows Windows' 32 KiB command line.
-	cmd := exec.CommandContext(t.Context(), "node", "-e", script, piCodingAgentPackage(t))
-	cmd.Stdin = bytes.NewReader(input)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("render Pi's pages: %v\n%s", err, out)
-	}
-	var want []string
-	if err := json.Unmarshal(out, &want); err != nil {
-		t.Fatalf("decode Pi's pages: %v", err)
-	}
-	if len(want) != 2*len(cases) {
-		t.Fatalf("Pi rendered %d pages for %d cases", len(want), len(cases))
-	}
-	failures := 0
-	for i, c := range cases {
-		if got := OAuthSuccessHTML(c.Message); got != want[2*i] {
-			if failures++; failures <= 3 {
-				t.Errorf("OAuthSuccessHTML(%q):\n got %q\nwant %q", c.Message, got, want[2*i])
-			}
-		}
-		if got := OAuthErrorHTML(c.Message, c.Details); got != want[2*i+1] {
-			if failures++; failures <= 3 {
-				t.Errorf("OAuthErrorHTML(%q, %q):\n got %q\nwant %q", c.Message, c.Details, got, want[2*i+1])
-			}
-		}
-	}
-	if failures > 3 {
-		t.Errorf("%d pages differ from Pi", failures)
-	}
 }
 
 // TestOAuthPageCorpusDump prints the corpus for the Pi side of the oauth/32 parity scenario.

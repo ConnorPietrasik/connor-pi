@@ -42,8 +42,6 @@ type OpenAIResponsesConfig struct {
 	api API
 	// requestModel selects a deployment on the wire without changing logical model identity or replay capabilities.
 	requestModel string
-	// azure resolves the Azure endpoint and deployment per request (NewAzureOpenAIResponsesProvider).
-	azure *azureResponsesEndpoint
 	// BaseURL is the API base (default: https://api.openai.com/v1).
 	BaseURL string
 	// APIKey is the bearer token.
@@ -83,20 +81,19 @@ type OpenAIResponsesConfig struct {
 	// DynamicHeaders returns per-request headers.
 	DynamicHeaders func(transcript TranscriptContext, opts StreamOptions) map[string]string
 	// Env holds provider-scoped environment overrides that take precedence over
-	// the process environment for provider configuration (PI_CACHE_RETENTION,
-	// Cloudflare base-URL placeholders). Mirrors upstream StreamOptions.env.
+	// the process environment for provider configuration (PI_CACHE_RETENTION). Mirrors upstream StreamOptions.env.
 	Env ProviderEnv
 	// Compat controls Responses-API-specific compat behavior.
 	Compat *OpenAIResponsesCompat
 	// StrictModeDefault is the provider-level default for supportsStrictMode when
 	// the model compat does not set it. Upstream defaults false for the generic
-	// openai-responses path and true for azure/codex.
+	// openai-responses path and true for codex.
 	StrictModeDefault bool
 	// StrictToolNull makes a strict-mode function tool default its strict field to
 	// JSON null instead of false. Codex passes strict:null; other providers false.
 	StrictToolNull bool
 	// SkipServiceTierPricing leaves the response's service tier out of the
-	// cost. Upstream Azure passes processResponsesStream no
+	// cost. Upstream passes processResponsesStream no
 	// applyServiceTierPricing; OpenAI and Codex apply it.
 	SkipServiceTierPricing bool
 
@@ -899,9 +896,6 @@ func (p *openAIResponsesProvider) instructionRole() string {
 // messageConverter is the converter for this provider's configured model and compat flags.
 func (p *openAIResponsesProvider) messageConverter(compat responsesCompat, grammarProps map[string]string) responsesMessageConverter {
 	allowed := responsesToolCallProviders
-	if p.api() == APIAzureOpenAIResponses {
-		allowed = azureToolCallProviders
-	}
 	return responsesMessageConverter{
 		providerID:               p.cfg.ProviderID,
 		modelID:                  p.cfg.Model,
@@ -1380,14 +1374,6 @@ var responsesToolCallProviders = map[string]bool{
 	"opencode":     true,
 }
 
-// azureToolCallProviders mirrors upstream azure-openai-responses.ts AZURE_TOOL_CALL_PROVIDERS.
-var azureToolCallProviders = map[string]bool{
-	"openai":       true,
-	"openai-codex": true,
-	"opencode":     true,
-	"azure":        true,
-}
-
 // codexResponseStatuses is the closed status set mapCodexEvents preserves.
 // Unknown Codex statuses become omitted before the shared response parser maps
 // them, so they stop successfully instead of becoming protocol errors.
@@ -1569,9 +1555,6 @@ func (p *openAIResponsesProvider) responsesToolOptions(compat responsesCompat) C
 
 // Stream returns before HTTP setup settles. Successful setup admits start before waiting for body data.
 func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript TranscriptContext, opts StreamOptions) (*AssistantMessageEventStream, error) {
-	if p.cfg.azure != nil {
-		p = p.cfg.azure.resolve(p, opts)
-	}
 	ctx = withProviderRequestOptions(ctx, opts)
 	// pig divergence (D48): the agent loop asks for the tool-flow repair.
 	if opts.RepairToolFlow {
@@ -1649,12 +1632,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	}
 	store := false
 	req.Store = &store
-	// azure-openai-responses.ts buildParams (:204-262) writes its own request: no service tier, no cache retention or cache options, a
-	// prompt cache key whatever the retention, and max_output_tokens whatever the model's compat says.
-	azure := p.api() == APIAzureOpenAIResponses
-	if !azure {
-		req.ServiceTier = opts.ServiceTier
-	}
+	req.ServiceTier = opts.ServiceTier
 	if p.cfg.Codex {
 		req.Text = map[string]string{"verbosity": cmp.Or(opts.TextVerbosity, "low")}
 		req.ToolChoice = "auto"
@@ -1676,7 +1654,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		req.Tools = convertedTools
 	}
 	omitUnsupportedFields := p.isChatGPTSignIn(apiKey)
-	if !omitUnsupportedFields && opts.MaxTokens > 0 && (azure || p.cfg.Compat == nil || p.cfg.Compat.SupportsMaxOutputTokens == nil || *p.cfg.Compat.SupportsMaxOutputTokens) {
+	if !omitUnsupportedFields && opts.MaxTokens > 0 && (p.cfg.Compat == nil || p.cfg.Compat.SupportsMaxOutputTokens == nil || *p.cfg.Compat.SupportsMaxOutputTokens) {
 		// OpenAI Responses rejects max_output_tokens below 16 (earendil-works/pi#6265).
 		req.MaxOutputTokens = max(opts.MaxTokens, openAIResponsesMinOutputTokens)
 	}
@@ -1744,11 +1722,11 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	if !p.cfg.Codex {
 		cacheRetention = string(resolveCompletionsCacheRetention(opts.CacheRetention, mergeProviderEnv(p.cfg.Env, opts.Env)))
 	}
-	if opts.SessionID != "" && (azure || cacheRetention != "none") && (p.cfg.Codex || compat.PromptCacheKeyMode != PromptCacheKeyDisabled) {
+	if opts.SessionID != "" && (cacheRetention != "none") && (p.cfg.Codex || compat.PromptCacheKeyMode != PromptCacheKeyDisabled) {
 		req.PromptCacheKey = ClampOpenAIPromptCacheKey(opts.SessionID)
 	}
 	// Retention and write policy do not depend on a session-affinity key.
-	if !p.cfg.Codex && !azure && !omitUnsupportedFields {
+	if !p.cfg.Codex && !omitUnsupportedFields {
 		if ret := getPromptCacheRetention(compat, cacheRetention); ret != nil {
 			req.PromptCacheRetention = *ret
 		}
@@ -1865,11 +1843,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		httpReq.Header.Set("originator", pigidentity.CodexOriginator)
 	}
 	if apiKey != "" {
-		if p.cfg.ProviderID == "cloudflare-ai-gateway" {
-			httpReq.Header.Set("cf-aig-authorization", "Bearer "+apiKey)
-		} else {
-			httpReq.Header.Set(p.cfg.APIKeyHeader, p.cfg.APIKeyPrefix+apiKey)
-		}
+		httpReq.Header.Set(p.cfg.APIKeyHeader, p.cfg.APIKeyPrefix+apiKey)
 	}
 	if p.cfg.Codex {
 		httpReq.Header.Set("chatgpt-account-id", accountID)
@@ -1890,8 +1864,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 			}
 		}
 	}
-	// azure-openai-responses.ts createClient sends no session affinity headers (:155-170); the session id reaches only prompt_cache_key.
-	if opts.SessionID != "" && cacheRetention != "none" && p.api() != APIAzureOpenAIResponses {
+	if opts.SessionID != "" && cacheRetention != "none" {
 		if p.cfg.Codex {
 			sessionID := ClampOpenAIPromptCacheKey(opts.SessionID)
 			httpReq.Header.Set("session-id", sessionID)
@@ -1993,10 +1966,6 @@ func (p *openAIResponsesProvider) streamResponse(ctx context.Context, httpReq *h
 			// upstream: packages/ai/src/api/openai-responses.ts:stream
 			if name == "openai" {
 				name = "OpenAI"
-			}
-			// upstream: packages/ai/src/api/azure-openai-responses.ts:formatAzureOpenAIError
-			if p.api() == APIAzureOpenAIResponses {
-				name = "Azure OpenAI"
 			}
 			noteFailureResponse(ctx, resp)
 			return openAIHTTPError(resp.StatusCode, b, name+" API error")

@@ -145,7 +145,7 @@ See [Describe model input and caching](models.md#describe-model-input-and-cachin
 
 ### `openai-responses`
 
-Also applies to `azure-openai-responses` and `openai-codex-responses`.
+Also applies to `openai-codex-responses`.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
@@ -181,13 +181,6 @@ Also applies to `azure-openai-responses` and `openai-codex-responses`.
 | `supportsMessageThreads` | boolean |  | Whether the endpoint supports Anthropic message threads, which let a request with a session id send only the new messages and continue from the previous reply. Default: true for a baseUrl on api.anthropic.com, false otherwise. Set true for gateways that forward the thread request field. |
 | `allowedFallbackModels` | `object[]` |  | Models Anthropic accepts for server-side refusal fallback, with local pricing metadata for returned fallback responses. When absent or empty, callers must omit fallbacks; Anthropic rejects the field for models with no permitted fallback targets. |
 
-### `bedrock-converse-stream`
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `supportsStrictMode` | boolean | `false` | Whether the model supports Bedrock strict tool schemas. |
-| `supportsReasoningReplay` | boolean | `true` | Whether the model accepts reasoning blocks from earlier assistant messages. When false, earlier reasoning is not sent back. The generated catalog disables this for Kimi K3 models, which fail on Converse when it is sent. |
-
 ### `mistral-conversations`
 
 | Field | Type | Default | Description |
@@ -197,15 +190,11 @@ Also applies to `azure-openai-responses` and `openai-codex-responses`.
 
 ### `google-generative-ai`
 
-Also applies to `google-vertex`.
-
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `supportsStrictMode` | boolean |  | Whether the model enforces strict tools through Gemini's VALIDATED function-calling mode. Default: true for model IDs containing gemini-3 or a later version, such as gemini-3-pro or vendor-gemini-4-argon, false otherwise. Set true for Gemini 3+ models served under IDs without the version. |
 
 ### `typesafe-system-one`
-
-Also applies to `cloudflare-workers-ai-system-one`.
 
 | Field | Type | Default | Description |
 |---|---|---|---|

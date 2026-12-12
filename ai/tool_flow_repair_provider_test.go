@@ -20,7 +20,7 @@ func TestRepairToolFlowReachesEveryProviderPayload(t *testing.T) {
 		ToolResultMessage{ToolCallID: "call_orphan_d48", ToolName: "t", Content: []ToolResultMessageContent{TextContent{Text: "stray result d48"}}, Timestamp: 3},
 		UserMessage{Content: UserText("go"), Timestamp: 4},
 	}})
-	for _, api := range []API{APIAnthropicMessages, APIAzureOpenAIResponses, APIBedrockConverseStream, APIGoogleGenerativeAI, APIGoogleVertex, APIMistralConversations, APIOpenAICodexResponses, APIOpenAICompletions, APIOpenAIResponses} {
+	for _, api := range []API{APIAnthropicMessages, APIGoogleGenerativeAI, APIMistralConversations, APIOpenAICodexResponses, APIOpenAICompletions, APIOpenAIResponses} {
 		if !BuiltAPI(api) {
 			// A build with this API's pig_strip tag has no provider for the row.
 			continue

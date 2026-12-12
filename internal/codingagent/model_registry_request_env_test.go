@@ -10,7 +10,7 @@ import (
 
 // Pi model-runtime.ts:615-631 carries credential-scoped env into request options for every registry-backed provider, not only custom model definitions.
 func TestGeneratedModelRequestCarriesCredentialEnvironment(t *testing.T) {
-	for _, provider := range []string{"openai", "groq", "cloudflare-ai-gateway", "custom-no-default", "openai-codex"} {
+	for _, provider := range []string{"openai", "groq", "custom-no-default", "openai-codex"} {
 		t.Run(provider, func(t *testing.T) {
 			dir := t.TempDir()
 			store, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))

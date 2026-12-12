@@ -30669,7 +30669,7 @@ var generatedPromptCachesRefs = [...]generatedMapRef{{216, 0}, {217, 0}, {218, 0
 // generatedCompats is the distinct Compat values the catalog refers to.
 var generatedCompats = [...]ModelCompat{
 	{SupportsStrictMode: &generatedTrue},
-	{SupportsStrictMode: &generatedTrue, SupportsReasoningReplay: &generatedFalse},
+	{SupportsStrictMode: &generatedTrue},
 	{SupportsReasoningEffort: &generatedFalse, SupportsStore: &generatedFalse, MaxTokensField: "max_tokens", ThinkingFormat: "deepseek", SupportsStrictMode: &generatedTrue, SupportsLongCacheRetention: &generatedFalse},
 	{SupportsStrictTools: &generatedTrue, ForceAdaptiveThinking: &generatedTrue, SupportsMidConvoSystemMessages: &generatedTrue, SupportsMidConvoToolChanges: &generatedTrue, AllowedFallbackModels: []AnthropicAllowedFallbackModel{{Provider: "anthropic", Model: "claude-opus-4-8", Cost: ModelCost{Input: 5, Output: 25, CacheRead: 0.5, CacheWrite: 6.25}}, {Provider: "anthropic", Model: "claude-opus-5", Cost: ModelCost{Input: 5, Output: 25, CacheRead: 0.5, CacheWrite: 6.25}}}},
 	{SupportsStrictTools: &generatedTrue, ForceAdaptiveThinking: &generatedTrue, SupportsMidConvoEffort: &generatedTrue, SupportsMidConvoSystemMessages: &generatedTrue, SupportsMidConvoToolChanges: &generatedTrue},

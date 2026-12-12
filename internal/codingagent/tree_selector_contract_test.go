@@ -593,10 +593,6 @@ func treeListInputCases() []treeContractCase {
 	}
 }
 
-func TestTreeListHandleInputContractsMatchPi(t *testing.T) {
-	runTreeContracts(t, treeListInputCases())
-}
-
 // treeRemapCases rebinds each of the TreeList's keybinding ids to ctrl+g and checks both sides of the rebinding: the new key runs the action and the
 // default key no longer does (a rebound default is typed-search noise, which the list ignores for control codes).
 func treeRemapCases() []treeContractCase {
@@ -642,9 +638,4 @@ func treeRemapCases() []treeContractCase {
 		)
 	}
 	return cases
-}
-
-func TestTreeListRemappedKeysMatchPi(t *testing.T) {
-	restoreTUIKeybindings(t)
-	runTreeContracts(t, treeRemapCases())
 }

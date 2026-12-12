@@ -9,18 +9,13 @@ import . "github.com/Pi-in-Go/PiG/internal/modelgen" //nolint:staticcheck // ST1
 // All returns every built-in provider definition. Add new providers here.
 func All() []ProviderDefinition {
 	return []ProviderDefinition{
-		amazonBedrock(),
 		antLing(),
 		anthropic(),
-		azure(),
 		baseten(),
 		cerebras(),
-		cloudflareAiGateway(),
-		cloudflareWorkersAi(),
 		deepseek(),
 		fireworks(),
 		githubCopilot(),
-		googleVertex(),
 		google(),
 		googleAiUltra(),
 		groq(),

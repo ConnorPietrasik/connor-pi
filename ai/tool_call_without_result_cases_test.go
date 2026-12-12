@@ -9,7 +9,6 @@ func toolWithoutResultUpstreamCases() []toolWithoutResultCase {
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:122
 		{"should filter out tool calls without corresponding tool results", "openai", "gpt-5-mini", "", false, ""},
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:132
-		{"should filter out tool calls without corresponding tool results", "azure", "gpt-4o-mini", "", false, ""},
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:140
 		{"should filter out tool calls without corresponding tool results", "anthropic", "claude-haiku-4-5", "", false, ""},
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:148
@@ -54,7 +53,6 @@ func toolWithoutResultUpstreamCases() []toolWithoutResultCase {
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:300
 		{"should filter out tool calls without corresponding tool results", "vercel-ai-gateway", "google/gemini-2.5-flash", "", false, ""},
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:308
-		{"should filter out tool calls without corresponding tool results", "amazon-bedrock", "global.anthropic.claude-sonnet-4-5-20250929-v1:0", "", false, ""},
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:320
 		{"should filter out tool calls without corresponding tool results", "anthropic", "claude-haiku-4-5", "", true, ""},
 		// .upstream/v0.87.1/packages/ai/test/tool-call-without-result.test.ts:330

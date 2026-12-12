@@ -7,14 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
-	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension"
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type toolOracleTool struct {
@@ -290,59 +288,6 @@ func runToolOracleScenarioWithPig(scenario toolOracleScenario) []toolOracleOut {
 		outs = append(outs, toolOracleOut{Collapsed: out.ResultHTMLCollapsed, Expanded: out.ResultHTMLExpanded})
 	}
 	return outs
-}
-
-// createToolHtmlRenderer (core/export-html/tool-renderer.ts) against pinned Pi over 1500 seeded scenarios: calls and results of tools with call-only,
-// result-only and no renderers, renderers that throw (when looked up, when called, when rendered, in the collapsed or the expanded pass), components that
-// report the context they got (the per-call state, the previous component of the call or result, the stored arguments, the flags) and result lines made of
-// blank and ANSI-only lines the trimming has to drop; a call that comes first, last, twice or never.
-func TestToolHTMLRendererMatchesPi(t *testing.T) {
-	scenarios := toolOracleScenarios()
-	input, err := json.Marshal(scenarios)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/tool_renderer.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected [][]toolOracleOut
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	failures := 0
-	for i, scenario := range scenarios {
-		got := runToolOracleScenarioWithPig(scenario)
-		g, _ := json.Marshal(got)
-		e, _ := json.Marshal(expected[i])
-		if !bytes.Equal(g, e) {
-			if failures++; failures <= 4 {
-				for k := range got {
-					gk, _ := json.Marshal(got[k])
-					ek, _ := json.Marshal(expected[i][k])
-					if bytes.Equal(gk, ek) {
-						continue
-					}
-					at := 0
-					for at < len(gk) && at < len(ek) && gk[at] == ek[at] {
-						at++
-					}
-					lo := max(at-120, 0)
-					op, _ := json.Marshal(scenario.Ops[k])
-					t.Errorf("scenario %d op %d %s (earlier ops: %d):\n  Pig ...%s\n  Pi  ...%s", i, k, op, k, gk[lo:min(at+160, len(gk))], ek[lo:min(at+160, len(ek))])
-					break
-				}
-			}
-
-		}
-	}
-	if failures > 4 {
-		t.Errorf("%d of %d scenarios differ from Pi", failures, len(scenarios))
-	}
 }
 
 // TestToolHTMLRendererProbeDump prints the scenarios for the Pi side of the tool-renderer parity scenario.

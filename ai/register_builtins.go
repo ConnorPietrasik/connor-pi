@@ -39,14 +39,6 @@ var builtInProviders = map[API]ProviderFactory{
 			ProviderID: string(APIGoogleGenerativeAI),
 		})
 	},
-	APIAzureOpenAIResponses: func(apiKey, model, baseURL string) Provider {
-		return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{
-			APIKey:     apiKey,
-			Model:      model,
-			BaseURL:    baseURL,
-			ProviderID: string(APIAzureOpenAIResponses),
-		})
-	},
 	APIOpenAICodexResponses: func(apiKey, model, baseURL string) Provider {
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{
 			APIKey:  apiKey,

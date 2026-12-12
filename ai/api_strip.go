@@ -7,5 +7,5 @@ package ai
 // (OfferedModels), and building a provider for one of them fails.
 // pig additive (D92): Stock PiG strips no API.
 func StrippableAPIs() []API {
-	return []API{APIBedrockConverseStream, APIGoogleVertex, APIMistralConversations}
+	return []API{APIMistralConversations}
 }

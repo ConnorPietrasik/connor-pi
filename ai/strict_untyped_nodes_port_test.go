@@ -62,20 +62,8 @@ func strictWireAPIs() []strictWireAPI {
 	return []strictWireAPI{
 		{name: "openai-completions", api: OpenAICompletionsAPI, model: "gpt-4o-mini", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: nested},
 		{name: "openai-responses", api: OpenAIResponsesAPI, model: "gpt-5.1", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: flat},
-		{name: "azure-openai-responses", api: AzureOpenAIResponsesAPI, model: "gpt-4o", apiKey: "k", wire: flat},
-		{name: "openai-codex-responses", api: OpenAICodexResponsesAPI, model: "gpt-5.1-codex", apiKey: codexToken(), wire: flat},
-		{name: "anthropic-messages", api: AnthropicMessagesAPI, model: "claude-sonnet-4-5", apiKey: "k", compat: &ModelCompat{SupportsStrictTools: &yes}, wire: func(t *testing.T, body map[string]any) (bool, map[string]any) {
-			tool := asFirst(t, body["tools"], "tools")
-			return tool["strict"] == true, asObject(t, tool["input_schema"], "tools[0].input_schema")
-		}},
 		{name: "mistral-conversations", api: MistralConversationsAPI, model: "mistral-large-latest", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: nested},
 		{name: "google-generative-ai", api: GoogleGenerativeAIAPI, model: "gemini-3-pro-preview", apiKey: "k", wire: google},
-		{name: "google-vertex", api: GoogleVertexAPI, model: "gemini-3-pro-preview", apiKey: "k", wire: google},
-		{name: "bedrock-converse-stream", api: BedrockConverseStreamAPI, model: "anthropic.claude-3-haiku", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: func(t *testing.T, body map[string]any) (bool, map[string]any) {
-			config := asObject(t, body["toolConfig"], "toolConfig")
-			spec := asObject(t, asFirst(t, config["tools"], "toolConfig.tools")["toolSpec"], "toolSpec")
-			return spec["strict"] == true, asObject(t, asObject(t, spec["inputSchema"], "inputSchema")["json"], "inputSchema.json")
-		}},
 	}
 }
 

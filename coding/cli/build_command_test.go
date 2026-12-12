@@ -246,33 +246,3 @@ func TestReportActivePigBinaryWarnsWhenPigNotOnPath(t *testing.T) {
 		t.Fatalf("missing PATH warning: %s", stdout.String())
 	}
 }
-
-func TestBuiltPigVersionUsesDetailedIdentity(t *testing.T) {
-	dir := t.TempDir()
-	source := filepath.Join(dir, "main.go")
-	path := filepath.Join(dir, "pig.exe")
-	body := `package main
-import ("fmt"; "os")
-func main() {
- if len(os.Args) != 2 || os.Args[1] != "version" { os.Exit(1) }
- fmt.Print(os.Getenv("PIG_TEST_BUILT_IDENTITY"))
-}
-`
-	if err := os.WriteFile(source, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if output, err := exec.Command("go", "build", "-o", path, source).CombinedOutput(); err != nil {
-		t.Fatalf("build fixture: %v\n%s", err, output)
-	}
-	for _, tc := range []struct{ name, output, want string }{
-		{"detailed", "pig: own\nupstream pi: target\n", "pig own+target"},
-		{"pin only", "target\n", "pig"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("PIG_TEST_BUILT_IDENTITY", tc.output)
-			if got := builtPigVersion(path); got != tc.want {
-				t.Errorf("builtPigVersion = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}

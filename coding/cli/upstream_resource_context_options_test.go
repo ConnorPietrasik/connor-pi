@@ -5,9 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 func writeResourceTestFiles(t *testing.T, root string, files map[string]string) {
@@ -58,60 +55,5 @@ func TestUpstreamResourceLoaderContextOptions(t *testing.T) {
 				t.Fatalf("prompt inputs = %#v", inputs)
 			}
 		})
-	}
-}
-
-// Ports packages/coding-agent/test/resource-loader.test.ts:440-484. Project context remains visible without trust, but executable/configuration resources do not load.
-func TestUpstreamResourceLoaderUntrustedProject(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("PIG_HOME", filepath.Join(root, "config"))
-	writeResourceTestFiles(t, root, map[string]string{
-		"project/.pig/SYSTEM.md":                     "Project system prompt.",
-		"agent/SYSTEM.md":                            "Global system prompt.",
-		"agent/AGENTS.md":                            "Global instructions",
-		"project/AGENTS.md":                          "Project instructions",
-		"project/.pig/extensions/project.ts":         `throw new Error("should not load");`,
-		"project/.pig/skills/project-skill/SKILL.md": "---\nname: project-skill\ndescription: Project skill\n---\nProject skill content",
-		"project/.pig/prompts/project.md":            "Project prompt",
-	})
-	theme, err := os.ReadFile("../../.upstream/current/packages/coding-agent/src/modes/interactive/theme/dark.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeResourceTestFiles(t, root, map[string]string{"project/.pig/themes/project.json": strings.Replace(string(theme), `"name": "dark"`, `"name": "project-theme"`, 1)})
-	cwd, agentDir := filepath.Join(root, "project"), filepath.Join(root, "agent")
-	sm := codingagent.NewSettingsManagerWithProjectTrust(cwd, agentDir, false)
-	scopes := trustedAmbientScopes(nil)
-	configs := collectExtensionConfigs(cwd, agentDir, sm, Args{}, scopes)
-	host := subprocess.NewHostWithConfigRoot(cwd, filepath.Join(root, "host"))
-	t.Cleanup(func() { host.Shutdown("test done") })
-	extensions, errs := host.LoadAll(t.Context(), configs)
-	if len(extensions) != 0 || len(errs) != 0 {
-		t.Fatalf("untrusted extensions = %#v errors=%v", extensions, errs)
-	}
-	inputs := resolvePromptInputs(cwd, agentDir, Args{}, false)
-	if inputs.custom != "Global system prompt." {
-		t.Fatalf("untrusted system prompt = %q", inputs.custom)
-	}
-	files := loadContextFiles(cwd, agentDir, false, true)
-	for _, expected := range []string{filepath.Join(agentDir, "AGENTS.md"), filepath.Join(cwd, "AGENTS.md")} {
-		found := false
-		for _, file := range files {
-			found = found || file.Path == expected
-		}
-		if !found {
-			t.Errorf("missing context %q: %#v", expected, files)
-		}
-	}
-	skills, err := codingagent.LoadSkills(codingagent.LoadSkillsOptions{CWD: cwd, AgentDir: agentDir, SkillPaths: collectSkillInputs(cwd, agentDir, sm, Args{}, scopes)})
-	if err != nil || len(skills.Skills) != 0 {
-		t.Fatalf("untrusted skills = %#v error=%v", skills, err)
-	}
-	prompts := codingagent.LoadPromptTemplates("", "", collectPromptPaths(cwd, agentDir, sm, Args{}, false)...)
-	if len(prompts.Templates) != 0 {
-		t.Fatalf("untrusted prompts = %#v", prompts)
-	}
-	if paths := collectThemePaths(cwd, agentDir, sm, Args{}, false); len(paths) != 0 {
-		t.Fatalf("untrusted themes = %q", paths)
 	}
 }

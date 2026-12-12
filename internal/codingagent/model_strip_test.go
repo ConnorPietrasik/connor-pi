@@ -31,7 +31,6 @@ func TestModelRegistryOmitsStrippedAPIModels(t *testing.T) {
 		provider, model string
 		env             map[string]string
 	}{
-		{ai.APIBedrockConverseStream, "amazon-bedrock", "amazon.nova-2-lite-v1:0", map[string]string{"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "y", "AWS_REGION": "us-east-1"}},
 		{ai.APIMistralConversations, "mistral", "codestral-latest", map[string]string{"MISTRAL_API_KEY": "x"}},
 	} {
 		t.Run(string(tc.api), func(t *testing.T) {
@@ -108,7 +107,6 @@ func TestModelsJSONCustomModelUnderAStrippedProviderIsNoBaseURLError(t *testing.
 		api      ai.API
 		provider string
 	}{
-		{ai.APIBedrockConverseStream, "amazon-bedrock"},
 		{ai.APIMistralConversations, "mistral"},
 	} {
 		t.Run(string(tc.api), func(t *testing.T) {

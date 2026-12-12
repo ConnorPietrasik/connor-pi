@@ -1,11 +1,8 @@
 package codingagent
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"os/exec"
 	"slices"
 	"strings"
 	"sync"
@@ -15,7 +12,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type shortcutOracleBehavior struct {
@@ -127,67 +123,6 @@ func chatErrorRows(m *InteractiveMode) []string {
 		}
 	}
 	return rows
-}
-
-// InteractiveMode.setupExtensionShortcuts' onExtensionShortcut (interactive-mode.ts) against pinned Pi: the shortcuts are tried in registration order, the first whose key
-// matches the raw input (matchesKey, so legacy and Kitty encodings, modifier order and key release events as Pi reads them) runs its handler and consumes the input, an
-// input no shortcut matches is not consumed, and a handler's rejection is shown as "Error: Shortcut handler error: <message>". No shortcut installs no listener.
-func TestExtensionShortcutDispatchMatchesPi(t *testing.T) {
-	probes := shortcutOracleProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/extension_shortcuts.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var want []shortcutOracleResult
-	if err := json.Unmarshal(output, &want); err != nil {
-		t.Fatal(err)
-	}
-	consumedSomething, errorsSeen := false, false
-	for i, probe := range probes {
-		synctest.Test(t, func(t *testing.T) {
-			run := &shortcutRun{}
-			m := newExtensionErrorProbe(t)
-			m.runCtx = t.Context()
-			m.newRunner = shortcutRunnerFor(run, probe.Shortcuts)
-			m.setupExtensionShortcutListener(t.Context())
-			if installed := m.extensionShortcutListener != nil; installed != want[i].Installed {
-				t.Fatalf("probe %d: listener installed = %v, Pi installs %v", i, installed, want[i].Installed)
-			}
-			if !want[i].Installed {
-				return
-			}
-			for k, data := range probe.Inputs {
-				before := len(chatErrorRows(m))
-				consumed := m.extensionShortcutListener(data)
-				synctest.Wait()
-				for len(m.uiTaskCh) > 0 {
-					(<-m.uiTaskCh)()
-				}
-				got := shortcutOracleStep{Consumed: consumed, Called: run.take(), Errors: chatErrorRows(m)[before:]}
-				wantStep := want[i].Steps[k]
-				wantErrors := make([]string, len(wantStep.Errors))
-				for e, message := range wantStep.Errors {
-					wantErrors[e] = "Error: " + message
-				}
-				if got.Consumed != wantStep.Consumed || !slices.Equal(got.Called, wantStep.Called) || !slices.Equal(got.Errors, wantErrors) {
-					t.Errorf("probe %d input %q: Pig consumed=%v called=%q errors=%q; Pi consumed=%v called=%q errors=%q", i, data, got.Consumed, got.Called, got.Errors, wantStep.Consumed, wantStep.Called, wantErrors)
-				}
-				consumedSomething = consumedSomething || wantStep.Consumed
-				errorsSeen = errorsSeen || len(wantStep.Errors) > 0
-			}
-		})
-	}
-	if !consumedSomething || !errorsSeen {
-		t.Fatalf("the probes consumed no input (%v) or reported no handler error (%v)", consumedSomething, errorsSeen)
-	}
 }
 
 // The handler runs without blocking input (interactive-mode.ts: "Run handler async, don't block input"): the listener consumes the key and returns while the handler is

@@ -4,14 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math/rand/v2"
-	"os/exec"
-	"reflect"
 	"sync"
 	"testing"
+
+	"math/rand/v2"
 	"testing/synctest"
 
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
@@ -300,60 +298,6 @@ func runLlamaOracleScenario(t *testing.T, scenario llamaOracleScenario) llamaOra
 		}
 	}
 	return result
-}
-
-// LlamaView (extensions/llama/ui.ts) against pinned Pi over 700 seeded scenarios, at four widths, for every flow that does not search: the loading view, the model list (loaded
-// models first, then locale order, context label from n_ctx, n_ctx_train or the launch arguments), select, confirm, connection error, status and the progress bar with
-// clamped ratio, rounded percentage and detail, each with a seeded key sequence; every frame's bytes and what each step settled must agree.
-func TestLlamaViewMatchesPi(t *testing.T) {
-	scenarios := llamaOracleScenarios()
-	input, err := json.Marshal(scenarios)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/llama_ui.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected []llamaOracleResult
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	failures := 0
-	for i, scenario := range scenarios {
-		got := runLlamaOracleWithPig(t, scenario)
-		if reflect.DeepEqual(normalizeLlamaResult(got), normalizeLlamaResult(expected[i])) {
-			continue
-		}
-		if failures++; failures > 4 {
-			continue
-		}
-		report := fmt.Sprintf("scenario %d: %d frames, Pi %d", i, len(got.Frames), len(expected[i].Frames))
-		for s := 0; s < min(len(got.Frames), len(expected[i].Frames)); s++ {
-			if !reflect.DeepEqual(got.Settled[s], expected[i].Settled[s]) {
-				report += fmt.Sprintf("\n  step %d settled Pig %v Pi %v", s, got.Settled[s], expected[i].Settled[s])
-				break
-			}
-			if !reflect.DeepEqual(got.Frames[s], expected[i].Frames[s]) {
-				for w := range scenario.Widths {
-					if !reflect.DeepEqual(got.Frames[s][w], expected[i].Frames[s][w]) {
-						report += fmt.Sprintf("\n  step %d width %d\n  Pig %q\n  Pi  %q", s, scenario.Widths[w], got.Frames[s][w], expected[i].Frames[s][w])
-						break
-					}
-				}
-				break
-			}
-		}
-		op, _ := json.Marshal(scenario.Op)
-		t.Errorf("%s\n  op %s", report, op)
-	}
-	if failures > 4 {
-		t.Errorf("%d of %d scenarios differ from Pi", failures, len(scenarios))
-	}
 }
 
 // normalizeLlamaResult turns a nil frame list into an empty one, as JSON null and [] both mean no lines.

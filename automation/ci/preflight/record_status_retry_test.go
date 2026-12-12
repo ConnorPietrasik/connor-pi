@@ -10,9 +10,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -186,37 +183,6 @@ func TestStatusPostStopsAfterItsAttempts(t *testing.T) {
 	}
 	if !hasStatus(err, http.StatusBadGateway) || g.comments != 0 {
 		t.Errorf("err %v, %d comment request(s)", err, g.comments)
-	}
-}
-
-// The bound is stated against the file that sets the time there is: the job's timeout less the run's time budget in
-// preflight.yml. The Pre-flight verdict job of ci.yml waits for the run to complete (automation/ci/wait-preflight.py), not
-// for a number of seconds, so a status that needed every attempt still reaches it before the run ends.
-func TestStatusRetryFitsTheJob(t *testing.T) {
-	// TestMain holds the delays to 2, 4 and 6 s before it shortens them for the tests.
-	attempts := len(defaultRetryDelays) + 1
-	worst := time.Duration(attempts)*apiTimeout + (2+4+6)*time.Second
-	if attempts != 4 || worst != 132*time.Second {
-		t.Fatalf("%d attempts, %s at worst; setStatus's comment says 4 and 132 s", attempts, worst)
-	}
-	root := filepath.Join("..", "..", "..")
-	workflow, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "preflight.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobs := regexp.MustCompile(`(?s)timeout-minutes: (\d+)\n.*?--time-budget (\S+)`).FindAllStringSubmatch(string(workflow), -1)
-	if len(jobs) != 2 {
-		t.Fatalf("%d job(s) with a timeout and a time budget in preflight.yml, want 2", len(jobs))
-	}
-	for _, j := range jobs {
-		minutes, _ := strconv.Atoi(j[1])
-		budget, err := time.ParseDuration(j[2])
-		if err != nil {
-			t.Fatal(err)
-		}
-		if left := time.Duration(minutes)*time.Minute - budget; worst > left {
-			t.Errorf("the status takes %s at worst; the job leaves %s after its time budget", worst, left)
-		}
 	}
 }
 

@@ -172,22 +172,6 @@ count = 1
 class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
 
 [[hit]]
-file = "ai/auth_env_keys.go"
-func = "discoverVertexADCCredentials"
-pattern = "env-stat"
-detail = "os.Stat"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "ai/auth_env_keys.go"
-func = "hasVertexADCCredentials"
-pattern = "env-stat"
-detail = "os.Stat"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
 file = "ai/auth_resolve.go"
 func = "DefaultProviderAuthContext"
 pattern = "env-stat"
@@ -488,14 +472,6 @@ file = "ai/provider_retry.go"
 func = "retryTransport.RoundTrip"
 pattern = "loop-format"
 detail = "string+="
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "ai/providers/bedrock/bedrock_eventstream.go"
-func = "parseBedrockEventHeaders"
-pattern = "loop-format"
-detail = "fmt.Sprintf"
 count = 1
 class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
 

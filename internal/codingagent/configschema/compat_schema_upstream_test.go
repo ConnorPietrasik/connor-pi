@@ -35,9 +35,6 @@ func TestCompatSchemasPreserveAPISpecificDefaults(t *testing.T) {
 	if anthropic["supportsLongCacheRetention"] != true {
 		t.Errorf("anthropic supportsLongCacheRetention default = %v, want true", anthropic["supportsLongCacheRetention"])
 	}
-	if got := defaultsOf(t, BedrockCompatSchema())["supportsStrictMode"]; got != false {
-		t.Errorf("bedrock supportsStrictMode default = %v, want false", got)
-	}
 }
 
 func TestProviderCompatSchemaAssignsNoAPISpecificDefaults(t *testing.T) {

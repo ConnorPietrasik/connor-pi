@@ -1,5 +1,3 @@
-//go:build !pig_strip_google_vertex
-
 package ai
 
 import (
@@ -95,11 +93,7 @@ func TestGoogleThinkingLevelMapPayloadUpstream(t *testing.T) {
 func captureGoogleThinkingMap(t *testing.T, vertex bool, id string, mapping ThinkingLevelMap, level ModelThinkingLevel, budgets *ThinkingBudgets) json.RawMessage {
 	t.Helper()
 	var provider Provider
-	if vertex {
-		provider = NewGoogleVertexProvider(GoogleVertexConfig{APIKey: "test", Model: id, ProviderID: "test-vertex", BaseURL: "https://example.invalid/v1", ThinkingLevelMap: mapping})
-	} else {
-		provider = NewGoogleProvider(GoogleConfig{APIKey: "test", Model: id, ProviderID: "test-google", BaseURL: "https://example.invalid/v1beta", ThinkingLevelMap: mapping})
-	}
+	provider = NewGoogleProvider(GoogleConfig{APIKey: "test", Model: id, ProviderID: "test-google", BaseURL: "https://example.invalid/v1beta", ThinkingLevelMap: mapping})
 	captured := errors.New("payload captured")
 	var payload json.RawMessage
 	// The upstream cases invoke streamSimple, which explicitly lowers omitted reasoning to off before the native call.

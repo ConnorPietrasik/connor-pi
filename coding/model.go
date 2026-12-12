@@ -387,22 +387,6 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 			ProviderID:    providerID,
 			ExtraHeaders:  extraHeaders,
 		}), nil
-	case ai.APIAzureOpenAIResponses:
-		return ai.NewAzureOpenAIResponsesProvider(ai.AzureOpenAIResponsesConfig{
-			ModelMetadata:                      modelFromEntry(entry, nil),
-			Compat:                             cloneCompat(entry.Compat),
-			BaseURL:                            baseURL,
-			APIKey:                             apiKey,
-			Model:                              modelID,
-			ProviderID:                         providerID,
-			ExtraHeaders:                       extraHeaders,
-			SamplingParams:                     maps.Clone(entry.SamplingParams),
-			SamplingParamsByThinkingLevel:      cloneSamplingParamsByThinkingLevel(entry.SamplingParamsByThinkingLevel),
-			SamplingParamsOrder:                entry.SamplingParamsOrder,
-			SamplingParamsByThinkingLevelOrder: entry.SamplingParamsByThinkingLevelOrder,
-			Env:                                ai.ProviderEnv(maps.Clone(entry.Env)),
-			IsReasoning:                        entry.Reasoning,
-		}), nil
 	case ai.APIAnthropicMessages:
 		config := ai.AnthropicConfig{
 			ModelMetadata: modelFromEntry(entry, nil),
@@ -427,26 +411,8 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 			ExtraHeaders:     extraHeaders,
 			ThinkingLevelMap: cloneThinkingLevelMap(entry.ThinkingLevelMap),
 		}), nil
-	case ai.APIGoogleVertex:
-		// pig additive (D92): the google-vertex, bedrock-converse-stream and mistral-conversations constructors report a stripped API (strip.apis).
-		return ai.NewGoogleVertexAPIProvider(ai.GoogleVertexConfig{
-			ModelMetadata:    modelFromEntry(entry, nil),
-			BaseURL:          baseURL,
-			APIKey:           apiKey,
-			Model:            modelID,
-			ProviderID:       providerID,
-			Headers:          extraHeaders,
-			ThinkingLevelMap: cloneThinkingLevelMap(entry.ThinkingLevelMap),
-		})
-	case ai.APIBedrockConverseStream:
-		// Amazon Bedrock uses AWS native auth (SigV4 via the default
-		// credentials chain, or AWS_BEARER_TOKEN_BEDROCK). No API key
-		// from env or registry is required at construction time; the
-		// AWS SDK resolves credentials at request time. The selected model
-		// carries the configured provider identity (bedrock-converse-stream.ts:130
-		// reports model.provider), the base URL and the limits.
-		return ai.NewOptionalAPIProvider(ai.APIBedrockConverseStream, *modelFromEntry(entry, nil))
 	case ai.APIMistralConversations:
+		// pig additive (D92): the mistral-conversations constructor reports a stripped API (strip.apis).
 		return ai.NewMistralAPIProvider(ai.MistralConfig{
 			ModelMetadata: modelFromEntry(entry, nil),
 			BaseURL:       baseURL,
@@ -485,7 +451,7 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 // resolves its key through a per-request callback.
 func acceptsRequestAPIKey(apiKind ai.API) bool {
 	switch apiKind {
-	case ai.APIOpenAICodexResponses, ai.APIAzureOpenAIResponses, ai.APIGoogleGenerativeAI, ai.APIGoogleVertex, ai.APIBedrockConverseStream, ai.APIMistralConversations:
+	case ai.APIOpenAICodexResponses, ai.APIGoogleGenerativeAI, ai.APIMistralConversations:
 		return false
 	default:
 		return true

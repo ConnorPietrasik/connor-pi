@@ -1,19 +1,16 @@
 package tui
 
 import (
-	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
@@ -228,50 +225,6 @@ func newManualRenderTUI(out io.Writer, cols, rows int) *TuiMainScreen {
 	ui := NewWithOutput(out, cols, rows)
 	ui.afterFunc = func(time.Duration, func()) stoppableTimer { return stoppedOracleTimer{} }
 	return ui
-}
-
-// TestMainScreenFixtureIsCurrent reruns testdata/main-screen-oracle.mjs against the installed Pi and requires the committed fixture to be
-// byte-identical, so the frames Pig is compared with are the pinned version's, not a stale capture.
-func TestMainScreenFixtureIsCurrent(t *testing.T) {
-	t.Parallel()
-	root, err := filepath.EvalSymlinks("../extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var manifest struct {
-		Version string `json:"version"`
-	}
-	raw, err := os.ReadFile(filepath.Join(root, "package.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Version != pigversion.PigVersion {
-		t.Fatalf("installed Pi %q (%v), want %s", manifest.Version, err, pigversion.PigVersion)
-	}
-	dist, err := filepath.Abs(filepath.Join(root, "node_modules/@earendil-works/pi-tui/dist/index.js"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	generated, err := piOracleCommand(t, "testdata/main-screen-oracle.mjs", dist).Output()
-	if err != nil {
-		t.Fatalf("generate fixture: %v", err)
-	}
-	file, err := os.Open("testdata/main-screen-oracle.json.gz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = file.Close() }()
-	zr, err := gzip.NewReader(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	committed, err := io.ReadAll(zr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(generated, committed) {
-		t.Fatalf("testdata/main-screen-oracle.json.gz is not the output of the installed Pi %s: regenerate it with node tui/testdata/main-screen-oracle.mjs <pi-tui dist/index.js> | gzip", pigversion.PigVersion)
-	}
 }
 
 // piOracleCommand runs a Pi oracle script with one argument (the Pi dist path or the pinned version) and its own temporary directory. Pi writes pi-tui-crash.log to os.tmpdir() when a

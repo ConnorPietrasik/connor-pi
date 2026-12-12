@@ -3,8 +3,6 @@ package ai
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -23,22 +21,6 @@ func namespaceOutput(t *testing.T, custom bool) *AssistantMessage {
 	builder := newAssistantStreamBuilder(t.Context(), APIOpenAIResponses, "openai", "gpt-5.4")
 	provider.parseResponsesSSE(t.Context(), strings.NewReader(sse), builder, grammar)
 	return builder.stream.Result()
-}
-
-func TestAzureResponsesPreservesAPIIdentityForNativeReplay(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n")
-	}))
-	defer server.Close()
-	provider := NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: "test", Model: "gpt-5-mini", ProviderID: "custom-azure", BaseURL: server.URL})
-	stream, err := provider.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result := stream.Result(); result.API != APIAzureOpenAIResponses || result.Provider != "custom-azure" || result.StopReason != StopReasonStop {
-		t.Fatalf("result=%#v", result)
-	}
 }
 
 func TestOpenAIResponsesNamespaceUpstream(t *testing.T) {

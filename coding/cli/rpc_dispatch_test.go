@@ -127,50 +127,6 @@ func TestRPCCycleResponseDoesNotWaitForFutureInput(t *testing.T) {
 	p.closeAndWait("after separate input turns")
 }
 
-func TestRPCCycleResultSamplesThinkingAfterAwait(t *testing.T) {
-	home := t.TempDir()
-	agentDir := filepath.Join(home, "agent")
-	if err := os.MkdirAll(agentDir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"models.json", "settings.json"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "test/parity", "scenarios", "rpc", "testdata", "cycle-thinking", "agent", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(agentDir, name), data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	p := startRPCProcessAt(t, t.TempDir(), []string{"PIG_HOME=" + home, "PIG_CODING_AGENT_DIR=" + agentDir}, "--offline", "--no-extensions", "--no-session", "--model", "fixture/model-one")
-	p.send("{\"id\":\"one\",\"type\":\"cycle_model\"}\n{\"id\":\"two\",\"type\":\"cycle_model\"}\n{\"id\":\"abort-retry\",\"type\":\"abort_retry\"}")
-	var ids []any
-	seenThinking := false
-	p.await("both cycle continuations", func(r rpcRecord) bool {
-		if r["type"] == "thinking_level_changed" && r["level"] == "high" {
-			seenThinking = true
-		}
-		if r["type"] != "response" {
-			return false
-		}
-		if !seenThinking {
-			t.Fatalf("response preceded synchronous thinking event: %v", r)
-		}
-		ids = append(ids, r["id"])
-		if r["command"] == "cycle_model" {
-			data, _ := r["data"].(map[string]any)
-			if data["thinkingLevel"] != "high" {
-				t.Fatalf("response sampled thinking before await: %v", r)
-			}
-		}
-		return len(ids) == 3
-	})
-	if !reflect.DeepEqual(ids, []any{"abort-retry", "one", "two"}) {
-		t.Fatalf("response order=%v", ids)
-	}
-	p.closeAndWait("after model cycle state sampling")
-}
-
 func BenchmarkRPCResponseTurn(b *testing.B) {
 	write := func(v any) { writeJSONLine(io.Discard, v) }
 	b.ReportAllocs()

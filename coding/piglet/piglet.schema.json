@@ -367,8 +367,6 @@
     "stripApiId": {
       "type": "string",
       "enum": [
-        "bedrock-converse-stream",
-        "google-vertex",
         "mistral-conversations"
       ]
     },

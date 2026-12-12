@@ -3,8 +3,6 @@ package ai
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -262,37 +260,6 @@ func TestBuiltinAPIKeyAuthResolution(t *testing.T) {
 		t.Fatalf("blank env = %+v; want unconfigured", blank)
 	}
 
-	bedrock := resolve("amazon-bedrock", &Credential{Type: CredentialAPIKey, Env: map[string]string{"AWS_PROFILE": "work"}}, map[string]string{"AWS_PROFILE": "other"})
-	if bedrock.Source != "stored credential" || bedrock.Env["AWS_PROFILE"] != "work" {
-		t.Fatalf("bedrock profile = %+v", bedrock)
-	}
-	if bedrock := resolve("amazon-bedrock", nil, map[string]string{"AWS_ACCESS_KEY_ID": "id"}); bedrock != nil {
-		t.Fatalf("bedrock with half a key pair = %+v", bedrock)
-	}
-	if bedrock := resolve("amazon-bedrock", nil, map[string]string{"AWS_WEB_IDENTITY_TOKEN_FILE": "/t"}); bedrock.Source != "web identity token" {
-		t.Fatalf("bedrock web identity = %+v", bedrock)
-	}
-
-	adc := filepath.Join(os.TempDir(), "adc.json")
-	vertex := resolve("google-vertex", nil, map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": adc, "GCLOUD_PROJECT": "p", "GOOGLE_CLOUD_LOCATION": "l"}, adc)
-	if vertex.Source != "gcloud application default credentials" || vertex.Auth.APIKey != "" {
-		t.Fatalf("vertex adc = %+v", vertex)
-	}
-	if vertex := resolve("google-vertex", nil, map[string]string{"GCLOUD_PROJECT": "p", "GOOGLE_CLOUD_LOCATION": "l"}); vertex != nil {
-		t.Fatalf("vertex without credentials file = %+v", vertex)
-	}
-	if vertex := resolve("google-vertex", nil, map[string]string{"GOOGLE_CLOUD_PROJECT": "p", "GOOGLE_CLOUD_LOCATION": "l"}, vertexADCPath); vertex == nil {
-		t.Fatal("vertex default ADC path not consulted")
-	}
-
-	gateway := resolve("cloudflare-ai-gateway", &Credential{Type: CredentialAPIKey, Key: "cf"}, map[string]string{"CLOUDFLARE_ACCOUNT_ID": "acct", "CLOUDFLARE_GATEWAY_ID": "gw"})
-	if gateway.Auth.APIKey != "" || *gateway.Auth.Headers["cf-aig-authorization"] != "Bearer cf" || gateway.Auth.Headers["Authorization"] != nil ||
-		gateway.Env["CLOUDFLARE_GATEWAY_ID"] != "gw" || gateway.Source != "stored credential" {
-		t.Fatalf("cloudflare gateway = %+v", gateway)
-	}
-	if workers := resolve("cloudflare-workers-ai", nil, map[string]string{"CLOUDFLARE_API_KEY": "cf"}); workers != nil {
-		t.Fatalf("workers ai without account = %+v", workers)
-	}
 }
 
 func TestOAuthToAuthMirrorsBuiltinProviders(t *testing.T) {

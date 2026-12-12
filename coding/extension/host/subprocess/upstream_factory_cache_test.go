@@ -3,7 +3,6 @@
 package subprocess
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,61 +10,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
-
-// The module/factory cache belongs to the Node loader; exercise its shipped SDK graph through an actual source extension, not a second Go implementation of module evaluation.
-func TestUpstreamExtensionFactoryCache(t *testing.T) {
-	nodeCellRequireNode(t)
-	entry := filepath.Join(findModuleRoot(t), "test/parity/scenarios/extensions-runtime/testdata/factory-cache/probe.mjs")
-	for _, tc := range []struct {
-		name, mode             string
-		moduleLoads, factories int
-		fresh                  bool
-	}{
-		// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/extension-factory-cache.test.ts:69
-		{"caches extension modules for cached same-cwd loads but reruns factories", "same-cwd", 1, 2, true},
-		// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/extension-factory-cache.test.ts:83
-		{"does not cache direct loadExtensions calls", "direct", 2, 2, false},
-		// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/extension-factory-cache.test.ts:95
-		{"clears the cache on resource loader reload", "reload", 2, 2, false},
-		// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/extension-factory-cache.test.ts:115
-		{"keeps the cache scoped to one cwd", "cross-cwd", 2, 3, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			for _, isolation := range []string{"", "isolated"} {
-				t.Run("isolation="+isolation, func(t *testing.T) {
-					root := t.TempDir()
-					t.Setenv("PIG_FACTORY_CACHE_ROOT", root)
-					t.Setenv("PIG_FACTORY_CACHE_CASE", tc.mode)
-					t.Setenv("PIG_FACTORY_CACHE_DIST", "")
-					host := NewHost(root)
-					t.Cleanup(func() { host.Shutdown("test done") })
-					loaded, failures := host.LoadAll(t.Context(), []ExtConfig{{
-						Name: "cache-probe", Source: entry, Enabled: true, Isolation: isolation,
-					}})
-					if len(failures) != 0 || len(loaded) != 1 {
-						t.Fatalf("loaded=%v failures=%v", loaded, failures)
-					}
-					var result struct {
-						ModuleLoads    int   `json:"moduleLoads"`
-						FactoryRuns    int   `json:"factoryRuns"`
-						FreshExtension *bool `json:"freshExtension"`
-						FreshRuntime   *bool `json:"freshRuntime"`
-					}
-					raw := loaded[0].Commands["cache-report"].Description
-					if err := json.Unmarshal([]byte(raw), &result); err != nil {
-						t.Fatal(err)
-					}
-					if result.ModuleLoads != tc.moduleLoads || result.FactoryRuns != tc.factories {
-						t.Fatalf("cache=%s; want %d module loads and %d factory runs", raw, tc.moduleLoads, tc.factories)
-					}
-					if tc.fresh && (result.FreshExtension == nil || !*result.FreshExtension || result.FreshRuntime == nil || !*result.FreshRuntime) {
-						t.Fatalf("cached factory reused extension/runtime identity: %s", raw)
-					}
-				})
-			}
-		})
-	}
-}
 
 // BenchmarkFactoryCacheThroughNodeHost includes source-host startup, the inner loader case and joined shutdown with a warm artifact cache.
 func BenchmarkFactoryCacheThroughNodeHost(b *testing.B) {

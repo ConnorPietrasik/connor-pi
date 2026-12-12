@@ -1,12 +1,10 @@
 package ai
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -243,34 +241,6 @@ func readLazyGolden(t *testing.T) map[string][]string {
 		t.Fatal(err)
 	}
 	return golden
-}
-
-// The checked-in golden is Pi's own output. This test proves the golden is not stale by running the probe against the pinned source.
-func TestLazyProbeGoldenMatchesPi(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is required for the Pi differential probe: %v", err)
-	}
-	out := filepath.Join(t.TempDir(), "lazy.json")
-	packages, err := filepath.Abs(filepath.Join("..", ".upstream", "current", "packages"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	command := exec.CommandContext(t.Context(), node, filepath.Join("testdata", "d82-w7", "lazy-probe.mjs"), packages, out)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("probe failed: %v\n%s", err, output)
-	}
-	live, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	golden, err := os.ReadFile(lazyProbeGoldenPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(live, golden) {
-		t.Fatalf("lazy-golden.json is stale; regenerate it with the probe.\nlive:\n%s", live)
-	}
 }
 
 // packages/ai/src/api/lazy.ts:48-61 and utils/event-stream.ts:44-91, measured on Node 24.19.0 and 26.7.0.

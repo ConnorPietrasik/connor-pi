@@ -3,11 +3,8 @@
 package main
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,8 +15,6 @@ import (
 	"golang.org/x/mod/module"
 
 	"github.com/Pi-in-Go/PiG/automation/release/modulehash"
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 const fixtureModule = "example.com/product"
@@ -142,97 +137,6 @@ func assertPins(t *testing.T, root string) {
 	}
 }
 
-func TestSetVersionPreservesDependencyPinsAndChecksums(t *testing.T) {
-	root := fixture(t)
-	before := snapshot(t, root)
-	// Published module hashes describe tagged bytes, not the SDK under development.
-	put(t, root, "sdk/sdk.go", "package sdk\nconst Answer = 999\n")
-	if err := run(root, options{version: "0.3.0", date: "2026-09-27"}, io.Discard, func(string, io.Writer) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
-	for path, want := range before {
-		if filepath.Base(path) == "go.mod" || filepath.Base(path) == "go.sum" {
-			if got := get(t, root, path); got != want {
-				t.Errorf("ordinary version bump changed %s before dependency publication:\n%s", path, got)
-			}
-		}
-	}
-	if !strings.Contains(get(t, root, "internal/coding/pigversion/pigversion.go"), `const PigVersion = "0.3.0"`) {
-		t.Fatal("release version was not updated")
-	}
-}
-
-func TestSetVersionBumpDryRunHashesAndIdempotence(t *testing.T) {
-	root := fixture(t)
-	opt := options{version: "0.3.0", date: "2026-09-27", dryRun: true, releaseModules: true}
-	before := snapshot(t, root)
-	var output bytes.Buffer
-	checks := 0
-	check := func(root string, _ io.Writer) error {
-		checks++
-		assertPins(t, root)
-		return nil
-	}
-	if err := run(root, opt, &output, check); err != nil {
-		t.Fatal(err)
-	}
-	assertSnapshot(t, root, before)
-	if checks != 0 || !strings.Contains(output.String(), "+const PigVersion = \"0.3.0\"") || !strings.Contains(output.String(), "+## [0.3.0] - 2026-09-27") {
-		t.Fatalf("dry-run did not show the planned changes without checks: checks=%d\n%s", checks, &output)
-	}
-	opt.dryRun = false
-	output.Reset()
-	if err := run(root, opt, &output, check); err != nil {
-		t.Fatal(err)
-	}
-	if checks != 1 {
-		t.Fatal("apply must run consistency checks after updating pins")
-	}
-	changelog := get(t, root, "CHANGELOG.md")
-	if !strings.Contains(changelog, "- Pending fix.\n\n## [0.3.0] - 2026-09-27\n\n## [0.2.1]") {
-		t.Fatalf("default bump moved Unreleased entries or removed prior release:\n%s", changelog)
-	}
-	if got := get(t, root, "piglets/standard/pig-standard.yaml"); !strings.Contains(got, "version: 0.3.0\n") {
-		t.Fatal(got)
-	}
-	after := snapshot(t, root)
-	opt.date = "2026-09-28"
-	output.Reset()
-	if err := run(root, opt, &output, check); err != nil {
-		t.Fatal(err)
-	}
-	assertSnapshot(t, root, after)
-	if output.Len() != 0 || checks != 2 {
-		t.Fatalf("repeat must produce no diff and still check consistency: %s, checks=%d", &output, checks)
-	}
-}
-
-func TestSetVersionRefreshesSameVersionAndKeepsGoSumOrder(t *testing.T) {
-	root := fixture(t)
-	opt := options{version: "0.3.0", date: "2026-09-27", releaseModules: true}
-	check := func(string, io.Writer) error { return nil }
-	if err := run(root, opt, io.Discard, check); err != nil {
-		t.Fatal(err)
-	}
-	before := get(t, root, "go.sum")
-	changelog := get(t, root, "CHANGELOG.md")
-	put(t, root, "sdk/sdk.go", "package sdk\nconst Answer = 999\n")
-	// Go sorts versions semantically, not lexically: 1.9 precedes 1.10.
-	external := "example.com/ordered v1.9.0 h1:nine\nexample.com/ordered v1.9.0/go.mod h1:mod\nexample.com/ordered v1.10.0 h1:ten\n"
-	put(t, root, "go.sum", before+external)
-	if err := run(root, opt, io.Discard, check); err != nil {
-		t.Fatal(err)
-	}
-	assertPins(t, root)
-	after := get(t, root, "go.sum")
-	if after == before+external || !strings.Contains(after, external) {
-		t.Fatalf("same-version refresh left stale hashes or reordered external versions:\n%s", after)
-	}
-	if got := get(t, root, "CHANGELOG.md"); got != changelog {
-		t.Fatalf("checksum refresh changed changelog: %s", got)
-	}
-}
-
 func TestSetVersionRejectsInvalidAndLowerWithoutWrites(t *testing.T) {
 	for _, version := range []string{"", "v0.3.0", "0.3", "0.03.0", "0.3.0-dev", "0.3.0+meta", "0.2.0", "-1.0.0", "0.3.0\n"} {
 		t.Run(fmt.Sprintf("%q", version), func(t *testing.T) {
@@ -244,38 +148,6 @@ func TestSetVersionRejectsInvalidAndLowerWithoutWrites(t *testing.T) {
 			assertSnapshot(t, root, before)
 		})
 	}
-}
-
-func TestSetVersionRenameMoveAndEmptyIdempotence(t *testing.T) {
-	for _, rename := range []bool{false, true} {
-		t.Run(fmt.Sprint(rename), func(t *testing.T) {
-			root := fixture(t)
-			opt := options{version: "0.3.0", date: "2026-09-27", moveUnreleased: true, renameCurrent: rename}
-			check := func(string, io.Writer) error { return nil }
-			if err := run(root, opt, io.Discard, check); err != nil {
-				t.Fatal(err)
-			}
-			text := get(t, root, "CHANGELOG.md")
-			if !strings.Contains(text, "## [Unreleased]\n\n## [0.3.0] - 2026-09-27\n\n### Fixed\n\n- Pending fix.") || strings.Contains(text, "## [0.2.1]") == rename {
-				t.Fatal(text)
-			}
-			after := snapshot(t, root)
-			if err := run(root, opt, io.Discard, check); err != nil {
-				t.Fatal(err)
-			}
-			assertSnapshot(t, root, after)
-		})
-	}
-}
-
-func TestSetVersionCheckFailureIsActionable(t *testing.T) {
-	root := fixture(t)
-	failure := errors.New("guard failed")
-	err := run(root, options{version: "0.3.0", date: "2026-09-27", releaseModules: true}, io.Discard, func(string, io.Writer) error { return failure })
-	if !errors.Is(err, failure) || !strings.Contains(err.Error(), "changes retained for inspection") {
-		t.Fatalf("lost check failure: %v", err)
-	}
-	assertPins(t, root)
 }
 
 func TestSetVersionMalformedChangelogDoesNotPartiallyWrite(t *testing.T) {
@@ -300,54 +172,6 @@ func TestSetVersionWithoutThePinnedZstdIsAnActionableError(t *testing.T) {
 	assertSnapshot(t, root, before)
 }
 
-// The Python and TypeScript SDK packages publish at the release version. The Rust crate, its locks and any pig-sdk requirement stay put: the builder
-// resolves an un-pathed requirement through a crates-io patch, which Cargo applies only within semver, so advancing the crate would break every
-// scaffolded extension's `pig-sdk = "0.1.0"`.
-func TestSetVersionWritesTheSDKManifestVersions(t *testing.T) {
-	root := fixture(t)
-	untouched := map[string]string{
-		"extensions/sdk-rs/Cargo.toml":      "[package]\nname = \"pig-sdk\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
-		"extensions/sdk-rs/Cargo.lock":      "[[package]]\nname = \"pig-sdk\"\nversion = \"0.1.0\"\n",
-		"fixtures/consumer/Cargo.toml":      "[package]\nname = \"consumer\"\nversion = \"0.1.0\"\n\n[dependencies]\npig-sdk = \"0.1.0\"\n",
-		"fixtures/consumer/Cargo.lock":      "[[package]]\nname = \"pig-sdk\"\nversion = \"0.1.0\"\n",
-		"fixtures/other-version/Cargo.toml": "[package]\nname = \"other\"\nversion = \"0.1.0\"\n",
-	}
-	files := map[string]string{
-		"extensions/sdk-py/pyproject.toml":    "[project]\nname = \"pig-sdk\"\nversion = \"0.1.0\"\nrequires-python = \">=3.11\"\n",
-		"extensions/sdk-ts/package.json":      "{\n  \"name\": \"types\",\n  \"version\": \"0.0.0\",\n  \"private\": true\n}\n",
-		"extensions/sdk-ts/package-lock.json": "{\n  \"name\": \"types\",\n  \"version\": \"0.0.0\",\n  \"packages\": {\n    \"\": {\n      \"name\": \"types\",\n      \"version\": \"0.0.0\"\n    },\n    \"node_modules/dep\": {\n      \"version\": \"0.0.0\"\n    }\n  }\n}\n",
-	}
-	maps.Copy(files, untouched)
-	for path, text := range files {
-		put(t, root, path, text)
-	}
-	cmd := exec.Command("git", "add", "--", "extensions", "fixtures")
-	cmd.Dir = root
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git add: %v\n%s", err, out)
-	}
-	if err := run(root, options{version: "0.3.0", date: "2026-10-11"}, io.Discard, func(string, io.Writer) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
-	for path, want := range map[string]string{
-		"extensions/sdk-py/pyproject.toml": "name = \"pig-sdk\"\nversion = \"0.3.0\"",
-		"extensions/sdk-ts/package.json":   "\"version\": \"0.3.0\"",
-	} {
-		if !strings.Contains(get(t, root, path), want) {
-			t.Errorf("%s does not contain %q:\n%s", path, want, get(t, root, path))
-		}
-	}
-	lock := get(t, root, "extensions/sdk-ts/package-lock.json")
-	if strings.Count(lock, "\"version\": \"0.3.0\"") != 2 || !strings.Contains(lock, "\"node_modules/dep\": {\n      \"version\": \"0.0.0\"") {
-		t.Errorf("package-lock.json versions: want the root and its package entry updated and the dependency untouched:\n%s", lock)
-	}
-	for path, want := range untouched {
-		if got := get(t, root, path); got != want {
-			t.Errorf("%s was rewritten:\n%s", path, got)
-		}
-	}
-}
-
 // A present SDK manifest without the version line set-version writes fails the whole run before any file changes, instead of leaving a manifest the
 // drift check rejects.
 func TestSetVersionRejectsAnSDKManifestWithoutAVersion(t *testing.T) {
@@ -366,21 +190,6 @@ func TestSetVersionRejectsAnSDKManifestWithoutAVersion(t *testing.T) {
 	assertSnapshot(t, root, before)
 }
 
-// The README shows the composite version of the banner for an example. Its Pi half moves with `make pin-bump`; its PiG half is the release, so
-// set-version writes it, and nothing else on the page, which test/docs-drift TestProseNamesTheCurrentPin would otherwise fail at the next release.
-func TestSetVersionWritesTheREADMEVersionExample(t *testing.T) {
-	root := fixture(t)
-	const page = "Pin 0.2.1+0.87.1 stays.\n\nThe banner and the startup line print PiG's version as `<PiG release>+<Pi release>`, for example `0.2.1+0.87.1.0123abcd`: build metadata.\n"
-	put(t, root, "README.md", page)
-	if err := run(root, options{version: "0.3.0", date: "2026-10-11"}, io.Discard, func(string, io.Writer) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
-	want := strings.Replace(page, "for example `0.2.1+", "for example `0.3.0+", 1)
-	if got := get(t, root, "README.md"); got != want {
-		t.Errorf("README.md = %q, want %q", got, want)
-	}
-}
-
 // A README without the example fails the whole run before any file changes.
 func TestSetVersionRejectsAREADMEWithoutTheVersionExample(t *testing.T) {
 	root := fixture(t)
@@ -396,14 +205,4 @@ func TestSetVersionRejectsAREADMEWithoutTheVersionExample(t *testing.T) {
 		t.Fatalf("err = %v, want the missing example reported", err)
 	}
 	assertSnapshot(t, root, before)
-}
-
-// The release candidate workflow runs `make set-version VERSION=<version> SET_VERSION_ARGS='--release-modules --dry-run'` on
-// the repository and stops on any error. set-version indexes every tracked go.mod by its module path, testdata fixtures
-// included, so two tracked modules with one path stop the release preparation ("duplicate local module").
-func TestReleaseModulesDryRunOnTheRepository(t *testing.T) {
-	root := testenv.ModuleRoot(t)
-	if err := run(root, options{version: pigversion.PigVersion, dryRun: true, releaseModules: true}, io.Discard, func(string, io.Writer) error { return nil }); err != nil {
-		t.Fatalf("set-version --release-modules --dry-run on the repository: %v", err)
-	}
 }

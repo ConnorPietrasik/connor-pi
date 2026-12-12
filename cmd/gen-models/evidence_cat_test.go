@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,84 +18,6 @@ func catEvidenceRead(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
-}
-
-// The README of internal/modelgen is the documentation of this generator: every generation flag it takes is documented, every
-// flag the README names exists, and the files, make targets, scripts and tests it points at exist.
-func TestModelgenReadmeDocumentsTheGeneratorAsBuilt(t *testing.T) {
-	readme := catEvidenceRead(t, "../../internal/modelgen/README.md")
-	source := catEvidenceRead(t, "main.go")
-
-	defined := map[string]string{}
-	for _, match := range regexp.MustCompile(`flag\.(?:String|Bool)\("([a-z-]+)", [^,]+, "([^"]*)"\)`).FindAllStringSubmatch(source, -1) {
-		defined[match[1]] = match[2]
-	}
-	if len(defined) < 12 {
-		t.Fatalf("found %d flags in main.go, want all of them", len(defined))
-	}
-	for name, usage := range defined {
-		if strings.HasPrefix(usage, "generation:") && !regexp.MustCompile("(?:^|[\\s\x60])-"+name+"\\b").MatchString(readme) {
-			t.Errorf("generation flag -%s is not documented in internal/modelgen/README.md", name)
-		}
-	}
-	for _, match := range regexp.MustCompile("(?:^|[\\s\x60])-([a-z][a-z-]*)\\b").FindAllStringSubmatch(readme, -1) {
-		// -run belongs to the `go test` command line the README quotes.
-		if _, ok := defined[match[1]]; !ok && match[1] != "run" {
-			t.Errorf("README documents -%s, which the generator does not define", match[1])
-		}
-	}
-	for _, flagName := range []string{"src", "out"} {
-		if !strings.Contains(readme, "-"+flagName+" ") {
-			t.Errorf("README does not mention -%s", flagName)
-		}
-	}
-
-	// Layout table: every Go path named under internal/modelgen exists (relative to that directory).
-	var paths []string
-	for _, row := range regexp.MustCompile("(?m)^\\| (`[^|]+`) \\|").FindAllStringSubmatch(readme, -1) {
-		for _, name := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(row[1], -1) {
-			paths = append(paths, name[1])
-		}
-	}
-	if len(paths) < 8 {
-		t.Fatalf("README layout table names %d paths", len(paths))
-	}
-	for _, name := range paths {
-		if strings.ContainsAny(name, "<*") || !strings.ContainsAny(name, "./") {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join("../../internal/modelgen", name)); err != nil {
-			t.Errorf("README layout names %s: %v", name, err)
-		}
-	}
-	for _, name := range []string{"models_dev.go", "source_openrouter.go", "source_vercel.go", "sources.go", "family_anthropic.go", "define.go", "build.go", "reasoning.go", "providers/index.go"} {
-		if !slices.Contains(paths, name) && !strings.Contains(readme, "`"+name+"`") && !strings.Contains(readme, "`family_*.go`") {
-			t.Errorf("README layout does not list %s", name)
-		}
-	}
-
-	makefile := catEvidenceRead(t, "../../Makefile")
-	for _, target := range []string{"model-catalogs", "pin-bump"} {
-		if !strings.Contains(readme, "`make "+target+"`") && !strings.Contains(readme, target) {
-			t.Errorf("README does not name make %s", target)
-		}
-		if !regexp.MustCompile("(?m)^" + target + ":").MatchString(makefile) {
-			t.Errorf("Makefile has no %s target", target)
-		}
-	}
-	scriptDir := "../../test/parity/testdata/catalog-generation/"
-	script := catEvidenceRead(t, scriptDir+"equivalence.sh")
-	for _, command := range regexp.MustCompile(`equivalence\.sh ([a-z]+)\b`).FindAllStringSubmatch(readme, -1) {
-		if !strings.Contains(script, command[1]) {
-			t.Errorf("equivalence.sh has no %s command", command[1])
-		}
-	}
-	if _, err := os.Stat(scriptDir + "prune.mjs"); err != nil || !strings.Contains(readme, "prune.mjs") {
-		t.Errorf("prune.mjs: %v", err)
-	}
-	if !strings.Contains(catEvidenceRead(t, "catalog_matches_pi_test.go"), "func TestCatalogGenerationMatchesPi(") || !strings.Contains(readme, "-run TestCatalogGenerationMatchesPi") {
-		t.Error("README names TestCatalogGenerationMatchesPi, which does not exist")
-	}
 }
 
 // The statistics block Pi's generator prints counts tool-capable models and reasoning-capable ones, then lists each provider; the

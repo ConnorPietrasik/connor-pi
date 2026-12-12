@@ -19,7 +19,6 @@ func TestBuiltInClassifiersAreClassifierFunctionsAndReportFailuresInTheResult(t 
 		wrongAPI ClassifierAPI
 	}{
 		{"typesafe", ClassifyTypesafeSystemOne, "typesafe-system-one", "cloudflare-workers-ai-system-one"},
-		{"cloudflare", ClassifyCloudflareWorkersAISystemOne, "cloudflare-workers-ai-system-one", "typesafe-system-one"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			model := ClassifierModel{ID: "m", Provider: "p", API: tc.wrongAPI}

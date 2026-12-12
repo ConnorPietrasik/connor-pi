@@ -55,8 +55,8 @@ func textAfterCall() []Message {
 // A provider that receives a tool result with no tool call in the previous assistant message is a bug in the code that built the history, whatever the provider answers. In a test binary the request checker records it on every API's send path: wire bodies for the JSON APIs, the Converse input for Bedrock, and the transcript for every provider.
 func TestProviderSendSeamChecksEveryAPIsRequest(t *testing.T) {
 	for _, spec := range []string{
-		"anthropic/claude-sonnet-4-6", "openai/gpt-5", "azure/gpt-4.1", "openai-codex/gpt-5.6-sol", "groq/openai/gpt-oss-120b",
-		"google/gemini-2.5-flash", "mistral/mistral-medium-latest", "amazon-bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+		"anthropic/claude-sonnet-4-6", "openai/gpt-5", "openai-codex/gpt-5.6-sol", "groq/openai/gpt-oss-120b",
+		"google/gemini-2.5-flash", "mistral/mistral-medium-latest",
 	} {
 		if !BuiltCatalogModel(spec) {
 			// A build with the pig_strip tag of this model's API has no provider to send its request.
@@ -99,16 +99,13 @@ func TestProviderSendSeamChecksEveryAPIsRequest(t *testing.T) {
 			if len(got) == 0 {
 				t.Fatal("the orphan tool results were not reported")
 			}
-			// The transcript check reports the history for every provider; the API's own check reports the request its converter built.
+			// The transcript check reports the history for every provider; the API's own check reports the request its converter
+			// built, and the Codex module checks its body under the openai-responses contract it shares.
 			wireAPI := string(model.API)
-			if wireAPI == string(APIAzureOpenAIResponses) || wireAPI == string(APIOpenAICodexResponses) {
+			if wireAPI == string(APIOpenAICodexResponses) {
 				wireAPI = string(APIOpenAIResponses)
 			}
 			rule := " result-has-call"
-			if model.API == APIBedrockConverseStream {
-				// PiG's Converse converter merges adjacent user messages (D116), so the orphan results land in the summary's user message after its text.
-				rule = " result-first"
-			}
 			if !strings.Contains(strings.Join(got, "\n"), wireAPI+rule) {
 				t.Fatalf("violations = %v, want a %s%s from the converted request", got, wireAPI, rule)
 			}

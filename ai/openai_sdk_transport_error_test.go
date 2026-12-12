@@ -9,9 +9,10 @@ import (
 	"time"
 )
 
-// The OpenAI SDK (openai@7.19.0 client.js makeRequest, unchanged from 6.40.0 here) rejects a fetch failure before response headers with APIConnectionError("Connection error.") and a timeout or abort of its own timer with APIConnectionTimeoutError("Request timed out."). Pi's openai-completions, openai-responses and azure-openai-responses providers surface those messages.
+// openAISDKTransportAPIs are the APIs whose providers go through the OpenAI SDK transport.
+var openAISDKTransportAPIs = []API{APIOpenAICompletions, APIOpenAIResponses}
 
-var openAISDKTransportAPIs = []API{APIOpenAICompletions, APIOpenAIResponses, APIAzureOpenAIResponses}
+// The OpenAI SDK (openai@7.19.0 client.js makeRequest, unchanged from 6.40.0 here) rejects a fetch failure before response headers with APIConnectionError("Connection error.") and a timeout or abort of its own timer with APIConnectionTimeoutError("Request timed out."). Pi's openai-completions and openai-responses providers surface those messages.
 
 func openAISDKStreamError(t *testing.T, provider Provider, options StreamOptions) error {
 	t.Helper()

@@ -35,7 +35,6 @@ func responsesImageCases() []responsesImageTestCase {
 		// .upstream/v0.87.1/packages/ai/test/openai-responses-tool-result-images.test.ts:150
 		{"openai", "gpt-5-mini", "PIG_LIVE_OPENAI_API_KEY"},
 		// .upstream/v0.87.1/packages/ai/test/openai-responses-tool-result-images.test.ts:160
-		{"azure", "gpt-4o-mini", "PIG_LIVE_AZURE_OPENAI_API_KEY"},
 		// .upstream/v0.87.1/packages/ai/test/openai-responses-tool-result-images.test.ts:168
 		{"github-copilot", "gpt-6-luna", "PIG_LIVE_COPILOT_TOKEN"},
 		// .upstream/v0.87.1/packages/ai/test/openai-responses-tool-result-images.test.ts:183
@@ -63,22 +62,9 @@ func TestOpenAIResponsesToolResultImagesUpstream(t *testing.T) {
 	}
 }
 
-func TestAzureDeploymentPreservesLogicalModelAndImageReplay(t *testing.T) {
-	t.Setenv("AZURE_OPENAI_DEPLOYMENT_NAME_MAP", "gpt-4o-mini=image-deployment")
-	image, err := os.ReadFile("testdata/upstream-red-circle.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded := base64.StdEncoding.EncodeToString(image)
-	baseURL := responsesImageFauxEndpoint(t, false, encoded, "image-deployment")
-	runResponsesImageCase(t, t.Context(), "azure", "gpt-4o-mini", "test", baseURL, encoded, true)
-}
-
 func responsesImageProvider(t *testing.T, providerID, model, key, baseURL string) Provider {
 	t.Helper()
 	switch providerID {
-	case "azure":
-		return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: key, Model: model, BaseURL: baseURL})
 	case "openai-codex":
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: key, Model: model, BaseURL: baseURL})
 	case "github-copilot":
@@ -110,10 +96,6 @@ func runResponsesImageCase(t *testing.T, ctx context.Context, providerID, model,
 		}
 	})
 	options := StreamOptions{}
-	if providerID != "azure" {
-		options.Thinking = ThinkingLevelLow
-		options.IsReasoning = true
-	}
 	if hermetic && providerID == "openai-codex" {
 		options.Transport = TransportSSE
 	}

@@ -1,15 +1,10 @@
 package tui
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
-	"reflect"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type containerOp struct {
@@ -19,41 +14,6 @@ type containerOp struct {
 	N     int    `json:"n"`
 	Index int    `json:"index"`
 	Width int    `json:"width"`
-}
-
-// Container.render and MouseRegion.render against the pinned pi-tui (tui.ts Container, components/mouse-region.ts): the children's rows in order at the given
-// width, after children are added, edited, removed and cleared, with a nested container and a mouse region, across widths and an explicit invalidate.
-// Pig's Container caches the flattened rows; Pi concatenates on every render, so every edit sequence must show the same rows.
-// Pi source: packages/tui/src/tui.ts, packages/tui/src/components/mouse-region.ts
-func TestContainerRenderMatchesPi(t *testing.T) {
-	scripts := loadContainerScripts(t)
-	input, err := json.Marshal(scripts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/container_render.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected [][][]string
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	for i, ops := range scripts {
-		frames := replayContainerScript(ops)
-		if len(frames) != len(expected[i]) {
-			t.Fatalf("script %d: %d frames, Pi %d", i, len(frames), len(expected[i]))
-		}
-		for f := range frames {
-			if !reflect.DeepEqual(nonNil(frames[f]), nonNil(expected[i][f])) {
-				t.Errorf("script %d frame %d\n pi: %q\n go: %q", i, f, expected[i][f], frames[f])
-			}
-		}
-	}
 }
 
 // loadContainerScripts reads the edit scripts both Pi and Pig replay (testdata/container_scripts.json).

@@ -33,38 +33,6 @@ func countLinkedWithPrefix(deps []string, prefixes ...string) int {
 	return n
 }
 
-// A pig_strip_bedrock_converse_stream build compiles ai/bedrock*.go out, so cmd/pig links neither the AWS SDK nor smithy.
-func TestStripBedrockConverseStreamBuildOmitsAWSSDK(t *testing.T) {
-	tag := apiStripTag(t, ai.APIBedrockConverseStream)
-	if tag != "pig_strip_bedrock_converse_stream" {
-		t.Fatalf("tag = %q", tag)
-	}
-	stock := goListCmdPig(t, "", "-deps")
-	for _, pkg := range []string{"github.com/Pi-in-Go/PiG/third_party/awssdk/service/bedrockruntime", "github.com/aws/smithy-go/transport/http"} {
-		if !slices.Contains(stock, pkg) {
-			t.Errorf("the stock cmd/pig does not link %s", pkg)
-		}
-	}
-	if n := countLinkedWithPrefix(goListCmdPig(t, tag, "-deps"), "github.com/aws/"); n != 0 {
-		t.Errorf("a %s build of cmd/pig links %d github.com/aws/ packages", tag, n)
-	}
-}
-
-// A pig_strip_google_vertex build compiles ai/google_vertex.go out, so cmd/pig links neither golang.org/x/oauth2 (Application
-// Default Credentials) nor the GCE metadata client.
-func TestStripGoogleVertexBuildOmitsOAuth2(t *testing.T) {
-	tag := apiStripTag(t, ai.APIGoogleVertex)
-	stock := goListCmdPig(t, "", "-deps")
-	for _, pkg := range []string{"golang.org/x/oauth2/google", "cloud.google.com/go/compute/metadata"} {
-		if !slices.Contains(stock, pkg) {
-			t.Errorf("the stock cmd/pig does not link %s", pkg)
-		}
-	}
-	if n := countLinkedWithPrefix(goListCmdPig(t, tag, "-deps"), "golang.org/x/oauth2", "cloud.google.com/go/compute/metadata"); n != 0 {
-		t.Errorf("a %s build of cmd/pig links %d oauth2/metadata packages", tag, n)
-	}
-}
-
 // Mistral uses no package of its own, so a pig_strip_mistral_conversations build drops files: the ai package compiles
 // mistral_stripped.go instead of the provider's mistral.go, mistral_reader.go and mistral_response_body.go.
 func TestStripMistralConversationsBuildOmitsMistralFiles(t *testing.T) {
@@ -103,8 +71,6 @@ func TestStrippedBinaryReportsStrippedAPIs(t *testing.T) {
 		api             ai.API
 		env             map[string]string
 	}{
-		{"amazon-bedrock/amazon.nova-2-lite-v1:0", "amazon-bedrock", ai.APIBedrockConverseStream, map[string]string{"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "y", "AWS_REGION": "us-east-1"}},
-		{"google-vertex/gemini-2.5-flash", "google-vertex", ai.APIGoogleVertex, map[string]string{"GOOGLE_CLOUD_API_KEY": "x"}},
 		{"mistral/codestral-latest", "mistral", ai.APIMistralConversations, map[string]string{"MISTRAL_API_KEY": "x"}},
 	} {
 		t.Run(string(tc.api), func(t *testing.T) {

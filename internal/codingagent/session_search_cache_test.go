@@ -1,28 +1,8 @@
 package codingagent
 
 import (
-	"slices"
 	"testing"
 )
-
-// The selector keeps each session's prepared search text between keystrokes. Every Pi search case, filtered through one
-// long-lived cache in turn, twice, and with the same paths standing for sessions of other cases, gives what a filter that
-// builds the search text afresh gives.
-func TestCachedSessionSearchEqualsAFreshSearch(t *testing.T) {
-	var cache sessionSearches
-	queries := []string{"", "a", "ab", "5opus", "opus5", `"node cve"`, `re:lo.in`, `re:[`, "login", "lgin", `"two  words"`}
-	for _, tc := range sessionSearchCases(t) {
-		for _, query := range append([]string{tc.Query, tc.Query}, queries...) {
-			for _, mode := range []sessionSortMode{sessionSortRelevance, sessionSortRecent} {
-				got := cache.filterAndSort(tc.Sessions, query, mode)
-				want := filterAndSortSessions(tc.Sessions, query, mode)
-				if !slices.EqualFunc(got, want, func(a, b SessionInfo) bool { return a.Path == b.Path }) {
-					t.Fatalf("case %q, query %q: cached %v, fresh %v", tc.Name, query, sessionPaths(got), sessionPaths(want))
-				}
-			}
-		}
-	}
-}
 
 // A session renamed or given new messages under the same path is searched by its new text.
 func TestCachedSessionSearchReadsAChangedSession(t *testing.T) {

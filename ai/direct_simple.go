@@ -7,15 +7,13 @@ import (
 )
 
 // Ports packages/ai/src/api/anthropic-messages.ts
-// Ports packages/ai/src/api/azure-openai-responses.ts
-// Ports packages/ai/src/api/bedrock-converse-stream.ts
 // Ports packages/ai/src/api/google-generative-ai.ts
 // Ports packages/ai/src/api/mistral-conversations.ts
 // Ports packages/ai/src/api/openai-codex-responses.ts
 // Ports packages/ai/src/api/openai-completions.ts
 // Ports packages/ai/src/api/openai-responses.ts
 
-// StreamSimple invokes a direct API implementation with model metadata and simple options. Omitted Anthropic reasoning explicitly disables thinking where the selected model permits it. Bedrock leaves authentication to the AWS credential chain or an optional bearer token, and Google Vertex to Application Default Credentials or an express-mode key. Other APIs reject missing request authentication before an event stream exists.
+// StreamSimple invokes a direct API implementation with model metadata and simple options. Omitted Anthropic reasoning explicitly disables thinking where the selected model permits it. Every API rejects missing request authentication before an event stream exists.
 func StreamSimple(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
 	if model == nil {
 		return nil, fmt.Errorf("model is nil")
@@ -53,13 +51,6 @@ func streamSimpleAs(ctx context.Context, api API, model *Model, transcript Trans
 		options.PromptMode, options.ReasoningEffort = "", ""
 	}
 	applyOmittedReasoningFor(api, model, &options)
-	if api == APIBedrockConverseStream {
-		// upstream: packages/ai/src/api/bedrock-converse-stream.ts:streamSimple builds BedrockOptions from buildBaseOptions, the tool choice and the reasoning level and budgets only: region, profile, bearer token, thinking display, interleaved thinking and request metadata are dropped, and without a reasoning level so are the budgets.
-		options.Region, options.Profile, options.BearerToken, options.ThinkingDisplay, options.InterleavedThinking, options.RequestMetadata, options.RequestMetadataOrder = "", "", "", "", nil, nil, nil
-		if options.Thinking == "" {
-			options.ThinkingBudgets = nil
-		}
-	}
 	options.ModelCost = model.CostRates()
 	return provider.Stream(ctx, transcript, BuildBaseOptions(model, transcript, options, ""))
 }
@@ -70,12 +61,6 @@ func directSimpleAPIKey(meta ProviderMetadata, options StreamOptions) (string, e
 	}
 	allowed := []string{}
 	switch meta.API {
-	case APIBedrockConverseStream:
-		// upstream: packages/ai/src/api/bedrock-converse-stream.ts:streamSimple
-		return "", nil
-	case APIGoogleVertex:
-		// upstream: packages/ai/src/api/google-vertex.ts:313-321 (streamSimple asserts no key) and :430-434 (resolveApiKey: no key selects Application Default Credentials)
-		return "", nil
 	case APIAnthropicMessages:
 		allowed = []string{"authorization", "x-api-key", "cf-aig-authorization"}
 	case APIOpenAICompletions, APIOpenAIResponses:
@@ -127,17 +112,10 @@ func directAPIProviderFor(api API, model *Model, key string, env ProviderEnv) (P
 		return NewOpenAIProvider(OpenAIConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder, DynamicHeaders: copilotHeaders}), nil
 	case APIOpenAIResponses:
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder, IsReasoning: meta.Reasoning, DynamicHeaders: copilotHeaders}), nil
-	case APIAzureOpenAIResponses:
-		return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, IsReasoning: meta.Reasoning, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder}), nil
 	case APIOpenAICodexResponses:
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, ThinkingLevelMap: model.ThinkingLevelMap}), nil
-	case APIBedrockConverseStream:
-		// pig additive (D92): the API constructors report a stripped API (strip.apis).
-		return NewOptionalAPIProvider(api, *model)
 	case APIGoogleGenerativeAI:
 		return NewGoogleProvider(GoogleConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, ThinkingLevelMap: model.ThinkingLevelMap}), nil
-	case APIGoogleVertex:
-		return NewGoogleVertexAPIProvider(GoogleVertexConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, Headers: meta.Headers, ThinkingLevelMap: model.ThinkingLevelMap})
 	case APIGoogleInteractions:
 		return NewGoogleInteractionsProvider(GoogleInteractionsConfig{ModelMetadata: model, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers}), nil
 	case APIMistralConversations:
@@ -150,13 +128,13 @@ func directAPIProviderFor(api API, model *Model, key string, env ProviderEnv) (P
 // directAPIKnown reports whether directAPIProviderFor builds a provider for api: the cases of its switch.
 func directAPIKnown(api API) bool {
 	switch api {
-	case APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses, APIBedrockConverseStream, APIGoogleGenerativeAI, APIGoogleVertex, APIGoogleInteractions, APIMistralConversations:
+	case APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIGoogleGenerativeAI, APIGoogleInteractions, APIMistralConversations:
 		return true
 	}
 	return false
 }
 
-// ApplyOmittedReasoning sets the native thinking options a simple stream sends for its API: Anthropic disables thinking when `reasoning` is omitted, Google and Vertex send `thinking: { enabled: false }` unless the caller supplied native thinking, and OpenAI Codex computes `reasoningEffort` from `Thinking` alone (sending `"none"` on reasoning models when omitted/off so `configuration_update` keeps the prompt cache).
+// ApplyOmittedReasoning sets the native thinking options a simple stream sends for its API: Anthropic disables thinking when `reasoning` is omitted, Google sends `thinking: { enabled: false }` unless the caller supplied native thinking, and OpenAI Codex computes `reasoningEffort` from `Thinking` alone (sending `"none"` on reasoning models when omitted/off so `configuration_update` keeps the prompt cache).
 func ApplyOmittedReasoning(model *Model, options *StreamOptions) {
 	applyOmittedReasoningFor(model.ProviderMeta.API, model, options)
 }
@@ -185,7 +163,7 @@ func applyOmittedReasoningFor(api API, model *Model, options *StreamOptions) {
 	case APIAnthropicMessages:
 		// upstream: packages/ai/src/api/anthropic-messages.ts:streamSimple
 		options.ThinkingEnabled = new(false)
-	case APIGoogleGenerativeAI, APIGoogleVertex:
+	case APIGoogleGenerativeAI:
 		// upstream: packages/ai/src/api/google-generative-ai.ts:streamSimple distinguishes omitted simple reasoning from omitted native thinking.
 		if options.GoogleThinking == nil {
 			options.GoogleThinking = &GoogleThinkingOptions{Enabled: false}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestMergeTrainLoginKeepsExactCancellationCause(t *testing.T) {
-	for _, auth := range []*APIKeyAuth{EnvAPIKeyAuth("key", "KEY"), bedrockAuth(), vertexAuth()} {
+	for _, auth := range []*APIKeyAuth{EnvAPIKeyAuth("key", "KEY")} {
 		t.Run(auth.Name, func(t *testing.T) {
 			cause := errors.New("owner cancelled login")
 			ctx, cancel := context.WithCancelCause(t.Context())

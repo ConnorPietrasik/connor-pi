@@ -10,14 +10,12 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
-// TestMain lets the test binary stand in for the shell and report how it was
-// started or what environment it received. It scopes the temporary directory to
-// this run: the bash tool keeps a pi-bash-*.log for output it truncates.
+// TestMain scopes the temporary directory to this run: the bash tool keeps a
+// pi-bash-*.log for output it truncates.
 func TestMain(m *testing.M) {
 	if fakeToolVersion() {
 		return
 	}
-	reportShellEnvIfRequested()
 	testenv.GrabTerminalIfRequested()
 	testenv.ReportStartupIfRequested()
 	testenv.ReportEnvironIfRequested()

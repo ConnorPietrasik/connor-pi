@@ -26,7 +26,7 @@ func TestLoginSearchIncludesProviderMethod(t *testing.T) {
 		}
 		selector.HandleInput("\x1b[B")
 	}
-	for _, id := range []string{"anthropic", "google", "amazon-bedrock", "google-vertex", "openrouter"} {
+	for _, id := range []string{"anthropic", "google", "openrouter"} {
 		if ai.ProviderStripped(id) {
 			continue // every model of the provider is on an API this build compiles out, so it is no login provider
 		}
@@ -53,14 +53,14 @@ func TestLogoutIncludesStoredAPIKeyProviders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"openai", "cloudflare-ai-gateway", "removed-extension"} {
+	for _, id := range []string{"openai", "removed-extension"} {
 		if err := auth.Set(id, ai.Credential{Type: ai.CredentialAPIKey, Key: "fake"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: dir})
 	options := m.oauthProviderList("logout")
-	for _, id := range []string{"openai", "cloudflare-ai-gateway", "removed-extension"} {
+	for _, id := range []string{"openai", "removed-extension"} {
 		index := slices.IndexFunc(options, func(p tui.OAuthProvider) bool { return p.ID == id })
 		if index < 0 {
 			t.Errorf("missing stored provider %s", id)

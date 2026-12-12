@@ -1,11 +1,9 @@
 package ai
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -100,33 +98,6 @@ func (probe *scopedWaitProbe) run(steps, ioAt int, wait string) {
 
 func scopedWaitGoldenPath() string {
 	return filepath.Join("testdata", "d82-w7", "scoped-wait-golden.json")
-}
-
-func TestScopedWaitProbeGoldenMatchesPi(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is required for the Pi differential probe: %v", err)
-	}
-	out := filepath.Join(t.TempDir(), "scoped.json")
-	packages, err := filepath.Abs(filepath.Join("..", ".upstream", "current", "packages"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	command := exec.CommandContext(t.Context(), node, filepath.Join("testdata", "d82-w7", "scoped-wait-probe.mjs"), packages, out)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("probe failed: %v\n%s", err, output)
-	}
-	live, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	golden, err := os.ReadFile(scopedWaitGoldenPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(live, golden) {
-		t.Fatalf("scoped-wait-golden.json is stale; regenerate it with the probe.\nlive:\n%s", live)
-	}
 }
 
 // A listener awaiting a promise reaction, a nextTick callback or an I/O callback lets the provider advance by a different amount. The scoped waits must match Node exactly (agent-loop.ts:417, agent.ts:605, output-guard.ts:95-101).

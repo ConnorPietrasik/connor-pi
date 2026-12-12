@@ -19,7 +19,7 @@ func TestSubprocessPreservesNativeThinkingOptions(t *testing.T) {
 	}
 }
 
-func TestSubprocessPreservesAnthropicAndBedrockOptions(t *testing.T) {
+func TestSubprocessPreservesAnthropicNativeOptions(t *testing.T) {
 	options, err := subprocessStreamOptions(map[string]any{"thinkingEnabled": true, "thinkingBudgetTokens": float64(2048), "effort": "medium", "interleavedThinking": false, "requestMetadata": map[string]any{"app": "pi-test", "env": "ci"}}, ai.StreamOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -29,8 +29,8 @@ func TestSubprocessPreservesAnthropicAndBedrockOptions(t *testing.T) {
 	}
 }
 
-// Pi BedrockOptions.thinkingDisplay (bedrock-converse-stream.ts:99) reaches the provider from an extension's model request.
-func TestSubprocessPreservesBedrockThinkingDisplay(t *testing.T) {
+// The thinking display an extension's model request names reaches the provider (StreamOptions.ThinkingDisplay).
+func TestSubprocessPreservesThinkingDisplay(t *testing.T) {
 	options, err := subprocessStreamOptions(map[string]any{"thinkingDisplay": "omitted"}, ai.StreamOptions{})
 	if err != nil || options.ThinkingDisplay != ai.AnthropicThinkingDisplayOmitted {
 		t.Fatalf("options = %+v, err = %v", options, err)

@@ -16,9 +16,6 @@ func hookedProviders() map[string]Provider {
 		"google":      NewGoogleProvider(GoogleConfig{APIKey: "test", Model: "gemini-3.8-flash", ProviderID: "test-google", ThinkingLevelMap: mapping}),
 		"pi-messages": NewPiMessagesProvider(PiMessagesConfig{BaseURL: "https://example.invalid", APIKey: "test", Model: "auto", ProviderID: "radius"}),
 	}
-	if BuiltAPI(APIGoogleVertex) {
-		providers["vertex"] = newGoogleVertexTestProvider(GoogleVertexConfig{APIKey: "test", Model: "gemini-3.8-flash", ProviderID: "test-vertex", BaseURL: "https://example.invalid/v1", ThinkingLevelMap: mapping}, nil)
-	}
 	return providers
 }
 

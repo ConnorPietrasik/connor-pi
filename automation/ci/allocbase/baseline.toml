@@ -1354,61 +1354,6 @@ benchmark = "BenchmarkValidateReadDetails50KB"
 allocs = 6
 
 [[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockRedacted64KiB"
-allocs = 119
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockReplayDocument"
-allocs = 3021
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockStream10kDeltas"
-allocs = 382426
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockThinkingFields"
-allocs = 24
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockToolChoice/auto"
-allocs = 20
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockToolChoice/named"
-allocs = 18
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockToolChoice/none"
-allocs = 0
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockToolDeclarationWire/lone-surrogate"
-allocs = 11
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockToolDeclarationWire/plain"
-allocs = 10
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockToolDeclarationWire/replacement-character"
-allocs = 10
-
-[[benchmark]]
-package = "./ai/providers/bedrock"
-benchmark = "BenchmarkBedrockWhitespaceConversion"
-allocs = 26
-
-[[benchmark]]
 package = "./coding"
 benchmark = "BenchmarkAvailableRuntimeModels/catalog=5000/available=5/available-only-index"
 allocs = 8

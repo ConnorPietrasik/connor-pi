@@ -39,8 +39,7 @@ func (object geminiWireObject) MarshalJSON() ([]byte, error) {
 	return append(buf, '}'), nil
 }
 
-// geminiWireDialect is the member order one SDK backend writes: the Gemini API (generateContentParametersToMldev and the *ToMldev
-// converters) or Vertex (the *ToVertex converters).
+// geminiWireDialect is the member order the Gemini API SDK backend writes: generateContentParametersToMldev and the *ToMldev converters.
 type geminiWireDialect struct {
 	// topLevel is contents, then the config members generateContentConfigTo* moves to the body, then generationConfig, which is set
 	// after the config conversion returns.
@@ -51,8 +50,6 @@ type geminiWireDialect struct {
 	// member order the params give them (inlineData and fileData on both backends since SDK 2.32.0, which dropped blobToMldev and
 	// fileDataToMldev from partToMldev: Pi's own image parts are mimeType then data, google-shared.ts convertMessages).
 	partMembers map[string][]string
-	// functionResponsePart is the member order of each part of a functionResponse the backend converts (functionResponsePartToVertex).
-	functionResponsePart []string
 }
 
 var geminiAPIWire = geminiWireDialect{
@@ -62,23 +59,6 @@ var geminiAPIWire = geminiWireDialect{
 	partMembers: map[string][]string{
 		"functionCall": {"args", "id", "name"},
 	},
-}
-
-var geminiVertexWire = geminiWireDialect{
-	topLevel:         []string{"contents", "serviceTier", "systemInstruction", "safetySettings", "tools", "toolConfig", "labels", "cachedContent", "modelArmorConfig", "continuationToken", "outputConfig", "generationConfig"},
-	generationConfig: []string{"temperature", "topP", "topK", "candidateCount", "maxOutputTokens", "stopSequences", "responseLogprobs", "logprobs", "presencePenalty", "frequencyPenalty", "seed", "responseMimeType", "responseSchema", "responseJsonSchema", "routingConfig", "modelConfig", "responseModalities", "mediaResolution", "speechConfig", "audioTimestamp", "thinkingConfig", "audioTranscriptionConfig", "imageConfig"},
-	part:             []string{"mediaResolution", "audioTranscription", "codeExecutionResult", "executableCode", "fileData", "functionCall", "functionResponse", "inlineData", "text", "thought", "thoughtSignature", "videoMetadata", "mediaProcessing", "speechMetadata", "documentMetadata", "spreadsheetMetadata", "audioMetadata"},
-	partMembers: map[string][]string{
-		"functionResponse": {"id", "name", "parts", "response", "scheduling"},
-	},
-	functionResponsePart: []string{"fileData", "inlineData", "mediaResolution", "videoMetadata", "documentMetadata", "spreadsheetMetadata", "audioMetadata"},
-}
-
-func geminiWireFor(api API) *geminiWireDialect {
-	if api == APIGoogleVertex {
-		return &geminiVertexWire
-	}
-	return &geminiAPIWire
 }
 
 func isJSONNull(value json.RawMessage) bool {
@@ -113,7 +93,7 @@ func geminiPick(members map[string]json.RawMessage, keys []string, lower func(ke
 	return object.MarshalJSON()
 }
 
-// lowerPart writes a part as partToMldev or partToVertex does. A value that is not an object is the SDK's input as it is.
+// lowerPart writes a part as partToMldev does. A value that is not an object is the SDK's input as it is.
 func (dialect *geminiWireDialect) lowerPart(part json.RawMessage) (json.RawMessage, error) {
 	members, ok := geminiObjectMembers(part)
 	if !ok {
@@ -128,23 +108,11 @@ func (dialect *geminiWireDialect) lowerPart(part json.RawMessage) (json.RawMessa
 		if !ok {
 			return value, nil
 		}
-		return geminiPick(inner, keys, func(member string, value json.RawMessage) (json.RawMessage, error) {
-			if key != "functionResponse" || member != "parts" {
-				return value, nil
-			}
-			// functionResponseToVertex converts each part: fileData, then inlineData, each copied as it is.
-			return lowerGeminiArray(value, func(part json.RawMessage) (json.RawMessage, error) {
-				members, ok := geminiObjectMembers(part)
-				if !ok {
-					return part, nil
-				}
-				return geminiPick(members, dialect.functionResponsePart, nil)
-			})
-		})
+		return geminiPick(inner, keys, nil)
 	})
 }
 
-// lowerContent writes a content as contentToMldev and contentToVertex do: parts, each lowered, then role.
+// lowerContent writes a content as contentToMldev does: parts, each lowered, then role.
 func (dialect *geminiWireDialect) lowerContent(content json.RawMessage) (json.RawMessage, error) {
 	members, ok := geminiObjectMembers(content)
 	if !ok {
@@ -195,7 +163,7 @@ func (dialect *geminiWireDialect) lowerBody(body map[string]json.RawMessage) (js
 }
 
 // wireBody writes the REST body the SDK's api backend sends for the request's params.
-func (request geminiRequest) wireBody(api API) (json.RawMessage, error) {
+func (request geminiRequest) wireBody() (json.RawMessage, error) {
 	// A functionCall and a functionResponse part name a tool, and the name can hold a lone UTF-16 surrogate that Pi does not sanitize (google-shared.ts
 	// convertMessages): the request is written as JSON.stringify writes it.
 	native, err := jsstring.MarshalKeepingSurrogates(request)
@@ -203,5 +171,5 @@ func (request geminiRequest) wireBody(api API) (json.RawMessage, error) {
 		return nil, err
 	}
 	members, _ := geminiObjectMembers(native)
-	return geminiWireFor(api).lowerBody(members)
+	return geminiAPIWire.lowerBody(members)
 }

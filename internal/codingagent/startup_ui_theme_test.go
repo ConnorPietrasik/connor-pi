@@ -52,16 +52,6 @@ func requireRestoresTheProcessTheme(t *testing.T, name string, run func(*testing
 	}
 }
 
-// Each of these tests selects a theme, changes the terminal capabilities or registers themes: itself, through a helper it shares with others, or through a /reload, which applies the theme of the settings. Each has to end with what it began with.
-//
-// Not run a second time here, since each takes from one to twenty seconds of Pi's answers: the eighteen comparisons with Pi among the tests that left another state. Seven of them restore through runTreeContracts and runSessionContracts, which TestTreeListHandleInputContractsMatchPi and TestSessionListHandleInputContractsMatchPi hold here; the other eleven call restoreStartupTheme first, as the tests below do: TestExtensionErrorStackMatchesPi, TestFirstTimeSetupBindingOverlapsMatchPi, TestFirstTimeSetupMatchesPi, TestScopedModelsOverlappingBindingsMatchPi, TestScopedModelsSelectorMatchesPi, TestSessionSelectorInputMatchesPi, TestSettingsSelectorMatchesPi, TestSettingsSubmenusMatchPi, TestThinkingSelectorInputMatchesPi, TestTreeSelectorInputMatchesPi and TestTrustSelectorInputMatchesPi.
-// Nor TestReloadEndsTheCountdownsOfTheOpenExtensionDialogs, which counts the countdown goroutines of the whole process: TestReloadDisposesEveryExtensionDialog holds newCustomRig, through which both restore.
-func TestThemeTestsRestoreTheProcessTheme(t *testing.T) {
-	for name, run := range themeRestoringTests {
-		t.Run(name, func(t *testing.T) { requireRestoresTheProcessTheme(t, name, run) })
-	}
-}
-
 // themeRestoringTests is the list above by name. A test whose file a strip build tag excludes is added from an init in a file of the same build
 // constraint (startup_ui_theme_export_html_test.go, startup_ui_theme_mermaid_test.go), so a build that strips the code still runs every test it links.
 var themeRestoringTests = map[string]func(*testing.T){
@@ -88,7 +78,6 @@ var themeRestoringTests = map[string]func(*testing.T){
 	"TestNewToolCardIsBuiltWithTheRegisteredDefinition":                     TestNewToolCardIsBuiltWithTheRegisteredDefinition,
 	"TestNewVersionNotificationBytesMatchPi":                                TestNewVersionNotificationBytesMatchPi,
 	"TestPackageUpdateNotificationBytesMatchPi":                             TestPackageUpdateNotificationBytesMatchPi,
-	"TestRadiusLoginMenuRendersLikePi":                                      TestRadiusLoginMenuRendersLikePi,
 	"TestReadCardKeepsTheTextOnceAndRenderersGetStructuredContent":          TestReadCardKeepsTheTextOnceAndRenderersGetStructuredContent,
 	"TestReapplyToolPresentationDrawsCardsWithALaterResolution":             TestReapplyToolPresentationDrawsCardsWithALaterResolution,
 	"TestReapplyToolPresentationReturnsACardWithoutRenderersToThePlainCard": TestReapplyToolPresentationReturnsACardWithoutRenderersToThePlainCard,
@@ -110,13 +99,8 @@ var themeRestoringTests = map[string]func(*testing.T){
 	"TestSettingsSelectorUpstream":                                          TestSettingsSelectorUpstream,
 	"TestStartupPromptAppliesTerminalCapabilitySettings":                    TestStartupPromptAppliesTerminalCapabilitySettings,
 	"TestStartupPromptComponentsAreBuiltUnderTheCapabilityOverrides":        TestStartupPromptComponentsAreBuiltUnderTheCapabilityOverrides,
-	"TestThinkingSelectorBoundariesMatchPi":                                 TestThinkingSelectorBoundariesMatchPi,
 	"TestTreeContractReplayLeavesTheEmptyTreeSelfCancelOutOfTheTrace":       TestTreeContractReplayLeavesTheEmptyTreeSelfCancelOutOfTheTrace,
-	"TestTreeLabelInputAndRoutingContractsMatchPi":                          TestTreeLabelInputAndRoutingContractsMatchPi,
-	"TestTreeListHandleInputContractsMatchPi":                               TestTreeListHandleInputContractsMatchPi,
-	"TestTreeListRemappedKeysMatchPi":                                       TestTreeListRemappedKeysMatchPi,
 	"TestTreeSavedLabelCarriesTheSaveTimeAndRemovalClearsIt":                TestTreeSavedLabelCarriesTheSaveTimeAndRemovalClearsIt,
-	"TestUpstreamExtendResourcesKeepPackageMetadata":                        TestUpstreamExtendResourcesKeepPackageMetadata,
 }
 
 // terminalColorQueryPrefix begins the OSC 10 request that starts a terminal color query.

@@ -165,51 +165,6 @@ func withD115(contents []any) []any {
 	return out
 }
 
-// TestPipelineMatchesPi sends seeded random histories through Pi 1.1.0's pipeline (coding-agent convertToLlm, transformMessages, the API's converter) and through PiG's, and compares the requests each puts on the wire.
-//
-// Realistic histories are what Pi's agent and session produce. For them PiG's request must equal Pi's, even where Pi's breaks the provider's contract, and must meet the contract except for a violation Pi's request has too (a flaw PiG matches, logged as such).
-// Chaos histories also hold shapes only a damaged session has. PiG deliberately repairs those where Pi sends a request the provider rejects (D48 and the late-result recovery), so the requests are compared only where Pi's own request meets the contract; PiG's request must meet it always.
-// PIG_PIPELINE_CASES sets the cases per target and mode (the default is the cheap-gate budget), PIG_PIPELINE_SEED the first seed.
-func TestPipelineMatchesPi(t *testing.T) {
-	h := newHarness(t)
-	cases := envInt("PIG_PIPELINE_CASES", defaultCases())
-	first := uint64(envInt("PIG_PIPELINE_SEED", 1))
-	for _, mode := range []Mode{Realistic, Chaos} {
-		for _, tgt := range targets {
-			shared := 0
-			rules := map[string]int{}
-			for i := range cases {
-				c := generate(first+uint64(i), tgt, mode)
-				o := h.judge(c)
-				if o.Kind == "equal" && len(o.PigViolations) == 0 {
-					continue
-				}
-				if o.Kind == "equal" && sharedWithPi(c, o) {
-					shared++
-					for _, v := range o.PigViolations {
-						rules[violationRule(v)]++
-					}
-					continue
-				}
-				sig := signature(o)
-				small := shrink(c, func(candidate testCase) bool {
-					if !sendable(candidate) || (mode == Realistic && !realistic(candidate)) {
-						return false
-					}
-					return judgedBad(candidate, h.judge(candidate), mode)
-				})
-				final := h.judge(small)
-				encoded, _ := json.MarshalIndent(small, "", " ")
-				t.Errorf("%s %s seed=%d (%s): %s\npig violations: %v\npi violations: %v\nsmallest case (save as JSON and set PIG_PIPELINE_CASE_FILE to run TestShow):\n%s", tgt.Name, modeName(mode), c.Seed, sig, truncate(final.Detail, 600), final.PigViolations, final.PiViolations, encoded)
-				break
-			}
-			if shared > 0 {
-				t.Logf("%s %s: %d of %d cases have a request that breaks the provider contract in Pi's pipeline too (PiG violations by rule: %v)", tgt.Name, modeName(mode), shared, cases, rules)
-			}
-		}
-	}
-}
-
 func modeName(m Mode) string {
 	if m == Chaos {
 		return "chaos"
@@ -229,36 +184,6 @@ func judgedBad(c testCase, o outcome, mode Mode) bool {
 		return false
 	}
 	return true
-}
-
-// TestAIPipelineMatchesPi is TestPipelineMatchesPi without agent.NormalizeMessages, which has no counterpart in Pi: convertToLlm, the ai package's transformMessages and the API converters alone must put the same request on the wire as Pi's, for every history, damaged or not.
-func TestAIPipelineMatchesPi(t *testing.T) {
-	h := newHarness(t)
-	h.direct = true
-	cases := envInt("PIG_PIPELINE_CASES", defaultCases())
-	first := uint64(envInt("PIG_PIPELINE_SEED", 1))
-	for _, mode := range []Mode{Realistic, Chaos} {
-		for _, tgt := range targets {
-			for i := range cases {
-				c := generate(first+uint64(i), tgt, mode)
-				o := h.judge(c)
-				if o.Kind == "equal" || o.Kind == "pi-error" {
-					continue
-				}
-				small := shrink(c, func(candidate testCase) bool {
-					if !sendable(candidate) || (mode == Realistic && !realistic(candidate)) {
-						return false
-					}
-					got := h.judge(candidate)
-					return got.Kind != "equal" && got.Kind != "pi-error"
-				})
-				final := h.judge(small)
-				encoded, _ := json.MarshalIndent(small, "", " ")
-				t.Errorf("%s %s seed=%d (%s): %s\nsmallest case (save as JSON and set PIG_PIPELINE_CASE_FILE to run TestShow):\n%s", tgt.Name, modeName(mode), c.Seed, signature(final), truncate(final.Detail, 600), encoded)
-				break
-			}
-		}
-	}
 }
 
 // TestExplore (PIG_PIPELINE_EXPLORE=1) reports the distinct kinds of difference over PIG_PIPELINE_CASES seeded cases per target, each with its smallest case.

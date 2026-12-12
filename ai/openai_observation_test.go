@@ -17,8 +17,6 @@ func observationProvider(t *testing.T, api API, baseURL string) Provider {
 	switch api {
 	case APIOpenAICompletions:
 		return NewOpenAIProvider(OpenAIConfig{Model: "probe", ProviderID: "probe-provider", APIKey: "test", BaseURL: baseURL})
-	case APIAzureOpenAIResponses:
-		return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{Model: "probe", APIKey: "test", BaseURL: baseURL})
 	case APIOpenAICodexResponses:
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{Model: "probe", APIKey: codexTestToken(t, "acct"), BaseURL: baseURL})
 	default:
@@ -35,7 +33,7 @@ func observationFinalBody(api API) string {
 
 // Pi admits start after successful response observation, before awaiting body data (openai-completions.ts:378-379,553; openai-responses.ts:177-180; azure-openai-responses.ts:130-131; openai-codex-responses.ts:473).
 func TestOpenAIStartBeforeBodyData(t *testing.T) {
-	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses} {
+	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses} {
 		for _, abort := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/abort=%t", api, abort), func(t *testing.T) {
 				release := make(chan struct{})

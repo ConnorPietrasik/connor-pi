@@ -14,10 +14,6 @@ import (
 func TestRequestBuildDoesNotCopyWhatItDoesNotSend(t *testing.T) {
 	const turns = 40
 	for _, model := range borrowCanaryModels(t) {
-		if model.API == APIBedrockConverseStream {
-			// Converse has no payload hook to stop the build before the SDK serializes and signs the request; its conversion is covered by TestRequestBuildLeavesTheTranscriptUnchanged.
-			continue
-		}
 		if !BuiltAPI(model.API) {
 			// A build with this API's pig_strip tag has no provider for the row.
 			continue

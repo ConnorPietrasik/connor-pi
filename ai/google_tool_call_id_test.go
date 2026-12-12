@@ -147,19 +147,6 @@ func TestGoogleStreamGeneratedToolCallIDMatchesPi(t *testing.T) {
 	}
 }
 
-// google-vertex.ts:66 declares its own module counter; Vertex IDs do not advance the Generative AI counter.
-func TestGoogleToolCallIDCountersArePerAPI(t *testing.T) {
-	generative := googleGenerativeToolCallCounter.Load()
-	vertex := googleVertexToolCallCounter.Load()
-	id := googleToolCallID(APIGoogleVertex, "read", "", nil)
-	if !strings.HasSuffix(id, "_"+strconv.FormatInt(vertex+1, 10)) || googleGenerativeToolCallCounter.Load() != generative {
-		t.Fatalf("vertex id %q; generative counter %d -> %d", id, generative, googleGenerativeToolCallCounter.Load())
-	}
-	if got := googleToolCallID(APIGoogleGenerativeAI, "read", "call_1", nil); got != "call_1" {
-		t.Fatalf("provided unique id replaced: %q", got)
-	}
-}
-
 // google-generative-ai.ts:198-200 interpolates part.functionCall.name unguarded: a missing name becomes "undefined" and a null name "null", while an empty string stays empty. The tool call's own name is `name || ""`.
 func TestGoogleStreamGeneratedToolCallIDStringifiesMissingNameLikeJavaScript(t *testing.T) {
 	sse := `data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"args":{}}},{"functionCall":{"name":null,"args":{}}},{"functionCall":{"name":"","args":{}}}]},"finishReason":"STOP"}]}

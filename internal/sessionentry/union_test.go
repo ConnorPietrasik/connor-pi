@@ -189,45 +189,6 @@ func TestBuiltMembersWriteTheirFields(t *testing.T) {
 	}
 }
 
-// Pi's own session fixtures (packages/coding-agent/test/fixtures) are files of version 1 and 2 records. Every line decodes to a member of
-// FileEntry, the header first, and writes back its line, so a file loaded and rewritten is the file Pi holds.
-func TestPiSessionFixturesRoundTrip(t *testing.T) {
-	root := testenv.ModuleRoot(t)
-	for name, wantTypes := range map[string]map[string]int{
-		"before-compaction.jsonl": {"message": 990, "thinking_level_change": 5, "model_change": 5, "compaction": 2},
-		"large-session.jsonl":     {"message": 914, "thinking_level_change": 103, "model_change": 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			data, err := os.ReadFile(filepath.Join(root, ".upstream", "current", "packages", "coding-agent", "test", "fixtures", name))
-			if err != nil {
-				t.Fatalf("Pi fixture unavailable (the .upstream mirror is required): %v", err)
-			}
-			types := map[string]int{}
-			lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-			for i, line := range lines {
-				entry := DecodeFileEntry(json.RawMessage(line))
-				if i == 0 {
-					if _, ok := entry.(SessionHeader); !ok {
-						t.Fatalf("line 0 decoded to %T, want SessionHeader", entry)
-					}
-				} else if _, ok := entry.(SessionEntry); !ok {
-					t.Fatalf("line %d decoded to %T, want a SessionEntry", i, entry)
-				}
-				if sessionEntry, ok := entry.(SessionEntry); ok {
-					types[sessionEntry.Base().Type]++
-				}
-				out, err := marshalLine(entry)
-				if err != nil || string(out) != line {
-					t.Fatalf("line %d writes back differently: %v\n got %.200s\nwant %.200s", i, err, out, line)
-				}
-			}
-			if !reflect.DeepEqual(types, wantTypes) {
-				t.Errorf("entry types = %v, want %v", types, wantTypes)
-			}
-		})
-	}
-}
-
 // BenchmarkDecodeFileEntryPiFixture decodes every record of Pi's large-session.jsonl, the cost a session load pays per entry beyond reading the file.
 func BenchmarkDecodeFileEntryPiFixture(b *testing.B) {
 	data, err := os.ReadFile(filepath.Join(testenv.ModuleRoot(b), ".upstream", "current", "packages", "coding-agent", "test", "fixtures", "large-session.jsonl"))

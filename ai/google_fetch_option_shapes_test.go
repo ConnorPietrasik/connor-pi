@@ -1,5 +1,3 @@
-//go:build !pig_strip_google_vertex
-
 package ai
 
 import (
@@ -33,18 +31,6 @@ func TestGoogleAdaptersRouteEveryRequestShapeThroughTheCallersFetch(t *testing.T
 		{"generative-ai with a custom base URL", func(base string) Provider {
 			return NewGoogleProvider(GoogleConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: base})
 		}, StreamOptions{}, local.URL, strings.TrimPrefix(local.URL, "http://"), ""},
-		{"vertex with an API key", func(base string) Provider {
-			return newGoogleVertexTestProvider(GoogleVertexConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: base}, nil)
-		}, StreamOptions{}, "", "aiplatform.googleapis.com", ""},
-		{"vertex with an API key and a custom base URL", func(base string) Provider {
-			return newGoogleVertexTestProvider(GoogleVertexConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: base}, nil)
-		}, StreamOptions{}, local.URL, strings.TrimPrefix(local.URL, "http://"), ""},
-		{"vertex with ADC", func(base string) Provider {
-			return newGoogleVertexADCTestProvider(GoogleVertexConfig{Model: "test-model", ProviderID: "test-provider", BaseURL: base}, "adc-token")
-		}, StreamOptions{Project: "p1", Location: "us-central1"}, "", "us-central1-aiplatform.googleapis.com", "adc-token"},
-		{"vertex with ADC and a custom base URL", func(base string) Provider {
-			return newGoogleVertexADCTestProvider(GoogleVertexConfig{Model: "test-model", ProviderID: "test-provider", BaseURL: base}, "adc-token")
-		}, StreamOptions{Project: "p1", Location: "us-central1"}, local.URL, strings.TrimPrefix(local.URL, "http://"), "adc-token"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -96,10 +82,12 @@ func TestGoogleAdaptersWithoutFetchUseTheirOwnClientNotACallersFetch(t *testing.
 		ambientCalls.Add(1)
 		return nil, io.ErrUnexpectedEOF
 	})}
-	for _, api := range []API{APIGoogleGenerativeAI, APIGoogleVertex} {
+	apis := []API{APIGoogleGenerativeAI}
+	for _, api := range apis {
 		fetchOptionResult(t, fetchOptionProvider(api, server.URL), nil)
 	}
-	if local.Load() != 2 || ambientCalls.Load() != 0 {
-		t.Fatalf("own client/process default calls = %d/%d, want 2/0", local.Load(), ambientCalls.Load())
+	want := int32(len(apis))
+	if local.Load() != want || ambientCalls.Load() != 0 {
+		t.Fatalf("own client/process default calls = %d/%d, want %d/0", local.Load(), ambientCalls.Load(), want)
 	}
 }

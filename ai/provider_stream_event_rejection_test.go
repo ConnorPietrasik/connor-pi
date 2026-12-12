@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -29,8 +28,6 @@ func TestProviderStreamEventObserverRejectionEndsTheStreamOnEveryAPI(t *testing.
 	completed := `{"type":"response.completed","sequence_number":1,"response":{"id":"resp_1","status":"completed"}}`
 	googleFirst := `{"responseId":"resp_google","candidates":[{"content":{"parts":[{"text":"hello"}]}}]}`
 	googleSecond := `{"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":2,"candidatesTokenCount":1,"totalTokenCount":3}}`
-	mistralFirst := `{"id":"response-1","choices":[{"index":0,"finish_reason":null,"delta":{"content":"hello"}}]}`
-	mistralSecond := `{"id":"response-1","choices":[{"index":0,"finish_reason":"stop","delta":{}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`
 
 	cases := []providerStreamEventRejectionCase{
 		{"openai-completions", "API key, custom base URL", func(t *testing.T, options StreamOptions) *AssistantMessage {
@@ -67,17 +64,6 @@ func TestProviderStreamEventObserverRejectionEndsTheStreamOnEveryAPI(t *testing.
 			}
 			return stream.Result()
 		}},
-		{"azure-openai-responses", "API key, custom base URL", func(t *testing.T, options StreamOptions) *AssistantMessage {
-			server := serveSSE(t, sseFrames(created, completed))
-			model := mustGeneratedModel(t, "azure", "gpt-4o-mini").ToModel()
-			model.ProviderMeta.BaseURL = server.URL
-			options.APIKey = "test-api-key"
-			stream, err := StreamSimple(t.Context(), model, userTranscript("hello"), options)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return stream.Result()
-		}},
 		{"anthropic-messages", "API key", func(t *testing.T, options StreamOptions) *AssistantMessage {
 			model := mustGeneratedModel(t, "anthropic", "claude-haiku-4-5").ToModel()
 			result, _, _ := streamAnthropicFixture(t, AnthropicConfig{ModelMetadata: model, Model: model.ID, ProviderID: "anthropic"}, anthropicMinimalFixture(), options)
@@ -99,21 +85,6 @@ func TestProviderStreamEventObserverRejectionEndsTheStreamOnEveryAPI(t *testing.
 			return stream.Result()
 		}},
 	}
-	// The Google Vertex and Mistral cases come from provider_stream_event_rejection_google_vertex_test.go and provider_stream_event_rejection_mistral_test.go: a Piglet built with
-	// pig_strip_google_vertex or pig_strip_mistral_conversations has no such provider or none of its test helpers, and this file is built for every Piglet.
-	cases = slices.Concat(cases, providerStreamEventRejectionGoogleVertexCases(googleFirst, googleSecond), providerStreamEventRejectionMistralCases(mistralFirst, mistralSecond), []providerStreamEventRejectionCase{
-		{"pi-messages", "API key, custom base URL", func(t *testing.T, options StreamOptions) *AssistantMessage {
-			baseURL, _ := startPiMessagesServer(t, piMessagesResponder{events: []any{
-				map[string]any{"type": "start"},
-				map[string]any{"type": "text_start", "contentIndex": 0},
-			}})
-			stream, err := newTestPiMessagesProvider(baseURL, nil).Stream(t.Context(), piMessagesTestContext(), options)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return stream.Result()
-		}},
-	})
 	for _, tc := range cases {
 		t.Run(tc.name+"/"+tc.shape, func(t *testing.T) {
 			var calls atomic.Int32

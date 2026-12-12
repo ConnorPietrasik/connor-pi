@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/Pi-in-Go/PiG/tui/internal/hljs"
 	"github.com/Pi-in-Go/PiG/tui/widthx"
@@ -409,28 +408,6 @@ func markdownContractVariants() []struct {
 	}
 }
 
-// TestMarkdownRenderVariantsMatchPi renders every document of markdownRenderDocs under each variant of markdownContractVariants at five widths
-// and two paddings, and requires the rows and every callback (transform, background, highlight) to equal pi-tui's.
-// Pi source: packages/tui/src/components/markdown.ts
-func TestMarkdownRenderVariantsMatchPi(t *testing.T) {
-	var probes []markdownContractProbe
-	for _, variant := range markdownContractVariants() {
-		for _, doc := range markdownRenderDocs() {
-			if doc == markdownOpenLinkRepeatDoc {
-				continue
-			}
-			for _, pad := range [][2]int{{1, 1}, {2, 0}} {
-				probe := markdownContractProbe{Text: doc, PaddingX: pad[0], PaddingY: pad[1], Theme: "tagged", Ops: markdownContractRenderOps(2, 7, 16, 40, 80)}
-				variant.apply(&probe)
-				probes = append(probes, probe)
-			}
-		}
-	}
-	if failures := compareMarkdownContract(t, probes); failures > 0 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
-}
-
 // markdownContractMediaDocs are the documents of the code, image and highlighter shapes the variants above cannot reach: a code block of each language kind
 // (none, known, unknown, with an info string of several words), indented code, repeated code, code in quotes and lists, a row that is an image sequence
 // and the escape sequences of Kitty and iTerm2 images inside text.
@@ -440,32 +417,6 @@ func markdownContractMediaDocs() []string {
 		"```go\none\n```\n\n```py\ntwo\n```\n\ntext", "> ```go\n> in quote\n> ```", "- ```go\n  in list\n  ```", "```\nmulti\nline\n\nwith blank\n```", "```go\n```", "```\n\n```",
 		"\x1b_Gf=100,m=0;QUJD\x1b\\", "text\n\n\x1b_Gf=100;QUJD\x1b\\\n\n\x1b]1337;File=inline=1:QUJD\x07", "before \x1b_Gf=100;QUJD\x1b\\ after", "\x1b]1337;File=size=4:QUJD\x07",
 		"- \x1b_Gf=1;QUJD\x1b\\", "> \x1b_Gf=1;QUJD\x1b\\", "| a |\n|---|\n| \x1b_Gf=1;QUJD\x1b\\ |", "# \x1b_Gf=1;QUJD\x1b\\",
-	}
-}
-
-// TestMarkdownCodeAndImageRowsMatchPi covers markdownContractMediaDocs under the highlighter, indent, default-style and background variants.
-func TestMarkdownCodeAndImageRowsMatchPi(t *testing.T) {
-	tab, empty := "\t>", ""
-	var probes []markdownContractProbe
-	for _, doc := range markdownContractMediaDocs() {
-		for _, apply := range []func(*markdownContractProbe){
-			func(*markdownContractProbe) {},
-			func(p *markdownContractProbe) { p.Highlight = true },
-			func(p *markdownContractProbe) { p.Highlight, p.Indent = true, &tab },
-			func(p *markdownContractProbe) { p.Indent = &empty },
-			func(p *markdownContractProbe) { p.Style = &markdownContractStyle{Bg: true, Color: true} },
-			func(p *markdownContractProbe) { p.Theme = "dark" },
-			func(p *markdownContractProbe) { p.Theme = "light" },
-		} {
-			for _, pad := range [][2]int{{0, 0}, {2, 1}} {
-				probe := markdownContractProbe{Text: doc, PaddingX: pad[0], PaddingY: pad[1], Theme: "tagged", Ops: markdownContractRenderOps(1, 3, 10, 40)}
-				apply(&probe)
-				probes = append(probes, probe)
-			}
-		}
-	}
-	if failures := compareMarkdownContract(t, probes); failures > 0 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
 	}
 }
 
@@ -486,53 +437,5 @@ func markdownContractSequences() [][]markdownContractOp {
 		{render(80), setText("  "), render(80), setText(doc), render(80)},
 		{render(30), render(60), invalidate, render(30), setText(doc + "\n\n```go\nfn()\n```"), render(30)},
 		{setText(""), render(20), setText("x"), render(20)},
-	}
-}
-
-// TestMarkdownRenderSequencesMatchPi runs the sequences of markdownContractSequences and the streaming growth of documents character by character with
-// callbacks that record every call (transform, background, highlight), against pi-tui.
-func TestMarkdownRenderSequencesMatchPi(t *testing.T) {
-	const doc = "intro\n\n```go\nfn()\n```\n\n- a\n- b\n\n| h |\n|---|\n| c |\n\n> q"
-	var probes []markdownContractProbe
-	no := false
-	for _, ops := range markdownContractSequences() {
-		for _, apply := range []func(*markdownContractProbe){
-			func(p *markdownContractProbe) { p.Highlight = true },
-			func(p *markdownContractProbe) {
-				p.Highlight, p.Style, p.Options.Transform = true, &markdownContractStyle{Bg: true}, "append"
-			},
-			func(p *markdownContractProbe) { p.Theme = "dark" },
-			func(p *markdownContractProbe) { p.Options.Transform, p.Options.RenderLatex = "width", &no },
-		} {
-			for _, text := range []string{doc, "short"} {
-				probe := markdownContractProbe{Text: text, PaddingX: 1, PaddingY: 1, Theme: "tagged", Ops: ops}
-				apply(&probe)
-				probes = append(probes, probe)
-			}
-		}
-	}
-	streamed := []string{
-		doc, "# head\n\ntext with **bold** and `code` and [link](https://x.y)\n\n1. one\n2. two\n   - nested\n\n```\nfenced\n```\n\ndone", "> quote\n> more\n\n---\n\n    indented\n\nend",
-		"- [ ] task\n- [x] done\n\n| a | b |\n|:--|--:|\n| 1 | 2 |\n\ntail", "$$x^2$$ and $a+b$ and \\(c\\)\n\n\\[\nd\n\\]", "日本語の **強調** と 🇺🇸 emoji\n\n~~strike~~ <b>html</b>\n\n&amp; entity",
-	}
-	for _, text := range streamed {
-		for _, apply := range []func(*markdownContractProbe){
-			func(p *markdownContractProbe) { p.Highlight = true },
-			func(p *markdownContractProbe) { p.Theme = "dark" },
-		} {
-			var ops []markdownContractOp
-			for i := 0; i <= len(text); i++ {
-				if i < len(text) && !utf8.RuneStart(text[i]) {
-					continue
-				}
-				ops = append(ops, markdownContractOp{Op: "setText", Text: text[:i]}, markdownContractOp{Op: "render", Width: 24})
-			}
-			probe := markdownContractProbe{Text: "", PaddingX: 1, PaddingY: 0, Theme: "tagged", Ops: ops}
-			apply(&probe)
-			probes = append(probes, probe)
-		}
-	}
-	if failures := compareMarkdownContract(t, probes); failures > 0 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
 	}
 }

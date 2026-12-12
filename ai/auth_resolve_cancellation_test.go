@@ -12,7 +12,7 @@ import (
 // runs rejects the resolution with the cancellation, whether or not the lookup found a value. The lookups are enumerated from an uncancelled run, then each
 // one in turn cancels the context from inside Env.
 func TestAPIKeyAuthResolveObservesACancellationDuringAnyEnvLookup(t *testing.T) {
-	for _, providerID := range []string{"cloudflare-workers-ai", "cloudflare-ai-gateway", "google-vertex", "amazon-bedrock", "anthropic"} {
+	for _, providerID := range []string{"anthropic"} {
 		t.Run(providerID, func(t *testing.T) {
 			auth, err := BuiltinProviderAuth(providerID)
 			if err != nil || auth.APIKey == nil {

@@ -179,7 +179,6 @@ func TestModelRegistry_TogetherProviderEnvAndDisplayName(t *testing.T) {
 func TestModelRegistry_ResolveAPIKeyFromEnv_AdditionalProviders(t *testing.T) {
 	t.Setenv("DEEPSEEK_API_KEY", "sk-deepseek")
 	t.Setenv("MOONSHOT_API_KEY", "sk-moonshot")
-	t.Setenv("CLOUDFLARE_API_KEY", "sk-cloudflare")
 	t.Setenv("XIAOMI_API_KEY", "sk-xiaomi")
 	t.Setenv("TOGETHER_API_KEY", "sk-together")
 
@@ -190,8 +189,6 @@ func TestModelRegistry_ResolveAPIKeyFromEnv_AdditionalProviders(t *testing.T) {
 		{provider: "deepseek", want: "sk-deepseek"},
 		{provider: "moonshotai", want: "sk-moonshot"},
 		{provider: "moonshotai-cn", want: "sk-moonshot"},
-		{provider: "cloudflare-workers-ai", want: "sk-cloudflare"},
-		{provider: "cloudflare-ai-gateway", want: "sk-cloudflare"},
 		{provider: "xiaomi", want: "sk-xiaomi"},
 		{provider: "together", want: "sk-together"},
 	}

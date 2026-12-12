@@ -28,9 +28,6 @@ func TestProviderPayloadHookReceivesModelAPIAndPayload(t *testing.T) {
 		{"openai-codex-responses", APIOpenAICodexResponses, func() Provider {
 			return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{Model: modelID, APIKey: codexToken(), BaseURL: "https://example.invalid"})
 		}},
-		{"azure-openai-responses", APIAzureOpenAIResponses, func() Provider {
-			return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{Model: modelID, APIKey: "k", ProviderID: "azure-openai-responses", BaseURL: "https://example.invalid/openai/v1"})
-		}},
 		{"anthropic-messages", APIAnthropicMessages, func() Provider {
 			return NewAnthropicProvider(AnthropicConfig{Model: modelID, ProviderID: "anthropic", APIKey: "k", BaseURL: "https://example.invalid"})
 		}},
@@ -39,9 +36,6 @@ func TestProviderPayloadHookReceivesModelAPIAndPayload(t *testing.T) {
 		}},
 		{"google-generative-ai", APIGoogleGenerativeAI, func() Provider {
 			return NewGoogleProvider(GoogleConfig{Model: modelID, ProviderID: "google", APIKey: "k", BaseURL: "http://127.0.0.1:1"})
-		}},
-		{"google-vertex", APIGoogleVertex, func() Provider {
-			return newGoogleVertexTestProvider(GoogleVertexConfig{Model: modelID, APIKey: "k", BaseURL: "http://127.0.0.1:1"}, nil)
 		}},
 		{"pi-messages", APIPiMessages, func() Provider {
 			return NewPiMessagesProvider(PiMessagesConfig{Model: modelID, ProviderID: "pi", APIKey: "k", BaseURL: "https://example.invalid"})

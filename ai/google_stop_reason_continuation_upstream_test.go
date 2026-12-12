@@ -1,5 +1,3 @@
-//go:build !pig_strip_google_vertex
-
 package ai
 
 import (
@@ -28,7 +26,8 @@ func TestGoogleContinuationEndsTheTurnAsLengthInsteadOfSendingAContinuationReque
 		calls.Add(1)
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("data: " + chunk + "\n\n")), Request: request}, nil
 	})}
-	for _, api := range []API{APIGoogleGenerativeAI, APIGoogleVertex} {
+	apis := []API{APIGoogleGenerativeAI}
+	for _, api := range apis {
 		stream, err := fetchOptionProvider(api, "https://upstream.test/v1").Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hello"), Timestamp: 1}}}), StreamOptions{Fetch: fetch, Transport: TransportSSE})
 		if err != nil {
 			t.Fatal(err)
@@ -37,7 +36,7 @@ func TestGoogleContinuationEndsTheTurnAsLengthInsteadOfSendingAContinuationReque
 			t.Errorf("%s stop reason = %q (%q), want length", api, result.StopReason, result.ErrorMessage)
 		}
 	}
-	if calls.Load() != 2 {
-		t.Fatalf("fetch calls = %d, want 2", calls.Load())
+	if want := int32(len(apis)); calls.Load() != want {
+		t.Fatalf("fetch calls = %d, want %d", calls.Load(), want)
 	}
 }

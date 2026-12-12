@@ -139,16 +139,8 @@ func TestTypesafeSystemOneUpstream(t *testing.T) {
 		request.Images = []ImageContent{{Data: "aW1hZ2U=", MimeType: "image/png"}}
 
 		result := ClassifyTypesafeSystemOne(t.Context(), model, request, ClassifierOptions{APIKey: "secret", Fetch: fetch})
-		cloudflareModel := model
-		cloudflareModel.API = ClassifierAPICloudflareWorkersAISystemOne
-		cloudflare := ClassifyCloudflareWorkersAISystemOne(t.Context(), cloudflareModel, request, ClassifierOptions{APIKey: "secret", Fetch: fetch})
-
 		if calls != 0 || result.StopReason != "error" || result.ErrorMessage != "System One API does not support image input for jev-latest" {
 			t.Errorf("calls=%d result=%+v", calls, result)
-		}
-		// The shared System One path rejects images for every System One service.
-		if cloudflare.ErrorMessage != "Cloudflare Workers AI does not support image input for jev-latest" {
-			t.Errorf("cloudflare=%+v", cloudflare)
 		}
 	})
 	type recordedRequest struct {

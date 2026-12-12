@@ -18,7 +18,6 @@ func TestCatalogReasoningEffortDetection(t *testing.T) {
 		{"moonshotai", "http://localhost/v1", false},
 		{"moonshotai-cn", "http://localhost/v1", false},
 		{"together", "http://localhost/v1", false},
-		{"cloudflare-ai-gateway", "http://localhost/v1", false},
 		{"nvidia", "http://localhost/v1", false},
 		{"ant-ling", "http://localhost/v1", false},
 		{"custom", "https://api.x.ai/v1", false},

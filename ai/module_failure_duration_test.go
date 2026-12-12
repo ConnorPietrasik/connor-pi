@@ -74,10 +74,6 @@ var moduleFailureProviders = []moduleFailureProvider{
 		provider := NewGoogleProvider(GoogleConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return provider, moduleFailureTranscript(), StreamOptions{Fetch: moduleFailureFetch(d, http.StatusBadRequest)}
 	}},
-	{name: "google-vertex", api: APIGoogleVertex, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
-		provider, err := NewGoogleVertexAPIProvider(GoogleVertexConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-		return moduleFailureBuilt(t, APIGoogleVertex, provider, err), moduleFailureTranscript(), StreamOptions{Fetch: moduleFailureFetch(d, http.StatusBadRequest)}
-	}},
 	{name: "mistral-conversations", api: APIMistralConversations, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
 		provider, err := NewMistralAPIProvider(MistralConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return moduleFailureBuilt(t, APIMistralConversations, provider, err), moduleFailureTranscript(), StreamOptions{Fetch: moduleFailureFetch(d, http.StatusInternalServerError)}
@@ -88,10 +84,6 @@ var moduleFailureProviders = []moduleFailureProvider{
 	}},
 	{name: "openai-responses", api: APIOpenAIResponses, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
 		provider := NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: "http://provider.invalid/v1", APIKey: "k", Model: "m", ProviderID: "custom"})
-		return provider, moduleFailureTranscript(), StreamOptions{OnPayload: moduleFailurePayload(d)}
-	}},
-	{name: "azure-openai-responses", api: APIAzureOpenAIResponses, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
-		provider := NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{BaseURL: "http://provider.invalid/openai/v1", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return provider, moduleFailureTranscript(), StreamOptions{OnPayload: moduleFailurePayload(d)}
 	}},
 	{name: "openai-codex-responses", api: APIOpenAICodexResponses, instant: true, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {

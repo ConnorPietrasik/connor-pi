@@ -9,7 +9,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/modelgen"
-	"github.com/Pi-in-Go/PiG/internal/modelgen/providers"
 )
 
 func mustParseObj(t *testing.T, text string) *modelgen.Obj {
@@ -90,54 +89,5 @@ func TestOpenRouterCostMatchesAI(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// The Cloudflare base URLs are copies of packages/ai/src/api/cloudflare.ts constants; the generated models must carry the ones ai resolves.
-func TestCloudflareBaseURLsMatchAI(t *testing.T) {
-	const chat = `"type":"chat","capabilities":{"tools":{"supported":true}},"modalities":{"input":["text"],"output":["text"]},"limit":{"context":1000,"output":100}`
-	sources := &modelgen.CatalogSources{ModelsDev: mustParseObj(t, `{
-		"cloudflare-workers-ai":{"models":{"@cf/own":{"id":"@cf/own","name":"Own",`+chat+`}}},
-		"cloudflare-ai-gateway":{"models":{
-			"openai/gpt-5.5":{"id":"openai/gpt-5.5","name":"GPT",`+chat+`},
-			"anthropic/claude-opus-5.5":{"id":"anthropic/claude-opus-5.5","name":"Claude",`+chat+`},
-			"workers-ai/@cf/listed":{"id":"workers-ai/@cf/listed","name":"Listed",`+chat+`},
-			"google/gemini":{"id":"google/gemini","name":"Dropped",`+chat+`}}}}`)}
-	var definitions []modelgen.ProviderDefinition
-	for _, definition := range providers.All() {
-		if definition.ID == "cloudflare-workers-ai" || definition.ID == "cloudflare-ai-gateway" {
-			definitions = append(definitions, definition)
-		}
-	}
-	if len(definitions) != 2 {
-		t.Fatalf("found %d Cloudflare providers", len(definitions))
-	}
-	catalogs, err := modelgen.BuildCatalog(definitions, sources, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	baseURLs := map[string]string{}
-	for _, catalog := range catalogs {
-		for _, model := range catalog.Chat {
-			baseURLs[catalog.ID+"/"+model.Str("id")] = model.Str("baseUrl")
-		}
-		for _, model := range catalog.Classifier {
-			baseURLs[catalog.ID+"/classifier/"+model.Str("id")] = model.Str("baseUrl")
-		}
-	}
-	for _, tc := range []struct{ key, want string }{
-		{"cloudflare-workers-ai/@cf/own", ai.CloudflareWorkersAIBaseURL},
-		{"cloudflare-workers-ai/classifier/@cf/cloudflare/clef", ai.CloudflareWorkersAIRESTBaseURL},
-		{"cloudflare-ai-gateway/gpt-5.5", ai.CloudflareAIGatewayOpenAIBaseURL},
-		{"cloudflare-ai-gateway/claude-opus-5-5", ai.CloudflareAIGatewayAnthropicBaseURL},
-		{"cloudflare-ai-gateway/workers-ai/@cf/listed", ai.CloudflareAIGatewayCompatBaseURL},
-		{"cloudflare-ai-gateway/workers-ai/@cf/own", ai.CloudflareAIGatewayCompatBaseURL},
-	} {
-		if got, ok := baseURLs[tc.key]; !ok || got != tc.want {
-			t.Errorf("%s baseUrl = %q (present %v), want %q", tc.key, got, ok, tc.want)
-		}
-	}
-	if _, ok := baseURLs["cloudflare-ai-gateway/google/gemini"]; ok {
-		t.Error("an upstream other than openai, anthropic and workers-ai is dropped")
 	}
 }

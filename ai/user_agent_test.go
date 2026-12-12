@@ -146,20 +146,6 @@ func userAgentProviderCases(t *testing.T) []userAgentProviderCase {
 			sse: userAgentOpenAIResponsesSSE,
 		},
 		{
-			name: "azure-openai-responses",
-			build: func(client *http.Client) Provider {
-				p, ok := NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{
-					APIKey: "azure-key", Model: "gpt-5", BaseURL: "https://res.openai.azure.com/openai/v1",
-				}).(*openAIResponsesProvider)
-				if !ok {
-					t.Fatal("NewAzureOpenAIResponsesProvider did not return *openAIResponsesProvider")
-				}
-				p.client = client
-				return p
-			},
-			sse: userAgentOpenAIResponsesSSE,
-		},
-		{
 			name: "openai-codex-responses",
 			build: func(client *http.Client) Provider {
 				p, ok := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestTokenForAccount("user-agent"), Model: "gpt-5"}).(*openAIResponsesProvider)
@@ -180,15 +166,6 @@ func userAgentProviderCases(t *testing.T) []userAgentProviderCase {
 				}
 				p.client = client
 				return p
-			},
-			sse: userAgentGoogleSSE,
-		},
-		{
-			name: "google-vertex",
-			build: func(client *http.Client) Provider {
-				return newGoogleVertexTestProvider(GoogleVertexConfig{
-					APIKey: "key", Model: "gemini-2.5-flash", Project: "proj", Location: "us-central1",
-				}, client)
 			},
 			sse: userAgentGoogleSSE,
 		},

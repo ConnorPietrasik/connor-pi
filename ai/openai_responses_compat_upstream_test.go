@@ -186,7 +186,6 @@ func TestOpenAIResponsesCompatDefaultsUpstream(t *testing.T) {
 	}
 	// .upstream/v0.87.1/packages/ai/test/openai-responses-compat.test.ts:157 (Pi e5c01ca6c, #12286: Copilot treats a tool without `strict` as strict and fills omitted optional arguments, so the Copilot Responses models send it too)
 	for _, tc := range []struct{ provider, id string }{
-		{"cloudflare-ai-gateway", "gpt-5.6-sol"},
 		{"github-copilot", "gpt-5.3-codex"},
 		// Stands for Pi's mai-code-2: that id is not in the catalog at this pin, and this model takes the same Copilot Responses compat path.
 		{"github-copilot", "mai-code-1.1-flash"},

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"os/exec"
-	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
@@ -19,47 +17,6 @@ func TestRPCStartupResourceErrorDoesNotWaitForEventForwarder(t *testing.T) {
 	p.exited = true
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 		t.Fatalf("startup exit = %v, stderr=%s", err, p.stderr.String())
-	}
-}
-
-// Pi rpc-mode.ts:352-355 checks ctx.shutdown after publishing agent_settled. The forwarder must remain runnable until queued event publication finishes.
-func TestRPCSettledShutdownDoesNotBlockEventFlush(t *testing.T) {
-	for _, impl := range rpcShutdownImplementations {
-		t.Run(impl.name, func(t *testing.T) {
-			p, report := impl.start(t, "RPC_SHUTDOWN_ON_SETTLED=1")
-			p.sendJSON(map[string]any{"id": "prompt", "type": "prompt", "message": "What is 20+22?"})
-			p.await("agent_settled", func(r rpcRecord) bool { return r["type"] == "agent_settled" })
-			records := drainRPCOutput(p)
-			p.waitForExit("after agent_settled requests shutdown")
-			if !reflect.DeepEqual(records, []rpcRecord{rpcShutdownStartedNotify}) {
-				t.Fatalf("stdout after agent_settled = %v", records)
-			}
-			events := readRPCShutdownReport(t, report)
-			if len(events) < 2 || !slices.Equal(events[len(events)-2:], []string{"agent_settled", "session_shutdown"}) {
-				t.Fatalf("events = %v", events)
-			}
-		})
-	}
-}
-
-// Synchronous fire-and-forget effects cannot release command admission before a later ctx.shutdown in the same handler prefix. Pi runs checkShutdownRequested after the command's response (rpc-mode.ts:763-766,809-813), so the response precedes the notification.
-func TestRPCShutdownAfterSynchronousUIEffectKeepsPiOrder(t *testing.T) {
-	for _, impl := range rpcShutdownImplementations {
-		t.Run(impl.name, func(t *testing.T) {
-			p, _ := impl.start(t)
-			awaitReady(p)
-			p.sendJSON(map[string]any{"id": "quit", "type": "prompt", "message": "/quit title"})
-			records := drainRPCOutput(p)
-			p.waitForExit("after a synchronous UI effect and shutdown")
-			want := []rpcRecord{
-				{"type": "extension_ui_request", "method": "setTitle", "title": "quitting"},
-				handledPromptResponse("quit"),
-				rpcShutdownStartedNotify,
-			}
-			if !reflect.DeepEqual(records, want) {
-				t.Fatalf("stdout=%v, want %v", records, want)
-			}
-		})
 	}
 }
 

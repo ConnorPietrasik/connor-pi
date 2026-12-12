@@ -80,7 +80,7 @@ func TestSamplingOptionsUpstream(t *testing.T) {
 
 // upstream: packages/ai/test/sampling-options.test.ts:115 (#9506): model defaults apply to direct stream()/complete() calls, not only streamSimple(); request keys take precedence.
 func TestSamplingOptionsModelDefaultsOnDirectStreamUpstream(t *testing.T) {
-	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIAzureOpenAIResponses} {
+	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses} {
 		t.Run("applies model-level sampling params with request keys taking precedence for "+string(api), func(t *testing.T) {
 			model := &Model{ID: "custom-model", DisplayName: "Custom Model", Input: []string{"text"}, SamplingParams: map[string]any{"top_p": 0.95, "min_p": 0.05},
 				Capabilities: ModelCapabilities{ContextWindow: 128000, MaxOutputTokens: 16384},
@@ -191,7 +191,7 @@ func TestSamplingParamsByThinkingLevelStreamSimpleUpstream(t *testing.T) {
 // Pi 1.0.2 (#9776) sampling params by thinking level on direct stream() requests (sampling-options.test.ts:177-215).
 func TestSamplingParamsByThinkingLevelDirectStreamUpstream(t *testing.T) {
 	// :177 "applies thinking-level params between model and request params for %s"
-	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIAzureOpenAIResponses} {
+	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses} {
 		t.Run("applies thinking-level params between model and request params for "+string(api), func(t *testing.T) {
 			// upstream: packages/ai/test/sampling-options.test.ts:177
 			model := samplingThinkingModel(api, map[string]any{"temperature": 1, "top_p": 0.95}, true, nil, SamplingParamsByThinkingLevel{ThinkingLow: {"temperature": 0.6, "top_k": 64}})
@@ -205,7 +205,7 @@ func TestSamplingParamsByThinkingLevelDirectStreamUpstream(t *testing.T) {
 		})
 	}
 	// :198 "uses medium sampling params for summary-only %s requests"
-	for _, api := range []API{APIOpenAIResponses, APIAzureOpenAIResponses} {
+	for _, api := range []API{APIOpenAIResponses} {
 		t.Run("uses medium sampling params for summary-only "+string(api)+" requests", func(t *testing.T) {
 			// upstream: packages/ai/test/sampling-options.test.ts:198
 			model := samplingThinkingModel(api, nil, true, nil, SamplingParamsByThinkingLevel{ThinkingOff: {"temperature": 0.7}, ThinkingMedium: {"temperature": 0.8}})

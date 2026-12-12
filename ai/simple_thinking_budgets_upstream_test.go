@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/third_party/awssdk/service/bedrockruntime"
 )
 
 // simpleThinkingCases are packages/ai/src/api/simple-options.ts adjustMaxTokensForThinking driven through the streamSimple of anthropic-messages.ts:928-973 and bedrock-converse-stream.ts:531-580. The model has maxTokens 64000 unless a case says otherwise. Expected values follow the TypeScript: base = options.maxTokens ?? model.maxTokens; adjusted = adjustMaxTokensForThinking(options.maxTokens, model.maxTokens, reasoning, options.thinkingBudgets); the request max_tokens is adjusted.maxTokens; the budget is min(adjusted.thinkingBudget, max(0, maxTokens - 1024)); xhigh and max use the high budget; a custom budget replaces the default for its level.
@@ -63,48 +61,6 @@ func TestAnthropicStreamSimpleThinkingBudgetsMatchPi(t *testing.T) {
 			stream.Result()
 			if payload.Thinking.Type != "enabled" || payload.MaxTokens != tc.wantMax || payload.Thinking.BudgetTokens != tc.wantBudget {
 				t.Fatalf("max_tokens=%d thinking=%+v; want max_tokens=%d budget_tokens=%d", payload.MaxTokens, payload.Thinking, tc.wantMax, tc.wantBudget)
-			}
-		})
-	}
-}
-
-func TestBedrockStreamSimpleThinkingBudgetsMatchPi(t *testing.T) {
-	for index, tc := range simpleThinkingCases {
-		t.Run(tc.name, func(t *testing.T) {
-			model := &Model{ID: "anthropic.claude-3-7-sonnet-20250219-v1:0", DisplayName: "Claude budget", Input: []string{"text"}, Capabilities: ModelCapabilities{ContextWindow: 200000, MaxOutputTokens: tc.modelMax}, ProviderMeta: ProviderMetadata{ProviderID: "amazon-bedrock", API: APIBedrockConverseStream, BaseURL: "https://example.invalid", Reasoning: true}}
-			var maxTokens int32
-			var fields map[string]any
-			options := simpleThinkingOptions(index)
-			options.APIKey = ""
-			options.Env = ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1"}
-			captured := errors.New("payload captured")
-			options.OnPayload = func(value any, _ *Model) (any, error) {
-				input := value.(*bedrockruntime.ConverseStreamInput)
-				maxTokens = *input.InferenceConfig.MaxTokens
-				encoded, err := input.AdditionalModelRequestFields.MarshalSmithyDocument()
-				if err != nil {
-					return nil, err
-				}
-				if err := json.Unmarshal(encoded, &fields); err != nil {
-					return nil, err
-				}
-				return nil, captured
-			}
-			_, err := StreamSimple(t.Context(), model, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("Hello")}}}), options)
-			if !BuiltAPI(APIBedrockConverseStream) {
-				// A build with pig_strip_bedrock_converse_stream builds no Converse request: the stream reports the strip.
-				if err == nil || err.Error() != strippedAPIMessage("amazon-bedrock", APIBedrockConverseStream) {
-					t.Fatalf("err = %v, want the strip message", err)
-				}
-				return
-			}
-			if !errors.Is(err, captured) {
-				t.Fatalf("err = %v", err)
-			}
-			thinking, _ := fields["thinking"].(map[string]any)
-			budget, _ := thinking["budget_tokens"].(float64)
-			if thinking["type"] != "enabled" || int(maxTokens) != tc.wantMax || int(budget) != tc.wantBudget {
-				t.Fatalf("maxTokens=%d thinking=%+v; want maxTokens=%d budget_tokens=%d", maxTokens, thinking, tc.wantMax, tc.wantBudget)
 			}
 		})
 	}

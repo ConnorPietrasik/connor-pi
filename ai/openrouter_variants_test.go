@@ -76,10 +76,11 @@ func TestOpenRouterRoutingVariantsMirrorTheirBaseEntries(t *testing.T) {
 			t.Errorf("%s lists a routing variant: only OpenRouter has them", provider)
 		}
 	}
-	// The whole list holds the catalog models of the APIs this build links: all of GeneratedModels in the default build.
+	// The whole list holds the catalog models of the APIs this build links and of the providers it serves: all of GeneratedModels
+	// in the default build, less a provider this fork deleted.
 	built := 0
 	for i := range GeneratedModels {
-		if BuiltAPI(GeneratedModels[i].API) {
+		if BuiltAPI(GeneratedModels[i].API) && providerOffered(&GeneratedModels[i]) {
 			built++
 		}
 	}

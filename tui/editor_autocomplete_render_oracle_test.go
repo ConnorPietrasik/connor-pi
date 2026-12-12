@@ -6,12 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
-	"os/exec"
-	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type acCommand struct {
@@ -147,61 +143,6 @@ func runACProbe(probe acProbe) []acFrame {
 		frames = append(frames, acFrame{Text: e.Text(), Rows: e.Render(op.Width)})
 	}
 	return frames
-}
-
-// Editor.render (components/editor.ts) with the coding-agent editor theme and a slash-command provider against pinned Pi: typing a slash opens the
-// popup under the frame, up/down/page/home/end and tab move and accept, escape closes it, backspace refilters, the popup's window, descriptions,
-// scroll counter and no-match state at widths 4 to 120 with padding 0 to 2 and a visible limit of 1 to 50, in both themes.
-func TestEditorAutocompleteRenderMatchesPi(t *testing.T) {
-	probes := acProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/editor_autocomplete_render.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected [][]acFrame
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	previousCaps, previousTheme, previousKeys := GetCapabilities(), ActiveTheme(), GetKeybindings()
-	t.Cleanup(func() {
-		SetCapabilities(previousCaps)
-		storeActiveTheme(previousTheme)
-		SetKeybindings(previousKeys)
-	})
-	failures, popups := 0, 0
-	for i, probe := range probes {
-		got := runACProbe(probe)
-		for _, f := range got {
-			if len(f.Rows) > 3 {
-				popups++
-				break
-			}
-		}
-		if !reflect.DeepEqual(got, expected[i]) {
-			if failures++; failures <= 3 {
-				for step := range got {
-					if step >= len(expected[i]) || !reflect.DeepEqual(got[step], expected[i][step]) {
-						t.Errorf("probe %d step %d ops %s theme=%s paddingX=%d max=%v commands=%d:\n  Pig %q %q\n  Pi  %q %q", i, step, mustJSON(probe.Ops[:step+1]), probe.Theme, probe.PaddingX, probe.MaxVis, len(probe.Commands), got[step].Text, got[step].Rows, expected[i][step].Text, expected[i][step].Rows)
-						break
-					}
-				}
-			}
-		}
-	}
-	if failures > 3 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
-	if popups < len(probes)/4 {
-		t.Errorf("only %d of %d probes showed a popup", popups, len(probes))
-	}
 }
 
 // TestEditorAutocompleteRenderProbeDump prints the corpus for the Pi side of the editor-autocomplete-render parity scenario.

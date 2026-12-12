@@ -13,13 +13,10 @@ import (
 )
 
 func TestModelRuntimeGoogleThinkingMapReachesProvider(t *testing.T) {
-	for _, api := range append([]ai.API{ai.APIGoogleGenerativeAI}, whenVertex(ai.APIGoogleVertex)...) {
+	for _, api := range []ai.API{ai.APIGoogleGenerativeAI} {
 		t.Run(string(api), func(t *testing.T) {
 			agentDir := t.TempDir()
 			providerID := "google"
-			if api == ai.APIGoogleVertex {
-				providerID = "google-vertex"
-			}
 			config := fmt.Sprintf(`{"providers":{%q:{"api":%q,"baseUrl":"https://example.invalid/v1","apiKey":"test","models":[{"id":"gemini-3.8-flash","name":"Mapped Google","reasoning":true,"input":["text"],"contextWindow":128000,"maxTokens":4096,"thinkingLevelMap":{"off":null,"minimal":null,"low":"LOW","medium":"MEDIUM","high":"HIGH","xhigh":null,"max":null}}]}}}`, providerID, api)
 			if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o600); err != nil {
 				t.Fatal(err)

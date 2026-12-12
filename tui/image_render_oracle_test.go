@@ -6,12 +6,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"os/exec"
-	"reflect"
 	"regexp"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type imageRenderProbe struct {
@@ -124,61 +120,6 @@ func renderImageProbe(probe imageRenderProbe) imageRenderResult {
 		result.ID = &id
 	}
 	return result
-}
-
-// Image.render (components/image.ts) against pinned Pi: the kitty, iTerm2 and no-image paths for PNG, JPEG, GIF and WebP headers (sized by their
-// own dimensions, an explicit size or the 800 by 600 default), the width, height and 60-cell limits, two cell sizes, the cursor-up line of
-// iTerm2, the blank rows kitty keeps, the text fallback with and without a file name, the render cache and invalidate.
-func TestImageRenderMatchesPi(t *testing.T) {
-	probes := imageRenderProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/image_render.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected []imageRenderResult
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	previousCaps, previousCells := GetCapabilities(), GetCellDimensions()
-	t.Cleanup(func() {
-		SetCapabilities(previousCaps)
-		SetCellDimensions(previousCells)
-	})
-	failures := 0
-	for i, probe := range probes {
-		got := renderImageProbe(probe)
-		// Pi allocates the kitty id from Math.random (stubbed to 0.5) and Pig from its own source, so an allocated id is compared only by being set.
-		if probe.Protocol == "kitty" && probe.ImageID == nil {
-			for f := range got.Frames {
-				if got.Frames[f] != nil {
-					normalizeKittyImageIDs(*got.Frames[f])
-					normalizeKittyImageIDs(*expected[i].Frames[f])
-				}
-			}
-			if (got.ID == nil) != (expected[i].ID == nil) {
-				t.Errorf("probe %d: image id set %v, Pi %v", i, got.ID != nil, expected[i].ID != nil)
-			}
-			got.ID, expected[i].ID = nil, nil
-		}
-		if !reflect.DeepEqual(got, expected[i]) {
-			if failures++; failures <= 4 {
-				p := probe
-				p.Data = fmt.Sprintf("%.12s", p.Data)
-				t.Errorf("%+v:\n  Pig %s\n  Pi  %s", p, imageResultString(got), imageResultString(expected[i]))
-			}
-		}
-	}
-	if failures > 4 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
 }
 
 var kittyImageIDField = regexp.MustCompile(`([,;]i=)\d+`)

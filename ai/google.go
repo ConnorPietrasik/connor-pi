@@ -26,13 +26,10 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 )
 
-// Generated tool-call IDs use one module-level counter per API, as google-generative-ai.ts:57 and google-vertex.ts:66 do.
-var (
-	googleGenerativeToolCallCounter atomic.Int64
-	googleVertexToolCallCounter     atomic.Int64
-)
+// Generated tool-call IDs use one module-level counter, as google-generative-ai.ts:57 does.
+var googleGenerativeToolCallCounter atomic.Int64
 
-// googleToolCallID keeps a provided ID unless it is empty or already used in this message; otherwise it generates name_<epoch ms>_<counter> (google-generative-ai.ts:195-200, google-vertex.ts:203-208).
+// googleToolCallID keeps a provided ID unless it is empty or already used in this message; otherwise it generates name_<epoch ms>_<counter> (google-generative-ai.ts:195-200).
 func googleToolCallID(api API, name, provided string, content []AssistantContentBlock) string {
 	needsNewID := provided == ""
 	for _, block := range content {
@@ -44,11 +41,7 @@ func googleToolCallID(api API, name, provided string, content []AssistantContent
 	if !needsNewID {
 		return provided
 	}
-	counter := &googleGenerativeToolCallCounter
-	if api == APIGoogleVertex {
-		counter = &googleVertexToolCallCounter
-	}
-	return name + "_" + strconv.FormatInt(time.Now().UnixMilli(), 10) + "_" + strconv.FormatInt(counter.Add(1), 10)
+	return name + "_" + strconv.FormatInt(time.Now().UnixMilli(), 10) + "_" + strconv.FormatInt(googleGenerativeToolCallCounter.Add(1), 10)
 }
 
 // GoogleThinkingOptions is the raw Google API thinking object. A level takes precedence over a budget; a non-nil zero budget remains explicit.
@@ -185,7 +178,7 @@ func marshalGeminiParameters(payload any, api API) (string, []byte, error) {
 	}
 	generation := map[string]json.RawMessage{}
 	// These generation fields remain under generationConfig in the Google REST request.
-	wire := geminiWireFor(api)
+	wire := &geminiAPIWire
 	for _, name := range wire.generationConfig {
 		if value := params.Config[name]; len(value) > 0 && string(value) != "null" {
 			generation[name] = value
@@ -294,7 +287,7 @@ func (call *geminiFunctionCall) generatedIDName() string {
 
 // geminiFuncResponse writes the members in the order convertMessages creates them: name, response, parts, id (google-shared.ts:312-317).
 // The Gemini API backend passes a functionResponse through, so the body keeps this order and its image parts keep inlineData's mimeType
-// before data; the Vertex backend rebuilds it (google_wire.go: id, name, parts, response).
+// before data.
 type geminiFuncResponse struct {
 	Name     string         `json:"name"`
 	Response map[string]any `json:"response"`
@@ -360,8 +353,7 @@ type geminiThinkingConfig struct {
 	ThinkingLevel   string `json:"thinkingLevel,omitempty"`
 }
 
-// GoogleThinkingLevel mirrors the upstream exported thinking-level union used
-// by both the direct Gemini and Vertex providers.
+// GoogleThinkingLevel mirrors the upstream exported thinking-level union used by the Gemini provider.
 type GoogleThinkingLevel string
 
 const (
@@ -1131,7 +1123,7 @@ func (p *googleProvider) Stream(ctx context.Context, transcript TranscriptContex
 		})
 	} else {
 		body, err = marshalSpliced(req, requestStrings, func(value any) ([]byte, error) {
-			wire, err := value.(geminiRequest).wireBody(cmp.Or(p.cfg.api, APIGoogleGenerativeAI))
+			wire, err := value.(geminiRequest).wireBody()
 			if err != nil {
 				return nil, err
 			}
@@ -1370,11 +1362,7 @@ func (state *googleStreamState) handle(chunk *geminiStreamChunk) error {
 	builder := state.builder
 	state.receivedChunkCount++
 	if chunk.PromptFeedback != nil && chunk.PromptFeedback.BlockReason != "" && state.promptBlockError == "" {
-		providerName := "Google"
-		if builder.partial.API == APIGoogleVertex {
-			providerName = "Google Vertex"
-		}
-		state.promptBlockError = formatGooglePromptBlockError(providerName, chunk.PromptFeedback)
+		state.promptBlockError = formatGooglePromptBlockError("Google", chunk.PromptFeedback)
 	}
 	if chunk.ResponseID != "" {
 		// `output.responseId ||= chunk.responseId` (google-generative-ai.ts:109). Pi's Google provider does not read modelVersion into responseModel.
@@ -1617,11 +1605,7 @@ func (state *googleStreamState) resolveFinishReason() (StopReason, string) {
 		if state.receivedChunkCount == 1 {
 			chunkLabel = "chunk"
 		}
-		prefix := "Google"
-		if state.builder.partial.API == APIGoogleVertex {
-			prefix = "Google Vertex"
-		}
-		return StopReasonError, fmt.Sprintf("%s stream ended without a finish reason after receiving %d %s", prefix, state.receivedChunkCount, chunkLabel)
+		return StopReasonError, fmt.Sprintf("Google stream ended without a finish reason after receiving %d %s", state.receivedChunkCount, chunkLabel)
 	}
 	return mapGoogleFinishReason(state.finishReason)
 }

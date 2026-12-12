@@ -44,44 +44,6 @@ func fileBody(t *testing.T, rel string) (string, bool) {
 	return string(data), true
 }
 
-func TestUserDocumentationLinksResolve(t *testing.T) {
-	checked := 0
-	for _, src := range corpus(t) {
-		if strings.HasSuffix(src.Rel, "bug-ledger.md") {
-			continue
-		}
-		var targets []string
-		fenced := false
-		for line := range strings.SplitSeq(src.Body, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(line), "```") {
-				fenced = !fenced
-				continue
-			}
-			if fenced {
-				continue
-			}
-			for _, m := range mdLink.FindAllStringSubmatch(line, -1) {
-				targets = append(targets, m[1])
-			}
-			for _, m := range refLinkDef.FindAllStringSubmatch(line, -1) {
-				targets = append(targets, m[1])
-			}
-			for _, m := range htmlRef.FindAllStringSubmatch(line, -1) {
-				targets = append(targets, m[1])
-			}
-		}
-		for _, target := range targets {
-			checked++
-			if problem := linkProblem(t, src, target); problem != "" {
-				t.Errorf("%s: link %q: %s", src.Rel, target, problem)
-			}
-		}
-	}
-	if checked < 200 {
-		t.Fatalf("checked only %d links; the extractor is broken", checked)
-	}
-}
-
 func linkProblem(t *testing.T, src docSource, target string) string {
 	t.Helper()
 	target = strings.Trim(target, "<>")

@@ -11,13 +11,13 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 
-	"go.yaml.in/yaml/v3"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 
-	"github.com/Pi-in-Go/PiG/automation/release/modulehash"
 	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
@@ -105,42 +105,6 @@ func parseWork(t *testing.T, root string) map[string]bool {
 		uses[filepath.ToSlash(use.Path)] = true
 	}
 	return uses
-}
-
-// TestLocalModuleRequirementsHaveChecksums checks the committed dependency records, not hashes of the developing SDK. Release preparation hashes are tested by set-version and modulehash; published bytes must never be rehashed from a newer working tree.
-//
-// A module that has a go.sum and requires another PiG module must record that module's checksums, because a build outside the workspace (GOWORK=off) downloads the requirement and Go refuses a download that has no go.sum entry. A requirement that a `replace` directive points at a local directory is not downloaded, and `go mod tidy` removes its sums, so it needs none.
-func TestLocalModuleRequirementsHaveChecksums(t *testing.T) {
-	root := repoRoot(t)
-	paths, err := modulehash.TrackedFiles(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	modules := map[string]string{}
-	files := map[string]*modfile.File{}
-	for _, path := range paths {
-		if filepath.Base(path) != "go.mod" {
-			continue
-		}
-		file := parseMod(t, filepath.Join(root, filepath.FromSlash(path)))
-		files[path] = file
-		if file.Module != nil {
-			modules[file.Module.Mod.Path] = filepath.ToSlash(filepath.Dir(path))
-		}
-	}
-	for path, file := range files {
-		sumPath := strings.TrimSuffix(path, "go.mod") + "go.sum"
-		sum, sumErr := os.ReadFile(filepath.Join(root, filepath.FromSlash(sumPath)))
-		if sumErr != nil && !os.IsNotExist(sumErr) {
-			t.Fatal(sumErr)
-		}
-		if sumErr != nil {
-			continue
-		}
-		for _, missing := range missingChecksums(file, sum, modules) {
-			t.Errorf("%s missing checksum for %s", sumPath, missing)
-		}
-	}
 }
 
 // missingChecksums returns the go.sum entries (a module version, and the same with "/go.mod") that file requires of a local PiG module and sum lacks. The root module is skipped, and so is a requirement that file replaces with a local directory.

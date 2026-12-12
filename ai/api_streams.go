@@ -49,11 +49,9 @@ func apiStream(ctx context.Context, api API, model *Model, transcript Transcript
 		return apiModuleFailure(ctx, outAPI, model, started, err)
 	}
 	// Each API module reads model.reasoning where it builds the request (openai-completions.ts: `model.reasoning && compat.supportsDeveloperRole`, `options.reasoningEffort && model.reasoning`).
-	// bedrock-converse-stream.ts buildAdditionalModelRequestFields and streamSimple read model.reasoning the same way.
-	if api == APIOpenAICompletions || api == APIBedrockConverseStream {
+	if api == APIOpenAICompletions {
 		options.IsReasoning = model.ProviderMeta.Reasoning
 	}
-	options.rawThinking = api == APIBedrockConverseStream
 	// Usage cost comes from the model's own prices (calculateCost(model, usage)).
 	options.ModelCost = model.CostRates()
 	return apiModuleStreamAs(ctx, outAPI, model, func(ctx context.Context) (*AssistantMessageEventStream, error) {
@@ -61,10 +59,10 @@ func apiStream(ctx context.Context, api API, model *Model, transcript Transcript
 	})
 }
 
-// apiModuleOutputAPI is the api an API module writes into its output message: its own API for azure-openai-responses.ts:50, bedrock-converse-stream.ts:140, google-generative-ai.ts:71, google-vertex.ts:80 and openai-codex-responses.ts:249, and the model's for the others (outputAPI).
+// apiModuleOutputAPI is the api an API module writes into its output message: its own API for google-generative-ai.ts:71 and openai-codex-responses.ts:249, and the model's for the others (outputAPI).
 func apiModuleOutputAPI(api API, model *Model) API {
 	switch api {
-	case APIAzureOpenAIResponses, APIBedrockConverseStream, APIGoogleGenerativeAI, APIGoogleVertex, APIOpenAICodexResponses:
+	case APIGoogleGenerativeAI, APIOpenAICodexResponses:
 		return api
 	}
 	return outputAPI(model, api)
@@ -96,17 +94,8 @@ func apiStreamProvider(api API, model *Model, options StreamOptions) (Provider, 
 // AnthropicMessagesAPI is the anthropic-messages API (api/anthropic-messages.lazy.ts anthropicMessagesApi).
 func AnthropicMessagesAPI() *ProviderStreams { return apiStreams(APIAnthropicMessages) }
 
-// AzureOpenAIResponsesAPI is the azure-openai-responses API (azureOpenAIResponsesApi).
-func AzureOpenAIResponsesAPI() *ProviderStreams { return apiStreams(APIAzureOpenAIResponses) }
-
-// BedrockConverseStreamAPI is the bedrock-converse-stream API (bedrockConverseStreamApi).
-func BedrockConverseStreamAPI() *ProviderStreams { return apiStreams(APIBedrockConverseStream) }
-
 // GoogleGenerativeAIAPI is the google-generative-ai API (googleGenerativeAIApi).
 func GoogleGenerativeAIAPI() *ProviderStreams { return apiStreams(APIGoogleGenerativeAI) }
-
-// GoogleVertexAPI is the google-vertex API (googleVertexApi).
-func GoogleVertexAPI() *ProviderStreams { return apiStreams(APIGoogleVertex) }
 
 // GoogleInteractionsAPI is the google-interactions API (googleInteractionsApi).
 func GoogleInteractionsAPI() *ProviderStreams { return apiStreams(APIGoogleInteractions) }
@@ -138,16 +127,6 @@ func StreamSimpleAnthropic(ctx context.Context, model *Model, transcript Transcr
 	return AnthropicMessagesAPI().StreamSimple(ctx, model, transcript, options)
 }
 
-// StreamAzureOpenAIResponses is the azure-openai-responses stream (legacy-api-aliases.ts streamAzureOpenAIResponses).
-func StreamAzureOpenAIResponses(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return AzureOpenAIResponsesAPI().Stream(ctx, model, transcript, options)
-}
-
-// StreamSimpleAzureOpenAIResponses is the azure-openai-responses simple stream (legacy-api-aliases.ts streamSimpleAzureOpenAIResponses).
-func StreamSimpleAzureOpenAIResponses(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return AzureOpenAIResponsesAPI().StreamSimple(ctx, model, transcript, options)
-}
-
 // StreamGoogle is the google-generative-ai stream (legacy-api-aliases.ts streamGoogle).
 func StreamGoogle(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
 	return GoogleGenerativeAIAPI().Stream(ctx, model, transcript, options)
@@ -156,16 +135,6 @@ func StreamGoogle(ctx context.Context, model *Model, transcript TranscriptContex
 // StreamSimpleGoogle is the google-generative-ai simple stream (legacy-api-aliases.ts streamSimpleGoogle).
 func StreamSimpleGoogle(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
 	return GoogleGenerativeAIAPI().StreamSimple(ctx, model, transcript, options)
-}
-
-// StreamGoogleVertex is the google-vertex stream (legacy-api-aliases.ts streamGoogleVertex).
-func StreamGoogleVertex(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return GoogleVertexAPI().Stream(ctx, model, transcript, options)
-}
-
-// StreamSimpleGoogleVertex is the google-vertex simple stream (legacy-api-aliases.ts streamSimpleGoogleVertex).
-func StreamSimpleGoogleVertex(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return GoogleVertexAPI().StreamSimple(ctx, model, transcript, options)
 }
 
 // StreamMistral is the mistral-conversations stream (legacy-api-aliases.ts streamMistral).

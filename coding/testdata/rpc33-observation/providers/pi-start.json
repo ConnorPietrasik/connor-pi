@@ -185,29 +185,6 @@
         "totalTokens": 0
       }
     },
-    "azure-openai-responses": {
-      "api": "azure-openai-responses",
-      "content": [],
-      "model": "strict",
-      "provider": "p",
-      "role": "assistant",
-      "stopReason": "pending",
-      "timestamp": 0,
-      "usage": {
-        "cacheRead": 0,
-        "cacheWrite": 0,
-        "cost": {
-          "cacheRead": 0,
-          "cacheWrite": 0,
-          "input": 0,
-          "output": 0,
-          "total": 0
-        },
-        "input": 0,
-        "output": 0,
-        "totalTokens": 0
-      }
-    },
     "openai-codex-responses": {
       "api": "openai-codex-responses",
       "content": [],
@@ -241,38 +218,6 @@
           },
           "id": "strictread1",
           "name": "read",
-          "type": "toolCall"
-        }
-      ],
-      "model": "strict",
-      "provider": "p",
-      "role": "assistant",
-      "stopReason": "pending",
-      "timestamp": 0,
-      "usage": {
-        "cacheRead": 0,
-        "cacheWrite": 0,
-        "cost": {
-          "cacheRead": 0,
-          "cacheWrite": 0,
-          "input": 0,
-          "output": 0,
-          "total": 0
-        },
-        "input": 0,
-        "output": 0,
-        "totalTokens": 0
-      }
-    },
-    "bedrock-converse-stream": {
-      "api": "bedrock-converse-stream",
-      "content": [
-        {
-          "arguments": {},
-          "id": "toolu_1",
-          "index": 0,
-          "name": "read",
-          "partialJson": "",
           "type": "toolCall"
         }
       ],

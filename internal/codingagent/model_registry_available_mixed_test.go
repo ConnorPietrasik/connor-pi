@@ -20,6 +20,10 @@ func TestGetAvailableModelDataOmitsTheModelsOfAStrippedAPI(t *testing.T) {
 	apisOf := map[string]map[ai.API]bool{}
 	var order []string
 	for _, model := range ai.GeneratedModels {
+		if len(ai.OfferedGeneratedModels([]ai.GeneratedModel{model})) == 0 {
+			// The catalog still holds the rows of a provider this fork deleted; it offers none of its models.
+			continue
+		}
 		if _, plain := registry.plainGeneratedModels(model.Provider); !plain {
 			continue
 		}

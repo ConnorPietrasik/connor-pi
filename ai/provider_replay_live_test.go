@@ -8,8 +8,6 @@ import (
 	"os"
 	"testing"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 // upstream: packages/ai/test/openai-codex-cache-affinity-e2e.test.ts:9
@@ -44,13 +42,6 @@ func TestOpenAIResponsesToolResultImagesLiveUpstream(t *testing.T) {
 		t.Run(tc.provider+"/should send tool result images in function_call_output/live-only", func(t *testing.T) {
 			key := liveProviderKey(t, tc.provider)
 			base := ""
-			if tc.provider == "azure" {
-				// upstream: packages/ai/test/azure-utils.ts:18-22 accepts either a base URL or a resource name.
-				base = os.Getenv("AZURE_OPENAI_BASE_URL")
-				if base == "" && os.Getenv("AZURE_OPENAI_RESOURCE_NAME") == "" {
-					testenv.RequireLiveEnv(t, "AZURE_OPENAI_BASE_URL", "AZURE_OPENAI_RESOURCE_NAME")
-				}
-			}
 			image, err := os.ReadFile("testdata/upstream-red-circle.png")
 			if err != nil {
 				t.Fatal(err)

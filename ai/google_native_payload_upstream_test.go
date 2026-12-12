@@ -1,5 +1,3 @@
-//go:build !pig_strip_google_vertex
-
 package ai
 
 import (
@@ -34,9 +32,7 @@ func TestGoogleNativePayloadAndReplacementUpstream(t *testing.T) {
 				}))
 				defer server.Close()
 				var provider Provider
-				if vertex {
-					provider = NewGoogleVertexProvider(GoogleVertexConfig{APIKey: "test", Model: "gemini-2.5-flash", BaseURL: server.URL})
-				} else {
+				{
 					provider = NewGoogleProvider(GoogleConfig{APIKey: "test", Model: "gemini-2.5-flash", ProviderID: "google", BaseURL: server.URL})
 				}
 				defer func() {
@@ -83,7 +79,7 @@ func TestGoogleNativePayloadAndReplacementUpstream(t *testing.T) {
 
 // upstream: packages/ai/src/api/google-generative-ai.ts:407-419 adds no thinkingConfig for omitted native thinking; streamSimple:321-323 explicitly disables it.
 func TestGoogleNativeOmittedThinkingDiffersFromSimpleUpstream(t *testing.T) {
-	for _, api := range []API{APIGoogleGenerativeAI, APIGoogleVertex} {
+	for _, api := range []API{APIGoogleGenerativeAI} {
 		modes := []string{"raw omitted", "raw disabled"}
 		if api == APIGoogleGenerativeAI {
 			modes = append(modes, "simple omitted")
@@ -145,8 +141,5 @@ func TestGoogleNativeOmittedThinkingDiffersFromSimpleUpstream(t *testing.T) {
 }
 
 func googleNativeProviderForTest(api API, base string) Provider {
-	if api == APIGoogleVertex {
-		return NewGoogleVertexProvider(GoogleVertexConfig{APIKey: "test", Model: "gemini-2.5-flash", BaseURL: base})
-	}
 	return NewGoogleProvider(GoogleConfig{APIKey: "test", Model: "gemini-2.5-flash", ProviderID: "google", BaseURL: base})
 }

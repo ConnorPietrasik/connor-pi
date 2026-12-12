@@ -7,33 +7,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
 	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
-	pigletartifact "github.com/Pi-in-Go/PiG/coding/piglet/artifact"
 )
-
-// TestBinaryStripEntriesRecordTheEffectiveStrip pins that the Binary record
-// input carries the effective strip list in canonical order, and nothing
-// without one.
-func TestBinaryStripEntriesRecordTheEffectiveStrip(t *testing.T) {
-	t.Parallel()
-	if got := binaryStripEntries(&piglet.Piglet{Name: "plain"}); got != nil {
-		t.Fatalf("no strip list recorded %v", got)
-	}
-	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  commands: [/share]\n  extensions: [mcp]\n  apis: [bedrock-converse-stream]\n  features: [themes, node-extensions]\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []pigletartifact.StripEntry{
-		{Kind: "tool", ID: "grep", Disposition: "runtime"},
-		{Kind: "command", ID: "/share", Disposition: "runtime"},
-		{Kind: "extension", ID: "mcp", Disposition: "binary"},
-		{Kind: "api", ID: "bedrock-converse-stream", Disposition: "binary"},
-		{Kind: "feature", ID: "node-extensions", Disposition: "binary"},
-		{Kind: "feature", ID: "themes", Disposition: "runtime"},
-	}
-	if got := binaryStripEntries(p); !slices.Equal(got, want) {
-		t.Fatalf("binaryStripEntries = %v, want %v", got, want)
-	}
-}
 
 // TestBakePigletKeepsStrip pins that the baked runtime Piglet keeps the strip
 // list, so the Binary disables the same built-ins at startup.
@@ -56,12 +30,12 @@ func TestBakePigletKeepsStrip(t *testing.T) {
 // the effective strip list's build tags to go build, and none without one.
 func TestPigletBinaryBuildArgsPassStripTags(t *testing.T) {
 	t.Parallel()
-	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  extensions: [mcp, llama.cpp]\n  apis: [bedrock-converse-stream]\n  features: [themes, node-extensions]\n"))
+	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  extensions: [mcp, llama.cpp]\n  apis: [mistral-conversations]\n  features: [themes, node-extensions]\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	tags := p.Strip.BuildTags()
-	want := []string{"pig_strip_bedrock_converse_stream", "pig_strip_llama_cpp", "pig_strip_mcp", "pig_strip_node_extensions"}
+	want := []string{"pig_strip_llama_cpp", "pig_strip_mcp", "pig_strip_mistral_conversations", "pig_strip_node_extensions"}
 	if !slices.Equal(tags, want) {
 		t.Fatalf("BuildTags = %v, want %v", tags, want)
 	}

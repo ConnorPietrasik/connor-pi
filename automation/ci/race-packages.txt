@@ -5,7 +5,6 @@
 #
 # group   path   [reason, for exempt]
 ai    ./ai
-ai    ./ai/providers/bedrock
 rest  ./agent
 tui  ./tui
 rest  ./internal/screenwriter

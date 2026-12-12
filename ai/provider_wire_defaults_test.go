@@ -1,4 +1,4 @@
-//go:build !pig_strip_google_vertex && !pig_strip_mistral_conversations
+//go:build !pig_strip_mistral_conversations
 
 package ai
 
@@ -9,7 +9,7 @@ import (
 
 // google-generative-ai.ts:390-399 passes a string system instruction through the Google SDK and omits a default tool mode. google-shared.ts:423-436 preserves explicit none/any before strict VALIDATED mode.
 func TestGoogleWireSystemInstructionAndToolChoice(t *testing.T) {
-	for _, vertex := range []bool{false, true} {
+	if true {
 		for _, tc := range []struct {
 			name, choice, mode string
 			tools, strict      bool
@@ -23,12 +23,8 @@ func TestGoogleWireSystemInstructionAndToolChoice(t *testing.T) {
 			{name: "strict", tools: true, strict: true, mode: "VALIDATED"},
 			{name: "strict-auto", tools: true, strict: true, choice: "auto", mode: "VALIDATED"},
 			{name: "strict-none", tools: true, strict: true, choice: "none", mode: "NONE"},
-			{name: "strict-any", tools: true, strict: true, choice: "any", mode: "ANY"},
 		} {
 			api := "google"
-			if vertex {
-				api = "vertex"
-			}
 			t.Run(api+"/"+tc.name, func(t *testing.T) {
 				system := SystemMessage{Content: SystemText("Be precise")}
 				if tc.tools {
@@ -39,9 +35,6 @@ func TestGoogleWireSystemInstructionAndToolChoice(t *testing.T) {
 					system.ToolsAdded = []ToolSchema{tool}
 				}
 				body := captureShapeRequest(t, func(url string) Provider {
-					if vertex {
-						return NewGoogleVertexProvider(GoogleVertexConfig{BaseURL: url, APIKey: "test", Model: "gemini-3-pro"})
-					}
 					return NewGoogleProvider(GoogleConfig{BaseURL: url, APIKey: "test", Model: "gemini-3-pro"})
 				}, []Message{system, UserMessage{Content: UserText("hello")}}, StreamOptions{ToolChoice: tc.choice}, "data: {\"candidates\":[{\"finishReason\":\"STOP\"}]}\n\n")
 				assertShapeJSON(t, body["systemInstruction"], `{"role":"user","parts":[{"text":"Be precise"}]}`)

@@ -16,11 +16,11 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
-// Pinned Responses, Codex, and Azure request builders read native tool flags
-// from model.compat. Exercise the CLI resolver and runtime model constructor,
-// not a provider configured directly by the test.
+// The pinned Responses and Codex request builders read native tool flags from
+// model.compat. Exercise the CLI resolver and runtime model constructor, not a
+// provider configured directly by the test.
 func TestModelConstructorsPreserveNativeResponsesCompat(t *testing.T) {
-	for _, provider := range []string{"openai", "openai-codex", "azure"} {
+	for _, provider := range []string{"openai", "openai-codex"} {
 		for _, capability := range []string{"supportsAdditionalTools", "supportsToolSearch"} {
 			for _, constructor := range []string{"cli", "runtime"} {
 				t.Run(provider+"/"+capability+"/"+constructor, func(t *testing.T) {
@@ -45,8 +45,6 @@ func TestModelConstructorsPreserveNativeResponsesCompat(t *testing.T) {
 						api = "openai-responses"
 					case "openai-codex":
 						api = "openai-codex-responses"
-					case "azure":
-						api = "azure-openai-responses"
 					}
 					config := fmt.Sprintf(`{"providers":{%q:{"baseUrl":%q,"apiKey":%q,"api":%q,"models":[{"id":"native-constructor-fixture","name":"Native fixture","reasoning":true,"compat":{"supportsMidConvoSystemMessages":true,%q:true}}]}}}`, provider, server.URL, apiKey, api, capability)
 					if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(config), 0o600); err != nil {

@@ -112,7 +112,7 @@ func TestCompatRegistryOrderReplacementAndReset(t *testing.T) {
 		}
 		return out
 	}
-	builtin := []API{APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIAzureOpenAIResponses, APIGoogleGenerativeAI, APIGoogleVertex, APIMistralConversations, APIBedrockConverseStream, APIPiMessages}
+	builtin := []API{APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIGoogleGenerativeAI, APIMistralConversations, APIPiMessages}
 	resetCompatRegistry(t)
 	if got := apis(); !slices.Equal(got, builtin) {
 		t.Fatalf("built-in order = %v", got)
@@ -357,9 +357,7 @@ func TestEveryLegacyAPIAliasReturnsAStreamThatEndsWithTheRequestFailure(t *testi
 		streamSimple APIStreamSimpleFunction
 	}{
 		{"streamAnthropic", APIAnthropicMessages, StreamAnthropic, StreamSimpleAnthropic},
-		{"streamAzureOpenAIResponses", APIAzureOpenAIResponses, StreamAzureOpenAIResponses, StreamSimpleAzureOpenAIResponses},
 		{"streamGoogle", APIGoogleGenerativeAI, StreamGoogle, StreamSimpleGoogle},
-		{"streamGoogleVertex", APIGoogleVertex, StreamGoogleVertex, StreamSimpleGoogleVertex},
 		{"streamMistral", APIMistralConversations, StreamMistral, StreamSimpleMistral},
 		{"streamOpenAICodexResponses", APIOpenAICodexResponses, StreamOpenAICodexResponses, StreamSimpleOpenAICodexResponses},
 		{"streamOpenAICompletions", APIOpenAICompletions, StreamOpenAICompletions, StreamSimpleOpenAICompletions},
@@ -429,9 +427,7 @@ func TestLegacyAPIAliasesStampTheReplyLikeTheirModule(t *testing.T) {
 		{"streamMistral", StreamMistral, StreamSimpleMistral, "other-api"},
 		{"streamOpenAICompletions", StreamOpenAICompletions, StreamSimpleOpenAICompletions, "other-api"},
 		{"streamOpenAIResponses", StreamOpenAIResponses, StreamSimpleOpenAIResponses, "other-api"},
-		{"streamAzureOpenAIResponses", StreamAzureOpenAIResponses, StreamSimpleAzureOpenAIResponses, APIAzureOpenAIResponses},
 		{"streamGoogle", StreamGoogle, StreamSimpleGoogle, APIGoogleGenerativeAI},
-		{"streamGoogleVertex", StreamGoogleVertex, StreamSimpleGoogleVertex, APIGoogleVertex},
 		{"streamOpenAICodexResponses", StreamOpenAICodexResponses, StreamSimpleOpenAICodexResponses, APIOpenAICodexResponses},
 	}
 	for _, c := range cases {

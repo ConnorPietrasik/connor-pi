@@ -159,7 +159,6 @@ func TestSupportsXHighUpstream(t *testing.T) {
 				levels   []ModelThinkingLevel
 			}{
 				{"openai", []ModelThinkingLevel{ThinkingLow, ThinkingMedium, ThinkingHigh, ThinkingXHigh, ThinkingMax}},
-				{"azure", []ModelThinkingLevel{ThinkingLow, ThinkingMedium, ThinkingHigh, ThinkingXHigh, ThinkingMax}},
 				{"openai-codex", []ModelThinkingLevel{ThinkingMinimal, ThinkingLow, ThinkingMedium, ThinkingHigh, ThinkingXHigh, ThinkingMax}},
 			} {
 				m := upstreamThinkingModel(t, tc.provider+"/"+id)

@@ -38,7 +38,7 @@ func TestModelRuntimeCopilotOAuthProxyEndpoint(t *testing.T) {
 				t.Fatalf("catalog has no github-copilot %s model", api)
 			}
 			var host, authz string
-			fetch := &http.Client{Transport: cloudflareCompatTransport(func(request *http.Request) (*http.Response, error) {
+			fetch := &http.Client{Transport: compatTransport(func(request *http.Request) (*http.Response, error) {
 				host, authz = request.URL.Host, request.Header.Get("Authorization")
 				return &http.Response{StatusCode: http.StatusBadRequest, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"stop"}}`))}, nil
 			})}
@@ -79,7 +79,7 @@ func TestModelRuntimeCopilotAnthropicAdaptiveThinking(t *testing.T) {
 			Type string `json:"type"`
 		} `json:"thinking"`
 	}
-	fetch := &http.Client{Transport: cloudflareCompatTransport(func(request *http.Request) (*http.Response, error) {
+	fetch := &http.Client{Transport: compatTransport(func(request *http.Request) (*http.Response, error) {
 		data, _ := io.ReadAll(request.Body)
 		_ = json.Unmarshal(data, &params)
 		return &http.Response{StatusCode: http.StatusBadRequest, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"stop"}}`))}, nil
@@ -113,7 +113,7 @@ func TestModelRuntimeCopilotCompletionsCompat(t *testing.T) {
 		t.Fatal("catalog has no github-copilot gemini-3.8-flash openai-completions model")
 	}
 	var body map[string]any
-	fetch := &http.Client{Transport: cloudflareCompatTransport(func(request *http.Request) (*http.Response, error) {
+	fetch := &http.Client{Transport: compatTransport(func(request *http.Request) (*http.Response, error) {
 		data, _ := io.ReadAll(request.Body)
 		_ = json.Unmarshal(data, &body)
 		return &http.Response{StatusCode: http.StatusBadRequest, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"stop"}}`))}, nil

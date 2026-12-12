@@ -64,7 +64,7 @@ func TestCollectReadsEveryRegistrationKind(t *testing.T) {
 		{got.commands, "/piglet"},
 		{got.extensions, "mcp"},
 		{got.extensions, "llama.cpp"},
-		{got.apis, "bedrock-converse-stream"},
+		{got.apis, "mistral-conversations"},
 		{got.features, "node-extensions"},
 		{got.features, pigstrip.Skills},
 	} {

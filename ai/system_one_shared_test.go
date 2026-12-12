@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 	"testing"
 )
 
@@ -69,25 +68,6 @@ func TestSystemOneSharedUsage(t *testing.T) {
 			}
 			if want := float64(tc.want[0]) + 2*float64(tc.want[1]); result.Usage.Cost.Total != want {
 				t.Fatalf("cost=%v, want %v", result.Usage.Cost.Total, want)
-			}
-		})
-	}
-}
-
-func TestCloudflareSystemOneEnvelopeErrors(t *testing.T) {
-	for _, tc := range []struct{ name, body, want string }{
-		{"messages are joined with a semicolon", `{"success":false,"errors":[{"message":"a"},{"code":1},{"message":"b"}],"result":null}`, "Cloudflare Workers AI error: a; b"},
-		{"no message", `{"success":false,"errors":[{"code":1}],"result":null}`, "Cloudflare Workers AI request failed"},
-		{"errors is not an array", `{"success":false,"errors":"x","result":null}`, "Cloudflare Workers AI request failed"},
-		{"result is not an object", `{"success":true,"result":[]}`, "Cloudflare Workers AI returned an unexpected response"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			models, jev := cloudflareClassifierSetup(t)
-			result := models.Classify(t.Context(), jev, cloudflareTestContext(), cloudflareClassifierOptions(func(*http.Request) (*http.Response, error) {
-				return clsJSON(200, tc.body), nil
-			}))
-			if result.StopReason != "error" || !strings.Contains(result.ErrorMessage, tc.want) {
-				t.Fatalf("result=%+v, want %q", result, tc.want)
 			}
 		})
 	}

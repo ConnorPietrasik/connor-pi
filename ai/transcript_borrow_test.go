@@ -56,7 +56,7 @@ func borrowCanaryModels(t *testing.T) []*GeneratedModel {
 	for i := range GeneratedModels {
 		model := &GeneratedModels[i]
 		switch model.API {
-		case APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses, APIGoogleVertex, APIGoogleGenerativeAI, APIMistralConversations, APIBedrockConverseStream, APIPiMessages:
+		case APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIGoogleGenerativeAI, APIMistralConversations, APIPiMessages:
 		default:
 			continue
 		}
@@ -82,7 +82,7 @@ func TestRequestBuildLeavesTheTranscriptUnchanged(t *testing.T) {
 		apis[model.API] = true
 		midConversation = midConversation || (model.Compat != nil && model.Compat.SupportsMidConvoSystemMessages != nil && *model.Compat.SupportsMidConvoSystemMessages)
 	}
-	if len(apis) < 10 || !midConversation {
+	if len(apis) < 7 || !midConversation {
 		t.Fatalf("the catalog selection lost a request shape: %d APIs, mid-conversation system messages %v", len(apis), midConversation)
 	}
 	for _, model := range models {
@@ -109,7 +109,7 @@ func TestRequestBuildLeavesTheTranscriptUnchanged(t *testing.T) {
 						_ = stream.Result()
 					}
 				}
-				if built == 0 && model.API != APIBedrockConverseStream {
+				if built == 0 {
 					t.Fatal("the request was never built")
 				}
 				if !reflect.DeepEqual(before, transcript.messages) {

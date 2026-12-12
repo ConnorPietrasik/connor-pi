@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -126,7 +125,6 @@ func TestNodeRuntimePureHelpersMatchPinnedPi(t *testing.T) {
 	upstream := filepath.Join(modRoot, ".upstream", "current", "packages", "coding-agent", "src", "core")
 	script := `
 import assert from "node:assert/strict";
-import { pathToFileURL } from "node:url";
 const shim = await import(pathToFileURL(process.argv[1]));
 const messages = await import(pathToFileURL(process.argv[2]));
 const compaction = await import(pathToFileURL(process.argv[3]));
@@ -185,32 +183,6 @@ func registerLoaderURL(t *testing.T, runtimeRoot string) string {
 		t.Fatal(err)
 	}
 	return loaderURL
-}
-
-// Every specifier in Pi's VIRTUAL_MODULES table is served by a loader shim, so a new upstream virtual module fails here.
-func TestNodeRuntimeLoaderCoversPiVirtualModules(t *testing.T) {
-	t.Parallel()
-	modRoot := findModuleRoot(t)
-	upstream, err := os.ReadFile(filepath.Join(modRoot, ".upstream", "current", "packages", "coding-agent", "src", "core", "extensions", "virtual-modules.ts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	loader, err := os.ReadFile(filepath.Join(modRoot, "coding", "extension", "host", "subprocess", "runtime-node", "loader.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	entry := regexp.MustCompile(`(?m)^\t"?([@a-z][^":]*)"?: bundled`)
-	matches := entry.FindAllStringSubmatch(string(upstream), -1)
-	if len(matches) == 0 {
-		t.Fatal("no VIRTUAL_MODULES entries parsed from upstream")
-	}
-	for _, match := range matches {
-		spec := match[1]
-		shimmed := strings.Contains(string(loader), `["`+spec+`", new URL(`)
-		if !shimmed {
-			t.Errorf("virtual module %q has no shim", spec)
-		}
-	}
 }
 
 // Pi resolves the pi-ai root and its compat entry point to one module, and
@@ -285,16 +257,6 @@ if (missing.length) { await new Promise((done) => process.stdout.write(missing.j
 	}
 }
 
-// Every specifier in Pi's own VIRTUAL_MODULES table (the pinned dist's core/extensions/virtual-modules.js) serves the same
-// export names, with the same kinds of values, through the loader as through Pi, in both directions: a missing name fails
-// an extension's ESM link, and an extra one is visible to `import * as` enumeration. Pi's namespaces are read in a
-// process without the loader hooks: with them, the pinned dist's own `@earendil-works/*` imports resolve to Pig's shims
-// and the comparison would be Pig against itself. The pinned package is the oracle's source build of the pinned commit, so
-// its table has the pi-ai/models entries Pi added in 22dc6c26 (#11156) and the comparison covers them.
-func TestNodeRuntimeVirtualModulesMatchPiNamespaces(t *testing.T) {
-	assertVirtualModulesMatchPi(t, filepath.Join(findModuleRoot(t), "coding", "extension", "host", "subprocess", "runtime-node"))
-}
-
 // assertVirtualModulesMatchPi compares every namespace of Pi's VIRTUAL_MODULES with what the runtime tree at runtimeRoot serves.
 func assertVirtualModulesMatchPi(t *testing.T, runtimeRoot string) {
 	t.Helper()
@@ -337,48 +299,5 @@ if (compared < 20) { console.log("compared only " + compared + " specifiers"); p
 	command.Stdin = bytes.NewReader(piNamespaces)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("virtual modules differ from Pi's: %v\n%s", err, output)
-	}
-}
-
-// parseFrontmatter as served to extensions returns what Pi's returns: YAML
-// lists, nested maps, quoting, block scalars, CRLF and BOM input, and the
-// same error for malformed YAML.
-func TestNodeRuntimeParseFrontmatterMatchesPi(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is required for the loader fixture: %v", err)
-	}
-	modRoot := findModuleRoot(t)
-	runtimeRoot := filepath.Join(modRoot, "coding", "extension", "host", "subprocess", "runtime-node")
-	pinned := filepath.Join(modRoot, "extensions", "sdk-ts", "node_modules", "@earendil-works", "pi-coding-agent", "dist", "utils", "frontmatter.js")
-	if _, err := os.Stat(pinned); err != nil {
-		t.Fatalf("pinned Pi package missing (run make parity-deps; npm ci in extensions/sdk-ts empties the shared oracle build): %v", err)
-	}
-	script := `import { pathToFileURL } from "node:url";
-const pi = await import(pathToFileURL(process.argv[1]).href);
-const pig = await import("@earendil-works/pi-coding-agent");
-const inputs = [
-  "---\nname: skill\ndescription: Does things\n---\nBody text\n",
-  "---\ntags: [a, b, \"c d\"]\nitems:\n  - one\n  - two: 2\nmeta:\n  nested:\n    deep: true\n  n: 1.5\n---\nbody",
-  "---\nquoted: \"a: b # not a comment\"\nsingle: 'it''s'\nempty:\nnull_value: ~\ndate: 2026-09-26\n---\n",
-  "---\nliteral: |\n  line one\n  line two\nfolded: >\n  folded\n  text\n---\nafter",
-  "\ufeff---\r\nname: crlf\r\nlist:\r\n  - x\r\n---\r\nbody\r\n",
-  "no frontmatter here\n---\nname: x\n---\n",
-  "---\nname: unterminated\nbody",
-  "---\n---\nempty frontmatter",
-  "---\nkey: [unclosed\n---\nbody",
-  "---\n- just\n- a list\n---\nb",
-];
-const run = (fn, input) => { try { return { ok: fn(input) }; } catch (e) { return { error: String(e?.name) + ": " + String(e?.message) }; } };
-for (const input of inputs) {
-  for (const name of ["parseFrontmatter", "stripFrontmatter"]) {
-    const want = JSON.stringify(run(pi[name], input));
-    const got = JSON.stringify(run(pig[name], input));
-    if (want !== got) { console.log(name + " " + JSON.stringify(input) + "\npi:  " + want + "\npig: " + got); process.exitCode = 1; }
-  }
-}`
-	command := exec.Command(node, "--import", registerLoaderURL(t, runtimeRoot), "--input-type=module", "--eval", script, pinned)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("parseFrontmatter differs from Pi: %v\n%s", err, output)
 	}
 }

@@ -14,7 +14,7 @@ func TestResponsesToolChoiceUnionAtPayloadAndWire(t *testing.T) {
 	t.Parallel()
 	// The function choice/context is copied from gate-close-03's TestAzureAndOpenAIResponsesObjectToolChoice and 11-azure-options probe.
 	// packages/ai/src/api/{azure-openai-responses.ts:323,openai-responses.ts:340}: forward every supplied tool choice, not only strings. The request tool list is independent of the choice.
-	for _, api := range []API{APIAzureOpenAIResponses, APIOpenAIResponses} {
+	for _, api := range []API{APIOpenAIResponses} {
 		for _, tc := range []struct {
 			name   string
 			choice any
@@ -45,11 +45,7 @@ func TestResponsesToolChoiceUnionAtPayloadAndWire(t *testing.T) {
 				}))
 				t.Cleanup(server.Close)
 				var provider Provider
-				if api == APIAzureOpenAIResponses {
-					provider = NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{Model: "test-deployment", APIKey: "test-key", BaseURL: server.URL + "/openai/v1"})
-				} else {
-					provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{Model: "test-model", ProviderID: "custom-provider", APIKey: "test-key", BaseURL: server.URL + "/v1"})
-				}
+				provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{Model: "test-model", ProviderID: "custom-provider", APIKey: "test-key", BaseURL: server.URL + "/v1"})
 				defer func() { _ = provider.Close() }()
 				transcript := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("Summarize this"), Timestamp: 1}}, Tools: []ToolSchema{{Name: "read", Description: "Read a file", Parameters: map[string]any{"type": "object", "properties": map[string]any{"path": map[string]any{"type": "string"}}, "required": []string{"path"}}}}})
 				var captured map[string]json.RawMessage

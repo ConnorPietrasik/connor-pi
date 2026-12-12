@@ -3,17 +3,6 @@ package ai
 // Ports the per-provider catalog exports of packages/ai/src/providers/<id>.models.ts: <ID>_MODELS, <ID>_IMAGE_MODELS and <ID>_CLASSIFIER_MODELS.
 // Each function returns the provider's models in catalog order, keyed by model id, as a fresh copy.
 
-// AmazonBedrockModels is AMAZON_BEDROCK_MODELS.
-func AmazonBedrockModels() ChatModelCatalog { return chatModelCatalog("amazon-bedrock") }
-
-// AmazonBedrockImageModels is AMAZON_BEDROCK_IMAGE_MODELS.
-func AmazonBedrockImageModels() ImageModelCatalog { return imageModelCatalog("amazon-bedrock") }
-
-// AmazonBedrockClassifierModels is AMAZON_BEDROCK_CLASSIFIER_MODELS.
-func AmazonBedrockClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog("amazon-bedrock")
-}
-
 // AnthropicModels is ANTHROPIC_MODELS.
 func AnthropicModels() ChatModelCatalog { return chatModelCatalog("anthropic") }
 
@@ -32,15 +21,6 @@ func AntLingImageModels() ImageModelCatalog { return imageModelCatalog("ant-ling
 // AntLingClassifierModels is ANT_LING_CLASSIFIER_MODELS.
 func AntLingClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("ant-ling") }
 
-// AzureModels is AZURE_MODELS.
-func AzureModels() ChatModelCatalog { return chatModelCatalog("azure") }
-
-// AzureImageModels is AZURE_IMAGE_MODELS.
-func AzureImageModels() ImageModelCatalog { return imageModelCatalog("azure") }
-
-// AzureClassifierModels is AZURE_CLASSIFIER_MODELS.
-func AzureClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("azure") }
-
 // BasetenModels is BASETEN_MODELS.
 func BasetenModels() ChatModelCatalog { return chatModelCatalog("baseten") }
 
@@ -58,32 +38,6 @@ func CerebrasImageModels() ImageModelCatalog { return imageModelCatalog("cerebra
 
 // CerebrasClassifierModels is CEREBRAS_CLASSIFIER_MODELS.
 func CerebrasClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("cerebras") }
-
-// CloudflareAIGatewayModels is CLOUDFLARE_AI_GATEWAY_MODELS.
-func CloudflareAIGatewayModels() ChatModelCatalog { return chatModelCatalog("cloudflare-ai-gateway") }
-
-// CloudflareAIGatewayImageModels is CLOUDFLARE_AI_GATEWAY_IMAGE_MODELS.
-func CloudflareAIGatewayImageModels() ImageModelCatalog {
-	return imageModelCatalog("cloudflare-ai-gateway")
-}
-
-// CloudflareAIGatewayClassifierModels is CLOUDFLARE_AI_GATEWAY_CLASSIFIER_MODELS.
-func CloudflareAIGatewayClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog("cloudflare-ai-gateway")
-}
-
-// CloudflareWorkersAIModels is CLOUDFLARE_WORKERS_AI_MODELS.
-func CloudflareWorkersAIModels() ChatModelCatalog { return chatModelCatalog("cloudflare-workers-ai") }
-
-// CloudflareWorkersAIImageModels is CLOUDFLARE_WORKERS_AI_IMAGE_MODELS.
-func CloudflareWorkersAIImageModels() ImageModelCatalog {
-	return imageModelCatalog("cloudflare-workers-ai")
-}
-
-// CloudflareWorkersAIClassifierModels is CLOUDFLARE_WORKERS_AI_CLASSIFIER_MODELS.
-func CloudflareWorkersAIClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog("cloudflare-workers-ai")
-}
 
 // DeepSeekModels is DEEPSEEK_MODELS.
 func DeepSeekModels() ChatModelCatalog { return chatModelCatalog("deepseek") }
@@ -134,17 +88,6 @@ func GoogleAIUltraImageModels() ImageModelCatalog {
 // GoogleAIUltraClassifierModels is GOOGLE_AI_ULTRA_CLASSIFIER_MODELS.
 func GoogleAIUltraClassifierModels() ClassifierModelCatalog {
 	return classifierModelCatalog(GoogleAIUltraProviderID)
-}
-
-// GoogleVertexModels is GOOGLE_VERTEX_MODELS.
-func GoogleVertexModels() ChatModelCatalog { return chatModelCatalog("google-vertex") }
-
-// GoogleVertexImageModels is GOOGLE_VERTEX_IMAGE_MODELS.
-func GoogleVertexImageModels() ImageModelCatalog { return imageModelCatalog("google-vertex") }
-
-// GoogleVertexClassifierModels is GOOGLE_VERTEX_CLASSIFIER_MODELS.
-func GoogleVertexClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog("google-vertex")
 }
 
 // GroqModels is GROQ_MODELS.

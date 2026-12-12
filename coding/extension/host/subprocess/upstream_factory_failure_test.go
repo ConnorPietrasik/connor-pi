@@ -5,56 +5,11 @@ package subprocess
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
-
-// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/8423-extension-factory-failure.test.ts:12
-// This guards the failed-API part of the case, including synchronous rejection before each method's own validation.
-func TestUpstreamFailedFactoryDisablesCapturedAPI(t *testing.T) {
-	nodeCellRequireNode(t)
-	probe := filepath.Join(findModuleRoot(t), "test/parity/scenarios/extensions-runtime/testdata/factory-failure/probe.mjs")
-	script := fmt.Sprintf(`
-import assert from "node:assert/strict";
-import { pathToFileURL } from "node:url";
-import { Runtime } from "./runtime-node/runtime.mjs";
-const { probeFailedAPI } = await import(pathToFileURL(%q));
-const failed = new Runtime("<failing>");
-failed.api.registerFlag("failed-flag", {type:"boolean", default:true});
-assert.equal(failed.api.getFlag("failed-flag"), true);
-let heard = 0;
-const unsubscribe = failed.api.events.on("factory-failure", () => heard++);
-const survivor = new Runtime("<working>");
-survivor.commitLoad();
-failed.discardLoad();
-failed.discardLoad();
-failed.commitLoad();
-const collections = [failed.handlers, failed.tools, failed.commands, failed.shortcuts, failed.flags, failed.renderers, failed.entryRenderers, failed.providers, failed.registeredProviderConfigs, failed.nativeProviders, failed.providerStreams, failed.oauthProviders];
-const sizes = collections.map(collection => collection.size);
-let lateEvents = 0;
-const results = await probeFailedAPI(failed.api, () => lateEvents++, true);
-for (const result of results) {
-  assert.deepEqual(result, {method:result.method, asynchronous:false, error:'Extension "<failing>" failed to load and its API is no longer active.'});
-}
-assert.deepEqual(results.map(result => result.method).sort(), Object.entries(failed.api).flatMap(([name, value]) => name === "events" ? Object.keys(value).map(key => "events." + key) : [name]).filter(name => !["messageRole", "messageText"].includes(name)).sort());
-unsubscribe();
-unsubscribe();
-survivor.api.events.emit("factory-failure", undefined);
-assert.equal(heard, 0);
-assert.equal(lateEvents, 0);
-assert.deepEqual(collections.map(collection => collection.size), sizes);
-assert.equal(failed.markdownTransformer, undefined);
-survivor.api.registerFlag("live", {type:"string", default:"still-active"});
-assert.equal(survivor.api.getFlag("live"), "still-active");
-`, probe)
-	if output, err := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", script).CombinedOutput(); err != nil {
-		t.Fatalf("failed API: %v\n%s", err, output)
-	}
-}
 
 // The real shared cell catches the factory rejection and then admits the survivor; it must not leave the failed API usable through a retained reference.
 func TestFailedFactoryCapturedAPIThroughNodeCell(t *testing.T) {

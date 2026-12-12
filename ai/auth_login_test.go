@@ -8,7 +8,7 @@ import (
 )
 
 func TestProviderLoginCancellationAndPromptFailure(t *testing.T) {
-	for _, auth := range []*APIKeyAuth{EnvAPIKeyAuth("Test key", "TEST_KEY"), bedrockAuth(), vertexAuth()} {
+	for _, auth := range []*APIKeyAuth{EnvAPIKeyAuth("Test key", "TEST_KEY")} {
 		t.Run(auth.Name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
@@ -50,22 +50,6 @@ func TestAuthInteractionDiscriminatedJSON(t *testing.T) {
 		}
 		if object["type"] != tc.kind {
 			t.Fatalf("discriminant lost: %s", raw)
-		}
-	}
-}
-
-func TestProviderLoginAdditionalBranches(t *testing.T) {
-	credential, _ := loginWithAnswers(t, bedrockAuth(), []string{"credential-chain", ""})
-	if credential.Type != CredentialAPIKey || credential.Key != "" || credential.Env != nil {
-		t.Fatalf("chain=%#v", credential)
-	}
-	for _, path := range []string{"/credentials/service.json", ""} {
-		credential, _ := loginWithAnswers(t, vertexAuth(), []string{"service-account", "project", "location", path})
-		if credential.Env["GOOGLE_APPLICATION_CREDENTIALS"] != path {
-			t.Fatalf("service account=%#v", credential)
-		}
-		if _, present := credential.Env["GOOGLE_APPLICATION_CREDENTIALS"]; present != (path != "") {
-			t.Fatal("empty path is not omitted")
 		}
 	}
 }

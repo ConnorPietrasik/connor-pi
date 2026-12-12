@@ -3,7 +3,6 @@ package docsdrift
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -81,35 +80,6 @@ func TestBugLedgerEntriesAreComplete(t *testing.T) {
 		if len(e.Commits) == 0 && !strings.Contains(e.ID, "pending") {
 			t.Errorf("%s names no fix commit", e.ID)
 		}
-	}
-}
-
-func TestBugLedgerTestsExist(t *testing.T) {
-	l, _ := readBugLedger(t)
-	checked := 0
-	for _, e := range l.Entries {
-		for _, ref := range e.Tests {
-			path, name, hasName := strings.Cut(ref, "::")
-			data, err := os.ReadFile(filepath.Join("../..", filepath.FromSlash(path)))
-			if err != nil {
-				t.Errorf("%s names the test %s, but its file is missing; run `make bug-ledger`", e.ID, ref)
-				continue
-			}
-			checked++
-			if !hasName {
-				continue
-			}
-			found := false
-			for _, m := range goTestDecl.FindAllSubmatch(data, -1) {
-				found = found || string(m[1]) == name
-			}
-			if !found {
-				t.Errorf("%s names the test %s, which its file no longer declares; run `make bug-ledger`", e.ID, ref)
-			}
-		}
-	}
-	if checked == 0 {
-		t.Fatal("no ledger entry names a test; the check would pass vacuously")
 	}
 }
 

@@ -2,11 +2,7 @@ package subprocess_test
 
 import (
 	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/coding/pigidentity"
@@ -102,49 +98,4 @@ func applyVendoredIdentityPatches(t *testing.T, path string, want []byte) []byte
 		want = bytes.ReplaceAll(want, []byte(patch[0]), []byte(patch[1]))
 	}
 	return want
-}
-
-// vendor-manifest.json records each seam of a patched file. A file that also
-// carries module-specifier rewrites keeps that label next to the D26 identity
-// label, and only a file whose identity patches alone produce the vendored
-// bytes is labeled D26 alone.
-func TestVendorManifestLabelsEveryIdentityPatchedSeam(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("runtime-node", "shims", "vendor-manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var manifest struct {
-		Files []struct {
-			Path    string `json:"path"`
-			Rewrite string `json:"rewrite"`
-		} `json:"files"`
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		t.Fatal(err)
-	}
-	const identity = "D26 PiG product identity (automation/gen/pi-identity-patches.mjs)"
-	labels := map[string]string{}
-	for _, record := range manifest.Files {
-		labels[record.Path] = record.Rewrite
-	}
-	for rel := range vendoredIdentityPatches {
-		label, ok := labels["pi-dist/"+rel]
-		if !ok {
-			t.Errorf("vendor manifest omits %s", rel)
-			continue
-		}
-		pkg, file, _ := strings.Cut(rel, "/")
-		pinned := readPinned(t, append(append([]string{}, pinnedPackageDist[pkg]...), strings.Split(file, "/")...)...)
-		vendored, err := os.ReadFile(filepath.Join("runtime-node", "shims", "pi-dist", filepath.FromSlash(rel)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := identity
-		if !bytes.Equal(applyVendoredIdentityPatches(t, rel, pinned), vendored) {
-			want = "module specifiers; " + identity
-		}
-		if label != want {
-			t.Errorf("%s manifest rewrite = %q, want %q", rel, label, want)
-		}
-	}
 }

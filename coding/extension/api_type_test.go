@@ -44,16 +44,13 @@ func TestKnownAPIsCoverUpstreamUnion(t *testing.T) {
 		ai.APIOpenAICompletions,
 		ai.APIMistralConversations,
 		ai.APIOpenAIResponses,
-		ai.APIAzureOpenAIResponses,
 		ai.APIOpenAICodexResponses,
 		ai.APIAnthropicMessages,
-		ai.APIBedrockConverseStream,
 		ai.APIGoogleGenerativeAI,
-		ai.APIGoogleVertex,
 		ai.APIPiMessages,
 	}
-	if len(upstreamKnownAPIs) != 10 {
-		t.Errorf("KnownAPIs count = %d, want 10 (per upstream types.ts:7-15)",
+	if len(upstreamKnownAPIs) != 7 {
+		t.Errorf("KnownAPIs count = %d, want 7 (the upstream union of types.ts:7-15 less the cloud APIs this fork deleted)",
 			len(upstreamKnownAPIs))
 	}
 	// Compile-time check that each constant is typed `ai.API`, not

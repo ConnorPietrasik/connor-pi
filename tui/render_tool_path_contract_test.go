@@ -4,11 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os/exec"
-	"reflect"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 // renderToolPathBoundaryProbes are the renderToolPath boundaries the corpus of TestRenderToolPathMatchesPi leaves out: the home directory itself, with and
@@ -55,60 +51,6 @@ func boundaryToolPathResult(t testing.TB, probe toolPathProbe) toolPathResult {
 		}
 	}
 	return toolPathResult{Out: &out}
-}
-
-// renderToolPath (core/tools/render-utils.ts) against pinned Pi over renderToolPathBoundaryProbes.
-func TestRenderToolPathBoundariesMatchPi(t *testing.T) {
-	probes := renderToolPathBoundaryProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/render_tool_path.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected []toolPathResult
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	previousCaps, previousTheme := GetCapabilities(), ActiveTheme()
-	t.Cleanup(func() {
-		SetCapabilities(previousCaps)
-		storeActiveTheme(previousTheme)
-	})
-	failures, thrown, shortened := 0, 0, 0
-	for i, probe := range probes {
-		got := boundaryToolPathResult(t, probe)
-		if expected[i].Error != "" {
-			thrown++
-		}
-		if expected[i].Out != nil && probe.Path != nil && len(*probe.Path) > 0 && bytes.Contains([]byte(*expected[i].Out), []byte("~")) {
-			shortened++
-		}
-		if !reflect.DeepEqual(got, expected[i]) {
-			if failures++; failures <= 5 {
-				g, _ := json.Marshal(got)
-				e, _ := json.Marshal(expected[i])
-				p, _ := json.Marshal(probe)
-				t.Errorf("%s:\n  Pig %s\n  Pi  %s", p, g, e)
-			}
-		}
-	}
-	if failures > 5 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
-	}
-	// The counts come from Pi's results: a corpus that never reached a branch would pass it vacuously.
-	if shortened < 100 {
-		t.Errorf("Pi shortened %d of %d paths, want at least 100", shortened, len(probes))
-	}
-	if thrown < 12 {
-		t.Errorf("Pi threw for %d of %d probes, want at least 12", thrown, len(probes))
-	}
 }
 
 // TestRenderToolPathBoundaryProbeDump prints the boundary corpus for the Pi side of the render-tool-path-boundaries parity scenario.

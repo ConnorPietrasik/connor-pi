@@ -19,11 +19,10 @@ import (
 )
 
 const (
-	ClassifierAPITypesafeSystemOne            ClassifierAPI = "typesafe-system-one"
-	ClassifierAPICloudflareWorkersAISystemOne ClassifierAPI = "cloudflare-workers-ai-system-one"
-	ClassifierAPILlamaCppClassify             ClassifierAPI = "llama-cpp-classify"
-	ClassifierAPIOpenAIDecisions              ClassifierAPI = "openai-decisions"
-	ClassifierAPIPiDecision                   ClassifierAPI = "pi-decision"
+	ClassifierAPITypesafeSystemOne ClassifierAPI = "typesafe-system-one"
+	ClassifierAPILlamaCppClassify  ClassifierAPI = "llama-cpp-classify"
+	ClassifierAPIOpenAIDecisions   ClassifierAPI = "openai-decisions"
+	ClassifierAPIPiDecision        ClassifierAPI = "pi-decision"
 )
 
 // SystemOneImageAsset is a System One image asset: base64 file bytes, referenced by its name from the state.
@@ -457,70 +456,6 @@ func ClassifyTypesafeSystemOne(ctx context.Context, model ClassifierModel, reque
 	return ClassifySystemOne(ctx, typesafeSystemOneTransport, model, request, options)
 }
 
-const cloudflareSystemOneLabel = "Cloudflare Workers AI"
-
-func cloudflareErrorMessage(errors json.RawMessage) string {
-	if entries, ok := jsonArrayOf(errors); ok {
-		var messages []string
-		for _, entry := range entries {
-			if object, ok := jsonObjectOf(entry); ok {
-				if message, ok := jsonStringOf(object["message"]); ok {
-					messages = append(messages, message)
-				}
-			}
-		}
-		if len(messages) > 0 {
-			return cloudflareSystemOneLabel + " error: " + strings.Join(messages, "; ")
-		}
-	}
-	return cloudflareSystemOneLabel + " request failed"
-}
-
-// cloudflareSystemOneTransport serves System One models on the Workers AI REST endpoint: POST /accounts/{account}/ai/run
-// with { model, input }. The REST API wraps the model output in Cloudflare's API envelope. Third-party models such as
-// typesafe/jev add a run record: { success, result: { state: "Completed", result: { answers, usage } } }. Cloudflare-hosted
-// models such as @cf/cloudflare/clef return the output directly: { success, result: { model, answers, usage } }.
-var cloudflareSystemOneTransport = SystemOneTransport{
-	API:   ClassifierAPICloudflareWorkersAISystemOne,
-	Label: cloudflareSystemOneLabel,
-	// Clef models take images as an images list of data URLs; TypeSafe's models take System One assets without the opt-in header.
-	DetectCompat: func(model ClassifierModel) ResolvedSystemOneCompat {
-		if strings.HasPrefix(model.ID, "@cf/cloudflare/clef") {
-			return ResolvedSystemOneCompat{ImageInput: SystemOneImageInputImages}
-		}
-		return ResolvedSystemOneCompat{ImageInput: SystemOneImageInputAssets}
-	},
-	URL: func(model ClassifierModel) string { return serviceURL(model.BaseURL, "run") },
-	Payload: func(model ClassifierModel, request SystemOneWireRequest) map[string]any {
-		return map[string]any{"model": model.ID, "input": request.Body()}
-	},
-	Output: func(body json.RawMessage) (map[string]json.RawMessage, error) {
-		object, ok := jsonObjectOf(body)
-		if !ok {
-			return nil, errors.New(cloudflareSystemOneLabel + " returned an unexpected response")
-		}
-		if string(bytes.TrimSpace(object["success"])) == "false" {
-			return nil, errors.New(cloudflareErrorMessage(object["errors"]))
-		}
-		run, ok := jsonObjectOf(object["result"])
-		if !ok {
-			return nil, errors.New(cloudflareSystemOneLabel + " returned an unexpected response")
-		}
-		// upstream: packages/ai/src/api/cloudflare-workers-ai-system-one.ts:transport.Output (`"answers" in result`).
-		if _, direct := run["answers"]; direct {
-			return run, nil
-		}
-		if state, ok := jsonStringOf(run["state"]); !ok || state != "Completed" {
-			return nil, fmt.Errorf("%s run did not complete (state: %s)", cloudflareSystemOneLabel, jsStateString(run["state"]))
-		}
-		result, ok := jsonObjectOf(run["result"])
-		if !ok {
-			return nil, errors.New(cloudflareSystemOneLabel + " returned an unexpected response")
-		}
-		return result, nil
-	},
-}
-
 // jsStateString is String(value) for a parsed JSON value; an absent member is undefined.
 func jsStateString(raw json.RawMessage) string {
 	trimmed := bytes.TrimSpace(raw)
@@ -554,12 +489,6 @@ func jsJSONValueString(raw json.RawMessage) string {
 	return string(bytes.TrimSpace(raw))
 }
 
-// ClassifyCloudflareWorkersAISystemOne runs System One models on the Workers AI REST endpoint, with public bool values
-// mapped to wire-level noul.
-func ClassifyCloudflareWorkersAISystemOne(ctx context.Context, model ClassifierModel, request ClassifierContext, options ClassifierOptions) ClassifierResult {
-	return ClassifySystemOne(ctx, cloudflareSystemOneTransport, model, request, options)
-}
-
 func classifierModule(classify ClassifierFunction) *ProviderClassifier {
 	return &ProviderClassifier{Classify: func(ctx context.Context, model *ClassifierModel, request ClassifierContext, options ClassifierOptions) (ClassifierResult, error) {
 		return classify(ctx, *model, request, options), nil
@@ -568,21 +497,3 @@ func classifierModule(classify ClassifierFunction) *ProviderClassifier {
 
 // TypesafeSystemOneAPI is the typesafe-system-one classifier module.
 func TypesafeSystemOneAPI() *ProviderClassifier { return classifierModule(ClassifyTypesafeSystemOne) }
-
-// CloudflareWorkersAISystemOneAPI is the cloudflare-workers-ai-system-one classifier module.
-func CloudflareWorkersAISystemOneAPI() *ProviderClassifier {
-	return classifierModule(ClassifyCloudflareWorkersAISystemOne)
-}
-
-// CloudflareClassifier wraps a classifier module so Cloudflare account and gateway endpoint placeholders materialize
-// from the resolved provider env before dispatch (cloudflare-stream.ts:31-36). The classifier receives model itself when nothing changes.
-func CloudflareClassifier(classifier *ProviderClassifier) *ProviderClassifier {
-	return &ProviderClassifier{Classify: func(ctx context.Context, model *ClassifierModel, request ClassifierContext, options ClassifierOptions) (ClassifierResult, error) {
-		if baseURL := resolveCloudflarePlaceholders(model.BaseURL, options.Env); baseURL != model.BaseURL {
-			resolved := *model
-			resolved.BaseURL = baseURL
-			model = &resolved
-		}
-		return classifier.Classify(ctx, model, request, options)
-	}}
-}

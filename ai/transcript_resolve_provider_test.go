@@ -18,12 +18,9 @@ func TestProviderRequestsLeaveAFrozenTranscriptUnchanged(t *testing.T) {
 	}{
 		{APIOpenAICompletions, "http://127.0.0.1:9"},
 		{APIOpenAIResponses, "http://127.0.0.1:9"},
-		{APIAzureOpenAIResponses, "https://example.openai.azure.com/openai/v1"},
 		{APIAnthropicMessages, "http://127.0.0.1:9"},
 		{APIGoogleGenerativeAI, "http://127.0.0.1:9"},
-		{APIGoogleVertex, "http://127.0.0.1:9"},
 		{APIMistralConversations, "http://127.0.0.1:9"},
-		{APIBedrockConverseStream, "http://127.0.0.1:9"},
 	}
 	for _, target := range apis {
 		if !BuiltAPI(target.api) {
@@ -38,7 +35,7 @@ func TestProviderRequestsLeaveAFrozenTranscriptUnchanged(t *testing.T) {
 			model := &Model{ID: "m", DisplayName: "m", Input: []string{"text"}, Capabilities: ModelCapabilities{ContextWindow: 128000, MaxOutputTokens: 16384}, ProviderMeta: ProviderMetadata{API: target.api, ProviderID: "p", BaseURL: target.baseURL, Compat: &ModelCompat{SupportsMidConvoSystemMessages: new(mid)}}}
 			captured := false
 			sentinel := errors.New("payload captured")
-			options := StreamOptions{APIKey: "fake-key", Region: "us-east-1", OnPayload: func(any, *Model) (any, error) {
+			options := StreamOptions{APIKey: "fake-key", OnPayload: func(any, *Model) (any, error) {
 				captured = true
 				return nil, sentinel
 			}}

@@ -1,5 +1,3 @@
-//go:build !pig_strip_google_vertex
-
 package ai
 
 import (
@@ -127,15 +125,6 @@ func TestGeminiPrefixedModelIDRequestBoundaryBothAPIs(t *testing.T) {
 				Compat:     compat,
 			},
 		}
-		if api == APIGoogleVertex {
-			return NewGoogleVertexProvider(GoogleVertexConfig{
-				Model:         modelID,
-				APIKey:        "test",
-				ProviderID:    meta.ProviderMeta.ProviderID,
-				BaseURL:       url,
-				ModelMetadata: meta,
-			})
-		}
 		return NewGoogleProvider(GoogleConfig{
 			Model:         modelID,
 			APIKey:        "test",
@@ -145,7 +134,7 @@ func TestGeminiPrefixedModelIDRequestBoundaryBothAPIs(t *testing.T) {
 		})
 	}
 
-	for _, api := range []API{APIGoogleGenerativeAI, APIGoogleVertex} {
+	for _, api := range []API{APIGoogleGenerativeAI} {
 		t.Run(string(api), func(t *testing.T) {
 			t.Run("strict_VALIDATED_for_prefixed_and_compat", func(t *testing.T) {
 				for _, tc := range []struct {

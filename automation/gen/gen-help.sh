@@ -29,6 +29,7 @@ fs.writeFileSync(file, JSON.stringify(pkg, null, 2));
 # Pi lists its own app name as the third self-update target ('update [source|self|pi]'); pig accepts 'pig' there.
 # pig divergence (D64): /share prints the PiG gateway's URL, so PI_SHARE_VIEWER_URL is unused.
 # The patched app name selects PIG_CODING_AGENT_DIR, not PI_CODING_AGENT_DIR.
+# The cloud-provider rows go with the providers this fork deleted: no AZURE_OPENAI_*, CLOUDFLARE_* or AWS_* variable is read.
 # pig divergence (D2): the help names PIG_OFFLINE and PIG_SELF_UPDATE_COMMAND, PiG's names beside Pi's PI_ names,
 # which pig still reads; each rule keeps the description column.
 # Never load the invoking agent's state or let terminal color enter the artifact.
@@ -40,6 +41,7 @@ fs.writeFileSync(file, JSON.stringify(pkg, null, 2));
     "$node_bin" "$work/node_modules/@earendil-works/pi-coding-agent/dist/cli.js" --help
 ) >"$work/help.raw"
 grep -v 'PI_SHARE_VIEWER_URL' "$work/help.raw" \
+  | grep -Ev '^  (AZURE_OPENAI|CLOUDFLARE|AWS)_[A-Z0-9_]+ +' \
   | sed -e 's/^  PI_PACKAGE_DIR /  PIG_PACKAGE_DIR/' \
     -e 's/^  PI_SELF_UPDATE_COMMAND \(.*\)Command pi update runs to update pi itself/  PI_SELF_UPDATE_COMMAND \1Command pig update runs to update pig itself/' \
     -e 's/^  pig update \[source|self|pi\]   Update pi, extensions, or model catalogs$/  pig update [source|self|pig]   Update pig, extensions, or model catalogs/' \

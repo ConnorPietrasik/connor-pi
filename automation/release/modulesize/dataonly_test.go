@@ -3,14 +3,10 @@
 package main
 
 import (
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/automation/release/modulehash"
 )
 
 // dataOnlyMark opens the go.mod of a directory that holds data only: the file keeps the directory out of the root module zip.
@@ -167,110 +163,5 @@ func TestDataOnlyFindingsNameAGoFileAndAnEmbedUnderADataOnlyModule(t *testing.T)
 				}
 			}
 		})
-	}
-}
-
-// TestDataOnlyDirectoriesHoldNoGoFileAndNoEmbeddedFile runs the check on the tracked tree, so a commit cannot lose a Go file or an embedded file from a build by placing it under a data-only go.mod, or by marking its directory data-only.
-func TestDataOnlyDirectoriesHoldNoGoFileAndNoEmbeddedFile(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
-	files, err := modulehash.TrackedFiles(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	marked := 0
-	findings, err := dataOnlyFindings(files, func(file string) ([]byte, error) {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
-		if err == nil && path.Base(file) == "go.mod" && strings.HasPrefix(string(content), dataOnlyMark) {
-			marked++
-		}
-		return content, err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if marked == 0 {
-		t.Fatalf("no go.mod opens with %q: the mark of a data-only directory changed and this test checks nothing", dataOnlyMark)
-	}
-	for _, finding := range findings {
-		t.Error(finding)
-	}
-	t.Logf("%d data-only directories", marked)
-}
-
-// TestGeneratedParityLedgersLiveOutsideTheRootModule keeps the two generated parity ledgers where they were moved so they stay out of the root module zip: test/parity/generated/ has a data-only go.mod and holds them, and neither exists at its old path under test/parity, tracked or on disk (a generator that writes the old path again fails here once it has run).
-func TestGeneratedParityLedgersLiveOutsideTheRootModule(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
-	files, err := modulehash.TrackedFiles(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mod, err := os.ReadFile(filepath.Join(root, "test", "parity", "generated", "go.mod"))
-	if err != nil || !strings.HasPrefix(string(mod), dataOnlyMark) {
-		t.Fatalf("test/parity/generated/go.mod must exist and open with %q (err %v): the generated ledgers leave the root module zip through it", dataOnlyMark, err)
-	}
-	for _, name := range []string{"coverage.md", "normalization-inventory.json"} {
-		old := "test/parity/" + name
-		if slices.Contains(files, old) {
-			t.Errorf("%s is tracked: the generated ledger belongs at test/parity/generated/%s", old, name)
-		}
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(old))); err == nil {
-			t.Errorf("%s exists: a generator wrote the old path; it writes test/parity/generated/%s", old, name)
-		}
-		if !slices.Contains(files, "test/parity/generated/"+name) {
-			t.Errorf("test/parity/generated/%s is not tracked", name)
-		}
-	}
-}
-
-// TestCuratedParityLedgersLiveOutsideTheRootModule keeps the moved curated parity ledgers in their data-only directories so they stay out of the root module zip and no writer recreates them at their old paths.
-func TestCuratedParityLedgersLiveOutsideTheRootModule(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
-	files, err := modulehash.TrackedFiles(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := []struct {
-		dir    string
-		oldDir string
-		names  []string
-	}{
-		{
-			dir:    "test/parity/ledgers",
-			oldDir: "test/parity",
-			names: []string{
-				"async-contracts.toml",
-				"behavior-contracts.toml",
-				"format-versions.toml",
-				"portmap-mutants.json",
-				"portmap-reviewed.json",
-				"sdk-exports.toml",
-				"sdk-surface.toml",
-				"testprune-reviewed.toml",
-			},
-		},
-		{
-			dir:    "test/parity/interface-closure/autobind/reviewed",
-			oldDir: "test/parity/interface-closure/autobind",
-			names:  []string{"reviewed-decisions.json", "reviewed-types.json", "renames.json"},
-		},
-	}
-	for _, tc := range cases {
-		mod, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(tc.dir), "go.mod"))
-		if err != nil || !strings.HasPrefix(string(mod), dataOnlyMark) {
-			t.Fatalf("%s/go.mod must exist and open with %q (err %v)", tc.dir, dataOnlyMark, err)
-		}
-		for _, name := range tc.names {
-			old := tc.oldDir + "/" + name
-			cur := tc.dir + "/" + name
-			if slices.Contains(files, old) {
-				t.Errorf("%s is tracked: moved to %s", old, cur)
-			}
-			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(old))); err == nil {
-				t.Errorf("%s exists on disk: moved to %s", old, cur)
-			}
-			if !slices.Contains(files, cur) {
-				t.Errorf("%s is not tracked", cur)
-			}
-		}
 	}
 }

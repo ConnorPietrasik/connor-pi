@@ -1,6 +1,6 @@
 package configschema
 
-// Mirrors packages/ai/src/providers/compat-schema.ts, built with pi-schema builders (second part: Anthropic, Bedrock, Mistral and the merged provider schema).
+// Mirrors packages/ai/src/providers/compat-schema.ts, built with pi-schema builders (second part: Anthropic, Mistral and the merged provider schema).
 
 func AnthropicMessagesCompatSchema() *Schema {
 	return OpenObject([]Prop{
@@ -19,13 +19,6 @@ func AnthropicMessagesCompatSchema() *Schema {
 		optionalCompatBoolean("supportsMessageThreads", D("Whether the endpoint supports Anthropic message threads, which let a request with a session id send only the new messages and continue from the previous reply. Default: true for a baseUrl on api.anthropic.com, false otherwise. Set true for gateways that forward the thread request field.")),
 		Optional("allowedFallbackModels", Array(AnthropicAllowedFallbackModelSchema(), Opt{"maxItems", 3}, D("Models Anthropic accepts for server-side refusal fallback, with local pricing metadata for returned fallback responses. When absent or empty, callers must omit fallbacks; Anthropic rejects the field for models with no permitted fallback targets."))),
 	}, D("Compatibility settings for Anthropic Messages-compatible APIs."), Opt{"additionalProperties", true})
-}
-
-func BedrockCompatSchema() *Schema {
-	return OpenObject([]Prop{
-		optionalCompatBoolean("supportsStrictMode", D("Whether the model supports Bedrock strict tool schemas."), Default(false)),
-		Optional("supportsReasoningReplay", Boolean(D("Whether the model accepts reasoning blocks from earlier assistant messages. When false, earlier reasoning is not sent back. The generated catalog disables this for Kimi K3 models, which fail on Converse when it is sent."), Default(true))),
-	}, D("Compatibility settings for Amazon Bedrock models."), Opt{"additionalProperties", true})
 }
 
 func MistralConversationsCompatSchema() *Schema {
@@ -128,20 +121,16 @@ func propsOf(s *Schema) []Prop {
 type CompatSchemaEntry struct{ API, Schema string }
 
 // CompatSchemasByApi is compat-schema.ts CompatSchemasByApi: the compatibility schema of each API whose models accept compat,
-// in Pi's key order (Pi 4954d760 adds azure-openai-responses and openai-codex-responses, which share the Responses schema).
+// in Pi's key order, without the APIs this fork deleted with their providers.
 func CompatSchemasByApi() []CompatSchemaEntry {
 	return []CompatSchemaEntry{
 		{"openai-completions", "OpenAICompletionsCompatSchema"},
 		{"openai-responses", "OpenAIResponsesCompatSchema"},
-		{"azure-openai-responses", "OpenAIResponsesCompatSchema"},
 		{"openai-codex-responses", "OpenAIResponsesCompatSchema"},
 		{"anthropic-messages", "AnthropicMessagesCompatSchema"},
-		{"bedrock-converse-stream", "BedrockCompatSchema"},
 		{"mistral-conversations", "MistralConversationsCompatSchema"},
 		{"google-generative-ai", "GoogleCompatSchema"},
-		{"google-vertex", "GoogleCompatSchema"},
 		{"typesafe-system-one", "SystemOneCompatSchema"},
-		{"cloudflare-workers-ai-system-one", "SystemOneCompatSchema"},
 	}
 }
 
@@ -153,8 +142,6 @@ func compatSchemaNamed(name string) *Schema {
 		return OpenAIResponsesCompatSchema()
 	case "AnthropicMessagesCompatSchema":
 		return AnthropicMessagesCompatSchema()
-	case "BedrockCompatSchema":
-		return BedrockCompatSchema()
 	case "MistralConversationsCompatSchema":
 		return MistralConversationsCompatSchema()
 	case "GoogleCompatSchema":

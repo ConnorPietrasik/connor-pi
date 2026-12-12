@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 	"unicode/utf16"
-
-	"github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream"
 )
 
 type tokensUpstreamCase struct {
@@ -24,7 +22,7 @@ type tokensUpstreamCase struct {
 }
 
 func abortUsageClass(m *GeneratedModel) int {
-	if m.API == APIOpenAICompletions || m.API == APIMistralConversations || m.API == APIOpenAIResponses || m.API == APIAzureOpenAIResponses || m.API == APIOpenAICodexResponses || m.Provider == "zai" || m.Provider == "amazon-bedrock" || m.Provider == "vercel-ai-gateway" || m.Provider == "minimax" {
+	if m.API == APIOpenAICompletions || m.API == APIMistralConversations || m.API == APIOpenAIResponses || m.API == APIOpenAICodexResponses || m.Provider == "zai" || m.Provider == "amazon-bedrock" || m.Provider == "vercel-ai-gateway" || m.Provider == "minimax" {
 		return 0
 	}
 	if m.Provider == "kimi-coding" {
@@ -179,32 +177,12 @@ func writeAbortPrefix(t *testing.T, w http.ResponseWriter, m *GeneratedModel) {
 		}
 	case APIOpenAICompletions, APIMistralConversations:
 		sse(map[string]any{"id": "chatcmpl_abort", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"content": text}, "finish_reason": nil}}})
-	case APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses:
+	case APIOpenAIResponses, APIOpenAICodexResponses:
 		sse(map[string]any{"type": "response.output_item.added", "output_index": 0, "item": map[string]any{"type": "message", "id": "msg_abort", "content": []any{}}})
 		sse(map[string]any{"type": "response.output_text.delta", "output_index": 0, "delta": text})
 	case APIGoogleGenerativeAI:
 		sse(map[string]any{"usageMetadata": map[string]any{"promptTokenCount": input, "candidatesTokenCount": output, "totalTokenCount": input + output}})
 		sse(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"role": "model", "parts": []any{map[string]any{"text": text}}}}}})
-	case APIBedrockConverseStream:
-		w.Header().Set("Content-Type", "application/vnd.amazon.eventstream")
-		encoder := eventstream.NewEncoder()
-		for _, event := range []struct {
-			name string
-			body any
-		}{{"messageStart", map[string]any{"role": "assistant"}}, {"contentBlockDelta", map[string]any{"contentBlockIndex": 0, "delta": map[string]any{"text": text}}}} {
-			raw, err := json.Marshal(event.body)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			headers := eventstream.Headers{}
-			headers.Set(":message-type", eventstream.StringValue("event"))
-			headers.Set(":event-type", eventstream.StringValue(event.name))
-			headers.Set(":content-type", eventstream.StringValue("application/json"))
-			if err := encoder.Encode(w, eventstream.Message{Headers: headers, Payload: raw}); err != nil {
-				t.Error(err)
-			}
-		}
 	default:
 		t.Fatalf("unsupported abort API %s", m.API)
 	}

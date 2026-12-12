@@ -302,97 +302,9 @@ Fix or remove `models.json` and run the check again. A missing `--provider` and 
 
 An OAuth login can wait for device authorization or a browser callback. This wait belongs to the provider flow. PiG does not start a model Session while `pig login` runs.
 
-## Cloud providers
+## Gateways
 
-The providers below need more than one setting, or can use credentials from their cloud platform.
-
-### Azure OpenAI
-
-Set an API key and either a base URL or a resource name:
-
-```bash
-export AZURE_OPENAI_API_KEY=...
-export AZURE_OPENAI_BASE_URL=https://your-resource.ai.azure.com
-# Or:
-export AZURE_OPENAI_RESOURCE_NAME=your-resource
-```
-
-| Variable | Effect |
-|---|---|
-| `AZURE_OPENAI_API_KEY` | API key. |
-| `AZURE_OPENAI_BASE_URL` | Azure OpenAI or Foundry endpoint. `.openai.azure.com`, `.cognitiveservices.azure.com`, and `.ai.azure.com` hosts are normalized to `/openai/v1`. |
-| `AZURE_OPENAI_RESOURCE_NAME` | Alternative to `AZURE_OPENAI_BASE_URL`; builds `https://<resource>.openai.azure.com/openai/v1`. |
-| `AZURE_OPENAI_API_VERSION` | API version. Default `v1`. |
-| `AZURE_OPENAI_DEPLOYMENT_NAME_MAP` | Optional comma-separated `model=deployment` map for Azure deployments. It applies to both APIs. |
-
-The `azure` provider serves the OpenAI Responses API and, for Foundry deployments, Chat Completions. The built-in `azure/deepseek-v4-pro` uses Chat Completions. Add other Foundry models to the `azure` provider in `models.json` with `"api": "openai-completions"` and a `"baseUrl"` on the provider or the model, because the built-in Azure models have none. Without one, the `azure` entry of `models.json` is rejected with `"baseUrl" is required when defining custom models.`
-
-The provider ID was `azure-openai-responses` in Pi before 1.0.3. The API ID and the `AZURE_OPENAI_*` variables are unchanged. PiG does not migrate old entries. Rename the provider key in `auth.json` (or run `/login` again), in `models.json`, and in `settings.json` (`defaultProvider`, `enabledModels` patterns, and `modelThinkingLevels` keys). A session that used the old provider falls back to another model when resumed, and its prompt cache is not reused.
-
-### Amazon Bedrock
-
-Bedrock uses a bearer token or the standard AWS SDK credential chain:
-
-```bash
-# Named profile
-export AWS_PROFILE=your-profile
-
-# IAM keys
-export AWS_ACCESS_KEY_ID=AKIA...
-export AWS_SECRET_ACCESS_KEY=...
-export AWS_SESSION_TOKEN=...   # for temporary credentials
-
-# Bedrock bearer token
-export AWS_BEARER_TOKEN_BEDROCK=...
-
-# Region, when the profile or SDK configuration does not supply one
-export AWS_REGION=us-west-2    # AWS_DEFAULT_REGION also works
-```
-
-ECS task credentials and IRSA work through the standard `AWS_CONTAINER_CREDENTIALS_*` and `AWS_WEB_IDENTITY_TOKEN_FILE` variables.
-
-Claude Opus 5 uses adaptive thinking and supports native `xhigh` effort on Bedrock. PiG recognizes the model ID or the display name of an application inference profile and adds prompt-cache points for supported Claude models. For GovCloud model IDs, GovCloud ARNs, or a configured `us-gov-` region, PiG omits `thinking.display`, which the GovCloud schema rejects.
-
-Bedrock Converse requests merge adjacent messages of the same role into one message. A prompt sent after an abort during tool execution, or after a dropped assistant turn, therefore does not fail with a role-alternation error. Pi 1.9.0 sends the two user messages side by side (D116).
-
-### Cloudflare AI Gateway
-
-The gateway needs a token, an account ID, and a gateway ID:
-
-```bash
-export CLOUDFLARE_API_KEY=...
-export CLOUDFLARE_ACCOUNT_ID=...
-export CLOUDFLARE_GATEWAY_ID=...
-```
-
-The account and gateway IDs can come from the process environment or from the credential's `env` object in `auth.json`.
-
-### Cloudflare Workers AI
-
-Workers AI needs a token and an account ID:
-
-```bash
-export CLOUDFLARE_API_KEY=...
-export CLOUDFLARE_ACCOUNT_ID=...
-```
-
-### Google Vertex AI
-
-Use a Google Cloud API key:
-
-```bash
-export GOOGLE_CLOUD_API_KEY=...
-```
-
-To use Application Default Credentials instead, set a project and a location, then sign in:
-
-```bash
-export GOOGLE_CLOUD_PROJECT=your-project   # GCLOUD_PROJECT also works
-export GOOGLE_CLOUD_LOCATION=us-central1
-gcloud auth application-default login
-```
-
-To use a service-account key file, set `GOOGLE_APPLICATION_CREDENTIALS` with the project and location.
+The gateways below forward to models Pi does not serve directly, so they need a base URL as well as a key.
 
 ### Radius
 

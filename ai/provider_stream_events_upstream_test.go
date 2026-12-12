@@ -173,30 +173,6 @@ func TestProviderStreamEventsUpstream(t *testing.T) {
 		assertEventModels(t, models, model, 3)
 	})
 
-	// .upstream/v0.99.1/packages/ai/test/azure-openai-base-url.test.ts:233
-	t.Run("azure forwards parsed events in order before normalizing the response", func(t *testing.T) {
-		created := `{"type":"response.created","sequence_number":0,"response":{"id":"resp_azure"}}`
-		completed := `{"type":"response.completed","sequence_number":1,"response":{"id":"resp_azure","status":"completed"}}`
-		server := serveSSE(t, sseFrames(created, completed))
-		// Upstream passes the catalog model with azureBaseUrl; the Go model carries the local server as its base URL.
-		model := mustGeneratedModel(t, "azure", "gpt-4o-mini").ToModel()
-		model.ProviderMeta.BaseURL = server.URL
-		recorder := &providerEventRecorder{}
-		stream, err := StreamSimple(t.Context(), model, userTranscript("hello"), StreamOptions{APIKey: "test-api-key", OnProviderStreamEvent: recorder.observe})
-		if err != nil {
-			t.Fatal(err)
-		}
-		result := stream.Result()
-		events, models := recorder.snapshot()
-		if !reflect.DeepEqual(events, decodedEvents(t, created, completed)) {
-			t.Fatalf("events = %#v", events)
-		}
-		assertEventModels(t, models, model, 2)
-		if result.StopReason != StopReasonStop || result.ResponseID != "resp_azure" {
-			t.Fatalf("result = %#v", result)
-		}
-	})
-
 	// .upstream/v0.99.1/packages/ai/test/anthropic-sse-parsing.test.ts:113
 	t.Run("anthropic forwards parsed provider stream events in order", func(t *testing.T) {
 		model := mustGeneratedModel(t, "anthropic", "claude-haiku-4-5").ToModel()
@@ -217,11 +193,7 @@ func TestProviderStreamEventsUpstream(t *testing.T) {
 	})
 
 	// .upstream/v0.99.1/packages/ai/test/google-raw-stop-reason.test.ts:195
-	for _, adapter := range []string{"Google Generative AI", "Google Vertex"} {
-		if adapter == "Google Vertex" && !BuiltAPI(APIGoogleVertex) {
-			// A build with this API's pig_strip tag has no provider for the row.
-			continue
-		}
+	for _, adapter := range []string{"Google Generative AI"} {
 		t.Run("google forwards each SDK chunk in order before normalizing it for "+adapter, func(t *testing.T) {
 			first := `{"responseId":"resp_google","candidates":[{"content":{"parts":[{"text":"hello"}]}}]}`
 			second := `{"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":2,"candidatesTokenCount":1,"totalTokenCount":3}}`
@@ -230,12 +202,7 @@ func TestProviderStreamEventsUpstream(t *testing.T) {
 			options := StreamOptions{OnProviderStreamEvent: recorder.observe}
 			var provider Provider
 			want := mustGeneratedModel(t, "google", "gemini-2.5-flash").ToModel()
-			if adapter == "Google Vertex" {
-				want = mustGeneratedModel(t, "google-vertex", "gemini-3-flash-preview").ToModel()
-				provider = newGoogleVertexADCTestProvider(GoogleVertexConfig{ModelMetadata: want, Model: want.ID, ProviderID: want.ProviderMeta.ProviderID, Project: "test-project", Location: "us-central1", BaseURL: server.URL}, "test-adc")
-			} else {
-				provider = NewGoogleProvider(GoogleConfig{ModelMetadata: want, Model: want.ID, ProviderID: want.ProviderMeta.ProviderID, APIKey: "test-api-key", BaseURL: server.URL})
-			}
+			provider = NewGoogleProvider(GoogleConfig{ModelMetadata: want, Model: want.ID, ProviderID: want.ProviderMeta.ProviderID, APIKey: "test-api-key", BaseURL: server.URL})
 			stream, err := provider.Stream(t.Context(), userTranscript("hello"), options)
 			if err != nil {
 				t.Fatal(err)

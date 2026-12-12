@@ -335,24 +335,6 @@ func upstreamTemplateConstant(t *testing.T, source, name string) string {
 	})
 }
 
-func TestSummarizationPromptsMatchUpstreamSourceByteForByte(t *testing.T) {
-	compactionSource := upstreamCompactionSource(t, "compaction.ts")
-	for _, tc := range []struct {
-		name, got string
-	}{
-		{"TURN_PREFIX_SUMMARIZATION_PROMPT", turnPrefixSummarizationPrompt},
-		{"SUMMARIZATION_PROMPT", SUMMARIZATION_PROMPT},
-		{"UPDATE_SUMMARIZATION_PROMPT", UPDATE_SUMMARIZATION_PROMPT},
-	} {
-		if want := upstreamTemplateConstant(t, compactionSource, tc.name); tc.got != want {
-			t.Errorf("%s differs from upstream:\n got %q\nwant %q", tc.name, tc.got, want)
-		}
-	}
-	if want := upstreamTemplateConstant(t, upstreamCompactionSource(t, "utils.ts"), "SUMMARIZATION_SYSTEM_PROMPT"); SummarizationSystemPrompt != want {
-		t.Errorf("SUMMARIZATION_SYSTEM_PROMPT differs from upstream:\n got %q\nwant %q", SummarizationSystemPrompt, want)
-	}
-}
-
 func TestTurnPrefixSummaryUsesMarkdownHeadingFraming(t *testing.T) {
 	var prompts []string
 	completer := simpleCompleterFunc(func(_ context.Context, _ *ai.Model, systemPrompt string, messages []agent.AgentMessage, _ ai.StreamOptions) (string, *ai.Usage, error) {

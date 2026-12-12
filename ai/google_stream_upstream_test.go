@@ -1,9 +1,6 @@
-//go:build !pig_strip_google_vertex
-
 package ai
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,7 +11,7 @@ import (
 )
 
 func TestGoogleRawStopReasonUpstream(t *testing.T) {
-	for _, adapter := range []string{"Google Generative AI", "Google Vertex"} {
+	for _, adapter := range []string{"Google Generative AI"} {
 		for _, tc := range []struct {
 			name, finish string
 			tool         bool
@@ -42,12 +39,7 @@ func TestGoogleRawStopReasonUpstream(t *testing.T) {
 				}))
 				defer server.Close()
 				var provider Provider
-				if adapter == "Google Vertex" {
-					provider = NewGoogleVertexProvider(GoogleVertexConfig{Model: "gemini-3-flash-preview", Project: "test-project", Location: "us-central1", BaseURL: server.URL})
-					provider.(*googleVertexProvider).accessToken = func(context.Context, ProviderEnv) (string, error) { return "test-adc", nil }
-				} else {
-					provider = NewGoogleProvider(GoogleConfig{Model: "gemini-2.5-flash", APIKey: "test-api-key", BaseURL: server.URL})
-				}
+				provider = NewGoogleProvider(GoogleConfig{Model: "gemini-2.5-flash", APIKey: "test-api-key", BaseURL: server.URL})
 				stream, err := provider.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hello")}}}), StreamOptions{})
 				if err != nil {
 					t.Fatal(err)

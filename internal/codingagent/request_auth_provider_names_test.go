@@ -10,46 +10,6 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// Upstream packages/coding-agent/test/model-runtime-auth-options.test.ts:73 projects provider-owned names and auth methods, not labels derived from provider IDs.
-func TestRuntimeProjectsProviderOwnedMethodsUpstream(t *testing.T) {
-	r, err := NewRequestAuthRuntime(t.Context(), RequestAuthRuntimeOptions{Credentials: ai.NewInMemoryAuthStorage(nil)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		id, name, method string
-		oauth            bool
-	}{{"amazon-bedrock", "Amazon Bedrock", "AWS credentials or bearer token", false}, {"google-vertex", "Google Vertex AI", "Google Cloud credentials", false}, {"anthropic", "Anthropic", "", true}, {"cloudflare-ai-gateway", "Cloudflare AI Gateway", "", false}, {"cloudflare-workers-ai", "Cloudflare Workers AI", "", false}} {
-		provider := r.GetProvider(tc.id)
-		if provider == nil {
-			t.Fatalf("missing provider %q", tc.id)
-		}
-		if provider.Name != tc.name {
-			t.Fatalf("provider %q name = %q, want %q", tc.id, provider.Name, tc.name)
-		}
-		if tc.oauth {
-			if provider.Auth.OAuth == nil {
-				t.Fatal("missing OAuth")
-			}
-		} else if provider.Auth.APIKey == nil || tc.method != "" && provider.Auth.APIKey.Name != tc.method {
-			t.Fatalf("auth=%#v", provider.Auth)
-		}
-	}
-	if r.GetProvider("openai-codex").Auth.APIKey != nil {
-		t.Fatal("fabricated Codex API-key method")
-	}
-	for _, kind := range []string{"api_key", "oauth"} {
-		for _, p := range r.GetProviders() {
-			if kind == "api_key" && p.Auth.APIKey != nil && p.Auth.APIKey.Name == "" {
-				t.Fatal("unnamed API key method")
-			}
-			if kind == "oauth" && p.Auth.OAuth != nil && p.Auth.OAuth.Name == "" {
-				t.Fatal("unnamed OAuth method")
-			}
-		}
-	}
-}
-
 // model-runtime.ts:254-267 keeps the base provider on composition failure; provider-composer.ts:517 gives models.json names precedence over the base name and falls back to the provider ID.
 func TestRequestAuthProviderNamesFollowComposition(t *testing.T) {
 	for _, tc := range []struct {

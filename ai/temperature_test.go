@@ -1,4 +1,4 @@
-//go:build !pig_strip_bedrock_converse_stream && !pig_strip_mistral_conversations
+//go:build !pig_strip_mistral_conversations
 
 package ai
 
@@ -9,14 +9,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/third_party/awssdk/service/bedrockruntime"
 )
 
 func payloadHasZeroTemperature(payload any) bool {
-	if input, ok := payload.(*bedrockruntime.ConverseStreamInput); ok {
-		return input.InferenceConfig != nil && input.InferenceConfig.Temperature != nil && *input.InferenceConfig.Temperature == 0
-	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return false
@@ -55,7 +50,6 @@ func TestProvidersSendExplicitZeroTemperature(t *testing.T) {
 		env      ProviderEnv
 	}{
 		{name: "anthropic", provider: NewAnthropicProvider(AnthropicConfig{APIKey: "test", Model: "claude-test", BaseURL: "https://example.test", ProviderID: "anthropic"})},
-		{name: "amazon_bedrock", provider: NewBedrockTestProvider("anthropic.claude-test", "", "https://example.test"), env: ProviderEnv{"AWS_BEDROCK_SKIP_AUTH": "1", "AWS_REGION": "us-east-1"}},
 		{name: "openai_completions", provider: NewOpenAIProvider(OpenAIConfig{APIKey: "test", Model: "model", BaseURL: "https://example.test/v1", ProviderID: "openai"})},
 		{name: "openai_responses", provider: NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test", Model: "model", BaseURL: "https://example.test/v1", ProviderID: "openai"})},
 		{name: "google", provider: NewGoogleProvider(GoogleConfig{APIKey: "test", Model: "model", BaseURL: "https://example.test", ProviderID: "google"})},

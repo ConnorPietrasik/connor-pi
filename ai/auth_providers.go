@@ -1,13 +1,11 @@
 package ai
 
 // Built-in provider auth methods. Mirrors the `auth` field of each upstream
-// provider in packages/ai/src/providers/*.ts, envApiKeyAuth in
-// packages/ai/src/auth/helpers.ts and the Cloudflare auth in
-// packages/ai/src/providers/cloudflare-auth.ts. OAuth methods adapt the
+// provider in packages/ai/src/providers/*.ts and envApiKeyAuth in
+// packages/ai/src/auth/helpers.ts. OAuth methods adapt the
 // ported OAuth provider registry.
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -103,149 +101,6 @@ func anthropicAPIKeyAuth() *APIKeyAuth {
 	}
 }
 
-// bedrockAuth accepts a bearer token or the AWS default credential chain.
-//
-// Ports packages/ai/src/providers/amazon-bedrock.ts (the bedrockAuth login and resolve).
-func bedrockAuth() *APIKeyAuth {
-	return &APIKeyAuth{
-		Name:  "AWS credentials or bearer token",
-		Login: bedrockLogin,
-		Resolve: func(ctx context.Context, input APIKeyAuthInput) (*AuthResult, error) {
-			env := func(name string) (string, bool) {
-				if ctx.Err() != nil {
-					return "", false
-				}
-				return input.Ctx.Env(name)
-			}
-			credential := input.Credential
-			if credential != nil && credential.Key != "" {
-				return &AuthResult{Auth: ModelAuth{APIKey: credential.Key}, Env: credential.Env, Source: "stored credential"}, ctx.Err()
-			}
-			if _, ok := env("AWS_BEARER_TOKEN_BEDROCK"); ok {
-				return &AuthResult{Source: "AWS_BEARER_TOKEN_BEDROCK"}, ctx.Err()
-			}
-			if profile, stored := credentialEnvValue(credential, "AWS_PROFILE"); stored {
-				if profile != "" {
-					return &AuthResult{Env: credential.Env, Source: "stored credential"}, ctx.Err()
-				}
-			} else if _, ok := env("AWS_PROFILE"); ok {
-				return &AuthResult{Env: credentialEnv(credential), Source: "AWS_PROFILE"}, ctx.Err()
-			}
-			_, accessKey := env("AWS_ACCESS_KEY_ID")
-			_, secretKey := env("AWS_SECRET_ACCESS_KEY")
-			switch {
-			case accessKey && secretKey:
-				return &AuthResult{Source: "AWS access keys"}, ctx.Err()
-			case envSet(env, "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"), envSet(env, "AWS_CONTAINER_CREDENTIALS_FULL_URI"):
-				return &AuthResult{Source: "ECS task role"}, ctx.Err()
-			case envSet(env, "AWS_WEB_IDENTITY_TOKEN_FILE"):
-				return &AuthResult{Source: "web identity token"}, ctx.Err()
-			}
-			return nil, ctx.Err()
-		},
-	}
-}
-
-const vertexADCPath = "~/.config/gcloud/application_default_credentials.json"
-
-// vertexAuth accepts an explicit API key or Application Default Credentials
-// with a project and location.
-//
-// Ports packages/ai/src/providers/google-vertex.ts (the vertexAuth login and resolve).
-func vertexAuth() *APIKeyAuth {
-	return &APIKeyAuth{
-		Name:  "Google Cloud credentials",
-		Login: vertexLogin,
-		Resolve: func(ctx context.Context, input APIKeyAuthInput) (*AuthResult, error) {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			credential := input.Credential
-			if credential != nil && credential.Key != "" {
-				return &AuthResult{Auth: ModelAuth{APIKey: credential.Key}, Source: "stored credential"}, nil
-			}
-			if !credentialHasKey(credential) || bytes.Equal(bytes.TrimSpace(credential.Extra["key"]), []byte("null")) {
-				key, ok, err := authEnv(ctx, input.Ctx.Env, "GOOGLE_CLOUD_API_KEY")
-				if err != nil {
-					return nil, err
-				}
-				if ok {
-					return &AuthResult{Auth: ModelAuth{APIKey: key}, Source: "GOOGLE_CLOUD_API_KEY"}, nil
-				}
-			}
-			adcPath, stored := credentialEnvValue(credential, "GOOGLE_APPLICATION_CREDENTIALS")
-			if !stored {
-				var err error
-				if adcPath, _, err = authEnv(ctx, input.Ctx.Env, "GOOGLE_APPLICATION_CREDENTIALS"); err != nil {
-					return nil, err
-				}
-			}
-			if adcPath == "" && !stored {
-				adcPath = vertexADCPath
-			}
-			hasCredentials := input.Ctx.FileExists(adcPath)
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			project, stored := credentialEnvValue(credential, "GOOGLE_CLOUD_PROJECT")
-			if !stored {
-				var err error
-				if project, stored, err = authEnv(ctx, input.Ctx.Env, "GOOGLE_CLOUD_PROJECT"); err != nil {
-					return nil, err
-				}
-				if !stored {
-					if project, _, err = authEnv(ctx, input.Ctx.Env, "GCLOUD_PROJECT"); err != nil {
-						return nil, err
-					}
-				}
-			}
-			location, stored := credentialEnvValue(credential, "GOOGLE_CLOUD_LOCATION")
-			if !stored {
-				var err error
-				if location, _, err = authEnv(ctx, input.Ctx.Env, "GOOGLE_CLOUD_LOCATION"); err != nil {
-					return nil, err
-				}
-			}
-			if hasCredentials && project != "" && location != "" {
-				source := "gcloud application default credentials"
-				if credential != nil {
-					source = "stored credential"
-				}
-				return &AuthResult{Env: credentialEnv(credential), Source: source}, nil
-			}
-			return nil, nil
-		},
-	}
-}
-
-const (
-	cloudflareAPIKey    = "CLOUDFLARE_API_KEY"
-	cloudflareAccountID = "CLOUDFLARE_ACCOUNT_ID"
-	cloudflareGatewayID = "CLOUDFLARE_GATEWAY_ID"
-)
-
-type cloudflareResolution struct {
-	apiKey string
-	env    map[string]string
-	source string
-}
-
-// resolveCloudflareValue merges per field: the credential value wins, then
-// the ambient environment.
-func resolveCloudflareValue(ctx context.Context, name string, input APIKeyAuthInput) (string, error) {
-	if input.Credential != nil {
-		if name == cloudflareAPIKey {
-			if credentialHasKey(input.Credential) {
-				return input.Credential.Key, nil
-			}
-		} else if value, ok := input.Credential.Env[name]; ok {
-			return value, nil
-		}
-	}
-	value, _, err := authEnv(ctx, input.Ctx.Env, name)
-	return value, err
-}
-
 // authEnv is the `env` lookup of Pi's resolve functions: the signal is checked after the awaited lookup (the check before it is the one after the lookup
 // before, or the resolver's entry check), so a cancellation that arrives while the lookup runs rejects the resolution even when the lookup found a value.
 func authEnv(ctx context.Context, env func(string) (string, bool), name string) (string, bool, error) {
@@ -254,74 +109,6 @@ func authEnv(ctx context.Context, env func(string) (string, bool), name string) 
 		return "", false, err
 	}
 	return value, ok, nil
-}
-
-func resolveCloudflareEnv(ctx context.Context, gateway bool, input APIKeyAuthInput) (*cloudflareResolution, error) {
-	apiKey, err := resolveCloudflareValue(ctx, cloudflareAPIKey, input)
-	if err != nil {
-		return nil, err
-	}
-	accountID, err := resolveCloudflareValue(ctx, cloudflareAccountID, input)
-	if err != nil {
-		return nil, err
-	}
-	gatewayID := ""
-	if gateway {
-		if gatewayID, err = resolveCloudflareValue(ctx, cloudflareGatewayID, input); err != nil {
-			return nil, err
-		}
-	}
-	if apiKey == "" || accountID == "" || (gateway && gatewayID == "") {
-		return nil, nil
-	}
-	env := map[string]string{cloudflareAccountID: accountID}
-	if gatewayID != "" {
-		env[cloudflareGatewayID] = gatewayID
-	}
-	source := cloudflareAPIKey
-	if input.Credential != nil {
-		source = "stored credential"
-	}
-	return &cloudflareResolution{apiKey: apiKey, env: env, source: source}, nil
-}
-
-func cloudflareWorkersAIAuth() *APIKeyAuth {
-	return &APIKeyAuth{
-		Name:  "Cloudflare API key",
-		Login: cloudflareLogin(false),
-		Resolve: func(ctx context.Context, input APIKeyAuthInput) (*AuthResult, error) {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			resolved, err := resolveCloudflareEnv(ctx, false, input)
-			if err != nil || resolved == nil {
-				return nil, err
-			}
-			return &AuthResult{Auth: ModelAuth{APIKey: resolved.apiKey}, Env: resolved.env, Source: resolved.source}, nil
-		},
-	}
-}
-
-func cloudflareAIGatewayAuth() *APIKeyAuth {
-	return &APIKeyAuth{
-		Name:  "Cloudflare API key",
-		Login: cloudflareLogin(true),
-		Resolve: func(ctx context.Context, input APIKeyAuthInput) (*AuthResult, error) {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			resolved, err := resolveCloudflareEnv(ctx, true, input)
-			if err != nil || resolved == nil {
-				return nil, err
-			}
-			headers := ProviderHeaders{
-				"cf-aig-authorization": new("Bearer " + resolved.apiKey),
-				"Authorization":        nil,
-				"x-api-key":            nil,
-			}
-			return &AuthResult{Auth: ModelAuth{Headers: headers}, Env: resolved.env, Source: resolved.source}, nil
-		},
-	}
 }
 
 // Empty and null JSON keys live in Extra because the string field alone cannot distinguish them from omission.
@@ -521,12 +308,8 @@ var builtinAPIKeyAuths = sync.OnceValue(func() map[string]*APIKeyAuth {
 
 // builtinAPIKeyAuthMethods are the providers whose API-key auth is not the environment-variable method of builtinAPIKeyNames.
 var builtinAPIKeyAuthMethods = map[string]func() *APIKeyAuth{
-	"amazon-bedrock":        bedrockAuth,
-	"anthropic":             anthropicAPIKeyAuth,
-	"cloudflare-ai-gateway": cloudflareAIGatewayAuth,
-	"cloudflare-workers-ai": cloudflareWorkersAIAuth,
-	"google-vertex":         vertexAuth,
-	"openai-codex":          func() *APIKeyAuth { return nil },
+	"anthropic":    anthropicAPIKeyAuth,
+	"openai-codex": func() *APIKeyAuth { return nil },
 }
 
 func newBuiltinAPIKeyAuth(providerID string) (*APIKeyAuth, bool) {
@@ -545,7 +328,6 @@ func newBuiltinAPIKeyAuth(providerID string) (*APIKeyAuth, bool) {
 var builtinAPIKeyNames = sync.OnceValue(func() map[string]string {
 	return map[string]string{
 		"ant-ling":                      "Ant Ling API key",
-		"azure":                         "Azure OpenAI API key",
 		"baseten":                       "Baseten API key",
 		"cerebras":                      "Cerebras API key",
 		"deepseek":                      "DeepSeek API key",

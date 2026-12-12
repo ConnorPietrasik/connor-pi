@@ -10,20 +10,15 @@ type providerCatalogCase struct {
 
 func providerCatalogCases() []providerCatalogCase {
 	return []providerCatalogCase{
-		{"amazon-bedrock", AmazonBedrockModels, AmazonBedrockImageModels, AmazonBedrockClassifierModels},
 		{"anthropic", AnthropicModels, AnthropicImageModels, AnthropicClassifierModels},
 		{"ant-ling", AntLingModels, AntLingImageModels, AntLingClassifierModels},
-		{"azure", AzureModels, AzureImageModels, AzureClassifierModels},
 		{"baseten", BasetenModels, BasetenImageModels, BasetenClassifierModels},
 		{"cerebras", CerebrasModels, CerebrasImageModels, CerebrasClassifierModels},
-		{"cloudflare-ai-gateway", CloudflareAIGatewayModels, CloudflareAIGatewayImageModels, CloudflareAIGatewayClassifierModels},
-		{"cloudflare-workers-ai", CloudflareWorkersAIModels, CloudflareWorkersAIImageModels, CloudflareWorkersAIClassifierModels},
 		{"deepseek", DeepSeekModels, DeepSeekImageModels, DeepSeekClassifierModels},
 		{"fireworks", FireworksModels, FireworksImageModels, FireworksClassifierModels},
 		{"github-copilot", GitHubCopilotModels, GitHubCopilotImageModels, GitHubCopilotClassifierModels},
 		{"google", GoogleModels, GoogleImageModels, GoogleClassifierModels},
 		{"google-ai-ultra", GoogleAIUltraModels, GoogleAIUltraImageModels, GoogleAIUltraClassifierModels},
-		{"google-vertex", GoogleVertexModels, GoogleVertexImageModels, GoogleVertexClassifierModels},
 		{"groq", GroqModels, GroqImageModels, GroqClassifierModels},
 		{"huggingface", HuggingFaceModels, HuggingFaceImageModels, HuggingFaceClassifierModels},
 		{"kimi-coding", KimiCodingModels, KimiCodingImageModels, KimiCodingClassifierModels},

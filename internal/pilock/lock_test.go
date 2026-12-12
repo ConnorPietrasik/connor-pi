@@ -17,38 +17,6 @@ import (
 	"time"
 )
 
-// proper-lockfile 4.1.2 reports a held lock as Error("Lock file is already being held") with code ELOCKED (lib/lockfile.js:53,68), and Pi's stores rethrow it unchanged (auth-storage.ts:82,141; settings-manager.ts:254; trust-manager.ts:152). PiG's contention error carries the same message, and errors.Is still matches ErrLocked. The oracle runs Pi's pinned proper-lockfile on the same held directory.
-func TestErrLockedCarriesProperLockfileMessageUpstream(t *testing.T) {
-	for _, row := range []struct {
-		api string
-		a   acquirer
-	}{{"sync", linkAcquirers[0]}, {"async", linkAcquirers[1]}} {
-		t.Run(row.api, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "auth.json")
-			createLockTarget(t, path)
-			if err := os.Mkdir(path+".lock", 0o777); err != nil {
-				t.Fatal(err)
-			}
-			pi := runProperLockfile(t, path, row.api)
-			message, ok := strings.CutPrefix(pi, "code=ELOCKED message=")
-			if !ok {
-				t.Fatalf("proper-lockfile %s on a held lock: %q, want ELOCKED", row.api, pi)
-			}
-			lock, err := row.a.run(path)
-			if lock != nil {
-				_ = lock.Release()
-				t.Fatal("acquired a held lock")
-			}
-			if !errors.Is(err, ErrLocked) || errors.Is(err, ErrLegacyLocked) {
-				t.Fatalf("err = %v, want ErrLocked", err)
-			}
-			if err.Error() != message {
-				t.Fatalf("message = %q, want proper-lockfile's %q", err.Error(), message)
-			}
-		})
-	}
-}
-
 func TestLockStaleAndCompromisedOwnership(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "auth.json")
 	createLockTarget(t, path)
@@ -328,51 +296,6 @@ func runPiAcquireThenAbort(t *testing.T, file string, whileHeld func(lock string
 		t.Fatalf("node: %v\n%s", err, out.String())
 	}
 	return strings.TrimSpace(out.String())
-}
-
-// Pi's acquireLockAsync, finding the signal aborted once it holds the lock, releases the lock and throws the abort (auth-storage.ts:149-152): one error, and the lock directory is gone. PiG's Acquire returns the cancellation alone; it joined it with a second copy that Release added. AcquireWithOptions keeps the same contract.
-func TestAcquireAbortedAfterAcquisitionReturnsTheAbortUpstream(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "auth.json")
-	createLockTarget(t, path)
-	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got := runPiAcquireThenAbort(t, path, nil); got != "AbortError: This operation was aborted" {
-		t.Fatalf("Pi withLockAsync aborted after acquisition: %q, want the AbortError alone", got)
-	}
-	if _, err := os.Lstat(path + ".lock"); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("Pi's lock after the abort: %v", err)
-	}
-	for _, acquire := range []struct {
-		name string
-		run  func(context.Context, string) (*Lock, error)
-	}{
-		{"Acquire", Acquire},
-		{"AcquireWithOptions", func(ctx context.Context, path string) (*Lock, error) {
-			return AcquireWithOptions(ctx, path, AcquireOptions{Stale: asyncStale, Update: asyncStale / 2, Retry: time.Millisecond})
-		}},
-	} {
-		t.Run(acquire.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			stubMkdir(t, func(_ int, real func() error) error {
-				err := real()
-				cancel()
-				return err
-			})
-			lock, err := acquire.run(ctx, path)
-			if lock != nil {
-				_ = lock.Release()
-				t.Fatal("returned a lock to a cancelled caller")
-			}
-			if !errors.Is(err, context.Canceled) || err.Error() != context.Canceled.Error() {
-				t.Fatalf("err = %q, want the cancellation alone", err)
-			}
-			if _, err := os.Lstat(path + ".lock"); !errors.Is(err, os.ErrNotExist) {
-				t.Fatalf("lock after the cancelled acquisition: %v", err)
-			}
-		})
-	}
 }
 
 // nodeSystemErrno is the errno Node reports (error.errno) for a libuv error code on this platform, from util.getSystemErrorMap.

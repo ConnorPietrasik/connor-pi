@@ -45,8 +45,6 @@ commands./share kept
 commands./thinking kept
 commands./tree kept
 commands./trust kept
-apis.bedrock-converse-stream kept
-apis.google-vertex kept
 apis.mistral-conversations kept
 features.changelog kept
 features.docs kept

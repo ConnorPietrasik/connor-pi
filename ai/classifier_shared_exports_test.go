@@ -298,7 +298,6 @@ func TestClassifierAPIModulesDispatchToTheirOwnClassifier(t *testing.T) {
 	}{
 		{"OpenAIDecisionsAPI", OpenAIDecisionsAPI(), ClassifierAPIOpenAIDecisions, "/decisions"},
 		{"TypesafeSystemOneAPI", TypesafeSystemOneAPI(), ClassifierAPITypesafeSystemOne, "/systemone"},
-		{"CloudflareWorkersAISystemOneAPI", CloudflareWorkersAISystemOneAPI(), ClassifierAPICloudflareWorkersAISystemOne, "/run"},
 		{"LlamaCppClassifyAPI", LlamaCppClassifyAPI(), ClassifierAPILlamaCppClassify, "/apply-template"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

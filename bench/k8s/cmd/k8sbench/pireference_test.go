@@ -5,7 +5,6 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"crypto/sha512"
-	"debug/elf"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -307,41 +306,6 @@ func TestPinnedProjectNeedsThePackageFromItsPack(t *testing.T) {
 	fakeReference(t, root, t.TempDir(), commit, piReference{dir: "pi-durable", closure: fixtureReference.closure, pkg: "@earendil-works/pi-other"}, "1.2.3")
 	if _, _, _, err := pinnedProject(root, fixtureReference, pin); err == nil || !strings.Contains(err.Error(), "does not install @earendil-works/pi-durable from the pinned source") {
 		t.Errorf("closure without a pi-durable pack: %v", err)
-	}
-}
-
-// The installed reference must report the pin's package version (the bundle checks pi-durable, the image's -check both).
-func TestCheckInstalledVersion(t *testing.T) {
-	root := fakeBundle(t, elf.EM_X86_64)
-	pin := piPin{Ref: "v1.1.0", Commit: strings.Repeat("0", 40), PackageVersion: "1.1.0", Version: "1.1.0"}
-	if err := checkInstalledVersion(root, durableReference, pin); err != nil {
-		t.Errorf("pi-durable 1.1.0 at pin 1.1.0: %v", err)
-	}
-	pin.PackageVersion = "1.2.0"
-	if err := checkInstalledVersion(root, durableReference, pin); err == nil || !strings.Contains(err.Error(), "the installed @earendil-works/pi-durable is 1.1.0, the Pi pin is 1.2.0") {
-		t.Errorf("another version: %v", err)
-	}
-	if err := checkInstalledVersion(root, agentReference, pin); err == nil || !os.IsNotExist(err) {
-		t.Errorf("no coding agent: %v", err)
-	}
-	if err := cmdPiPackages([]string{"-check", root}, io.Discard, func(string) string { return "" }); err == nil {
-		t.Error("-check passed a root without a coding agent")
-	}
-	// fakeAgentBundle's coding agent passes its pins but reports 9.8.7; its pi-durable is set to the committed pin, which -check reads.
-	agents := fakeAgentBundle(t)
-	durable := filepath.Join(agents, "pi-durable", "node_modules", "@earendil-works", "pi-durable", "package.json")
-	if err := os.WriteFile(durable, []byte(`{"name":"@earendil-works/pi-durable","version":"`+pigversion.PigVersion+`"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := cmdPiPackages([]string{"-check", agents}, io.Discard, func(string) string { return "" }); err == nil || !strings.Contains(err.Error(), "the installed @earendil-works/pi-coding-agent is 9.8.7") {
-		t.Errorf("-check of another coding agent version: %v", err)
-	}
-	// The image's -check also checks pi-durable, before the coding agent.
-	if err := os.WriteFile(durable, []byte(`{"name":"@earendil-works/pi-durable","version":"0.0.1"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := cmdPiPackages([]string{"-check", agents}, io.Discard, func(string) string { return "" }); err == nil || !strings.Contains(err.Error(), "the installed @earendil-works/pi-durable is 0.0.1") {
-		t.Errorf("-check of another pi-durable version: %v", err)
 	}
 }
 

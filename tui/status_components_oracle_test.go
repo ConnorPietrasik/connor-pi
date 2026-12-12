@@ -4,11 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os/exec"
-	"reflect"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 type statusOracleOp struct {
@@ -133,47 +129,5 @@ func TestStatusComponentsParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		fmt.Printf("status-observation:%s", line.String())
-	}
-}
-
-// IdleStatus throws a RangeError for a negative width, so its widths start at 0. DynamicBorder.render, ThemedText.render, IdleStatus.render and StatusIndicator.renderInBorder/renderSpinnerInBorder (components/dynamic-border.ts, themed-text.ts,
-// status-indicator.ts) against pinned Pi: the rule at every width including 0 and below, the stale-until-invalidated text with its paddings, the two blank idle rows,
-// and the loader line inside an editor border (frames, messages, widths down to 1).
-func TestStatusComponentsMatchPi(t *testing.T) {
-	probes := statusOracleProbes()
-	input, err := json.Marshal(probes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/status_components.mjs", pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected []json.RawMessage
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	failures := 0
-	for i, probe := range probes {
-		got, err := json.Marshal(renderStatusProbe(probe))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var want, have any
-		_ = json.Unmarshal(expected[i], &want)
-		_ = json.Unmarshal(got, &have)
-		if !reflect.DeepEqual(have, want) {
-			if failures++; failures <= 5 {
-				spec, _ := json.Marshal(probe)
-				t.Errorf("%s\n  Pig %s\n  Pi  %s", spec, got, expected[i])
-			}
-		}
-	}
-	if failures > 5 {
-		t.Errorf("%d of %d probes differ from Pi", failures, len(probes))
 	}
 }

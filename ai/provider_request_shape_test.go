@@ -110,21 +110,11 @@ func TestResponsesRequestEmptyContentDoesNotConsumeMessageID(t *testing.T) {
 // Non-text parts must not acquire a text field when preserving empty text on the wire.
 func TestGoogleRequestPreservesEmptyText(t *testing.T) {
 	imageModel := &Model{ID: "test", Input: []string{"text", "image"}}
-	for _, providerID := range []string{"google", "google-vertex"} {
-		if providerID == "google-vertex" && !BuiltAPI(APIGoogleVertex) {
-			// A build with this API's pig_strip tag has no provider for the row.
-			continue
-		}
+	for _, providerID := range []string{"google"} {
 		t.Run(providerID, func(t *testing.T) {
 			// Pi's assistant messages always carry the API of the model that produced them; only the same API counts as the same model.
 			api := APIGoogleGenerativeAI
-			if providerID == "google-vertex" {
-				api = APIGoogleVertex
-			}
 			body := captureShapeRequest(t, func(url string) Provider {
-				if providerID == "google-vertex" {
-					return newGoogleVertexTestProvider(GoogleVertexConfig{BaseURL: url, APIKey: "test", Model: "test", ProviderID: providerID, ModelMetadata: imageModel}, nil)
-				}
 				return NewGoogleProvider(GoogleConfig{BaseURL: url, APIKey: "test", Model: "test", ProviderID: providerID, ModelMetadata: imageModel})
 			}, []Message{
 				UserMessage{Content: UserText("")},

@@ -21,11 +21,8 @@ func unicodeUpstreamCases() []unicodeUpstreamCase {
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:329
 		{"should handle unpaired high surrogate (0xD83D) in tool results", "openai", "gpt-5-mini", 2, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:339
-		{"should handle emoji in tool results", "azure", "gpt-4o-mini", 0, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:343
-		{"should handle real-world LinkedIn comment data with emoji", "azure", "gpt-4o-mini", 1, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:347
-		{"should handle unpaired high surrogate (0xD83D) in tool results", "azure", "gpt-4o-mini", 2, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:355
 		{"should handle emoji in tool results", "anthropic", "claude-haiku-4-5", 0, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:359
@@ -69,17 +66,11 @@ func unicodeUpstreamCases() []unicodeUpstreamCase {
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:495
 		{"should handle unpaired high surrogate (0xD83D) in tool results", "cerebras", "gpt-oss-120b", 2, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:503
-		{"should handle emoji in tool results", "cloudflare-workers-ai", "@cf/zai-org/glm-5.3", 0, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:507
-		{"should handle real-world LinkedIn comment data with emoji", "cloudflare-workers-ai", "@cf/zai-org/glm-5.3", 1, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:511
-		{"should handle unpaired high surrogate (0xD83D) in tool results", "cloudflare-workers-ai", "@cf/zai-org/glm-5.3", 2, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:519
-		{"should handle emoji in tool results", "cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3", 0, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:523
-		{"should handle real-world LinkedIn comment data with emoji", "cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3", 1, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:527
-		{"should handle unpaired high surrogate (0xD83D) in tool results", "cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3", 2, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:535
 		{"should handle emoji in tool results", "huggingface", "moonshotai/Kimi-K2.5", 0, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:539
@@ -174,11 +165,8 @@ func unicodeUpstreamCases() []unicodeUpstreamCase {
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:790
 		{"should handle unpaired high surrogate (0xD83D) in tool results", "vercel-ai-gateway", "google/gemini-2.5-flash", 2, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:798
-		{"should handle emoji in tool results", "amazon-bedrock", "global.anthropic.claude-sonnet-4-5-20250929-v1:0", 0, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:802
-		{"should handle real-world LinkedIn comment data with emoji", "amazon-bedrock", "global.anthropic.claude-sonnet-4-5-20250929-v1:0", 1, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:806
-		{"should handle unpaired high surrogate (0xD83D) in tool results", "amazon-bedrock", "global.anthropic.claude-sonnet-4-5-20250929-v1:0", 2, false, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:812
 		{"gpt-6.1-sol - should handle emoji in tool results", "openai-codex", "gpt-6.1-sol", 0, true, ""},
 		// .upstream/v0.87.1/packages/ai/test/unicode-surrogate.test.ts:821

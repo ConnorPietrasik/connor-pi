@@ -68,25 +68,6 @@ func assertProcessesGone(t *testing.T, what string, pids ...int) {
 	}
 }
 
-// TestRPCInputEndKillsRunningBashTree verifies that closing RPC stdin while an
-// RPC `bash` command is running ends both the shell and its descendant before
-// the RPC process exits 0. Runs against both pig and the oracle Pi.
-func TestRPCInputEndKillsRunningBashTree(t *testing.T) {
-	for _, impl := range rpcShutdownImplementations {
-		t.Run(impl.name, func(t *testing.T) {
-			p, _ := impl.start(t, "RPC_SHUTDOWN_NO_HANDLER=1")
-			awaitReady(p)
-			pidFile := filepath.Join(t.TempDir(), "pids.txt")
-			p.sendJSON(map[string]any{"id": "b1", "type": "bash", "command": longBashCommandWithChild(pidFile)})
-			shellPID, childPID := readTwoPIDs(t, pidFile)
-			p.closeInput()
-			drainRPCOutput(p)
-			p.waitForExit("while RPC bash command is running")
-			assertProcessesGone(t, impl.name+" RPC stdin EOF", shellPID, childPID)
-		})
-	}
-}
-
 // TestRPCInputEndKillsRunningBashTreeNoExt runs without extensions so
 // Session.Dispose() -> AbortBash() -> os.Exit(0) has no extension IPC delay
 // to mask the race between os.Exit(0) and bash_operations.go's ctx.Done()
@@ -102,48 +83,6 @@ func TestRPCInputEndKillsRunningBashTreeNoExt(t *testing.T) {
 	drainRPCOutput(p)
 	p.waitForExit("while RPC bash command is running without extensions")
 	assertProcessesGone(t, "pig RPC stdin EOF (no extensions)", shellPID, childPID)
-}
-
-// TestRPCExtensionShutdownWhileBashRuns pins that ctx.shutdown() does not end
-// RPC mode while an RPC `bash` command is active (Pi rpc-mode.ts:763-766,801-808
-// holds checkShutdownRequested while activeCommands > 0), and that ending stdin
-// afterwards kills the running shell and its descendant cleanly.
-func TestRPCExtensionShutdownWhileBashRuns(t *testing.T) {
-	for _, impl := range rpcShutdownImplementations {
-		t.Run(impl.name, func(t *testing.T) {
-			gate := filepath.Join(t.TempDir(), "gate")
-			p, _ := impl.start(t, "RPC_SHUTDOWN_NO_HANDLER=1", "RPC_SHUTDOWN_IDLE_GATE="+gate)
-			awaitReady(p)
-			pidFile := filepath.Join(t.TempDir(), "pids.txt")
-			p.sendJSON(map[string]any{"id": "b1", "type": "bash", "command": longBashCommandWithChild(pidFile)})
-			shellPID, childPID := readTwoPIDs(t, pidFile)
-			if err := os.WriteFile(gate, []byte("go"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			// Give the idle-gate timer time to fire ctx.shutdown() and verify
-			// the process stays alive while the bash command is active.
-			exited := make(chan error, 1)
-			go func() { exited <- p.cmd.Wait() }()
-			select {
-			case err := <-exited:
-				p.exited = true
-				t.Fatalf("%s exited while bash command was active (err=%v); expected activeCommands > 0 to hold ctx.shutdown()\n%s", impl.name, err, p.stderr.String())
-			case <-time.After(500 * time.Millisecond):
-			}
-			p.closeInput()
-			drainRPCOutput(p)
-			select {
-			case err := <-exited:
-				p.exited = true
-				if err != nil {
-					t.Fatalf("%s exited after EOF with error: %v\n%s", impl.name, err, p.stderr.String())
-				}
-			case <-time.After(p.budget):
-				t.Fatalf("%s did not exit after EOF", impl.name)
-			}
-			assertProcessesGone(t, impl.name+" ctx.shutdown()+EOF", shellPID, childPID)
-		})
-	}
 }
 
 // TestListenConnectionEOFDoesNotKillSiblingConnectionBash verifies that

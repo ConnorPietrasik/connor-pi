@@ -69,7 +69,7 @@ func TestOpenAIResponsesOutputItemTypeErrorsMatchPi(t *testing.T) {
 		{"item without a block type", []string{event("done", `,"item":{"type":"web_search_call","summary":{}}`)}, ""},
 		{"a text slot already holds the index", []string{event("added", `,"item":{"type":"message"}`), event("done", `,"item":{"type":"reasoning","summary":{}}`)}, ""},
 	} {
-		for _, api := range []API{APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses} {
+		for _, api := range []API{APIOpenAIResponses, APIOpenAICodexResponses} {
 			t.Run(string(api)+"/"+test.name, func(t *testing.T) {
 				result := itemStreamResult(t, api, nil, itemStreamBody(test.events...))
 				wantStop, wantError := StopReasonStop, test.error
@@ -139,7 +139,7 @@ func TestOpenAIResponsesItemStreamServerLeavesNothingForTheNextServer(t *testing
 		t.Fatal(err)
 	}
 	address := listener.Addr().String()
-	for i, api := range []API{APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses, APIOpenAIResponses} {
+	for i, api := range []API{APIOpenAIResponses, APIOpenAICodexResponses, APIOpenAIResponses} {
 		if i > 0 {
 			if listener, err = net.Listen("tcp", address); err != nil {
 				t.Fatalf("listening on %s again: %v", address, err)

@@ -67,7 +67,7 @@ func OfferedGeneratedModels(models []GeneratedModel) []*GeneratedModel {
 	stripped := strippedAPIs()
 	offered := make([]*GeneratedModel, 0, len(models))
 	for i := range models {
-		if !slices.Contains(stripped, models[i].API) {
+		if !slices.Contains(stripped, models[i].API) && providerOffered(&models[i]) {
 			offered = append(offered, &models[i])
 		}
 	}
@@ -124,10 +124,6 @@ func strippedDirectAPIError(api API, model *Model, env ProviderEnv) error {
 // strippedAPIError is the error building providerID's provider reports when its API is stripped.
 func strippedAPIError(providerID string, api API) error {
 	return pigstrip.Error(fmt.Sprintf("Provider %s: API %s", providerID, api), pigstrip.ListAPIs, string(api))
-}
-
-func strippedGoogleVertexError(cfg *GoogleVertexConfig) error {
-	return strippedAPIError(cmp.Or(cfg.ProviderID, string(APIGoogleVertex)), APIGoogleVertex)
 }
 
 func strippedMistralError(cfg *MistralConfig) error {

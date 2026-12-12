@@ -174,43 +174,4 @@ func TestOpenAIResponsesInputTransformationsUpstream(t *testing.T) {
 		assertShapeJSON(t, encoded, want)
 	})
 
-	t.Run("records removals on Azure OpenAI Responses", func(t *testing.T) {
-		t.Setenv("AZURE_OPENAI_BASE_URL", "")
-		sse := fmt.Sprintf("data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_azure\",\"status\":\"completed\",\"output\":[],\"input_transformations\":[%s,%s]}}\n\n", prefixMismatch, turnBoundary)
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(w, sse)
-		}))
-		defer srv.Close()
-		provider := NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{
-			ProviderID: "azure-openai-responses",
-			APIKey:     "azure-test-key",
-			BaseURL:    srv.URL,
-			Model:      "gpt-6.2-sol",
-		})
-		defer func() {
-			if err := provider.Close(); err != nil {
-				t.Error(err)
-			}
-		}()
-		stream, err := provider.Stream(context.Background(), NormalizeContext(Context{
-			Messages: []Message{UserMessage{Content: UserText("Hello"), Timestamp: 1}},
-		}), StreamOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		result := stream.Result()
-		if result.StopReason != StopReasonStop {
-			t.Fatalf("stopReason=%s, want stop; error=%s", result.StopReason, result.ErrorMessage)
-		}
-		if len(result.Diagnostics) != 1 {
-			t.Fatalf("diagnostics=%+v, want 1", result.Diagnostics)
-		}
-		encoded, err := json.Marshal(result.Diagnostics)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := fmt.Sprintf(`[{"type":"openai_input_transformations","timestamp":%d,"details":{"transformations":[%s]}}]`, result.Diagnostics[0].Timestamp, prefixMismatch)
-		assertShapeJSON(t, encoded, want)
-	})
 }

@@ -4,17 +4,14 @@ package codingagent
 
 // DefaultModelPerProviderOrder preserves the declaration order used by findInitialModel.
 var DefaultModelPerProviderOrder = []struct{ Provider, ModelID string }{
-	{"amazon-bedrock", "us.anthropic.claude-opus-5-5"},
 	{"ant-ling", "Ling-3.1-flash"},
 	{"anthropic", "claude-opus-5-5"},
 	{"openai", "gpt-6.2-sol"},
-	{"azure", "gpt-6.2-sol"},
 	{"openai-codex", "gpt-6.2-sol"},
 	{"radius", "balanced"},
 	{"nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"},
 	{"deepseek", "deepseek-v4-pro"},
 	{"google", "gemini-4-argon"},
-	{"google-vertex", "gemini-4-argon"},
 	{"google-ai-ultra", "gemini-4-hydrogen"},
 	{"github-copilot", "gpt-6.1-sol"},
 	{"openrouter", "moonshotai/kimi-k2.7-code"},
@@ -37,8 +34,6 @@ var DefaultModelPerProviderOrder = []struct{ Provider, ModelID string }{
 	{"opencode-go", "kimi-k3.1-pro"},
 	{"kimi-coding", "kimi-for-coding"},
 	{"meta", "muse-spark-1.3"},
-	{"cloudflare-workers-ai", "@cf/zai-org/glm-5.3"},
-	{"cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3"},
 	{"qwen-token-plan", "qwen3.8-max"},
 	{"qwen-token-plan-cn", "qwen3.8-max"},
 	{"qwen-token-plan-individual", "qwen3.8-max"},

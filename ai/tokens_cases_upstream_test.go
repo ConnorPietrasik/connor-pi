@@ -9,7 +9,6 @@ func tokensUpstreamCases() []tokensUpstreamCase {
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:111
 		{"should include token stats when aborted mid-stream", "openai", "gpt-5.4-mini", "", false, "low", false},
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:121
-		{"should include token stats when aborted mid-stream", "azure", "gpt-4o-mini", "", false, "", false},
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:129
 		{"should include token stats when aborted mid-stream", "anthropic", "claude-sonnet-4-6", "", false, "", false},
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:137
@@ -19,9 +18,7 @@ func tokensUpstreamCases() []tokensUpstreamCase {
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:155
 		{"should include token stats when aborted mid-stream", "cerebras", "preferred", "", false, "", false},
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:167
-		{"should include token stats when aborted mid-stream", "cloudflare-workers-ai", "@cf/zai-org/glm-5.3", "", false, "", false},
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:175
-		{"should include token stats when aborted mid-stream", "cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3", "", false, "", false},
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:183
 		{"should include token stats when aborted mid-stream", "huggingface", "moonshotai/Kimi-K2.5", "", false, "", false},
 		// .upstream/v0.99.1/packages/ai/test/tokens.test.ts:191 (0.99.1 moved Together to Kimi-K3)
@@ -64,6 +61,5 @@ func tokensUpstreamCases() []tokensUpstreamCase {
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:356
 		{"gpt-6.1-sol - should include token stats when aborted mid-stream", "openai-codex", "gpt-6.1-sol", "", true, "", false},
 		// .upstream/v0.87.1/packages/ai/test/tokens.test.ts:369
-		{"should include token stats when aborted mid-stream", "amazon-bedrock", "global.anthropic.claude-sonnet-4-5-20250929-v1:0", "", false, "", false},
 	}
 }

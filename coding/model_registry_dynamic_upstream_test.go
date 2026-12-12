@@ -109,17 +109,17 @@ func TestModelRegistryDynamicProvidersUpstream(t *testing.T) {
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1215
 	t.Run("stored API key env propagates to request auth and resolves headers", func(t *testing.T) {
-		s := registryFromJSON(t, `{"cloudflare-ai-gateway":{"headers":{"x-account":"$CLOUDFLARE_ACCOUNT_ID"}}}`)
-		if err := s.Auth().Set("cloudflare-ai-gateway", ai.Credential{Type: ai.CredentialAPIKey, Key: "$CLOUDFLARE_API_KEY", Env: map[string]string{"CLOUDFLARE_API_KEY": "stored-cf-token", "CLOUDFLARE_ACCOUNT_ID": "stored-account", "CLOUDFLARE_GATEWAY_ID": "stored-gateway"}}); err != nil {
+		s := registryFromJSON(t, `{"myp":{"baseUrl":"https://provider.test/v1","api":"openai-completions","headers":{"x-account":"$MY_ACCOUNT"},"models":[{"id":"m1"}]}}`)
+		if err := s.Auth().Set("myp", ai.Credential{Type: ai.CredentialAPIKey, Key: "$MY_TOKEN", Env: map[string]string{"MY_TOKEN": "stored-token", "MY_ACCOUNT": "stored-account", "MY_REGION": "stored-region"}}); err != nil {
 			t.Fatal(err)
 		}
-		entries := registryModelsForProvider(s.Registry(), "cloudflare-ai-gateway")
+		entries := registryModelsForProvider(s.Registry(), "myp")
 		if len(entries) == 0 {
-			t.Fatal("Cloudflare models missing")
+			t.Fatal("the provider's model is missing")
 		}
-		model := mustRegistryModel(t, s, "cloudflare-ai-gateway", entries[0].ModelID)
+		model := mustRegistryModel(t, s, "myp", entries[0].ModelID)
 		got := s.Registry().GetAPIKeyAndHeaders(t.Context(), model)
-		want := ResolvedRequestAuth{OK: true, Headers: ai.ProviderHeaders{"cf-aig-authorization": new("Bearer stored-cf-token"), "Authorization": nil, "x-api-key": nil, "x-account": new("stored-account")}, Env: map[string]string{"CLOUDFLARE_ACCOUNT_ID": "stored-account", "CLOUDFLARE_GATEWAY_ID": "stored-gateway"}}
+		want := ResolvedRequestAuth{OK: true, APIKey: new("stored-token"), Headers: ai.ProviderHeaders{"x-account": new("stored-account")}, Env: map[string]string{"MY_TOKEN": "stored-token", "MY_ACCOUNT": "stored-account", "MY_REGION": "stored-region"}}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("auth=%+v, want %+v", got, want)
 		}

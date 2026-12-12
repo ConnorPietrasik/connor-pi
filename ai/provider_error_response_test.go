@@ -36,13 +36,6 @@ func TestProviderErrorResponsesReportedToOnResponse(t *testing.T) {
 			},
 		},
 		{
-			name:    "azure-openai-responses",
-			headers: true,
-			newProvider: func(baseURL string) Provider {
-				return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test", BaseURL: baseURL})
-			},
-		},
-		{
 			name:    "anthropic-messages",
 			headers: true,
 			newProvider: func(baseURL string) Provider {

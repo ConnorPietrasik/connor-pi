@@ -3,15 +3,10 @@ package durable
 // pi: packages/durable/src/documents.ts
 
 import (
-	"bytes"
-	"encoding/json"
-	"os/exec"
-	"path/filepath"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/chord/delta"
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 // Pi stores every one of these values as JSON.stringify writes it, and a Pi string can hold a lone UTF-16 surrogate: the text
@@ -75,47 +70,6 @@ func surrogateCases() []surrogateCase {
 		{name: "address id of a lone-surrogate key", got: func() ([]byte, error) {
 			return []byte(AddressId(DocumentAddress{Kind: "k", Scope: DocumentRecordScope{Kind: ScopeConversation, ConversationId: 4}, Key: str(loneLow)})), nil
 		}, pi: `{"kind":"k","scope":{"kind":"conversation","conversationId":4},"key":"\udc00"}`, address: true},
-	}
-}
-
-func TestLoneSurrogatesEncodeAsPiDoes(t *testing.T) {
-	cases := surrogateCases()
-	type op struct {
-		Op   string `json:"op"`
-		Text string `json:"text"`
-	}
-	ops := make([]op, len(cases))
-	for index, c := range cases {
-		ops[index] = op{Op: "stringify", Text: c.pi}
-		if c.address {
-			ops[index].Op = "addressId"
-		}
-	}
-	input, err := json.Marshal(ops)
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := testenv.ModuleRoot(t)
-	cmd := exec.CommandContext(t.Context(), testenv.RequireQualifiedNode(t), "--disable-warning=ExperimentalWarning", "testdata/surrogate_oracle.mjs", filepath.Join(root, ".upstream", "current", "packages"))
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var pi []string
-	if err := json.Unmarshal(output, &pi); err != nil || len(pi) != len(cases) {
-		t.Fatalf("oracle output: %v (%d answers for %d cases)", err, len(pi), len(cases))
-	}
-	for index, c := range cases {
-		got, err := c.got()
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		if string(got) != pi[index] {
-			t.Errorf("%s:\n got %s\nwant %s (Pi)", c.name, got, pi[index])
-		}
 	}
 }
 

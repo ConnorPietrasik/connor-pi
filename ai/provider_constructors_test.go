@@ -9,10 +9,8 @@ import (
 // Pi packages/ai/src/providers/<id>.ts: every per-provider constructor returns its provider id with the catalog's models.
 func TestProviderConstructorsMatchCatalog(t *testing.T) {
 	constructors := map[string]func() *ModelsProvider{
-		"amazon-bedrock": AmazonBedrockProvider, "ant-ling": AntLingProvider, "anthropic": AnthropicProvider, "azure": AzureProvider,
-		"baseten": BasetenProvider, "cerebras": CerebrasProvider, "cloudflare-ai-gateway": CloudflareAIGatewayProvider,
-		"deepseek": DeepseekProvider, "fireworks": FireworksProvider, "github-copilot": GithubCopilotProvider, "google": GoogleProvider,
-		"google-vertex": GoogleVertexProvider, "groq": GroqProvider, "huggingface": HuggingFaceProvider, "kimi-coding": KimiCodingProvider,
+		"ant-ling": AntLingProvider, "anthropic": AnthropicProvider, "baseten": BasetenProvider, "cerebras": CerebrasProvider, "deepseek": DeepseekProvider, "fireworks": FireworksProvider, "github-copilot": GithubCopilotProvider, "google": GoogleProvider,
+		"groq": GroqProvider, "huggingface": HuggingFaceProvider, "kimi-coding": KimiCodingProvider,
 		"meta": MetaProvider, "minimax": MinimaxProvider, "minimax-cn": MinimaxCnProvider, "mistral": MistralProvider,
 		"moonshotai": MoonshotaiProvider, "moonshotai-cn": MoonshotaiCnProvider, "nvidia": NvidiaProvider, "openai": OpenaiProvider,
 		"openai-codex": OpenaiCodexProvider, "opencode": OpencodeProvider, "opencode-go": OpenCodeGoProvider, "openrouter": OpenrouterProvider,

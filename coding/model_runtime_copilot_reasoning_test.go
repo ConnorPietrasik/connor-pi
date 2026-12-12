@@ -38,7 +38,7 @@ func TestModelRuntimeCopilotCompletionsReasoning(t *testing.T) {
 	for _, level := range []ai.ThinkingLevel{ai.ThinkingLevelLow, ai.ThinkingLevelHigh} {
 		t.Run(string(level), func(t *testing.T) {
 			var body string
-			fetch := &http.Client{Transport: cloudflareCompatTransport(func(request *http.Request) (*http.Response, error) {
+			fetch := &http.Client{Transport: compatTransport(func(request *http.Request) (*http.Response, error) {
 				data, _ := io.ReadAll(request.Body)
 				body = string(data)
 				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(sse))}, nil
@@ -66,7 +66,7 @@ func TestModelRuntimeCopilotResponsesIgnoreCompletionsReasoningFallback(t *testi
 	const sse = "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r1\",\"status\":\"completed\",\"usage\":{\"input_tokens\":10,\"output_tokens\":40,\"total_tokens\":50,\"output_tokens_details\":{\"reasoning_tokens\":5},\"reasoning_tokens\":30}}}\n\n"
 	var bodies []string
 	for range 2 {
-		fetch := &http.Client{Transport: cloudflareCompatTransport(func(request *http.Request) (*http.Response, error) {
+		fetch := &http.Client{Transport: compatTransport(func(request *http.Request) (*http.Response, error) {
 			data, _ := io.ReadAll(request.Body)
 			bodies = append(bodies, string(data))
 			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(sse))}, nil

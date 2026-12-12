@@ -52,17 +52,14 @@ type API string
 //
 // upstream: types.ts:7-15
 const (
-	APIOpenAICompletions     API = "openai-completions"
-	APIMistralConversations  API = "mistral-conversations"
-	APIOpenAIResponses       API = "openai-responses"
-	APIAzureOpenAIResponses  API = "azure-openai-responses"
-	APIOpenAICodexResponses  API = "openai-codex-responses"
-	APIAnthropicMessages     API = "anthropic-messages"
-	APIBedrockConverseStream API = "bedrock-converse-stream"
-	APIGoogleGenerativeAI    API = "google-generative-ai"
-	APIGoogleVertex          API = "google-vertex"
-	APIGoogleInteractions    API = "google-interactions"
-	APIPiMessages            API = "pi-messages"
+	APIOpenAICompletions    API = "openai-completions"
+	APIMistralConversations API = "mistral-conversations"
+	APIOpenAIResponses      API = "openai-responses"
+	APIOpenAICodexResponses API = "openai-codex-responses"
+	APIAnthropicMessages    API = "anthropic-messages"
+	APIGoogleGenerativeAI   API = "google-generative-ai"
+	APIGoogleInteractions   API = "google-interactions"
+	APIPiMessages           API = "pi-messages"
 )
 
 // ─── Content Types ────────────────────────────────────────────────────────────
@@ -825,10 +822,6 @@ func (fetch FetchFunction) RoundTrip(request *http.Request) (*http.Response, err
 	return fetch(request)
 }
 
-// BedrockThinkingDisplay is how Bedrock Claude returns thinking content; it has the values of AnthropicThinkingDisplay.
-// Mirrors upstream BedrockThinkingDisplay (api/bedrock-converse-stream.ts:77).
-type BedrockThinkingDisplay = AnthropicThinkingDisplay
-
 // ToolChoice is the provider-neutral tool choice: let the model decide, or call no tool.
 // Mirrors upstream ToolChoice (types.ts:84).
 type ToolChoice string
@@ -860,15 +853,7 @@ type StreamOptions struct {
 	// AnthropicClient replaces the Anthropic Messages provider's client construction entirely: the provider sends its request through it and skips federation, OAuth and API-key header assembly, as Pi's `AnthropicOptions.client` does (anthropic-messages.ts:286-290, 607-609). Other providers ignore it.
 	AnthropicClient AnthropicClient `json:"-"`
 	MaxTokens       int
-	// Region selects the Bedrock request region. An inference-profile ARN's embedded region takes precedence.
-	Region string `json:"region,omitempty"`
-	// Profile selects the AWS shared credentials profile for a Bedrock request.
-	Profile string `json:"profile,omitempty"`
-	// Project is the Google Cloud project of a Vertex AI request; it takes precedence over the provider configuration and GOOGLE_CLOUD_PROJECT/GCLOUD_PROJECT (GoogleVertexOptions.project).
-	Project string `json:"project,omitempty"`
-	// Location is the Google Cloud location of a Vertex AI request; it takes precedence over the provider configuration and GOOGLE_CLOUD_LOCATION (GoogleVertexOptions.location).
-	Location    string `json:"location,omitempty"`
-	Temperature float64
+	Temperature     float64
 	// TemperatureSet distinguishes an explicit zero temperature from omission.
 	// Non-zero Temperature values remain present for existing callers.
 	TemperatureSet bool
@@ -888,11 +873,9 @@ type StreamOptions struct {
 	ThinkingDisplay     AnthropicThinkingDisplay `json:"thinkingDisplay,omitempty"`
 	InterleavedThinking *bool                    `json:"interleavedThinking,omitempty"`
 	RequestMetadata     map[string]string        `json:"requestMetadata,omitempty"`
-	// RequestMetadataOrder is the insertion order of RequestMetadata's keys, which Bedrock's requestMetadata object keeps on the wire.
+	// RequestMetadataOrder is the insertion order of RequestMetadata's keys on the wire.
 	// Keys missing from it follow in sorted order. Callers that decode the metadata from JSON fill it.
 	RequestMetadataOrder []string `json:"-"`
-	// BearerToken is the Bedrock bearer token; it takes precedence over APIKey and AWS_BEARER_TOKEN_BEDROCK (BedrockOptions.bearerToken).
-	BearerToken string `json:"bearerToken,omitempty"`
 	// ServiceTier is the OpenAI Responses and Codex service_tier request value (OpenAIResponsesOptions.serviceTier).
 	ServiceTier string `json:"serviceTier,omitempty"`
 	// TextVerbosity is the Codex text verbosity ("low", "medium" or "high"); empty is "low" (OpenAICodexResponsesOptions.textVerbosity).

@@ -6,8 +6,6 @@ import (
 	"io"
 	"net/http"
 	"testing"
-
-	"github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream"
 )
 
 // newMatrixProvider keeps the catalog's API, identity and compatibility metadata, replacing only authentication and the remote endpoint. Responses are delivered through each production provider parser, not injected as completed assistant messages.
@@ -28,21 +26,15 @@ func newMatrixProviderWithKey(t *testing.T, m *GeneratedModel, url string, oauth
 		return NewOpenAIProvider(OpenAIConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Compat: m.Compat})
 	case APIOpenAIResponses:
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Compat: m.Compat, IsReasoning: m.Reasoning})
-	case APIAzureOpenAIResponses:
-		return NewAzureOpenAIResponsesProvider(AzureOpenAIResponsesConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Compat: m.Compat})
 	case APIOpenAICodexResponses:
 		if key == "matrix-key" {
 			key = codexTestToken(t, "matrix-account")
 		}
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Compat: m.Compat})
-	case APIGoogleVertex:
-		return newGoogleVertexTestProvider(GoogleVertexConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Project: "matrix-project", Location: "us-central1"}, nil)
 	case APIGoogleGenerativeAI:
 		return NewGoogleProvider(GoogleConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url})
 	case APIMistralConversations:
 		return newMistralTestProvider(MistralConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Reasoning: m.Reasoning}, nil)
-	case APIBedrockConverseStream:
-		return NewBedrockTestProvider(m.ID, m.DisplayName, url)
 	default:
 		t.Fatalf("unsupported matrix API %s for %s/%s", m.API, m.Provider, m.ID)
 		return nil
@@ -131,7 +123,7 @@ func writeMatrixUsageResponse(t *testing.T, w http.ResponseWriter, api API, text
 		sse(map[string]any{"id": "chatcmpl_matrix", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"content": text}, "finish_reason": nil}}})
 		sse(map[string]any{"id": "chatcmpl_matrix", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": "stop"}}, "usage": map[string]any{"prompt_tokens": 100, "completion_tokens": 6, "total_tokens": 106, "prompt_tokens_details": map[string]any{"cached_tokens": nativeCached}}})
 		write("data: [DONE]\n\n")
-	case APIOpenAIResponses, APIAzureOpenAIResponses, APIOpenAICodexResponses:
+	case APIOpenAIResponses, APIOpenAICodexResponses:
 		if thinking != "" {
 			sse(map[string]any{"type": "response.output_item.added", "output_index": 1, "item": map[string]any{"type": "reasoning", "id": "rs_matrix", "summary": []any{}}})
 			sse(map[string]any{"type": "response.reasoning_summary_text.delta", "output_index": 1, "delta": thinking})
@@ -146,7 +138,7 @@ func writeMatrixUsageResponse(t *testing.T, w http.ResponseWriter, api API, text
 		item := map[string]any{"type": "message", "id": "msg_matrix", "role": "assistant", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": text}}}
 		sse(map[string]any{"type": "response.output_item.done", "output_index": 0, "item": item})
 		sse(map[string]any{"type": "response.completed", "response": map[string]any{"id": "resp_matrix", "status": "completed", "output": []any{item}, "usage": map[string]any{"input_tokens": 100, "output_tokens": 6, "total_tokens": 106, "input_tokens_details": map[string]any{"cached_tokens": nativeCached}}}})
-	case APIGoogleGenerativeAI, APIGoogleVertex:
+	case APIGoogleGenerativeAI:
 		nativeCached := 0
 		if cached {
 			nativeCached = 40
@@ -156,34 +148,6 @@ func writeMatrixUsageResponse(t *testing.T, w http.ResponseWriter, api API, text
 			parts = append([]any{map[string]any{"text": thinking, "thought": true}}, parts...)
 		}
 		sse(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"role": "model", "parts": parts}, "finishReason": "STOP"}}, "usageMetadata": map[string]any{"promptTokenCount": 100, "candidatesTokenCount": 6, "cachedContentTokenCount": nativeCached, "totalTokenCount": 106}})
-	case APIBedrockConverseStream:
-		w.Header().Set("Content-Type", "application/vnd.amazon.eventstream")
-		encoder := eventstream.NewEncoder()
-		emit := func(kind string, value any) {
-			raw, err := json.Marshal(value)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			headers := eventstream.Headers{}
-			headers.Set(":message-type", eventstream.StringValue("event"))
-			headers.Set(":event-type", eventstream.StringValue(kind))
-			headers.Set(":content-type", eventstream.StringValue("application/json"))
-			if err := encoder.Encode(w, eventstream.Message{Headers: headers, Payload: raw}); err != nil {
-				t.Error(err)
-			}
-		}
-		emit("messageStart", map[string]any{"role": "assistant"})
-		index := 0
-		if thinking != "" {
-			emit("contentBlockDelta", map[string]any{"contentBlockIndex": 0, "delta": map[string]any{"reasoningContent": map[string]any{"text": thinking}}})
-			emit("contentBlockStop", map[string]any{"contentBlockIndex": 0})
-			index = 1
-		}
-		emit("contentBlockDelta", map[string]any{"contentBlockIndex": index, "delta": map[string]any{"text": text}})
-		emit("contentBlockStop", map[string]any{"contentBlockIndex": index})
-		emit("messageStop", map[string]any{"stopReason": "end_turn"})
-		emit("metadata", map[string]any{"usage": map[string]any{"inputTokens": input, "outputTokens": 6, "cacheReadInputTokens": cacheRead, "cacheWriteInputTokens": cacheWrite, "totalTokens": 106}})
 	default:
 		if _, err := io.WriteString(w, "unsupported API"); err != nil {
 			t.Error(err)

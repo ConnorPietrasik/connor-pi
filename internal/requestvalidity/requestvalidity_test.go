@@ -52,7 +52,6 @@ func TestCheckBodyContracts(t *testing.T) {
 		{"responses orphan output", "openai-codex-responses", `{"input":[{"role":"user","content":"hi"},{"type":"function_call_output","call_id":"a"}]}`, "result-has-call"},
 
 		{"google valid", "google-generative-ai", `{"contents":[{"role":"user","parts":[{"text":"hi"}]},{"role":"model","parts":[{"functionCall":{"name":"f"}},{"functionCall":{"name":"g"}}]},{"role":"user","parts":[{"functionResponse":{"name":"f"}},{"functionResponse":{"name":"g"}}]}]}`, ""},
-		{"google response count", "google-vertex", `{"contents":[{"role":"user","parts":[{"text":"hi"}]},{"role":"model","parts":[{"functionCall":{"name":"f"}},{"functionCall":{"name":"g"}}]},{"role":"user","parts":[{"functionResponse":{"name":"f"}}]}]}`, "call-has-result"},
 		{"google call after model", "google-generative-ai", `{"contents":[{"role":"user","parts":[{"text":"hi"}]},{"role":"model","parts":[{"text":"x"}]},{"role":"model","parts":[{"functionCall":{"name":"f"}}]},{"role":"user","parts":[{"functionResponse":{"name":"f"}}]}]}`, "call-turn-order"},
 	}
 	for _, tc := range cases {
@@ -61,20 +60,6 @@ func TestCheckBodyContracts(t *testing.T) {
 				t.Fatalf("violations = %q, want %q: %v", got, tc.want, CheckBody(tc.api, []byte(tc.body)))
 			}
 		})
-	}
-}
-
-func TestBedrockContract(t *testing.T) {
-	call := Turn{Role: "assistant", Calls: []string{"a"}}
-	result := Turn{Role: "user", Results: []string{"a"}}
-	if got := rules(Bedrock.Check([]Turn{{Role: "user"}, call, result, {Role: "assistant"}, {Role: "user"}})); got != "" {
-		t.Fatalf("valid conversation: %q", got)
-	}
-	if got := rules(Bedrock.Check([]Turn{{Role: "user"}, {Role: "user"}})); got != "role-alternation" {
-		t.Fatalf("repeated role: %q", got)
-	}
-	if got := rules(Bedrock.Check([]Turn{{Role: "assistant"}, {Role: "user"}})); got != "first-role" {
-		t.Fatalf("first role: %q", got)
 	}
 }
 

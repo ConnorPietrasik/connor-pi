@@ -1,18 +1,13 @@
 package codingagent
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"math/rand"
-	"os/exec"
-	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
@@ -58,45 +53,6 @@ func (op programStatusOp) goEvent() agent.AgentEvent {
 		return agent.TurnStartEvent{}
 	}
 	return nil
-}
-
-// program-status-reporter.ts against pinned Pi: random sequences of session events, dialogs, resets, explicit reports and session renames produce
-// the same OSC 7501 reports in the same order, including which repeated status is suppressed. Messages are the session name, dialog titles and the first line of errors.
-func TestProgramStatusReporterRandomSequencesMatchPi(t *testing.T) {
-	sequences := programStatusCorpus()
-	input, err := json.Marshal(sequences)
-	if err != nil {
-		t.Fatal(err)
-	}
-	script, err := filepath.Abs("testdata/program_status_reporter.mjs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", script, pigversion.PigVersion)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Pi oracle: %v\n%s", err, &stderr)
-	}
-	var expected [][]programStatusReport
-	if err := json.Unmarshal(output, &expected); err != nil {
-		t.Fatal(err)
-	}
-	failures := 0
-	for i, ops := range sequences {
-		got := runProgramStatusSequence(ops)
-		if !reflect.DeepEqual(got, expected[i]) && (len(got) != 0 || len(expected[i]) != 0) {
-			if failures++; failures <= 3 {
-				ops, _ := json.Marshal(ops)
-				t.Errorf("sequence %d differs from Pi\n ops %s\n Pig %+v\n Pi  %+v", i, ops, got, expected[i])
-			}
-		}
-	}
-	if failures > 3 {
-		t.Errorf("%d of %d sequences differ from Pi", failures, len(sequences))
-	}
 }
 
 // TestProgramStatusReporterProbeDump prints the corpus for the Pi side of the interactive-rendering/56 parity scenario.
