@@ -35,7 +35,7 @@ func sendsNativeEffort(model ChatModel) bool {
 	switch model.Str("api") {
 	case "anthropic-messages":
 		return model.Object("compat").member("forceAdaptiveThinking") == true
-	case "openai-responses", "azure-openai-responses", "openai-codex-responses":
+	case "openai-responses", "openai-codex-responses":
 		return true
 	case "openai-completions":
 	default:

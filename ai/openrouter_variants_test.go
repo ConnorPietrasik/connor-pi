@@ -80,7 +80,7 @@ func TestOpenRouterRoutingVariantsMirrorTheirBaseEntries(t *testing.T) {
 	// in the default build, less a provider this fork deleted.
 	built := 0
 	for i := range GeneratedModels {
-		if BuiltAPI(GeneratedModels[i].API) && providerOffered(&GeneratedModels[i]) {
+		if BuiltAPI(GeneratedModels[i].API) {
 			built++
 		}
 	}

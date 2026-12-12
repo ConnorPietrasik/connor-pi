@@ -19,11 +19,6 @@ func DeepSeekV4FlashThinkingLevelMap() *Obj {
 	return Spread(DeepSeekV4ThinkingLevelMap(), O("low", "low"))
 }
 
-// Azure Foundry rejects DeepSeek's own max effort.
-func azureDeepSeekV4ThinkingLevelMap() *Obj {
-	return O("minimal", nil, "low", "low", "medium", "medium", "high", "high", "xhigh", nil, "max", nil)
-}
-
 // Qwen Token Plan serves DeepSeek V4 through Qwen's own thinking format.
 var qwenFormatProviders = map[string]bool{"qwen-token-plan": true, "qwen-token-plan-cn": true, "qwen-token-plan-individual": true, "qwen-token-plan-individual-cn": true}
 
@@ -55,8 +50,6 @@ func applyDeepSeekFamilyRules(model ChatModel) {
 	switch {
 	case provider == "openrouter":
 		MergeThinking(model, Spread(DeepSeekV4ThinkingLevelMap(), O("xhigh", "xhigh", "max", nil)))
-	case provider == "azure":
-		MergeThinking(model, azureDeepSeekV4ThinkingLevelMap())
 	case (provider == "deepseek" || provider == "opencode" || provider == "opencode-go") && strings.Contains(id, "deepseek-v4-flash"):
 		MergeThinking(model, DeepSeekV4FlashThinkingLevelMap())
 	default:

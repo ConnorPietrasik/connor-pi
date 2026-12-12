@@ -11,7 +11,6 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/Pi-in-Go/PiG/durable/images/cloudflare"
 	"github.com/Pi-in-Go/PiG/durable/images/node"
 	"github.com/Pi-in-Go/PiG/durable/tools"
 )
@@ -29,7 +28,7 @@ func TestTheNodeAndCloudflareProcessorsPrepareA1x1GIF(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for name, processor := range map[string]tools.ImageProcessor{"node": forNode, "cloudflare": cloudflare.CreateCloudflarePhotonImages()} {
+			for name, processor := range map[string]tools.ImageProcessor{"node": forNode} {
 				raw := []byte("GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x01D\x00;")
 				prepared, err := processor.Prepare(context.Background(), raw, "image/gif", tools.DEFAULT_IMAGE_LIMITS)
 				if want := (tools.PreparedImage{Data: data, MimeType: "image/gif"}); err != nil || prepared == nil || *prepared != want {

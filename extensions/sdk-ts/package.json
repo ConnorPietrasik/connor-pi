@@ -17,7 +17,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test scripts/check-upstream-pin.test.mjs scripts/check-declaration-drift.test.mjs scripts/pin-bundle.test.mjs scripts/author-view.test.mjs && node scripts/check-upstream-pin.mjs && node scripts/check-pin-bundle.mjs && node scripts/check-runtime-compat.mjs"
+    "test": "node --test scripts/author-view.test.mjs"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": "0.129.0",

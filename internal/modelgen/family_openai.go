@@ -85,7 +85,7 @@ var OpenAIMidConvoModelIDs = func() map[string]bool {
 
 func isResponsesAPI(model ChatModel) bool {
 	switch model.Str("api") {
-	case "openai-responses", "azure-openai-responses", "openai-codex-responses":
+	case "openai-responses", "openai-codex-responses":
 		return true
 	}
 	return false
@@ -113,7 +113,7 @@ var gpt6NoNoneEffortModelIDs = map[string]bool{"gpt-6-astra": true, "gpt-6.1-sol
 // applyOpenAIFamilyRules sets the thinking levels of GPT models on any host.
 func applyOpenAIFamilyRules(model ChatModel) {
 	id, api := model.Str("id"), model.Str("api")
-	if (api == "openai-responses" || api == "azure-openai-responses") && strings.HasPrefix(id, "gpt-5") {
+	if api == "openai-responses" && strings.HasPrefix(id, "gpt-5") {
 		MergeThinking(model, O("off", nil))
 	}
 	if gpt6ModelIDs[id] && isResponsesAPI(model) {

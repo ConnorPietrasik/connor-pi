@@ -21,7 +21,6 @@ func TestApplyOpenAIFamilyRules(t *testing.T) {
 		{"gpt-5.2 on Responses can not turn thinking off and takes xhigh", "openai", "gpt-5.2", "openai-responses", `{"off":null,"xhigh":"xhigh"}`, `null`},
 		{"gpt-5.2 on Chat Completions takes xhigh only", "openai", "gpt-5.2", "openai-completions", `{"xhigh":"xhigh"}`, `null`},
 		{"pre-GPT-5 models get nothing", "openai", "gpt-4o", "openai-responses", `null`, `null`},
-		{"gpt-5 on Azure Responses can not turn thinking off", "azure", "gpt-5", "azure-openai-responses", `{"off":null}`, `null`},
 		{"gpt-5 on Codex Responses keeps off", "openai-codex", "gpt-5", "openai-codex-responses", `null`, `null`},
 		{"gpt-5.6 on Responses adds max", "openai", "gpt-5.6-sol", "openai-responses", `{"off":null,"xhigh":"xhigh","max":"max"}`, `null`},
 		{"gpt-5.6 on Chat Completions adds max without off", "openrouter", "gpt-5.6-sol", "openai-completions", `{"xhigh":"xhigh","max":"max"}`, `null`},
@@ -29,7 +28,6 @@ func TestApplyOpenAIFamilyRules(t *testing.T) {
 		{"gpt-6 astra rejects none", "openai", "gpt-6-astra", "openai-responses", gpt6Levels, `null`},
 		{"gpt-6.1 sol rejects none", "openai-codex", "gpt-6.1-sol", "openai-codex-responses", gpt6Levels, `null`},
 		{"gpt-6.2 astra rejects none", "openai", "gpt-6.2-astra", "openai-responses", gpt6Levels, `null`},
-		{"gpt-6.2 sol rejects none", "azure", "gpt-6.2-sol", "azure-openai-responses", gpt6Levels, `null`},
 		{"gpt-6.1 terra accepts none", "openai-codex", "gpt-6.1-terra", "openai-codex-responses", `{"off":"none","minimal":null,"low":"low","medium":"medium","high":"high","xhigh":"xhigh","max":"max"}`, `null`},
 		{"gpt-6 sol on Chat Completions takes xhigh and max only", "openrouter", "gpt-6-sol", "openai-completions", `{"xhigh":"xhigh","max":"max"}`, `null`},
 		{"gpt-5.5-pro loses off, minimal and low after the xhigh rule", "openai", "gpt-5.5-pro", "openai-responses", `{"off":null,"xhigh":"xhigh","minimal":null,"low":null}`, `null`},
@@ -57,7 +55,6 @@ func TestEnableOpenAIGrammarTools(t *testing.T) {
 		id, api, want string
 	}{
 		{"gpt-5", "openai-responses", `{"supportsOpenAIGrammarTools":true}`},
-		{"gpt-5.5-pro", "azure-openai-responses", `{"supportsOpenAIGrammarTools":true}`},
 		{"gpt-10", "openai-codex-responses", `{"supportsOpenAIGrammarTools":true}`},
 		{"gpt-4o", "openai-responses", `null`},
 		{"gpt-4.1", "openai-responses", `null`},
@@ -83,7 +80,6 @@ func TestEnableOpenAIMidConvoSystemMessages(t *testing.T) {
 		{"gpt-6-sol", "openai-responses", false, `{"supportsMidConvoSystemMessages":true}`},
 		{"gpt-6-sol", "openai-codex-responses", true, `{"supportsMidConvoSystemMessages":true,"supportsAdditionalTools":true}`},
 		{"gpt-5.4-pro", "openai-codex-responses", false, `{"supportsMidConvoSystemMessages":true}`},
-		{"gpt-6-sol", "azure-openai-responses", true, `null`},
 		{"gpt-6-sol", "openai-completions", true, `null`},
 		{"gpt-5.3", "openai-responses", true, `null`},
 	} {
@@ -179,7 +175,6 @@ func TestApplyDeepSeekRules(t *testing.T) {
 		{"opencode flash adds low but only replays reasoning", "opencode", "deepseek-v4-flash", "openai-completions", `{"minimal":null,"low":"low","medium":null,"high":"high","max":"max"}`, `{"requiresReasoningContentOnAssistantMessages":true}`},
 		{"opencode-go flash takes DeepSeek's thinking format", "opencode-go", "deepseek-v4-flash", "openai-completions", `{"minimal":null,"low":"low","medium":null,"high":"high","max":"max"}`, deepSeekCompat},
 		{"openrouter takes native efforts", "openrouter", "deepseek/deepseek-v4-pro", "openai-completions", `{"minimal":null,"low":null,"medium":null,"high":"high","max":null,"xhigh":"xhigh"}`, `{"requiresReasoningContentOnAssistantMessages":true}`},
-		{"azure rejects max", "azure", "deepseek-v4-pro", "openai-completions", `{"minimal":null,"low":"low","medium":"medium","high":"high","xhigh":null,"max":null}`, deepSeekCompat},
 		{"qwen token plan keeps its own format", "qwen-token-plan", "deepseek-v4-pro", "openai-completions", v4Levels, `null`},
 		{"another host's flash gets the pro levels", "together", "deepseek-v4-flash", "openai-completions", v4Levels, deepSeekCompat},
 		{"other APIs are not V4", "deepseek", "deepseek-v4-pro", "openai-responses", `null`, `null`},

@@ -255,14 +255,11 @@ func ListModels(provider string) []GeneratedModel {
 	if provider == "" {
 		out := make([]GeneratedModel, 0, len(GeneratedModels))
 		for i := range GeneratedModels {
-			if !slices.Contains(stripped, GeneratedModels[i].API) && providerOffered(&GeneratedModels[i]) {
+			if !slices.Contains(stripped, GeneratedModels[i].API) {
 				out = append(out, GeneratedModels[i])
 			}
 		}
 		return WithOpenRouterRoutingVariants(out)
-	}
-	if droppedProviders[provider] {
-		return nil
 	}
 	registryProviderOnce.Do(initRegistryProvider)
 	models := registryByProvider[provider]
@@ -288,19 +285,9 @@ func ListModels(provider string) []GeneratedModel {
 	return out
 }
 
-// ListProviders returns the provider ids of the generated catalog barrel in
-// barrel order, without the providers this fork deleted with their API modules (dropped_providers.go).
-// Mirrors upstream providers/all.ts:getBuiltinProviders
-// (Object.keys(MODELS)) and compat.ts:getProviders; a provider with only image
-// or classifier models is included.
+// ListProviders returns the provider ids of the generated catalog barrel in barrel order, as the barrel lists them.
 func ListProviders() []string {
-	out := make([]string, 0, len(GeneratedProviders))
-	for _, id := range GeneratedProviders {
-		if !droppedProviders[id] {
-			out = append(out, id)
-		}
-	}
-	return out
+	return slices.Clone(GeneratedProviders)
 }
 
 // GetBuiltinModelDataGeneratedAt returns the generation time shared by every built-in provider catalog, in Unix milliseconds, or nil when the data manifest records no valid time.

@@ -67,7 +67,7 @@ func OfferedGeneratedModels(models []GeneratedModel) []*GeneratedModel {
 	stripped := strippedAPIs()
 	offered := make([]*GeneratedModel, 0, len(models))
 	for i := range models {
-		if !slices.Contains(stripped, models[i].API) && providerOffered(&models[i]) {
+		if !slices.Contains(stripped, models[i].API) {
 			offered = append(offered, &models[i])
 		}
 	}

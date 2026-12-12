@@ -6,7 +6,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/durable/images"
 	"github.com/Pi-in-Go/PiG/durable/images/piimages"
-	piimagescf "github.com/Pi-in-Go/PiG/durable/images/piimages/cloudflare"
 	piimagesnode "github.com/Pi-in-Go/PiG/durable/images/piimages/node"
 	"github.com/Pi-in-Go/PiG/durable/tools"
 )
@@ -28,9 +27,8 @@ func TestMayReturnAsIsRequiresBytesToMatchDeclaredMimeType(t *testing.T) {
 
 	// End-to-end through CreatePhotonImages and CreatePiImages: PNG bytes declared as image/jpeg are re-encoded.
 	for name, proc := range map[string]tools.ImageProcessor{
-		"photon":              images.CreatePhotonImages(),
-		"piimages":            piimages.CreatePiImages(nil),
-		"piimages-cloudflare": piimagescf.CreateCloudflarePiImages(),
+		"photon":   images.CreatePhotonImages(),
+		"piimages": piimages.CreatePiImages(nil),
 	} {
 		prepared, err := proc.Prepare(context.Background(), pngBytes, "image/jpeg", limits)
 		if err != nil || prepared == nil {

@@ -17,9 +17,6 @@ import (
 var committedFrames = []string{
 	"CHANGELOG.md.zst",
 	"codemode/assets/quickjs.wasm.zst",
-	"extensions/sdk-lisp/sdk.zst",
-	"extensions/sdk-py/sdk.zst",
-	"extensions/sdk-rs/sdk.zst",
 	"internal/gosdkbundle/sdk.zst",
 	"internal/pigdocs/pages.zst",
 	"tui/internal/hljs/grammars_all.json.zst",

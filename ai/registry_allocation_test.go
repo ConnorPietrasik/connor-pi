@@ -15,7 +15,7 @@ func TestListModelsAllocatesOnlyFilteredCatalog(t *testing.T) {
 			want := []GeneratedModel{}
 			for _, model := range GeneratedModels {
 				// ListModels offers no model of an API this build strips (pig_strip tag) and none of a provider this fork deleted; the default build strips none.
-				if (provider == "" || model.Provider == provider) && BuiltAPI(model.API) && providerOffered(&model) {
+				if (provider == "" || model.Provider == provider) && BuiltAPI(model.API) {
 					want = append(want, model)
 				}
 			}

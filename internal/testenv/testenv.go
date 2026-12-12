@@ -5,29 +5,8 @@ package testenv
 
 import (
 	"os"
-	"strings"
 	"testing"
 )
-
-// RequireLiveEnv skips a live test when any named variable is unset or empty. It reports only missing names, never values, and returns the first value when every requirement is present. With no names it returns an empty string.
-func RequireLiveEnv(t testing.TB, names ...string) string {
-	t.Helper()
-	var missing []string
-	var first string
-	for i, name := range names {
-		value := os.Getenv(name)
-		if i == 0 {
-			first = value
-		}
-		if value == "" {
-			missing = append(missing, name)
-		}
-	}
-	if len(missing) != 0 {
-		t.Skipf("live test: missing environment variables: %s", strings.Join(missing, ", "))
-	}
-	return first
-}
 
 // RequireSymlink creates a required fixture link. Missing privileges fail the test instead of removing its parity obligation.
 func RequireSymlink(t testing.TB, oldname, newname string) {
