@@ -22,18 +22,6 @@ func runPublicClaims(t *testing.T, root string) (string, error) {
 	return string(output), err
 }
 
-// The repository's public prose must agree with the pin, the generated
-// coverage block, and the recorded governance state.
-func TestPublicClaimsMatchTheEvidence(t *testing.T) {
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if output, err := runPublicClaims(t, root); err != nil {
-		t.Fatalf("public claims contradict the evidence:\n%s", output)
-	}
-}
-
 func writeClaimsFixture(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()

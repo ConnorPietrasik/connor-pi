@@ -34,3 +34,29 @@ libvterm	0.3.3	any	any	leonerd.org.uk	https://www.leonerd.org.uk/code/libvterm/l
 # automation/ci/install-zstd.sh builds this release source, checked against the digest facebook/zstd publishes in zstd-1.5.5.tar.gz.sha256, and the generators and
 # the frame tests use that build (PIG_ZSTD, else <cache>/pig-zstd/<version>/bin/zstd).
 zstd-source	1.5.5	any	any	facebook/zstd	https://github.com/facebook/zstd/releases/download/v1.5.5/zstd-1.5.5.tar.gz	9c4396cc829cfae319a6e2615202e82aad41372073482fce286fac78646d3ee4
+#
+# tmux-source is the tmux the interactive coding-agent fixtures drive. automation/ci/install-native-test-packages.sh installs it
+# with apt on a Debian runner; install-dev-tools.sh builds this release source on a host without root or apt, and needs the
+# libevent and ncurses headers.
+tmux-source	3.5a	any	any	github.com/tmux/tmux	https://github.com/tmux/tmux/releases/download/3.5a/tmux-3.5a.tar.gz	16216bd0877170dfcc64157085ba9013610b12b082548c7c9542cc0103198951
+#
+# arch-pkg rows are the Arch pool archives install-dev-tools.sh unpacks into a prefix for Xvfb and xclip, the tools the native
+# clipboard tests start. They are the minimal closure: Xvfb links libXfont2, libfontenc, libsm, libice, libpixman-1, libunwind and
+# libxcb, execs /usr/bin/xkbcomp, and xclip links libXmu, libXt and libXext. The pool keeps one build of a package and drops it
+# when the next one lands, so a row stops resolving on its own schedule; install-dev-tools.sh --record prints replacement rows
+# for the archives it fetched. Xvfb also reads the keymap database at /usr/share/X11/xkb, which no row here supplies.
+arch-pkg	xorg-server-xvfb-21.1.26-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/xorg-server-xvfb-21.1.26-1-x86_64.pkg.tar.zst	67fb3d52b7658bf610449cb83b97a224ea683d7486b612995b4d10ec26a1a9af
+arch-pkg	xorg-server-common-21.1.26-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/xorg-server-common-21.1.26-1-x86_64.pkg.tar.zst	e6190e8f67709bfb1aca5a21440c9bdce8e8fc887489c0933298b202a863cfe4
+arch-pkg	xorg-xkbcomp-1.5.0-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/xorg-xkbcomp-1.5.0-1-x86_64.pkg.tar.zst	662f4ad50763b9d4192bb4f2bbd81ba3c50630a0ec2a83a13deb8770f785734d
+arch-pkg	xorg-xauth-1.1.5-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/xorg-xauth-1.1.5-1-x86_64.pkg.tar.zst	df9e0d1f29ae0135a49b17157841a4cc7c97869f9f27fd7480fff64f9afb94b7
+arch-pkg	libxkbfile-1.2.0-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libxkbfile-1.2.0-1-x86_64.pkg.tar.zst	78f14e9854c70527975cf2204a6dcbb55473ccda8f4da953b8f15618f167a0f3
+arch-pkg	libxfont2-2.0.10-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libxfont2-2.0.10-1-x86_64.pkg.tar.zst	77456011512b0567978c55e96bbab998f65af145b70f4580d61043f46b3efa78
+arch-pkg	libfontenc-1.1.10-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libfontenc-1.1.10-1-x86_64.pkg.tar.zst	d9f91015306eec5167f1573173a5df1ce6621bb59e36d9f97d5a753b797a0463
+arch-pkg	libsm-1.2.6-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libsm-1.2.6-1-x86_64.pkg.tar.zst	ce334b07a9701ba6ef4d610257500f7b035dc1cdc0a658e056d293547cde0976
+arch-pkg	libice-1.1.2-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libice-1.1.2-1-x86_64.pkg.tar.zst	bb613be39e5bc1707a39f895c178674bbda52f022da51612e7a10a386608e107
+arch-pkg	libxmu-1.3.1-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libxmu-1.3.1-1-x86_64.pkg.tar.zst	31870eb5ad1911880cd7b2f3a59292b644d84b873ed62a1a7c36b9ac26bc08a5
+arch-pkg	libxt-1.3.1-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libxt-1.3.1-1-x86_64.pkg.tar.zst	5d4ee1f73c946cdd9b908b127157d6d826d198be982c91e199daf6bdd7f6b9ec
+arch-pkg	libxext-1.3.7-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libxext-1.3.7-1-x86_64.pkg.tar.zst	ac56905dc51bb652eca5f706fd7e7bb7ea81d4e057a236139fc769ce5ea10cf1
+arch-pkg	libunwind-1.8.3-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/libunwind-1.8.3-1-x86_64.pkg.tar.zst	7a3106a1ec551d3047bfad524b3a7078058234047292a8fdf8cb5cb481bda5af
+arch-pkg	pixman-0.46.4-1	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/pixman-0.46.4-1-x86_64.pkg.tar.zst	e87e665d25a2230a178d8490202e1d677fde5908f68ebedf7d987308fc26fcb6
+arch-pkg	xclip-0.13-6	linux	x86_64	fastly.mirror.pkgbuild.com	https://fastly.mirror.pkgbuild.com/extra/os/x86_64/xclip-0.13-6-x86_64.pkg.tar.zst	1b5377a50143052c4c714941818e967ecc6b1be1a0af696ce141a88b76227ade

@@ -115,47 +115,6 @@ func TestNodeRuntimeLoaderProvidesUpstreamHelloExampleExports(t *testing.T) {
 	}
 }
 
-func TestNodeRuntimePureHelpersMatchPinnedPi(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is required for the loader fixture: %v", err)
-	}
-	modRoot := findModuleRoot(t)
-	runtimeRoot := filepath.Join(modRoot, "coding", "extension", "host", "subprocess", "runtime-node")
-	upstream := filepath.Join(modRoot, ".upstream", "current", "packages", "coding-agent", "src", "core")
-	script := `
-import assert from "node:assert/strict";
-const shim = await import(pathToFileURL(process.argv[1]));
-const messages = await import(pathToFileURL(process.argv[2]));
-const compaction = await import(pathToFileURL(process.argv[3]));
-const truncate = await import(pathToFileURL(process.argv[4]));
-const samples = [
-  { role: "user", content: [{ type: "text", text: "hello" }], timestamp: 1 },
-  { role: "bashExecution", command: "false", output: "bad", exitCode: 1, cancelled: false, truncated: false, timestamp: 2 },
-  { role: "custom", customType: "x", content: "custom", display: true, timestamp: 3 },
-  { role: "branchSummary", summary: "branch", fromId: "a", timestamp: 4 },
-  { role: "compactionSummary", summary: "compact", tokensBefore: 1, timestamp: 5 },
-];
-assert.deepEqual(shim.convertToLlm(samples), messages.convertToLlm(samples));
-const llm = [{ role: "assistant", content: [{ type: "thinking", thinking: "why" }, { type: "text", text: "answer" }, { type: "toolCall", name: "read", arguments: { path: "x" } }] }];
-assert.equal(shim.serializeConversation(llm), compaction.serializeConversation(llm));
-for (const [content, options] of [["one\\ntwo\\nthree", { maxLines: 2 }], ["ééé", { maxBytes: 3 }], ["short", {}]]) {
-  assert.deepEqual(shim.truncateHead(content, options), truncate.truncateHead(content, options));
-}
-`
-	command := exec.Command(node,
-		"--import", registerLoaderURL(t, runtimeRoot),
-		"--input-type=module", "--eval", script,
-		filepath.Join(runtimeRoot, "shims", "pi-coding-agent.mjs"),
-		filepath.Join(upstream, "messages.ts"),
-		filepath.Join(upstream, "compaction", "utils.ts"),
-		filepath.Join(upstream, "tools", "truncate.ts"),
-	)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("pure helper parity: %v\n%s", err, output)
-	}
-}
-
 func TestTSFixture_UsesCurrentPiAINamespace(t *testing.T) {
 	t.Parallel()
 
@@ -200,60 +159,6 @@ func TestNodeRuntimeLoaderServesPiAiCompatAndOAuth(t *testing.T) {
 	)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("pi-ai virtual modules: %v\n%s", err, output)
-	}
-}
-
-// Every runtime value Pi's packages export must be importable through the
-// loader. An ESM import of a missing name fails the whole extension at link
-// time (pi-rtk-optimizer's isToolCallEventType, for example), so the check is
-// the full upstream index, not the names today's extensions happen to use.
-func TestNodeRuntimeShimsExportEveryPinnedPiValue(t *testing.T) {
-	t.Parallel()
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is required for the loader fixture: %v", err)
-	}
-	modRoot := findModuleRoot(t)
-	runtimeRoot := filepath.Join(modRoot, "coding", "extension", "host", "subprocess", "runtime-node")
-	// Each specifier maps to the upstream module Pi serves for it
-	// (core/extensions/virtual-modules.ts): the pi-ai root and its compat
-	// entry are both compat.ts, a superset of pi-ai's index.ts.
-	for spec, entry := range map[string]string{
-		"@earendil-works/pi-coding-agent":     "coding-agent/src/index.ts",
-		"@earendil-works/pi-tui":              "tui/src/index.ts",
-		"@earendil-works/pi-ai":               "ai/src/compat.ts",
-		"@earendil-works/pi-ai/compat":        "ai/src/compat.ts",
-		"@earendil-works/pi-ai/models":        "ai/src/models.ts",
-		"@mariozechner/pi-ai/models":          "ai/src/models.ts",
-		"@earendil-works/pi-ai/providers/all": "ai/src/providers/all.ts",
-		"@earendil-works/pi-agent-core":       "agent/src/index.ts",
-		"@mariozechner/pi-agent-core":         "agent/src/index.ts",
-	} {
-		upstream := filepath.Join(modRoot, ".upstream", "current", "packages", filepath.FromSlash(entry))
-		script := `import fs from "node:fs";
-const spec = process.argv[1], upstream = process.argv[2];
-import path from "node:path";
-const names = new Set();
-const seen = new Set();
-function collect(file) {
-  if (seen.has(file)) return;
-  seen.add(file);
-  const src = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-  for (const m of src.matchAll(/export\s*\{([^}]*)\}/g)) {
-    for (let n of m[1].split(",")) { n = n.trim(); if (!n || n.startsWith("type ")) continue; names.add(n.split(/\s+as\s+/).pop().trim()); }
-  }
-  for (const m of src.matchAll(/export\s+(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const|function\*?|class|let|var|enum)\s+([A-Za-z0-9_$]+)/g)) names.add(m[1]);
-  for (const m of src.matchAll(/export\s+\*\s+from\s+"(\.[^"]+)"/g)) collect(path.resolve(path.dirname(file), m[1]));
-}
-collect(upstream);
-if (names.size < 8) { console.log("parsed only " + names.size + " upstream exports"); process.exit(2); }
-const mod = await import(spec);
-const missing = [...names].filter((n) => !(n in mod)).sort();
-if (missing.length) { await new Promise((done) => process.stdout.write(missing.join(" ") + "\n", done)); process.exit(1); }`
-		command := exec.Command(node, "--import", registerLoaderURL(t, runtimeRoot), "--input-type=module", "--eval", script, spec, upstream)
-		if output, err := command.CombinedOutput(); err != nil {
-			t.Errorf("%s is missing upstream exports: %v\n%s", spec, err, output)
-		}
 	}
 }
 

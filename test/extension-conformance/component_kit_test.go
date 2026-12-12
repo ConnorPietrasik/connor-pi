@@ -1259,3 +1259,11 @@ func checkKitConversationView(t *testing.T, view *frontend.View) {
 		t.Fatalf("diff = %#v", d)
 	}
 }
+
+// kitTerminalRows is the terminal height the host reports to each cell (a harness's); a case sets it before it opens.
+var kitTerminalRows sync.Map // *harness -> *atomic.Int32
+
+func kitRowsOf(h *harness) *atomic.Int32 {
+	rows, _ := kitTerminalRows.LoadOrStore(h, new(atomic.Int32))
+	return rows.(*atomic.Int32)
+}

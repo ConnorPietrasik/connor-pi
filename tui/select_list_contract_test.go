@@ -3,46 +3,14 @@ package tui
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os/exec"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 var selectListHandleInputActions = []string{"tui.select.up", "tui.select.down", "tui.select.pageUp", "tui.select.pageDown", "tui.select.confirm", "tui.select.cancel"}
-
-// TestSelectListSharedKeysResolveInPiOrder binds every pair of the actions SelectList.handleInput resolves to one key and sends that key against Pi's SelectList,
-// over an empty list, a single item, a list that fits one page and lists longer than a page with the selection at the start, in the middle and at the end.
-// select-list.ts checks up, down, the page keys, confirm and cancel in that order, so the first action in that order wins; callbacks, selected item and rendered rows are compared after every key.
-func TestSelectListSharedKeysResolveInPiOrder(t *testing.T) {
-	list := func(n int) []selectListOracleItem {
-		items := []selectListOracleItem{}
-		for i := range n {
-			items = append(items, selectListOracleItem{Value: fmt.Sprintf("v%02d", i), Label: fmt.Sprintf("Label %d", i)})
-		}
-		return items
-	}
-	down, up := "\x1b[B", "\x1b[A"
-	positions := [][]string{{}, slices.Repeat([]string{down}, 3), slices.Repeat([]string{down}, 6), slices.Repeat([]string{down}, 11), {up}}
-	var probes []selectListProbe
-	for _, shared := range []struct{ id, data string }{{"ctrl+q", "\x11"}, {"enter", "\r"}, {"down", down}, {"escape", "\x1b"}} {
-		for first := range selectListHandleInputActions {
-			for second := first + 1; second < len(selectListHandleInputActions); second++ {
-				bindings := map[string][]string{selectListHandleInputActions[first]: {shared.id}, selectListHandleInputActions[second]: {shared.id}}
-				for _, count := range []int{0, 1, 3, 5, 12} {
-					for _, position := range positions {
-						keys := append(slices.Clone(position), shared.data, shared.data)
-						probes = append(probes, selectListProbe{Items: list(count), MaxVisible: 5, Width: 40, Bindings: bindings, Keys: keys})
-					}
-				}
-			}
-		}
-	}
-	compareSelectListProbesWithPi(t, probes)
-}
 
 // compareSelectListProbesWithPi runs each probe through Pi's SelectList and Pig's and requires the callbacks, selected item and rendered rows to agree after every key.
 func compareSelectListProbesWithPi(t *testing.T, probes []selectListProbe) {

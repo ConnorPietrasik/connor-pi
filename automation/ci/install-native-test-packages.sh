@@ -13,6 +13,8 @@ set -euo pipefail
 # install-apt-packages.sh asks dpkg first and runs apt only for packages the runner image lacks, so a package it already ships
 # never depends on a mirror. That is why the C toolchain is named by its members (libc6-dev, gcc, g++, make, dpkg-dev) and not
 # by the build-essential metapackage, which the runner image's package list does not name.
+#
+# A host with no root and no apt installs tmux and Xvfb with automation/ci/install-dev-tools.sh instead.
 
 if [ "${PIG_CI_PREBAKED:-}" = "1" ] && [ -f /opt/pig-ci/manifest.env ]; then
   echo "install-native-test-packages.sh: pre-baked CI container detected, skipping apt" >&2

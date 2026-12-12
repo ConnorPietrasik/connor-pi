@@ -9,11 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
 // Pi linux-platform-x11.c:185 delegates to xcb_connect, whose parser (libxcb 1.15 xcb_util.c:176 and :186) reads the display and screen with C strtoul
@@ -100,60 +97,6 @@ func xcbOracleFlags(t *testing.T) []string {
 		return strings.TrimSpace(string(output))
 	}
 	return append(strings.Fields(pkgConfig("--cflags", "--libs")), "-Wl,-rpath,"+pkgConfig("--variable=libdir"))
-}
-
-// Each DISPLAY spelling reaches the same screen as Pi's xcb_connect on a two-screen server that listens on its Unix socket and on TCP, or fails as Pi's does.
-func TestX11DisplaySpellingsConnectAsPiDoes(t *testing.T) {
-	for _, command := range []string{"cc", "Xvfb"} {
-		if _, err := exec.LookPath(command); err != nil {
-			t.Fatalf("the X11 display oracle requires %s: %v", command, err)
-		}
-	}
-	directory := t.TempDir()
-	source, oracle := filepath.Join(directory, "open.c"), filepath.Join(directory, "open")
-	if err := os.WriteFile(source, []byte(x11OpenOracle), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	arguments := append([]string{"-std=c11", "-Wall", "-Wextra", "-Werror", source}, xcbOracleFlags(t)...)
-	if output, err := exec.CommandContext(t.Context(), "cc", append(arguments, "-o", oracle)...).CombinedOutput(); err != nil {
-		t.Fatalf("compile the xcb oracle: %v\n%s", err, output)
-	}
-	// Each spelling connects the oracle and then PiG, one client at a time. Without -noreset the server resets whenever its
-	// last client leaves and closes a connection that arrives during the reset, so on a loaded host the next client, PiG's
-	// or the oracle's, gets EOF or a connection reset.
-	server := startNativeTestProcess(t, "Xvfb", []string{"-displayfd", "1", "-screen", "0", "640x480x24", "-screen", "1", "320x240x24", "-listen", "tcp", "-ac", "-noreset"}, os.Environ())
-	display := nativeReady(t, server)
-	//portlint:allow numbers Xvfb -displayfd writes the display number it chose in decimal; the test only adds 2^16 and 2^32 to it
-	number, err := strconv.ParseInt(display, 10, 64)
-	if err != nil {
-		t.Fatalf("Xvfb display %q: %v", display, err)
-	}
-	spellings := []string{
-		":" + display, ": " + display, ":\t" + display, ":+" + display, ":0" + display, ":" + display + ".0", ":" + display + ".1",
-		":" + display + ".+1", ":" + display + ".-1", ":" + display + ".2", ":-" + display, ":" + strconv.FormatInt(number+1<<32, 10),
-		"unix/:" + display + ".-1", "127.0.0.1:" + display, "127.0.0.1:" + strconv.FormatInt(number+1<<16, 10), "tcp/127.0.0.1:" + display + ".-1",
-		":18446744073709551616",
-		"unix:" + display + ".-1", "unix:" + display, "/tmp/.X11-unix/X" + display, "/tmp/.X11-unix/X" + display + ".1", "/tmp/.X11-unix/X" + display + ".0",
-		"/tmp/.X11-unix/X" + display + ".2", "/tmp/.X11-unix/X" + display + ".-1", "unix:/tmp/.X11-unix/X" + display + ".1", "unix:/tmp/.X11-unix/X" + display + ".01",
-		"unix:/tmp/.X11-unix/X" + display + ".2147483648",
-	}
-	for _, spelling := range spellings {
-		t.Run(spelling, func(t *testing.T) {
-			// Neither xcb_connect nor PiG's connection setup has a deadline of its own (the transfer deadline starts after setup), so the test budget bounds both.
-			ctx := testbudget.Context(t)
-			command := exec.CommandContext(ctx, oracle)
-			command.Env = append(os.Environ(), "DISPLAY="+spelling)
-			output, err := command.Output()
-			if err != nil {
-				t.Fatalf("xcb oracle: %v", err)
-			}
-			want := strings.TrimSpace(string(output))
-			got, pigErr := pigX11Root(ctx, spelling)
-			if got != want {
-				t.Fatalf("DISPLAY=%q: PiG %s (%v), Pi (xcb_connect) %s", spelling, got, pigErr, want)
-			}
-		})
-	}
 }
 
 // pigX11Root is the root window PiG's openX11Clipboard creates its window on for DISPLAY=spelling, or "error" with the reason.

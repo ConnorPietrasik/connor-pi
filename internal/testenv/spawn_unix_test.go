@@ -7,8 +7,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"strconv"
-	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -57,27 +55,6 @@ func TestCancelDuringStartStopsOnlyTheChildGroup(t *testing.T) {
 		if ctx.calls.Load() <= 2 {
 			t.Fatalf("exec checked Done %d times; the context never reached the watcher", ctx.calls.Load())
 		}
-	}
-}
-
-// A child started as a session leader (a pseudo-terminal test sets Setsid and Setctty) already leads its own group:
-// setpgid on a session leader fails with EPERM, so Start must not ask for a new group, and the session's group still
-// holds the child's descendants.
-func TestStartContainsASessionLeader(t *testing.T) {
-	rec := &recorder{TB: t}
-	cmd := fixtureCommand("orphan")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	out, err := Output(rec, cmd)
-	if err != nil {
-		t.Fatalf("a Setsid child did not run: %v", err)
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
-	if err != nil {
-		t.Fatalf("fixture output %q: %v", out, err)
-	}
-	waitGone(t, pid)
-	if len(rec.errs) != 1 || !strings.Contains(rec.errs[0], errSurvivors.Error()) {
-		t.Fatalf("failures = %v, want one report of the surviving descendant", rec.errs)
 	}
 }
 

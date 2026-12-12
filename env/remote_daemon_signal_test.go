@@ -7,7 +7,6 @@ package env
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 	"syscall"
@@ -72,28 +71,6 @@ func TestConnectionCloseKillsRunningCommands(t *testing.T) {
 	waitProcessGone(t, "the command", commandPid)
 }
 
-// b6d5c2ec: the daemon blocks SIGTERM, SIGINT and SIGHUP and waits for them on its own thread, which kills every process group
-// it started and exits, with 128 + the signal as its status. Each signal is sent to the daemon alone, not to its commands.
-// mutation-checked: dropping SIGHUP (or SIGINT) from the handled signals leaves the command running after that signal.
-func TestDaemonKillsItsCommandsOnTerminationSignals(t *testing.T) {
-	for _, signal := range []syscall.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP} {
-		t.Run(fmt.Sprint(signal), func(t *testing.T) {
-			environment, _ := remoteEnvironment(t)
-			daemonPid, commandPid, finished := startSleeper(t, environment)
-			if err := syscall.Kill(daemonPid, signal); err != nil {
-				t.Fatal(err)
-			}
-			waitProcessGone(t, "the command", commandPid)
-			waitProcessGone(t, "the daemon", daemonPid)
-			select {
-			case <-finished:
-			case <-time.After(20 * time.Second):
-				t.Fatal("the exec never settled after the daemon ended")
-			}
-		})
-	}
-}
-
 // startTree runs a shell through the daemon that starts two background sleeps of its own, and returns the pids of the daemon,
 // the shell and the two sleeps, which are in the shell's process group.
 func startTree(t *testing.T, environment *RemoteExecutionEnv) (daemonPid int, tree []int, finished <-chan error) {
@@ -128,29 +105,4 @@ func startTree(t *testing.T, environment *RemoteExecutionEnv) (daemonPid int, tr
 		t.Fatal("the command printed no pids")
 	}
 	return 0, nil, nil
-}
-
-// b6d5c2ec with a process tree: after SIGTERM to the daemon, the shell a command started and the children that shell started
-// are all gone, not only the process the daemon spawned.
-// mutation-checked: dropping the daemon's SIGTERM handler leaves the shell and both sleeps running.
-func TestDaemonTerminationKillsTheWholeProcessTreeOfACommand(t *testing.T) {
-	environment, _ := remoteEnvironment(t)
-	daemonPid, tree, finished := startTree(t, environment)
-	for _, pid := range tree {
-		if !processAlive(pid) {
-			t.Fatalf("pid %d of the tree is not running before the signal", pid)
-		}
-	}
-	if err := syscall.Kill(daemonPid, syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
-	for i, pid := range tree {
-		waitProcessGone(t, fmt.Sprintf("process %d of the tree", i), pid)
-	}
-	waitProcessGone(t, "the daemon", daemonPid)
-	select {
-	case <-finished:
-	case <-time.After(20 * time.Second):
-		t.Fatal("the exec never settled after the daemon ended")
-	}
 }

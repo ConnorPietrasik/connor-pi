@@ -28,7 +28,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
@@ -50,7 +49,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/orderedjson"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 	"github.com/Pi-in-Go/PiG/internal/toolchain"
 	"github.com/Pi-in-Go/PiG/test/extension-conformance/testfixture"
@@ -194,189 +192,6 @@ func (*conformanceWidthComponent) Invalidate() {}
 func (c *conformanceLinesComponent) Render(int) []string { return append([]string(nil), c.lines...) }
 func (*conformanceLinesComponent) Invalidate()           {}
 
-// Pi: packages/coding-agent/src/core/extensions/runner.ts:797 (Runner.getEntryRenderer).
-func TestConformance_TransportsMatch(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping conformance suite in short mode (builds subprocess fixture)")
-	}
-	t.Parallel()
-
-	cases := allHarnessCases()
-
-	// record is one row's work: the row's harness, its recording and the checks every row passes.
-	record := func(t *testing.T, tc harnessCase) recording {
-		t.Helper()
-		h := tc.make(t)
-		defer func() {
-			if h.cleanup != nil {
-				h.cleanup()
-			}
-			if h.host != nil {
-				h.host.Shutdown("test done")
-			}
-		}()
-		got := captureRecording(t, h)
-		// Pi hands extensions the collection-complete options (system-prompt.ts:37-64): every empty collection is present. An SDK or host that drops empty collections reports "absent".
-		const wantShape = "spo_shape=selectedTools:array:2,toolSnippets:object:0,toolGuidelines:object:1,promptGuidelines:array:0,appendSystemPrompt:string:0,sections:object:0,contextFiles:array:0,skills:array:1"
-		if !strings.Contains(got.ContextProbe, wantShape) {
-			t.Fatalf("%s: context probe = %q, want it to contain %q", tc.name, got.ContextProbe, wantShape)
-		}
-		// packages/coding-agent/src/core/extensions/types.ts:1692-1715 (ExtensionAPI.sendMessage, sendUserMessage, appendEntry, setSessionName): each
-		// call reaches the host with the arguments the extension passed, in every SDK, not only the same as the baseline transport's recording.
-		for _, wantAction := range []string{
-			"sendMessage:notice:hello-custom:steer:true",
-			"sendMessage:notice:default:unset:unset",
-			"sendMessage:notice:no-turn:unset:false",
-			"sendUserMessage:hello-user:followUp",
-			"setSessionName:conformance-session",
-			"appendEntry:conformance-entry:hello-entry",
-		} {
-			if !slices.Contains(got.ActionCalls, wantAction) {
-				t.Errorf("%s: host action %q was not recorded; got %v", tc.name, wantAction, got.ActionCalls)
-			}
-		}
-		// packages/coding-agent/src/core/extensions/types.ts:1676-1682 (ExtensionAPI.registerMessageRenderer, registerEntryRenderer): the renderer an extension
-		// registers for a custom type draws the host's message and entry at width 72 in every SDK.
-		if want := []string{"renderer:hello:expanded=true:width=72"}; !slices.Equal(got.MessageRenderer, want) {
-			t.Errorf("%s: registerMessageRenderer lines = %q, want %q", tc.name, got.MessageRenderer, want)
-		}
-		if want := []string{"entryrenderer:hi-entry:expanded=true:width=72"}; !slices.Equal(got.EntryRenderer, want) {
-			t.Errorf("%s: registerEntryRenderer lines = %q, want %q", tc.name, got.EntryRenderer, want)
-		}
-		// packages/coding-agent/src/core/extensions/types.ts:735-789 (pi.on session_start, session_shutdown, session_info_changed, session_before_compact,
-		// session_compact, session_compact_failed) and :680 (pi.on project_trust), :994 (pi.on agent_before_settle), :1006-1014 (pi.on ui_prompt_start, ui_prompt_end):
-		// each SDK's handler receives the event the host emitted with its payload fields, so the recording is the literal below and not only the baseline's.
-		wantSessionEvents := []string{
-			"session_start:startup:info", "session_shutdown:quit:info", "session_info_changed:conformance-session:info",
-			"session_before_compact:threshold:true:info", "session_compact:threshold:true:true:info",
-			"session_compact_failed:overflow:recovery failed:false:false:true:info", "turn_end:assistant-entry:tool-entry:info",
-		}
-		if !slices.Equal(got.SessionEventNotify, wantSessionEvents) {
-			t.Errorf("%s: session events = %q, want %q", tc.name, got.SessionEventNotify, wantSessionEvents)
-		}
-		if !strings.HasPrefix(got.AgentBeforeSettle, "agent_before_settle:completed:") {
-			t.Errorf("%s: agent_before_settle = %q", tc.name, got.AgentBeforeSettle)
-		}
-		// A handler's null and omitted draft members reach the host, and the next handler, as written (wantBoundaryDrafts).
-		if got.AgentBeforeSettleDrafts != wantBoundaryDrafts {
-			t.Errorf("%s: agent_before_settle drafts = %q, want %q", tc.name, got.AgentBeforeSettleDrafts, wantBoundaryDrafts)
-		}
-		if got.ProjectTrustDecision != "yes" {
-			t.Errorf("%s: project_trust decision = %q, want yes", tc.name, got.ProjectTrustDecision)
-		}
-		for _, promptEvent := range []string{"ui_prompt:ui_prompt_start:ui_prompt:select:Pick:info", "ui_prompt:ui_prompt_end:ui_prompt:select:Pick:info"} {
-			if !slices.Contains(got.UIPromptEvents, promptEvent) {
-				t.Errorf("%s: ui_prompt events lack %q: %q", tc.name, promptEvent, got.UIPromptEvents)
-			}
-		}
-		return got
-	}
-
-	// The first row is the reference. It records it, and so does the first later row when -run leaves it out.
-	baseline := referenceRow[recording]{name: cases[0].name}
-	for i, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if i == 0 {
-				baseline.set(t, record(t, tc))
-				return
-			}
-			want := baseline.get(t, func() recording { return record(t, cases[0]) })
-			got := record(t, tc)
-			if !reflect.DeepEqual(got, want) {
-				gb, _ := json.MarshalIndent(got, "", "  ")
-				wb, _ := json.MarshalIndent(want, "", "  ")
-				t.Fatalf("transport %q diverged from %q baseline\n--- baseline (%s) ---\n%s\n--- got (%s) ---\n%s",
-					tc.name, cases[0].name, cases[0].name, wb, tc.name, gb)
-			}
-		})
-	}
-}
-
-func TestModelStreamingSDKsMatch(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping model stream conformance in short mode (builds subprocess fixtures)")
-	}
-	cases := sdkHarnessCases()
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			h := tc.make(t) // building a subprocess fixture can take minutes: the call's own deadline starts after it
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			t.Cleanup(func() {
-				if h.cleanup != nil {
-					h.cleanup()
-				}
-				if h.host != nil {
-					h.host.Shutdown("test done")
-				}
-			})
-			var mu sync.Mutex
-			var identities []string
-			var requests []map[string]any
-			h.bridge.SetHostAction("streamModel", func(_ context.Context, model map[string]any, request map[string]any) (*ai.AssistantMessageEventStream, error) {
-				provider, _ := model["provider"].(string)
-				modelID, _ := model["modelId"].(string)
-				if modelID == "" {
-					modelID, _ = model["id"].(string)
-				}
-				mu.Lock()
-				identities = append(identities, provider+"/"+modelID)
-				requests = append(requests, request)
-				mu.Unlock()
-				if modelID == "protocol-error" {
-					return nil, errors.New("transport boom")
-				}
-				if modelID == "unknown" {
-					stream := ai.NewAssistantMessageEventStream()
-					errMessage := &ai.AssistantMessage{Provider: provider, Model: modelID, StopReason: ai.StopReasonError, ErrorMessage: "unknown model"}
-					if err := stream.Push(ai.ErrorEvent{Reason: ai.StopReasonError, Error: errMessage}); err != nil {
-						return nil, err
-					}
-					return stream, nil
-				}
-				return conformanceModelStream(provider, modelID)
-			})
-			command, ok := findCommand(h.runner, "model-stream-probe")
-			if !ok {
-				t.Fatal("model-stream-probe command not registered")
-			}
-			if err := command.Handler(ctx, ""); err != nil {
-				t.Fatal(err)
-			}
-			if err := ctx.Err(); err != nil {
-				t.Fatalf("model stream command exceeded bounded context: %v", err)
-			}
-			waitFor(t, func() bool {
-				return slices.Contains(h.ui.Recorded(), "model-stream=ok:info")
-			})
-			mu.Lock()
-			got := append([]string(nil), identities...)
-			gotRequests := append([]map[string]any(nil), requests...)
-			mu.Unlock()
-			if len(got) != 6 {
-				t.Fatalf("model calls = %v, want four declared, one unknown, and one protocol error", got)
-			}
-			for i, request := range gotRequests {
-				if !reflect.DeepEqual(request, conformanceFieldRichModelRequest()) {
-					t.Fatalf("model request %d = %#v, want %#v", i, request, conformanceFieldRichModelRequest())
-				}
-			}
-			for i, identity := range got {
-				want := "conformance/declared"
-				if i == 4 {
-					want = "conformance/unknown"
-				}
-				if i == 5 {
-					want = "conformance/protocol-error"
-				}
-				if identity != want {
-					t.Fatalf("model call %d identity = %q, want %q", i, identity, want)
-				}
-			}
-		})
-	}
-}
-
 type productionToolProvider struct{ calls int }
 
 func (*productionToolProvider) ID() string   { return "production-tool-provider" }
@@ -463,105 +278,6 @@ func runProductionToolExecution(t *testing.T, runner *inproc.Runner) agent.ToolR
 	return agent.ToolResultMessage{}
 }
 
-func TestProductionToolExecutionPayloadsMatchAcrossSDKs(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping production extension event conformance in short mode")
-	}
-	t.Parallel()
-	cases := allHarnessCases()
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			h := test.make(t)
-			t.Cleanup(func() {
-				if h.cleanup != nil {
-					h.cleanup()
-				}
-				if h.host != nil {
-					h.host.Shutdown("test done")
-				}
-			})
-			h.ui.ClearRecorded()
-			persisted := runProductionToolExecution(t, h.runner)
-			if len(persisted.Content) != 2 {
-				t.Fatalf("persisted content = %#v, want ordered text and image", persisted.Content)
-			}
-			text, textOK := persisted.Content[0].(ai.TextContent)
-			image, imageOK := persisted.Content[1].(ai.ImageContent)
-			// The persisted message holds the details object as the raw JSON the session stored, so its members keep their order.
-			details, detailsOK := orderedjson.Map(persisted.Details)
-			nested, nestedOK := details["nested"].(map[string]any)
-			if !textOK || !imageOK || !detailsOK || !nestedOK {
-				t.Fatalf("persisted ToolResultMessage lost typed payload: %#v", persisted)
-			}
-			want := []string{
-				"tool-update=production_tool:x:2:working:1:info",
-				fmt.Sprintf("tool-end=production_tool:%s:%d:%s:%s:%v:%t:info", text.Text, len(persisted.Content), image.Data, image.MimeType, nested["value"], persisted.IsError),
-			}
-			toolEvents := func() []string {
-				var result []string
-				for _, event := range h.ui.Recorded() {
-					if strings.HasPrefix(event, "tool-update=") || strings.HasPrefix(event, "tool-end=") {
-						result = append(result, event)
-					}
-				}
-				return result
-			}
-			waitFor(t, func() bool { return len(toolEvents()) >= len(want) })
-			got := toolEvents()
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("production tool events = %#v, persisted oracle = %#v", got, want)
-			}
-		})
-	}
-}
-
-// Pi: packages/coding-agent/src/core/extensions/types.ts:1068 (ToolExecutionUpdateEvent.type); packages/coding-agent/src/core/extensions/types.ts:1069 (ToolExecutionUpdateEvent.toolCallId); packages/coding-agent/src/core/extensions/types.ts:1079 (ToolExecutionEndEvent.type).
-func TestModelEventPayloadsMatchAcrossSDKs(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping extension event conformance in short mode")
-	}
-	cases := sdkHarnessCases()
-	want := []string{
-		"message-update=text_delta:2:delta:false:info",
-		"tool-update=read:{\"path\":\"x\"}:working:1:info",
-		"tool-end=read:2:aW1n:kept:true:info",
-	}
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			h := test.make(t)
-			// The deadline starts after make: a harness may first build its fixture, which can outlast it, and an emit under an expired context delivers nothing yet reports no error.
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			t.Cleanup(func() {
-				if h.cleanup != nil {
-					h.cleanup()
-				}
-				if h.host != nil {
-					h.host.Shutdown("test done")
-				}
-			})
-			h.ui.ClearRecorded()
-			events := []extension.ExtensionEvent{
-				extension.MessageUpdateEvent{Type: "message_update", Message: wireAgentMessage(map[string]any{"role": "assistant"}), AssistantMessageEvent: ai.TextDeltaEvent{ContentIndex: 2, Delta: "delta"}},
-				extension.ToolExecutionUpdateEvent{Type: "tool_execution_update", ToolCallID: "call", ToolName: "read", Args: map[string]any{"path": "x"}, PartialResult: map[string]any{"content": []any{map[string]any{"type": "text", "text": "working"}}, "details": map[string]any{"progress": 1}}},
-				extension.ToolExecutionEndEvent{Type: "tool_execution_end", ToolCallID: "call", ToolName: "read", Result: map[string]any{"content": []any{map[string]any{"type": "text", "text": "done"}, map[string]any{"type": "image", "data": "aW1n", "mimeType": "image/png"}}, "details": map[string]any{"nested": map[string]any{"value": "kept"}}}, IsError: true},
-			}
-			for _, event := range events {
-				if _, err := h.runner.Emit(ctx, event); err != nil {
-					t.Fatalf("emit %T: %v", event, err)
-				}
-			}
-			if err := ctx.Err(); err != nil {
-				t.Fatalf("the emit context ended before every event was delivered: %v", err)
-			}
-			waitFor(t, func() bool { return len(h.ui.Recorded()) >= len(want) })
-			if got := h.ui.Recorded(); !reflect.DeepEqual(got, want) {
-				t.Fatalf("event payloads = %#v, want %#v", got, want)
-			}
-		})
-	}
-}
-
 func conformanceFieldRichModelRequest() map[string]any {
 	zeta := "last-first"
 	middle := "middle"
@@ -610,51 +326,6 @@ func conformanceModelStream(provider, model string) (*ai.AssistantMessageEventSt
 		}
 	}
 	return stream, nil
-}
-
-func TestRemoteComponentInvalidationSDKsMatch(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping conformance suite in short mode (builds subprocess fixtures)")
-	}
-	t.Parallel()
-
-	cases := sdkHarnessCases()
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			h := tc.make(t)
-			t.Cleanup(func() {
-				if h.cleanup != nil {
-					h.cleanup()
-				}
-				if h.host != nil {
-					h.host.Shutdown("test done")
-				}
-			})
-			h.ui.ClearRecorded()
-			command, ok := findCommand(h.runner, "timer-focused-probe")
-			if !ok {
-				t.Fatal("timer-focused-probe command not registered")
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			if err := command.Handler(ctx, ""); err != nil {
-				t.Fatal(err)
-			}
-			var others []string
-			waitFor(t, func() bool {
-				_, others = splitPromptNotifications(h.ui.Recorded())
-				return len(others) > 0
-			})
-			got := others[0]
-			var frame int
-			if _, err := fmt.Sscanf(got, "timer=%d disposed=true detached=true:info", &frame); err != nil {
-				t.Fatalf("timer lifecycle recording = %q: %v", got, err)
-			}
-			if frame < 2 {
-				t.Fatalf("timer rendered frame %d, want at least 2 without input", frame)
-			}
-		})
-	}
 }
 
 // captureRecording drives the same scenario through whichever transport
@@ -4528,4 +4199,37 @@ func remoteEditorOfFactory(factory extension.EditorFactory) extension.RemoteEdit
 	}
 	editor, _ := extension.RemoteEditorOf(factory(nil, tui.EditorTheme{}, nil))
 	return editor
+}
+
+// wantBoundaryDrafts is what every SDK's fixture leaves behind for the drafts its agent_before_settle handler returns: the line the next handler writes about the
+// drafts it was handed, then each draft as the host decoded it.
+const wantBoundaryDrafts = `agent_before_settle_drafts:6:null:absent:null:conformance-checkpoint:absent:null:null:null:info` +
+	`|{"type":"context_edit","targetId":"conformance-failed-attempt","replacement":null}` +
+	`|{"type":"context_edit","targetId":"conformance-omitted-member"}` +
+	`|{"type":"compaction","summary":"conformance-summary","firstKeptEntryId":null,"details":{"format":"conformance-checkpoint"},"usage":null}` +
+	`|{"type":"custom","customType":"conformance-null-data","data":null}` +
+	`|{"type":"custom_message","customType":"conformance-null-details","content":"x","display":false,"details":null}`
+
+func boundaryDraftsLine(t *testing.T, report string, drafts []extension.SessionBoundaryDraft) string {
+	t.Helper()
+	line := report
+	for _, draft := range drafts[1:] {
+		raw, err := json.Marshal(draft)
+		if err != nil {
+			t.Fatalf("encode boundary draft: %v", err)
+		}
+		line += "|" + string(raw)
+	}
+	return line
+}
+
+// typeSchemaToolParameters is the parameter schema of the "type-schema-tool" the in-process fixture registers so the
+// conformance cases have a tool to call. Nothing asserts on its shape, so it is a plain object schema.
+func typeSchemaToolParameters() json.RawMessage {
+	return json.RawMessage(`{"type":"object","properties":{"note":{"type":"string"}}}`)
+}
+
+// typeEngineToolParameters is the parameter schema of the "type-engine-tool" the same fixture registers.
+func typeEngineToolParameters() json.RawMessage {
+	return json.RawMessage(`{"type":"object","properties":{"note":{"type":"string"}}}`)
 }

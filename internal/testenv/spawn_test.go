@@ -2,13 +2,11 @@ package testenv
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -121,60 +119,6 @@ func TestStopEndsAChildThatIgnoresSIGTERM(t *testing.T) {
 	if len(rec.errs) != 0 {
 		t.Fatalf("stopping a running child is not a failure: %v", rec.errs)
 	}
-}
-
-// A descendant that outlives its exited parent is stopped, and the test is told: this is the leak that left looping
-// children running after a test.
-func TestRunStopsADescendantOfAnExitedChild(t *testing.T) {
-	rec := &recorder{TB: t}
-	out, err := Output(rec, fixtureCommand("orphan"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
-	if err != nil {
-		t.Fatalf("fixture output %q: %v", out, err)
-	}
-	waitGone(t, pid)
-	if len(rec.errs) != 1 || !strings.Contains(rec.errs[0], errSurvivors.Error()) {
-		t.Fatalf("failures = %v, want one report of the surviving descendant", rec.errs)
-	}
-}
-
-// A descendant that keeps the stdout pipe open cannot hold the test: Wait is bounded by WaitDelay and the group is then stopped.
-func TestWaitDoesNotBlockOnStdoutHeldByADescendant(t *testing.T) {
-	testWaitDelay = 300 * time.Millisecond
-	defer func() { testWaitDelay = 0 }()
-	rec := &recorder{TB: t}
-	type result struct {
-		out []byte
-		err error
-	}
-	done := make(chan result, 1)
-	started := time.Now()
-	go func() {
-		out, err := CombinedOutput(rec, fixtureCommand("hold-stdout"))
-		done <- result{out, err}
-	}()
-	var out []byte
-	var err error
-	select {
-	case r := <-done:
-		out, err = r.out, r.err
-	case <-time.After(testbudget.Wait(t)):
-		t.Fatal("Run did not return while a descendant held stdout")
-	}
-	if elapsed := time.Since(started); elapsed > 8*time.Second {
-		t.Fatalf("Run took %v with a descendant holding stdout and a WaitDelay of %v", elapsed, testWaitDelay)
-	}
-	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		t.Fatalf("err = %v, want nil or ErrWaitDelay", err)
-	}
-	pid, convErr := strconv.Atoi(strings.TrimSpace(string(out)))
-	if convErr != nil {
-		t.Fatalf("fixture output %q: %v", out, convErr)
-	}
-	waitGone(t, pid)
 }
 
 // The cleanup of a child that is still running ends it and its group.

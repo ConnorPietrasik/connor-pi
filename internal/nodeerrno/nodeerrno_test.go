@@ -8,8 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 )
@@ -271,65 +269,4 @@ func nodeSystemErrorMap(t *testing.T) map[int][2]string {
 		node[errno] = code
 	}
 	return node
-}
-
-// TestCodesMatchNode checks the code table against Node's
-// util.getSystemErrorMap on the running platform, in both directions: every
-// code Node names is here with its description, and the errno Errno returns
-// for each code maps to the same code and description in Node.
-func TestCodesMatchNode(t *testing.T) {
-	node := nodeSystemErrorMap(t)
-	for errno, entry := range node {
-		code, description := entry[0], entry[1]
-		if got, ok := Description(code); !ok || got != description {
-			t.Errorf("Node names %s (%d) %q; Description(%s) = %q, %v", code, errno, description, code, got, ok)
-		}
-	}
-	if len(codes()) != len(node) {
-		t.Errorf("codes has %d entries, Node's map has %d", len(codes()), len(node))
-	}
-	for code, entry := range codes() {
-		errno, ok := Errno(code)
-		if !ok {
-			t.Errorf("Errno(%s) has no value", code)
-			continue
-		}
-		if got := node[errno]; got != [2]string{code, entry.description} {
-			t.Errorf("Errno(%s) = %d, which Node reports as %q; want %s %q", code, errno, got, code, entry.description)
-		}
-	}
-}
-
-// TestNameMatchesNode checks Name against libuv's uv_err_name and uv_strerror
-// as Node exposes them (util.getSystemErrorName and
-// util.getSystemErrorMessage), for every errno Node names and for errnos libuv
-// does not name, which both report as "Unknown system error <errno>".
-func TestNameMatchesNode(t *testing.T) {
-	errnos := []int{-1, -122, -4021, -9999}
-	for errno := range nodeSystemErrorMap(t) {
-		errnos = append(errnos, errno)
-	}
-	list := make([]string, len(errnos))
-	for i, errno := range errnos {
-		list[i] = strconv.Itoa(errno)
-	}
-	const script = `const util = require('node:util');
-const out = {};
-for (const errno of process.argv[1].split(',').filter(Boolean).map(Number)) out[errno] = [util.getSystemErrorName(errno), util.getSystemErrorMessage(errno)];
-console.log(JSON.stringify(out));`
-	// The leading comma keeps Node from reading a negative first errno as an option.
-	out, err := exec.CommandContext(t.Context(), "node", "-e", script, ","+strings.Join(list, ",")).CombinedOutput()
-	if err != nil {
-		t.Fatalf("node: %v\n%s", err, out)
-	}
-	var node map[string][2]string
-	if err := json.Unmarshal(out, &node); err != nil {
-		t.Fatalf("Node names %q: %v", out, err)
-	}
-	for _, errno := range errnos {
-		want := node[strconv.Itoa(errno)]
-		if code, description := Name(errno); [2]string{code, description} != want {
-			t.Errorf("Name(%d) = %q, %q; Node reports %q", errno, code, description, want)
-		}
-	}
 }

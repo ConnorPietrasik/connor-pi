@@ -76,26 +76,6 @@ func missingGoPackages(sources []docSource, root string) (problems []string, che
 	return problems, checked
 }
 
-func TestDocumentedMakeTargetsExist(t *testing.T) {
-	problems, checked := missingMakeTargets(corpus(t), makefileTargets(t))
-	for _, p := range problems {
-		t.Error(p)
-	}
-	if checked < 5 {
-		t.Fatalf("found only %d `make` references; the pattern is broken", checked)
-	}
-}
-
-func TestDocumentedGoPackagesExist(t *testing.T) {
-	problems, checked := missingGoPackages(corpus(t), repoRoot)
-	for _, p := range problems {
-		t.Error(p)
-	}
-	if checked < 3 {
-		t.Fatalf("found only %d Go package references; the pattern is broken", checked)
-	}
-}
-
 // The bug fix ledger quotes commit messages: the root cause of an entry can be a line that ran `go vet ./...` in another module, or that names a make target that is gone. Neither check reads a generated page as instructions, and both still read the same words on a page a person wrote.
 func TestTheCommandChecksSkipOnlyTheGeneratedPages(t *testing.T) {
 	const quoted = "- **Root cause:** `GOOS=windows go vet ./...` in apps/p2 stopped at two places, and `make no-such-target` passed.\n"

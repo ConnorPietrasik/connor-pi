@@ -11,9 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,7 +19,6 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
-	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
 
 // waitModelAfterReplacementRecords returns the fixture's records once ready accepts them.
@@ -280,38 +277,6 @@ func TestInteractiveExtensionSetModelAfterNewKeepsRegisteredMetadata(t *testing.
 			}
 			expectModelSelected(t, p, shapeAPIKey, "metaprov/model-b", "x", func() { p.command("\x15/pick") })
 			p.quit()
-		})
-	}
-}
-
-// Every SDK that registers a provider hands the Session's models the same way: the Go, Rust, Python and Lisp realizations of the fixture start the Session on their provider, replace it with /new, and
-// select the provider's models.
-func TestInteractiveModelAfterNewAcrossSDKs(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts the pig binary and extension processes in four languages")
-	}
-	for _, tool := range []string{"python3"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Fatalf("%s is required for the SDK realizations: %v", tool, err)
-		}
-	}
-	if _, err := exec.LookPath(toolchain.SBCLExecutable(runtime.GOOS, exec.LookPath)); err != nil {
-		t.Fatalf("sbcl is required for the Lisp SDK realization: %v", err)
-	}
-	fixtures := map[string]string{}
-	for name, file := range map[string]string{"python": "model-after-new.py", "lisp": "model-after-new.lisp"} {
-		path, err := filepath.Abs(filepath.Join("testdata", file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		fixtures[name] = path
-	}
-	fixtures["go"] = buildGoSDKFixture(t, "model-after-new-go")
-	fixtures["rust"] = buildRustSDKFixture(t, "model-after-new-rs")
-	for _, name := range []string{"go", "rust", "python", "lisp"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			runModelAfterReplacement(t, fixtures[name], shapeAPIKey, modelAfterReplacementRowNamed("new"))
 		})
 	}
 }

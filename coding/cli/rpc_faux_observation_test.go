@@ -4,13 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"testing"
-
-	"github.com/hexops/gotextdiff"
-	"github.com/hexops/gotextdiff/myers"
-	"github.com/hexops/gotextdiff/span"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding"
@@ -188,40 +183,4 @@ func readFauxRPCOracle(t testing.TB) fauxRPCOracle {
 		t.Fatal(err)
 	}
 	return oracle
-}
-
-// TestFauxRPCObservation replays the RPC records of Pi's real `--mode rpc` process for the faux provider through the RPC serializer.
-// upstream: packages/coding-agent/src/modes/rpc/rpc-mode.ts:354-363; packages/ai/src/providers/faux.ts:streamWithDeltas.
-func TestFauxRPCObservation(t *testing.T) {
-	oracle := readFauxRPCOracle(t)
-	if oracle.Pi != coding.PigVersion {
-		t.Fatalf("faux oracle pins Pi %s; current Pi %s requires a fresh oracle", oracle.Pi, coding.PigVersion)
-	}
-	runs := 1
-	if os.Getenv("PIG_FAUX_RPC_RUNS") != "" {
-		if _, err := fmt.Sscan(os.Getenv("PIG_FAUX_RPC_RUNS"), &runs); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, result := range oracle.Results {
-		t.Run(result.Fixture.Name, func(t *testing.T) {
-			t.Parallel()
-			var want []json.RawMessage
-			for _, entry := range result.RPC[0] {
-				if entry.Kind == "serialize" {
-					want = append(want, entry.Record)
-				}
-			}
-			if len(want) < 2 {
-				t.Fatalf("oracle holds %d assistant records", len(want))
-			}
-			wantJSON := fauxRPCComparable(t, want)
-			for run := range runs {
-				got := fauxRPCRecords(t, result.Fixture)
-				if gotJSON := fauxRPCComparable(t, got); !bytes.Equal(wantJSON, gotJSON) {
-					t.Fatalf("run %d differs from Pi:\n%s", run, gotextdiff.ToUnified("Pi", "Go", string(wantJSON), myers.ComputeEdits(span.URIFromPath(t.Name()), string(wantJSON), string(gotJSON))))
-				}
-			}
-		})
-	}
 }

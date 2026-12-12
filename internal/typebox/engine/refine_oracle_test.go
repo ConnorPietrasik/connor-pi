@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/chord/chordjson"
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 const pinnedTypeboxVersion = "1.3.27"
@@ -135,45 +133,6 @@ var refineCases = []refineCase{
 	// A refinement under a null and an absent value; a literal union before it.
 	{`Type.Object({ a: refine(Type.Union([Type.Null(), Type.Number()]), "ok") })`, map[string]any{"a": nil}},
 	{`Type.Object({ k: Type.Union([Type.Literal("a"), Type.Literal("b")]), n: refine(Type.Number(), "pos") })`, map[string]any{"k": "c", "n": -1}},
-}
-
-// TestRefineMatchesTypeBox runs Value.Check and Value.Errors of typebox 1.3.27 and of the host (Serve, answered like an SDK does) over the same cases: the result, the errors with their
-// refinement messages, and the sequence of refinement calls with their values must be the same.
-func TestRefineMatchesTypeBox(t *testing.T) {
-	payload, err := json.Marshal(refineCases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "--disable-warning=ExperimentalWarning", "../testdata/refine_oracle.mjs", testenv.ModuleRoot(t), pinnedTypeboxVersion)
-	cmd.Stdin = bytes.NewReader(payload)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("typebox oracle (npm ci --ignore-scripts in internal/typebox/testdata/npm first): %v\n%s", err, &stderr)
-	}
-	var answers []refineAnswer
-	if err := json.Unmarshal(output, &answers); err != nil {
-		t.Fatal(err)
-	}
-	for index, answer := range answers {
-		label := fmt.Sprintf("case %d %s on %v", index, refineCases[index].Schema, refineCases[index].Value)
-		value, _ := json.Marshal(refineCases[index].Value)
-		gotCheck, gotCalls, _ := serveToCompletion(t, memberValueCheck, answer.Wire, value, oracleAnswer)
-		if gotCheck.(bool) != answer.Check {
-			t.Errorf("%s: Check %v, typebox %v", label, gotCheck, answer.Check)
-		}
-		if got, want := callsText(gotCalls), callsText(toCalls(answer.CheckCalls)); got != want {
-			t.Errorf("%s: Check calls\n  go %s\n  tb %s", label, got, want)
-		}
-		gotErrors, gotErrorCalls, _ := serveToCompletion(t, memberValueErrors, answer.Wire, value, oracleAnswer)
-		if got, want := compactJSON(t, gotErrors), compactJSON(t, answer.Errors); got != want {
-			t.Errorf("%s: Errors\n  go %s\n  tb %s", label, got, want)
-		}
-		if got, want := callsText(gotErrorCalls), callsText(toCalls(answer.ErrorCalls)); got != want {
-			t.Errorf("%s: Errors calls\n  go %s\n  tb %s", label, got, want)
-		}
-	}
 }
 
 type recordedCall struct {

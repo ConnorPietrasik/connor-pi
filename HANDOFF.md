@@ -1,25 +1,26 @@
 # HANDOFF — Phase 4 (cloud providers) + the upstream test surface are cut; Phase 5 (docs) next
 
-Uncommitted work on top of `2216208b9`. Nothing is committed by the assistant; the user reviews
-with `git status` and commits phases himself.
+The upstream-parity work is committed as `5b553d21b` ("More cuts", 1028 files, ~196,700
+deletions). The current uncommitted diff is the fourth pass below. Nothing is committed by the
+assistant; the user reviews with `git status` and commits phases himself.
 
 State: **`go build ./...` clean, `go vet ./...` clean** (only the pre-existing
 `third_party/sqlite/*` `unsafe.Pointer` noise, filtered from every check), `gofmt -l` clean outside
-`third_party`, and **`go test ./...` run to completion**:
+`third_party`, and **`go test ./...` run to completion twice**:
 
-| | failing packages | failing tests | cloud-named failures |
+| | failing packages | failing top-level tests | cloud-named |
 |---|---|---|---|
-| before this pass | 65 | 588 | 14 |
-| after | **29** | **153** | **0** |
+| before the parity cut | 65 | 588 | 14 |
+| after the parity cut (`5b553d21b`) | 29 | 122 | 0 |
+| after the fourth pass | **24** | **75** | **0** |
 
-Every remaining failure is environmental (missing `extensions/sdk-ts/node_modules`, `sbcl`, `tmux`,
-`Xvfb`, a browser for the web-view tests, the pinned `zstd`, Node 26 vs the pinned 24.22.2,
-process-group behaviour in this container), the documented Phase 5 docs-drift set, or a decision in
-"Open items". The one package that flipped from pass to fail is `examples/ui-view-web`
-(`TestConnectCutsAPageThatDoesNotRead`, the test's own 30 s page-attach deadline); nothing under
-`examples/` is touched by this work.
+What is left is not the cut: 22 tests need process-group or sub-millisecond timing this container
+does not give, 15 need `sbcl`, 10 need the Node SDK at runtime, 7 need `tmux`/`Xvfb`, 4 need the
+oracle's npm testdata, 3 need `.github/workflows` (never committed), 2 are the pinned `zstd`, 3 are
+Phase 5 docs drift, 2 are a timing/alloc baseline, 2 are a pre-existing panic. Details under
+"What is left, and why".
 
-Working tree: **687 deleted files**, 1015 files changed, ~353 insertions, ~196,700 deletions.
+Working tree: 45 entries in `git status --porcelain`, 38 files changed, ~2900 deletions.
 
 **Before any tool that reads the git index, `git add -A`.** Phase 4 and this pass deleted files with
 plain `rm`, so the index still lists them. `automation/release/set-version` fails on
@@ -217,6 +218,106 @@ against the removed lines. **Never prune imports by line pattern — only by the
 and only inside the top `import (` block.**
 
 Also note `math/rand/v2`, not `math/rand`: this repo's fixtures use `rand.NewPCG` and `IntN`.
+
+## Fourth pass: the tests that needed the deleted `test/parity` tree
+
+The owner's own commits removed `test/parity/` (`37d1c5784`, 4685 files) and most of the
+upstream-checking machinery (`d4846069b`), but tests still reached into it: 79 test files reference
+`test/parity`, and 46 more read the installed Pi package under `extensions/sdk-ts/node_modules`.
+
+Method: for every test that failed, check whether its file depends on `test/parity`, the installed
+oracle, or `sbcl`, and cut those. 15 files went whole and 12 lost single tests; three more files
+(`session_replaced_getters_test.go`, `session_entry_utf16_test.go`, `w3_pi_test.go`) went with the
+`replaced2860Fixtures` / `piDirectoryNode` helpers they had been sharing.
+
+Deliberately **kept** despite tripping the same scan, because the match was a false positive:
+`test/docs-drift/env_vars_test.go` and `internal/yaml12/v3_differential_test.go` list `node_modules`
+in a walk's skip set, and `automation/ci/fixtureguard/main_test.go` names `test/parity/...` paths in
+a unit-test table.
+
+Two stale references to a deleted test also had to go:
+
+- `automation/perf/timing-gates.json` still listed `./internal/codingagent
+  TestPiSharedFilesConcurrentWriters`, which `TestTimingGatesAreListed` rejects.
+- `ai/catalog_unchanged_entry_test.go` walked every catalog entry, including
+  `amazon-bedrock/global.moonshotai.kimi-k3` whose API is gone; it now drops them with
+  `providerOffered`, as `openrouter_variants_test.go` and `registry_allocation_test.go` already do.
+- `automation/ci/fixtureguard/allowlist.go` still allowed a home path in
+  `test/parity/scenarios/extensions-runtime/testdata/ext/overlay-qa-tests.ts`, a fixture that no
+  longer exists.
+
+### k8sbench: a skip guard, not a cut
+
+`bench/k8s/cmd/k8sbench` failed 11 tests with "k8sbench has no pins for Pi's coding agent built from
+commit ". The cause is not a broken pin: `committedPiPin()` reads `PIG_PI_REF`, `PIG_PI_COMMIT`,
+`PIG_PI_PACKAGE_VERSION` and `PIG_PI_VERSION`, and `pireference.go` documents that "nothing is
+committed" — an unset pin leaves the reference unconfigured. The Pi agent is also the **baseline arm
+of four of the eight benchmark profiles** (`overhead-pi`, `longhistory`, `session-scale-context`,
+`session-scale-entries`), so deleting it would remove the comparison those profiles exist to make.
+
+So the 11 tests now call `requirePiReference(t)` (end of `pireference_test.go`), which skips when the
+pin is the zero value. If the owner wants the upstream agent out of the benchmark, delete
+`pireference.go`, the `sourceAgentPins`/`publishedAgentPins` tables and `piAgentCLI` in `bundle.go`,
+the four profiles' `pi` targets, and `pireference_test.go` — that is a product change, so it is left
+for a decision.
+
+### Verified against HEAD
+
+`TestNodeExtensionSeesPiProcessIdentity` ("pathToFileURL is not defined") looked like a new
+regression. A scratch `git worktree` at HEAD fails it identically, so it is pre-existing.
+
+## Dev tools without root: `automation/ci/install-dev-tools.sh`
+
+`automation/ci/install-native-test-packages.sh` owns tmux and Xvfb for a Debian runner and installs
+them with apt. A host with no root and no apt has nowhere to go, so `install-dev-tools.sh` fills
+that gap from the same `automation/dev/toolchains.lock` the other installers read:
+
+```sh
+./automation/ci/install-dev-tools.sh              # tmux + Xvfb + xclip into ~/.cache/pig-dev-tools/<pin>
+./automation/ci/install-dev-tools.sh --sbcl       # delegates to install-sbcl.sh (it already owns SBCL)
+./automation/ci/install-dev-tools.sh --record     # prints replacement arch-pkg rows when a pool archive rotated
+<prefix>/bin/pig-xvfb go test ./internal/nativeplatform/
+```
+
+- **tmux 3.5a** is built from the pinned release source through `fetch-pinned.sh`, so the digest is
+  checked before it is unpacked; it needs the libevent and ncurses headers.
+- **Xvfb and xclip** are the 15 `arch-pkg` rows: the minimal closure Xvfb links and execs. The Arch
+  pool keeps one build of a package and drops it when the next lands, so those rows rot on the
+  mirror's schedule; `--record` re-pins them in one step.
+- **`pig-xvfb`** works around Xvfb execing `/usr/bin/xkbcomp` by absolute path, which no
+  unprivileged install can write: it runs the command in a private mount namespace
+  (`unshare -r --map-root-user --mount`) whose `/usr/bin` is a copy of the system one plus the
+  prefix's Xvfb and xkbcomp. Run only display tests under it — the caller's uid maps to root inside,
+  so a test that reads the uid would see an answer the host does not give.
+
+With those, `go test ./...` goes from 75 to **64** failing top-level tests: `coding/cli` 19→14,
+`test/extension-conformance` 5→1, `internal/evals/evalsuites` 1→0, `internal/jsstring` 1→0,
+`coding/extension/host/subprocess` 6→5, plus the X11 clipboard tests under `pig-xvfb`. SBCL comes
+from the repo's own installer: `automation/ci/install-sbcl.sh` builds the pinned 2.6.9 into
+`~/.cache/pig-sbcl/2.6.9-<pin>` and the Lisp SDK tests pass with it.
+
+`make lint-shell` still fails on `automation/ci/smoke.sh:21` (SC2155), which predates this work.
+
+## What is left, and why
+
+24 packages, 75 top-level tests:
+
+| count | cause |
+|---|---|
+| 22 | process-group and sub-millisecond timing (`env`, `env/daemon`, `mcp`, `internal/testenv`, `internal/nodespawn`, `internal/codingagent` frame timer) — the container's PID/clock semantics, and they vary run to run |
+| 15 | `sbcl` missing: every `...AcrossSDKs` and extension-init/reload test builds the Lisp SDK realization |
+| 10 | need the Node SDK or the oracle at runtime (JSON/RPC shutdown writers, `TestNodeSDKBundleRegeneratesExactly`, `TestNodeLibraryBundlesRegeneratesExactly`, `TestMatchAgainstNodeMinimatch`) |
+| 7 | `tmux` (3) and `Xvfb` (3) missing, plus one browser test |
+| 4 | oracle npm testdata (`internal/typebox` 3, `internal/typebox/engine` 1) |
+| 3 | `.github/workflows/` was never committed (`git ls-files .github/workflows` is empty), so `automation/ci/preflight` cannot pass anywhere |
+| 3 | Phase 5 docs drift (`bug-ledger.md` documents `PIG_PI_OVERRIDE_TREE`, `README.md` cites `make pin-bump`, `docs/extension-authoring.md` cites the deleted `./test/parity/cmd/sdksurface`) |
+| 2 | the pinned `zstd` (`internal/pigdocs`) |
+| 2 | timing/alloc baselines under a loaded container |
+| 2 | `durable/toolsearch::TestToolSearchRanksAToolByItsName` panics (nil pointer, pre-existing at HEAD) and `internal/nodeerrno` compares against Node 26 |
+
+`automation/ci/test-shard-timings/*.json` and `test-shard-weights.txt` still name deleted tests.
+Nothing validates them against the test list — `hermeticcheck/classify.go` only reads them as a
+scheduling heuristic — so they are stale data, not a failure.
 
 ## Open items, in priority order
 

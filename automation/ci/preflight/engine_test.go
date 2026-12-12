@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -510,50 +509,6 @@ func TestRunCommandWritesTheDeferredPRsForNextJobs(t *testing.T) {
 	}
 	if code := run([]string{"run", "--repo", "o/r", "--api", server.URL, "--root", dir, "--bin", dir, "--work", dir, "--dry-run", "--prs", "1", "--next", filepath.Join(dir, "no", "next.json")}, &out, &errOut); code != 2 {
 		t.Fatalf("an unwritable --next: exit %d", code)
-	}
-}
-
-func TestWorkflowPassesTheGroupsOnUnchanged(t *testing.T) {
-	var raw []byte
-	for dir, _ := os.Getwd(); ; dir = filepath.Dir(dir) {
-		if b, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "preflight.yml")); err == nil {
-			raw = b
-			break
-		}
-		if dir == filepath.Dir(dir) {
-			t.Fatal("no .github/workflows/preflight.yml above the package")
-		}
-	}
-	var line string
-	for l := range strings.SplitSeq(string(raw), "\n") {
-		if strings.Contains(l, `echo "next=`) {
-			line = strings.TrimSpace(l)
-		}
-	}
-	if line == "" {
-		t.Fatal("the workflow has no next= line")
-	}
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "preflight"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	want := chunks([]int{421, 422, 424}, 2)
-	if err := writeNext(filepath.Join(dir, "preflight", "next.json"), want); err != nil {
-		t.Fatal(err)
-	}
-	output := filepath.Join(dir, "output")
-	cmd := exec.Command("bash", "-c", line)
-	cmd.Env = append(os.Environ(), "RUNNER_TEMP="+dir, "GITHUB_OUTPUT="+output)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%s: %v %s", line, err, out)
-	}
-	got, _ := os.ReadFile(output)
-	var groups []string
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(strings.TrimSpace(string(got)), "next=")), &groups); err != nil || !slices.Equal(groups, []string{"421 422", "424"}) {
-		t.Fatalf("output %q: %v %v", got, groups, err)
-	}
-	if err := writeNext(filepath.Join(dir, "no", "next.json"), nil); err == nil {
-		t.Fatal("an unwritable --next was not reported")
 	}
 }
 

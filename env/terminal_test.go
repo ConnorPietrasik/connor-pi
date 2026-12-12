@@ -388,33 +388,6 @@ func TestPtyRequestsAreValidated(t *testing.T) {
 	})
 }
 
-// Pi source: packages/env/src/terminal.ts:10 (argv), packages/env/src/terminal.ts:12 (env) and packages/env/src/terminal.ts:13 (inheritEnv): without argv the daemon runs
-// the shell as a login shell, and inheritEnv false leaves the program only the given environment.
-func TestOpenTerminalRunsTheUsersShellAsALoginShellByDefault(t *testing.T) {
-	eachDaemon(t, func(t *testing.T) {
-		connection, cwd := terminalConnection(t)
-		output := newCollector()
-		inherit := false
-		terminal, err := OpenTerminal(background, connection, TerminalOptions{
-			Cwd: cwd, Env: map[string]string{"SHELL": "/bin/sh", "PS1": "", "TERM": "dumb"}, InheritEnv: &inherit,
-			Cols: 80, Rows: 24, OnData: output.onData,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		terminal.Write("echo \"arg0=$0 term=$TERM home=${HOME-unset}\"; exit 5\n")
-		// On macOS both daemons' login shell gets the user's HOME back (observed for Pi's and PiG's daemon alike); elsewhere it stays unset.
-		home := "unset"
-		if runtime.GOOS == "darwin" {
-			home = os.Getenv("HOME")
-		}
-		output.waitFor(t, "arg0=-sh term=dumb home="+home)
-		if code, err := waitExit(t, terminal); err != nil || code != 5 {
-			t.Fatalf("exit = %d, %v", code, err)
-		}
-	})
-}
-
 func processExists(pid int) bool {
 	err := syscall.Kill(pid, 0)
 	return err == nil || errors.Is(err, syscall.EPERM)

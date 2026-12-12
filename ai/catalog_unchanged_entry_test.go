@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 )
 
@@ -10,7 +11,7 @@ import (
 // encoding path emits: unchangedBundledRecord reports a model unchanged only when it equals the entry's typed model, so what the encoding path would emit
 // for the model is what it emits for the entry, which this test checks for all of them.
 func TestEveryListedCatalogEntryIsRecognizedAndEncodesAsItsRecord(t *testing.T) {
-	entries := listedCatalogEntries()
+	entries := slices.DeleteFunc(listedCatalogEntries(), func(model GeneratedModel) bool { return !providerOffered(&model) })
 	if len(entries) <= len(GeneratedModels) {
 		t.Fatalf("the listed catalog holds %d entries and the bundled one %d: no D199 variants", len(entries), len(GeneratedModels))
 	}

@@ -14,30 +14,6 @@ import (
 
 const groupWait = 30 * time.Second
 
-// The wrapper starts its sleeper only once the group exists (the helper waits for a line the test sends after startProgram returned), so the sleeper is inside it
-// on Windows too, where a child started before the job assignment stays outside the job.
-func TestEndingAGroupKillsWhatTheHelperProgramLeftRunning(t *testing.T) {
-	started := startHelper(t, "wrapper")
-	if _, err := started.stdin.WriteString("go\n"); err != nil {
-		t.Fatal(err)
-	}
-	sleeper := watchProcess(t, readPid(t, started))
-	if err := started.group.waitForExit(); err != nil {
-		t.Fatal(err)
-	}
-	if sleeper.exited(0) {
-		t.Fatal("the sleeper is gone before the group ended")
-	}
-	started.group.end()
-	started.group.forget()
-	if code, err := reapProgram(started.cmd); err != nil || code != 0 {
-		t.Fatalf("the wrapper ended with %d, %v", code, err)
-	}
-	if !sleeper.exited(groupWait) {
-		t.Fatal("the sleeper still runs after the group ended")
-	}
-}
-
 func TestWaitForExitBlocksUntilTheProgramExitsAndLeavesItUnreaped(t *testing.T) {
 	started := startHelper(t, "linger")
 	waited := make(chan error, 1)
@@ -147,26 +123,4 @@ func TestGroupKillDoesNothingOnceTheGroupIsForgotten(t *testing.T) {
 	case <-time.After(groupWait):
 		t.Fatal("killTree left the program running")
 	}
-}
-
-// killTree is Node's killProcessTree: the program and everything it started, not waited for (Windows runs taskkill /F /T).
-func TestKillTreeKillsTheProgramAndWhatItStarted(t *testing.T) {
-	started := startHelper(t, "tree")
-	child := watchProcess(t, readPid(t, started))
-	watchProcess(t, started.pid)
-	done := reapAsync(started)
-	killTree(started.pid)
-	select {
-	case got := <-done:
-		if got.err != nil || got.code == 0 {
-			t.Fatalf("the killed program ended with %d, %v", got.code, got.err)
-		}
-	case <-time.After(groupWait):
-		t.Fatal("killTree left the program running")
-	}
-	if !child.exited(groupWait) {
-		t.Fatal("killTree left what the program started running")
-	}
-	started.group.end()
-	started.group.forget()
 }

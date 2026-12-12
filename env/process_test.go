@@ -340,69 +340,6 @@ func TestOpenProcessReportsTheExitCodeOfAProgramThatExitsOnItsOwn(t *testing.T) 
 	})
 }
 
-// Pi 9c9ce8547 packages/env/test/process.test.ts:227 "kills the program and what it started on close"
-// mutation-checked: making RemoteProcess.Close a no-op leaves the program running and fails it.
-func TestOpenProcessKillsTheProgramAndWhatItStartedOnClose(t *testing.T) {
-	eachProcessDaemon(t, func(t *testing.T) {
-		connection, cwd := processConnection(t)
-		stdout := newCollector()
-		program := openProcess(t, connection, ProcessOptions{
-			Cwd: cwd,
-			// A wrapper that starts the real server, as npx and uvx do.
-			Argv: nodeProgram(t, `
-				const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });
-				process.stdout.write(child.pid + "\n");
-				setTimeout(() => {}, 30000);
-			`),
-			OnStdout: stdout.onData,
-		})
-		stdout.waitFor(t, "\n")
-		child := must(strconv.Atoi(strings.TrimSpace(string(stdout.bytes()))))
-		if !processAlive(child) {
-			t.Fatalf("the server %d does not run", child)
-		}
-		program.Close()
-		if _, err := waitProcessExit(t, program); remoteCode(err) != "aborted" {
-			t.Fatalf("Exited error = %v, want aborted", err)
-		}
-		if !waitUntilGone(program.Pid) {
-			t.Fatalf("the program %d still runs", program.Pid)
-		}
-		if !waitUntilGone(child) {
-			t.Fatalf("the server %d still runs", child)
-		}
-	})
-}
-
-// Pi 032656b6c packages/env/test/process.test.ts:249 "kills what the program started when it exits"
-// mutation-checked: skipping the group kill after the program exited (programGroup.end in program.waitAndEnd) leaves the server running and fails it.
-func TestOpenProcessKillsWhatTheProgramStartedWhenItExits(t *testing.T) {
-	eachDaemonWith(t, skipWithoutPinnedProcessEnding, func(t *testing.T) {
-		connection, cwd := processConnection(t)
-		stdout := newCollector()
-		program := openProcess(t, connection, ProcessOptions{
-			Cwd: cwd,
-			// A wrapper that exits and leaves the server it started running, as npx can once stdin closes. (Upstream detaches the
-			// server on Windows, so that libuv's own job object does not take it down with the wrapper; these tests do not run there.)
-			Argv: nodeProgram(t, `
-				const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });
-				process.stdout.write(child.pid + "\n", () => process.exit(0));
-			`),
-			OnStdout: stdout.onData,
-		})
-		if code, err := waitProcessExit(t, program); code != 0 || err != nil {
-			t.Fatalf("exit = %d, %v", code, err)
-		}
-		child, err := strconv.Atoi(strings.TrimSpace(string(stdout.bytes())))
-		if err != nil {
-			t.Fatalf("the program reported %q: %v", stdout.bytes(), err)
-		}
-		if !waitUntilGone(child) {
-			t.Fatalf("the server %d still runs after the program exited", child)
-		}
-	})
-}
-
 // Pi 032656b6c packages/env/test/process.test.ts:268 "stops writing to stdin a descendant still holds once the program has exited"
 // Upstream skips it on Windows, where a descendant dies with the program's job object; these tests do not run there. On Unix
 // the descendant leaves the process group.

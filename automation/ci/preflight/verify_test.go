@@ -8,13 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 )
 
 func TestVerifyHandled(t *testing.T) {
@@ -275,79 +271,6 @@ func TestReadHandledReadsPastABadReport(t *testing.T) {
 	}
 }
 
-func TestWorkflowNamesTheFirstReport(t *testing.T) {
-	var raw []byte
-	for dir, _ := os.Getwd(); ; dir = filepath.Dir(dir) {
-		if b, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "preflight.yml")); err == nil {
-			raw = b
-			break
-		}
-		if dir == filepath.Dir(dir) {
-			t.Fatal("no .github/workflows/preflight.yml above the package")
-		}
-	}
-	type step struct {
-		Uses string            `yaml:"uses"`
-		Run  string            `yaml:"run"`
-		With map[string]string `yaml:"with"`
-	}
-	var wf struct {
-		Jobs map[string]struct {
-			Steps []step `yaml:"steps"`
-		} `yaml:"jobs"`
-	}
-	if err := yaml.Unmarshal(raw, &wf); err != nil {
-		t.Fatal(err)
-	}
-	find := func(job, what string) step {
-		t.Helper()
-		for _, s := range wf.Jobs[job].Steps {
-			if strings.HasPrefix(s.Uses, what) || (what != "" && strings.Contains(s.Run, what)) {
-				return s
-			}
-		}
-		t.Fatalf("job %s has no step with %s", job, what)
-		return step{}
-	}
-	index := strings.NewReplacer("${{ strategy.job-index }}", "0", "$JOB_INDEX", "0")
-	firstWrites := find("preflight", "preflight\" run").Run
-	firstUpload := find("preflight", "actions/upload-artifact@").With["path"]
-	moreWrites := index.Replace(find("more", "preflight\" run").Run)
-	moreUpload := index.Replace(find("more", "actions/upload-artifact@").With["path"])
-	if filepath.Base(firstUpload) != firstReport || !strings.Contains(firstWrites, `--handled "$RUNNER_TEMP/preflight/`+firstReport+`"`) {
-		t.Fatalf("the first job writes or uploads another report than %s:\n%s\n%s", firstReport, firstUpload, firstWrites)
-	}
-	if filepath.Base(moreUpload) == firstReport || !strings.Contains(moreWrites, `--handled "$RUNNER_TEMP/preflight/`+filepath.Base(moreUpload)+`"`) {
-		t.Fatalf("a next job's report: %s\n%s", moreUpload, moreWrites)
-	}
-	download := find("verify", "actions/download-artifact@")
-	if download.With["merge-multiple"] != "true" || download.With["path"] != "${{ runner.temp }}/handled" {
-		t.Fatalf("download %+v", download.With)
-	}
-	temp := t.TempDir()
-	for _, name := range []string{filepath.Base(firstUpload), filepath.Base(moreUpload)} {
-		if err := os.MkdirAll(filepath.Join(temp, "handled"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := writeJSON(filepath.Join(temp, "handled", name), []handled{{PR: 1, Head: name, Result: resultPass}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(temp, "preflight"), []byte("#!/bin/sh\nls \"$5\" > \"$RUNNER_TEMP/seen\"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("bash", "-c", find("verify", "preflight\" verify").Run)
-	cmd.Env = append(os.Environ(), "RUNNER_TEMP="+temp, "GITHUB_REPOSITORY=o/r")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("verify step: %v %s", err, out)
-	}
-	seen, _ := os.ReadFile(filepath.Join(temp, "seen"))
-	hs, problems := readHandled(strings.TrimSpace(filepath.Join(temp, "handled")))
-	if len(problems) != 0 || len(hs) != 2 || !strings.Contains(string(seen), firstReport) {
-		t.Fatalf("handled %+v, problems %+v, seen %q", hs, problems, seen)
-	}
-}
-
 func TestFindIssuesForAUserAccount(t *testing.T) {
 	var query string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -357,71 +280,5 @@ func TestFindIssuesForAUserAccount(t *testing.T) {
 	defer server.Close()
 	if _, err := findIssues(context.Background(), newAPI(server.URL, "t"), "o/r", "a-user"); err != nil || query != `repo:o/r is:issue in:title "`+issueTitle+`" author:a-user` {
 		t.Fatalf("query %q, err %v", query, err)
-	}
-}
-
-func TestWorkflowChecksOutWhatThePreflightReads(t *testing.T) {
-	var raw []byte
-	for dir, _ := os.Getwd(); ; dir = filepath.Dir(dir) {
-		if b, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "preflight.yml")); err == nil {
-			raw = b
-			break
-		}
-		if dir == filepath.Dir(dir) {
-			t.Fatal("no .github/workflows/preflight.yml above the package")
-		}
-	}
-	var wf struct {
-		Env  map[string]string `yaml:"env"`
-		Jobs map[string]struct {
-			Steps []struct {
-				Uses string            `yaml:"uses"`
-				With map[string]string `yaml:"with"`
-			} `yaml:"steps"`
-		} `yaml:"jobs"`
-	}
-	if err := yaml.Unmarshal(raw, &wf); err != nil {
-		t.Fatal(err)
-	}
-	if wf.Env["GOWORK"] != "off" {
-		t.Fatal("a sparse checkout builds only with GOWORK=off")
-	}
-	sparse := func(job string) []string {
-		for _, s := range wf.Jobs[job].Steps {
-			if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["sparse-checkout-cone-mode"] == "false" {
-				return strings.Fields(s.With["sparse-checkout"])
-			}
-		}
-		t.Fatalf("job %s has no sparse checkout", job)
-		return nil
-	}
-	covered := func(list []string, path string) bool {
-		return slices.ContainsFunc(list, func(p string) bool { return p == path || strings.HasSuffix(p, "/") && strings.HasPrefix(path, p) })
-	}
-	build := []string{"/go.mod", "/go.sum", "/.go-version", "/automation/ci/preflight/config.go"}
-	cfg, err := loadConfig(configYAML)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reads := []string{"/.gitleaksignore"}
-	for _, c := range cfg.Checks {
-		paths := slices.Clone(c.Main)
-		if c.Scan != nil {
-			paths = append(paths, c.Scan.Overlay...)
-		}
-		for _, p := range paths {
-			if last := p[strings.LastIndex(p, "/")+1:]; !strings.ContainsAny(last, ".*") {
-				p += "/"
-			}
-			reads = append(reads, "/"+p)
-		}
-	}
-	for job, need := range map[string][]string{"preflight": slices.Concat(build, reads), "more": slices.Concat(build, reads), "verify": build} {
-		list := sparse(job)
-		for _, p := range need {
-			if !covered(list, p) {
-				t.Errorf("job %s does not check out %s", job, p)
-			}
-		}
 	}
 }

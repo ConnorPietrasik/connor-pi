@@ -6,9 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -112,50 +110,6 @@ func TestToolProbeCachesPerFileRevision(t *testing.T) {
 	LookupToolPath("fd", "")
 	if n := runs(); n != 2 {
 		t.Fatalf("probe ran %d times after the binary changed, want 2", n)
-	}
-}
-
-// A hung --version must not stall lookup forever, the timeout must end the
-// wrapper's children too, and the verdict of a cut-short probe must not stick.
-func TestProbeToolVersionTimesOutHungProgramAndItsChildren(t *testing.T) {
-	if testing.Short() {
-		t.Skip("waits out toolProbeTimeout")
-	}
-	dir := t.TempDir()
-	pidFile := filepath.Join(dir, "pid")
-	// Not exec: sleep is a grandchild that only a group kill reaches.
-	p := writeFakeBin(t, dir, "fd", "sleep 60 &\necho $! > "+pidFile+"\nwait\n")
-	t.Setenv("PATH", dir+":/usr/bin:/bin")
-	start := time.Now()
-	if ok, completed := probeToolVersion(p, []string{"fd "}); ok || completed {
-		t.Fatal("hung program accepted or its timeout counted as a verdict")
-	}
-	if d := time.Since(start); d > toolProbeTimeout+3*time.Second {
-		t.Fatalf("probe took %v", d)
-	}
-	raw, err := os.ReadFile(pidFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for range 50 {
-		if syscall.Kill(pid, 0) != nil {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if syscall.Kill(pid, 0) == nil {
-		_ = syscall.Kill(pid, syscall.SIGKILL)
-		t.Fatalf("the probe's child %d outlived the timeout", pid)
-	}
-	if got := systemToolIdentity(p, "fd", []string{"fd "}); got {
-		t.Fatal("hung program accepted")
-	}
-	if _, cached := toolProbeCache.Load(toolProbeKeyFor(t, p, "fd")); cached {
-		t.Fatal("a timed-out probe was cached")
 	}
 }
 

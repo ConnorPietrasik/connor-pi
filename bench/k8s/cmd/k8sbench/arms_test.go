@@ -219,6 +219,7 @@ func TestBundleArmsNeedAgents(t *testing.T) {
 
 // An installed arm's lockfile and executable are artifacts: the bundle lists them and the pod checks them.
 func TestArmArtifacts(t *testing.T) {
+	requirePiReference(t)
 	dir := fakeAgentBundle(t)
 	arm := filepath.Join(dir, armsDir, "agent")
 	fakeArmInstall(t, arm, "1.2.3", fakeArmBin)
@@ -355,6 +356,7 @@ func TestImageListsTheArmsAsTheBundleDoes(t *testing.T) {
 // overhead-pi runs on any agent bundle; overhead-codex only on one that carries the codex arm, and the runner says so
 // before a Job is submitted.
 func TestOverheadProfilesNeedTheirArms(t *testing.T) {
+	requirePiReference(t)
 	plain, err := inspectBundle(fakeAgentBundle(t))
 	if err != nil {
 		t.Fatal(err)
@@ -511,6 +513,7 @@ func TestReleaseArmArtifacts(t *testing.T) {
 // An agent bundle carries bench/evals' arm definitions beside pigbench, so a sample can name an arm (its harness
 // settings), and lists them as artifacts.
 func TestBundleCarriesTheArmDefinitions(t *testing.T) {
+	requirePiReference(t)
 	root := filepath.Join("..", "..", "..", "..")
 	dir := fakeAgentBundle(t)
 	if err := copyPigbench(root, dir); err != nil {

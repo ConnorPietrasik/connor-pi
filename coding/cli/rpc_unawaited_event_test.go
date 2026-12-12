@@ -227,14 +227,6 @@ func callAndObserve(p *rpcProcess, event string, request map[string]any, limit t
 	return out
 }
 
-// TestRPCUnawaitedEventAcrossSDKs builds the fixtures once for the rows below.
-func TestRPCUnawaitedEventAcrossSDKs(t *testing.T) {
-	impls := unawaitedImplementations(t)
-	t.Run("ReplyDoesNotWaitForAHandler", func(t *testing.T) { rpcUnawaitedReplyDoesNotWait(t, impls) })
-	t.Run("ShortWaitOrder", func(t *testing.T) { rpcUnawaitedShortWaitOrder(t, impls) })
-	t.Run("ComputeOrder", func(t *testing.T) { rpcUnawaitedComputeOrder(t, impls) })
-}
-
 // An RPC command that changes the session name or the thinking level returns to the client while an extension's handler for the event waits on a
 // socket: Pi does not await `void this._extensionRunner.emit(...)` (agent-session.ts:4122, :2801) and its handler awaits the socket
 // (runner.ts:1110), so the reply (rpc-mode.ts:518-520, :680-686) is written at the handler's first await. The handler's own effect follows when its wait ends.

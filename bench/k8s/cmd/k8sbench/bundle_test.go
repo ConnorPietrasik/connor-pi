@@ -593,6 +593,7 @@ func fakeAgentInstall(t *testing.T) string {
 // An agent bundle lists both agents, so a profile that runs PiG and Pi's coding agent can check it before a Job is
 // submitted; half of one is refused, and a Durable bundle cannot run an agent profile.
 func TestInspectAgentBundle(t *testing.T) {
+	requirePiReference(t)
 	dir := fakeAgentBundle(t)
 	b, err := inspectBundle(dir)
 	if err != nil {
@@ -781,6 +782,7 @@ func TestPiAgentPackagesTree(t *testing.T) {
 // finishAgentBundle refuses an unpinned install before it fetches anything, adds the interpreter without leaving the
 // archive, and returns the VERSIONS lines of the agent and the interpreter.
 func TestFinishAgentBundle(t *testing.T) {
+	requirePiReference(t)
 	var archive bytes.Buffer
 	gz := gzip.NewWriter(&archive)
 	tw := tar.NewWriter(gz)
@@ -924,6 +926,7 @@ func TestImageCarriesTheAgents(t *testing.T) {
 // Every built-in profile loads, and the agent profile longhistory runs only programs an agent bundle carries: a Durable
 // bundle is refused before a Job is submitted.
 func TestBuiltinProfilesLoad(t *testing.T) {
+	requirePiReference(t)
 	names := builtinProfileNames()
 	if !slices.Contains(names, "longhistory") {
 		t.Fatalf("built-in profiles: %v", names)
@@ -956,6 +959,7 @@ func TestBuiltinProfilesLoad(t *testing.T) {
 // The session-scale profiles run sessionscale and PiG from an agent bundle, which builds both, and Pi's coding agent; a
 // Durable bundle is refused before a Job is submitted.
 func TestSessionScaleProfilesRunAnAgentBundle(t *testing.T) {
+	requirePiReference(t)
 	agents, err := inspectBundle(fakeAgentBundle(t))
 	if err != nil {
 		t.Fatal(err)

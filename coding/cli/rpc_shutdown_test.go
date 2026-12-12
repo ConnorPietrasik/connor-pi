@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -389,84 +388,4 @@ func TestRPCShutdownTriggers(t *testing.T) {
 		h.shutdown.inputEnd()
 		expect(t, h)
 	})
-}
-
-// A command that awaits one threadpool operation or a nested setImmediate
-// does not answer after stdin ends, and one that awaits microtasks and a
-// setImmediate does (measured with Pi 0.87.1 through the CLI: nested
-// setImmediate never answered; fs.stat, fs.access and fs.readdir answered 0 of
-// 20 runs each in one measurement and fs.readdir once in 5 under load, so only
-// pig's side is asserted for those; microimmediate and awaits5immediate 10 of
-// 10). The window closes in the
-// first loop iteration's close-callbacks phase, after that iteration's check
-// phase and before its next poll phase.
-func TestRPCInputEndWindowClosesBeforeNextPollComparedWithPi(t *testing.T) {
-	const runs = 5
-	// piRacy marks a row whose Pi answer is not fixed, so only pig's side is
-	// asserted for it. The threadpool rows: Pi answered 0 of 20 runs of each in
-	// one measurement, but under load in this harness it answered fs.readdir
-	// once in 5.
-	// immediate2 on Windows: libuv reads a non-overlapped stdin pipe on a reader thread that posts its completions to the IOCP, so when the end of input lands is not tied to an event-loop phase, and whether two nested setImmediate ticks beat it is not fixed; Pi answered 1 of 5 runs on a loaded Windows runner and every run of TestRPCInputEndAfterExtensionCommandComparedWithPi's immediate2 rows on another Windows host.
-	kinds := []struct {
-		kind    string
-		answers bool
-		piRacy  bool
-	}{
-		{"microimmediate", true, false},
-		{"awaits5immediate", true, false},
-		{"immediate2", false, runtime.GOOS == "windows"},
-		{"fsstat", false, true},
-		{"fsaccess", false, true},
-		{"fsreaddir", false, true},
-	}
-	fixture, err := filepath.Abs(filepath.Join("testdata", "rpc-window.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, impl := range []string{"pig", "pi"} {
-		for _, k := range kinds {
-			if impl == "pi" && k.piRacy {
-				continue
-			}
-			t.Run(impl+"/"+k.kind, func(t *testing.T) {
-				answered := 0
-				for range runs {
-					home := t.TempDir()
-					env := []string{"HOME=" + home, "RPC_WINDOW_KIND=" + k.kind}
-					var p *rpcProcess
-					if impl == "pig" {
-						env = append(env, "PIG_HOME="+filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR="+filepath.Join(home, "agent"), "PIG_TEST_FAUX=1")
-						p = startRPCProcessAt(t, t.TempDir(), env, "--no-session", "--offline", "--model", "test-faux/faux-1", "-e", fixture)
-					} else {
-						root, err := filepath.Abs("../..")
-						if err != nil {
-							t.Fatal(err)
-						}
-						node, err := exec.LookPath("node")
-						if err != nil {
-							t.Fatal(err)
-						}
-						cli := filepath.Join(root, "extensions", "sdk-ts", "node_modules", "@earendil-works", "pi-coding-agent", "dist", "cli.js")
-						env = append(env, "PI_CODING_AGENT_DIR="+filepath.Join(home, "agent"))
-						p = startJSONLProcessAt(t, t.TempDir(), env, node, cli, "--mode", "rpc", "--no-session", "--offline", "-e", fixture)
-					}
-					p.sendJSON(map[string]any{"id": "p1", "type": "prompt", "message": "/probe"})
-					p.closeInput()
-					for _, r := range drainRPCOutput(p) {
-						if r["id"] == "p1" && r["type"] == "response" {
-							answered++
-						}
-					}
-					p.waitForExit("after the last command line")
-				}
-				want := 0
-				if k.answers {
-					want = runs
-				}
-				if answered != want {
-					t.Fatalf("%s answered %d of %d runs, want %d", impl, answered, runs, want)
-				}
-			})
-		}
-	}
 }

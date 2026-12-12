@@ -72,6 +72,7 @@ func fakeReference(t *testing.T, root, packs, commit string, ref piReference, ve
 // `k8sbench pi-packages -out` writes both projects of the committed pin, each with its version, from the build store's
 // packs; -check checks an installed coding agent; one of the two is required.
 func TestCmdPiPackages(t *testing.T) {
+	requirePiReference(t)
 	pin := committedPiPin()
 	if pin.isRelease() {
 		t.Skip("the commit pin path")
@@ -190,6 +191,7 @@ func TestPiDurableInstallRefusesAnIncompleteVendoredSet(t *testing.T) {
 // The committed pin's pi-durable reference is the vendored build of the pin: the manifest of third_party/pi-packs is for the pin's commit and
 // bench/k8s/image/pi-durable's lock resolves pi-durable, pi-ai and chord from the packs it lists, with their sha512.
 func TestCommittedPinHasADurableReference(t *testing.T) {
+	requirePiReference(t)
 	pin := committedPiPin()
 	if pin.Version != pigversion.PigVersion {
 		t.Fatalf("pin %+v", pin)
@@ -257,6 +259,7 @@ func TestImageInstallsThePinnedReferences(t *testing.T) {
 // At a commit pin Pi's coding agent comes from the pinned source too: the install project is a pure function of the frozen
 // closure, so its sha256 is the one sourceAgentPins records, and every Pi package is resolved to its pack.
 func TestCommittedPinHasAgentPins(t *testing.T) {
+	requirePiReference(t)
 	pin := committedPiPin()
 	pins, err := pinnedAgentPins(pin)
 	if err != nil {
@@ -349,6 +352,7 @@ func TestPinnedProjectRefusesOnePackWithTwoIntegrities(t *testing.T) {
 
 // ARTIFACTS.sha256 lists each reference's packs after its lockfile, so the runner checks the bytes a commit pin installed.
 func TestArtifactListHasThePacks(t *testing.T) {
+	requirePiReference(t)
 	dir := fakeAgentBundle(t)
 	for _, f := range []string{"pi-durable/packs/earendil-works-pi-durable-1.1.0.tgz", "pi-agent/packs/earendil-works-pi-coding-agent-1.1.0.tgz", "pi-agent/packs/earendil-works-pi-ai-1.1.0.tgz"} {
 		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(f)), 0o755); err != nil {
@@ -521,4 +525,17 @@ func TestPinnedAgentPinsRefusesAnUnknownCommit(t *testing.T) {
 	if pins, err := pinnedAgentPins(piPin{Ref: "v1.1.0"}); err != nil || pins.tree != publishedAgentPins.tree {
 		t.Errorf("release: %v", err)
 	}
+}
+
+// requirePiReference skips a test that needs the benchmark's Pi reference. The pin comes from the
+// environment (PIG_PI_REF, PIG_PI_COMMIT, PIG_PI_PACKAGE_VERSION, PIG_PI_VERSION); an unset one
+// leaves the reference unconfigured, and every arm, bundle and profile check that resolves it has
+// nothing to resolve against.
+func requirePiReference(t *testing.T) piPin {
+	t.Helper()
+	pin := committedPiPin()
+	if pin == (piPin{}) {
+		t.Skip("the Pi reference is unconfigured: set PIG_PI_REF, PIG_PI_COMMIT, PIG_PI_PACKAGE_VERSION and PIG_PI_VERSION")
+	}
+	return pin
 }
