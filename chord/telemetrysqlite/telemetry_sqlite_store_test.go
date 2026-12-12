@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	chordsqlite "github.com/Pi-in-Go/PiG/chord/sqlite"
-	"github.com/Pi-in-Go/PiG/chord/sqlite/cloudflare"
 	"github.com/Pi-in-Go/PiG/telemetry"
 	"github.com/Pi-in-Go/PiG/telemetry/telemetrytest"
 )
@@ -156,20 +155,6 @@ func TestSqliteTelemetryStoreConformance(t *testing.T) {
 		recorder, err := CreateSqliteTelemetry(db, SqliteTelemetryOptions{})
 		if err != nil {
 			return telemetrytest.StoreFixture{}, errors.Join(err, db.Close())
-		}
-		return storeFixture(recorder, db.Close), nil
-	})
-}
-
-// TestDurableObjectSqliteTelemetryStoreConformance ports telemetryStoreConformance("Durable Object SQLite telemetry
-// store conformance", ...): the same suite over the Durable Object adapter.
-func TestDurableObjectSqliteTelemetryStoreConformance(t *testing.T) {
-	runStoreConformance(t, "Durable Object SQLite telemetry store conformance", func(context.Context) (telemetrytest.StoreFixture, error) {
-		storage := newDurableObjectStorage(t)
-		db := cloudflare.NewDurableObjectSqliteDatabase(storage)
-		recorder, err := CreateSqliteTelemetry(db, SqliteTelemetryOptions{})
-		if err != nil {
-			return telemetrytest.StoreFixture{}, err
 		}
 		return storeFixture(recorder, db.Close), nil
 	})

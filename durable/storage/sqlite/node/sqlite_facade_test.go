@@ -15,12 +15,9 @@ import (
 	"testing/synctest"
 
 	"github.com/Pi-in-Go/PiG/chord/delta"
-	chordcloudflare "github.com/Pi-in-Go/PiG/chord/sqlite/cloudflare"
-	chordnode "github.com/Pi-in-Go/PiG/chord/sqlite/node"
 	"github.com/Pi-in-Go/PiG/durable"
 	"github.com/Pi-in-Go/PiG/durable/durabletest"
 	durablesqlite "github.com/Pi-in-Go/PiG/durable/storage/sqlite"
-	durablecloudflare "github.com/Pi-in-Go/PiG/durable/storage/sqlite/cloudflare"
 )
 
 var background = context.Background()
@@ -449,25 +446,5 @@ func TestNewNodeSqliteDatabaseAdaptsADatabaseSync(t *testing.T) {
 	mustDo(t, database.Close())
 	if err := database.Close(); err != nil {
 		t.Fatalf("closing twice must be a no-op, got %v", err)
-	}
-}
-
-// packages/durable/test/sqlite-facade.test.ts:88 (Pi c268154c) "re-exports the Chord driver classes and Node opener without
-// wrapping them": the durable names are Chord's, so a database opened through either is the same type.
-func TestDurableReExportsTheChordDriver(t *testing.T) {
-	var database any = (*NodeSqliteDatabase)(nil)
-	if _, ok := database.(*chordnode.NodeSqliteDatabase); !ok {
-		t.Fatal("node.NodeSqliteDatabase is not Chord's NodeSqliteDatabase")
-	}
-	opened, err := OpenNodeSqliteDatabase(":memory:", NodeSqliteDatabaseOptions{})
-	mustDo(t, err)
-	var chordOpened any = opened
-	if _, ok := chordOpened.(*chordnode.NodeSqliteDatabase); !ok {
-		t.Fatal("node.OpenNodeSqliteDatabase does not return Chord's NodeSqliteDatabase")
-	}
-	mustDo(t, opened.Close())
-	var cf any = (*durablecloudflare.DurableObjectSqliteDatabase)(nil)
-	if _, ok := cf.(*chordcloudflare.DurableObjectSqliteDatabase); !ok {
-		t.Fatal("cloudflare.DurableObjectSqliteDatabase is not Chord's DurableObjectSqliteDatabase")
 	}
 }

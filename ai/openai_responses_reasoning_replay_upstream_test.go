@@ -55,7 +55,7 @@ func runReasoningReplayCase(t *testing.T, ctx context.Context, aborted, anthropi
 	var firstProvider Provider
 	options := StreamOptions{ReasoningEffort: "high", IsReasoning: true}
 	if anthropic {
-		firstModel = "claude-sonnet-4-5"
+		firstModel = "claude-haiku-4-5"
 		firstProvider = NewAnthropicProvider(AnthropicConfig{APIKey: anthropicKey, Model: firstModel, ProviderID: "anthropic", BaseURL: base})
 		// upstream: packages/ai/test/openai-responses-reasoning-replay-e2e.test.ts:215-229 uses raw provider options, not a simple reasoning-level budget.
 		options = StreamOptions{ThinkingEnabled: new(true), ThinkingBudgetTokens: new(5000)}
@@ -142,7 +142,7 @@ func reasoningReplayEndpoint(t *testing.T, aborted, anthropic bool) string {
 		count := calls.Add(1)
 		wantModel := "gpt-5-mini"
 		if count == 1 && anthropic {
-			wantModel = "claude-sonnet-4-5"
+			wantModel = "claude-haiku-4-5"
 		} else if count == 2 && !aborted {
 			wantModel = "gpt-5.5"
 		}
@@ -276,7 +276,7 @@ func reasoningReplayFirstSSE() string {
 }
 func reasoningReplayAnthropicSSE() string {
 	events := []string{
-		`{"type":"message_start","message":{"id":"msg_first","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-5","usage":{"input_tokens":5,"output_tokens":0}}}`,
+		`{"type":"message_start","message":{"id":"msg_first","type":"message","role":"assistant","content":[],"model":"claude-haiku-4-5","usage":{"input_tokens":5,"output_tokens":0}}}`,
 		`{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Double 21"}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"anthropic-signature"}}`,

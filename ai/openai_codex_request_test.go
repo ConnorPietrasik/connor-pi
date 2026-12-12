@@ -139,7 +139,7 @@ func TestOpenAICodexResponses_ReasoningOffUsesModelOffMapping(t *testing.T) {
 	}))
 	defer server.Close()
 	provider := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{
-		APIKey: codexTestToken(t, "acct_off"), Model: "gpt-5.2", ProviderID: "openai-codex", BaseURL: server.URL,
+		APIKey: codexTestToken(t, "acct_off"), Model: "gpt-5-mini", ProviderID: "openai-codex", BaseURL: server.URL,
 	})
 	stream, err := provider.Stream(context.Background(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{
 		Transport: TransportSSE,
@@ -167,7 +167,7 @@ func TestOpenAICodexResponses_ReasoningOffUsesModelOffMapping(t *testing.T) {
 }
 
 func TestConvertResponsesMessages_EmptyV1TextSignatureUsesFallbackID(t *testing.T) {
-	provider := &openAIResponsesProvider{cfg: OpenAIResponsesConfig{Model: "gpt-5.2", ProviderID: "openai-codex", Codex: true}}
+	provider := &openAIResponsesProvider{cfg: OpenAIResponsesConfig{Model: "gpt-5-mini", ProviderID: "openai-codex", Codex: true}}
 	items, err := provider.convertMessages([]Message{AssistantMessage{Content: []AssistantContentBlock{
 		TextContent{Text: "answer", TextSignature: `{"v":1,"id":"","phase":"commentary"}`},
 	}}}, nil)

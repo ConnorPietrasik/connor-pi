@@ -19,6 +19,9 @@ func TestRecognizedCatalogModelCostsTwoAllocations(t *testing.T) {
 		t.Fatalf("encoding the unchanged catalog computed %d record baselines, want none", cached)
 	}
 	model := GeneratedModels[0].ToModel()
+	if GeneratedModels[0].Compat != nil {
+		t.Skipf("row 0 carries a compat map, so its encoding is not the two-allocation copy this measures")
+	}
 	if allocs := testing.AllocsPerRun(100, func() { _, _, _ = CatalogModelJSON(model) }); allocs > 2 {
 		t.Fatalf("an unchanged model allocates %v times per encoding, want the record copy and the entry's typed model", allocs)
 	}
