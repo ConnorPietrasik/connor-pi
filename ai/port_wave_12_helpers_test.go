@@ -20,7 +20,7 @@ func assertThinkingLevelPresence(t *testing.T, model *GeneratedModel, want map[M
 	}
 }
 
-// upstream: packages/ai/src/types.ts:147-154 and packages/ai/test/cloudflare-ai-binding.test.ts:70.
+// upstream: packages/ai/src/types.ts:147-154.
 // The same request-scoped transport reaches each HTTP SDK path; provider construction must not capture a previous request's fetch.
 func TestPortWave12ProviderFetchTransport(t *testing.T) {
 	t.Parallel()

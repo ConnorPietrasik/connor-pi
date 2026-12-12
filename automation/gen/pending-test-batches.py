@@ -24,7 +24,7 @@ def group_for(path, area):
     if path.startswith("packages/agent/"):
         return "agent-loop" if "/harness/" not in path else "harness"
     if area == "providers":
-        for token in ("anthropic", "openai-completions", "openai-responses", "openai-codex", "azure", "google", "bedrock", "mistral", "cloudflare"):
+        for token in ("anthropic", "openai-completions", "openai-responses", "openai-codex", "azure", "google", "bedrock", "mistral"):
             if token in name:
                 return token
         if any(token in name for token in ("oauth", "auth", "credential")):

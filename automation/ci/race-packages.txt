@@ -121,7 +121,6 @@ shared  ./chord/next/state
 shared  ./chord/next/telemetryingest
 shared  ./chord/nextnode/plugins/build
 shared  ./chord/nextnode/plugins/pluginstest
-shared  ./chord/sqlite/cloudflare
 shared  ./chord/sqlite/node
 shared  ./coding/extension/factoryload
 shared  ./coding/extension/installresolver
