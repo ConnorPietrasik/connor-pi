@@ -141,8 +141,8 @@ var requiredPaths = []string{
 var makeTargetRe = regexp.MustCompile(`(?m)^([A-Za-z0-9._/-]+(?: [A-Za-z0-9._/-]+)*)[ \t]*:(.*)$`)
 
 // scriptRe matches a repository-relative script a recipe invokes: an anchored
-// path ending in an interpreter's file extension, so `./env/cmd/pi-env` cannot
-// yield a bare `cmd/pi-env` and prose cannot yield a half-path.
+// path ending in an interpreter's file extension, so prose cannot yield a
+// half-path and a bare trailing segment is never a match.
 var scriptRe = regexp.MustCompile(`(?:^|[^A-Za-z0-9._/-])\.?/?((?:automation|test|docs|examples|extensions|piglets)/[A-Za-z0-9._/-]+\.(?:sh|py|mjs|js|ts)\b)`)
 
 // makeInvokeRe matches `$(MAKE) <target>`: a sub-make of a target that must exist.

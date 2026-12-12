@@ -21,8 +21,6 @@ var corpusGlobs = []string{
 	"docs/site/docs/*.md",
 	"internal/pigdocs/content/*.md",
 	"extensions/sdk/README.md",
-	"extensions/sdk-py/README.md",
-	"extensions/sdk-rs/README.md",
 	"extensions/sdk-ts/README.md",
 	"piglets/README.md",
 	"piglets/*/README.md",

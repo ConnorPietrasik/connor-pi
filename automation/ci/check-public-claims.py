@@ -90,11 +90,6 @@ NEGATION = re.compile(
 # finding on that line.
 ALLOWED: list[tuple[str, str, str]] = [
     (
-        "docs/parity/gap-closure/ledger-breakdown.md",
-        "| 1 hand port |",
-        "the share of closed rows whose closure class is a hand port, in a generated table; it is not a porting or verification figure",
-    ),
-    (
         "docs/site/docs/bug-ledger.md",
         "| The default output limit leaves 15% of the estimated input unused (at least 4,096 tokens)",
         "the 15% is the share of the estimated input that the output limit leaves unused (a token margin); the row's class column says the fix was ported, which the check reads as a porting claim; it is not a porting or verification figure",

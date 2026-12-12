@@ -5,7 +5,7 @@ import "github.com/Pi-in-Go/PiG/chord/sqlite"
 // Ports packages/chord/src/store/backend.ts
 //
 // Store backends (slice 6a §2): what a store runs on. One kind today, any `SqliteDatabase` (Node through
-// `chord/sqlite/node`, Durable Objects through `chord/sqlite/cloudflare`); its interface is internal to the store.
+// `chord/sqlite/node`); its interface is internal to the store.
 
 // Backend is a backend for OpenStore and ImportStore: opaque to apps, owned by the store once given to it.
 type Backend struct {
@@ -13,6 +13,5 @@ type Backend struct {
 	DB sqlite.SqliteDatabase
 }
 
-// SqliteBackend is a backend over a SQLite database (`OpenNodeSqliteDatabase(path)`, a Durable Object's storage,
-// `:memory:` in tests).
+// SqliteBackend is a backend over a SQLite database (`OpenNodeSqliteDatabase(path)`, `:memory:` in tests).
 func SqliteBackend(db sqlite.SqliteDatabase) *Backend { return &Backend{DB: db} }

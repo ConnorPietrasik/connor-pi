@@ -1,4 +1,4 @@
-// Builds the Pi components a component-kit view describes (docs/plan/extension-component-kit.md §2) from the
+// Builds the Pi components a component-kit view describes from the
 // view's wire JSON and renders them with Pi itself, so the goldens the hosts and the SDKs are tested against are
 // Pi's own bytes. A case's `root` is the wire node an SDK sends (the same JSON the host decodes); `steps` are the
 // keys and mouse events delivered to the component after it first rendered; the result holds the rendered rows of

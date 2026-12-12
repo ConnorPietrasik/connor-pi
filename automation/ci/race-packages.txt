@@ -55,9 +55,6 @@ libs  ./chord/nextnode/workers
 libs  ./durable
 libs  ./durable/env/node
 libs  ./durable/session
-libs  ./env
-libs  ./env/daemon
-libs  ./env/daemon/agent
 libs  ./internal/buildprogress
 libs  ./internal/childwait
 libs  ./internal/codingagent/llama

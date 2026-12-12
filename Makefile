@@ -117,21 +117,6 @@ install: node-runtime ## Install a stripped pig to PIG_BIN (default ~/.local/bin
 	@[ "$$(uname -s)" = "Darwin" ] && command -v codesign >/dev/null 2>&1 && codesign --force --sign - $(PIG_BIN) >/dev/null 2>&1 || true
 	@echo "installed: $$($(PIG_BIN) version | sed -n 1p) → $(PIG_BIN)"
 
-# build-env-daemons: one static pi-env daemon per remote system the SSH bootstrap supports, laid out as the bootstrap
-# looks for them: $(ENV_DAEMON_DIR)/pi-env-<platform>-<arch>/pi-env[.exe]. Go links GOOS=android only with cgo, except on
-# arm64, so Android on x86-64 runs the static linux/amd64 build with the daemon's target system set to android.
-ENV_DAEMON_DIR ?= dist/pi-env
-ENV_DAEMON_TARGETS ?= linux/amd64/linux-x64 linux/arm64/linux-arm64 darwin/amd64/darwin-x64 darwin/arm64/darwin-arm64 linux/amd64/android-x64 android/arm64/android-arm64 windows/amd64/windows-x64 windows/arm64/windows-arm64
-build-env-daemons: ## Cross-build the pi-env daemon for every remote system SshConnection supports into ENV_DAEMON_DIR
-	@set -eu; for target in $(ENV_DAEMON_TARGETS); do \
-		goos=$${target%%/*}; rest=$${target#*/}; goarch=$${rest%%/*}; name=$${rest#*/}; \
-		exe=pi-env; [ "$$goos" = windows ] && exe=pi-env.exe; \
-		target_os=""; case "$$name" in android-*) target_os="-X github.com/Pi-in-Go/PiG/env/daemon.targetOS=android";; esac; \
-		mkdir -p "$(ENV_DAEMON_DIR)/pi-env-$$name"; \
-		echo "pi-env-$$name"; \
-		CGO_ENABLED=0 GOOS=$$goos GOARCH=$$goarch go build -buildvcs=false -trimpath -ldflags "-s -w $$target_os" -o "$(ENV_DAEMON_DIR)/pi-env-$$name/$$exe" ./env/cmd/pi-env; \
-	done
-
 ##@ Generated files
 
 generate: ## Regenerate the committed generated files: the Piglet strip ID table, the SDK bundles, the Node runtime archive, the docs mirrors and the knowledge graph
@@ -664,5 +649,5 @@ DURABLE_STORE_FILES = harness_after_run_test.go harness_blocked_test.go harness_
 	harness_submissions_test.go harness_task_graph_test.go harness_tasks_recovery_test.go harness_tool_hooks_test.go \
 	harness_tools_recovery_test.go harness_tools_recovery_group_commit_test.go harness_turn_limit_test.go harness_view_test.go
 
-.PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-compare bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build build-env-daemons clean dev docs-drift doctor evals evals-live evals-mutate evals-publish evals-requests evals-test examples-check go-fix-clean help install knowledge-graph lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-check perf-lint pgo pig profile setup slop slop-check standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-stress vet
+.PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-compare bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build clean dev docs-drift doctor evals evals-live evals-mutate evals-publish evals-requests evals-test examples-check go-fix-clean help install knowledge-graph lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-check perf-lint pgo pig profile setup slop slop-check standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-stress vet
 

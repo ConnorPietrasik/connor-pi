@@ -13,7 +13,7 @@ import (
 
 const defaultPipeCloseTimeoutMs = 2_000
 
-// McpPipe is a running program's stdio, as `@earendil-works/pi-env`'s `RemoteProcess` provides it: PiG's env.RemoteProcess satisfies it as it is.
+// McpPipe is a running program's stdio.
 type McpPipe interface {
 	// Write sends data (a string or []byte) to the program's stdin, in order.
 	Write(data any)
@@ -44,7 +44,7 @@ type PipeTransportOptions struct {
 	CloseTimeoutMs int
 }
 
-// PipeTransport is MCP's stdio transport over a program that something else runs, for example on another machine through pi-env. The
+// PipeTransport is MCP's stdio transport over a program that something else runs. The
 // transport closes when the program ends; an exit failure that Close did not cause is reported as an error first.
 type PipeTransport struct {
 	TransportEvents

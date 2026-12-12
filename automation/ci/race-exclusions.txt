@@ -59,9 +59,7 @@ ceiling 168
 ./durable/interop no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/storage/internal/scan no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/storage/jsonl/node no shared state: no sync, atomic, channel or cancellation in non-test code
-./durable/storage/sqlite/cloudflare no shared state: no sync, atomic, channel or cancellation in non-test code
 ./durable/storage/sqlite/node no shared state: no sync, atomic, channel or cancellation in non-test code
-./env/cmd/pi-env no shared state: no sync, atomic, channel or cancellation in non-test code
 ./examples/headless no shared state: no sync, atomic, channel or cancellation in non-test code
 ./examples/ui-view-web no shared state: no sync, atomic, channel or cancellation in non-test code
 ./extensions/sdk-lisp no shared state: no sync, atomic, channel or cancellation in non-test code

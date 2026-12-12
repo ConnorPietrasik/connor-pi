@@ -111,7 +111,7 @@ The automation writes only where the environment allows. Set these when the defa
 
 | Script | Purpose |
 |---|---|
-| `pin.py` | The upstream Pi pin tool: reads the pin (`.upstream/pin`, overridden by `PI_UPSTREAM_REF`), derives the files that carry it (`sync`, `sync --check`), moves it (`bump`), and installs and checks the Pi oracle of the pin. `make pin-show`, `pin-sync`, `pin-check`, `pin-bump`. See `docs/parity/upstream-pin.md`. |
+| `pin.py` | The upstream Pi pin tool: reads the pin (`.upstream/pin`, overridden by `PI_UPSTREAM_REF`), derives the files that carry it (`sync`, `sync --check`), moves it (`bump`), and installs and checks the Pi oracle of the pin. `make pin-show`, `pin-sync`, `pin-check`, `pin-bump`. |
 | `pinlib.py` | The pin model: parse and validate the pin file, resolve a tag, branch or commit, render `pigversion.go` and its build overlay. |
 | `oracle.py` | Builds Pi from the commit of a commit pin into the shape of a published install and links it as `extensions/sdk-ts/node_modules`. |
 

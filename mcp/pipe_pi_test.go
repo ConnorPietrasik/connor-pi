@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/env"
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 	"github.com/Pi-in-Go/PiG/mcp"
 )
@@ -360,7 +359,7 @@ func TestPipeTransportKillsAProgramThatFinishedStartingAfterClose(t *testing.T) 
 	wantList(t, "calls", pipe.callList(), []string{"close"})
 }
 
-// execPipe runs a program with os/exec, standing in for pi-env's openProcess.
+// execPipe runs a program with os/exec.
 type execPipe struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
@@ -459,10 +458,6 @@ func TestPipeTransportWithARealProgramRunsInitializeToolsListAndToolsCall(t *tes
 		t.Fatalf("state = %s", client.ConnectionState())
 	}
 }
-
-// Pi's README: `openProcess()` of pi-env returns an McpPipe without an adapter. PiG's env.RemoteProcess is one as it is, and its ProcessOptions take
-// the handlers of McpPipeHandlers.
-var _ mcp.McpPipe = (*env.RemoteProcess)(nil)
 
 // Close ends every goroutine the transport started, whether the program exits on its own or is killed after closeTimeoutMs.
 func TestPipeTransportLeavesNoGoroutineBehindAfterClose(t *testing.T) {

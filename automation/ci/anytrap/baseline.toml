@@ -732,20 +732,6 @@ dest = "*any"
 count = 1
 
 [[hit]]
-file = "env/connection.go"
-func = "Connection.readLoop"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
-file = "env/daemon/frame.go"
-func = "ReadFrame"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
 file = "internal/boundarywire/boundarywire.go"
 func = "Cache.Deliver"
 call = "sdkjson.Unmarshal"
