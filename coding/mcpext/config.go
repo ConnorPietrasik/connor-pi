@@ -41,9 +41,9 @@ import (
 // token of a `/login` provider instead. Project files cannot use it, so a
 // repository cannot pick where the credential goes.
 //
-// The top-level `autoEnableCodemode` (default true) activates the codemode tool
-// when a server with `codemode` exposure connects. A project value overrides
-// the global one.
+// The top-level `autoEnableCodemode` (default true) activates the tool_search
+// tool when a server with `deferred` exposure connects. A project value
+// overrides the global one.
 
 // McpServerEntry is one configured server.
 type McpServerEntry struct {
@@ -64,8 +64,9 @@ type McpServerEntry struct {
 // LoadedMcpConfig is the result of [LoadMcpConfig].
 type LoadedMcpConfig struct {
 	Servers []McpServerEntry
-	// AutoEnableCodemode activates the codemode tool when `codemode` servers
-	// connect. Nil means the default, true.
+	// AutoEnableCodemode activates the tool_search tool when `deferred` servers
+	// connect. Nil means the default, true. The name outlives the codemode tool
+	// it used to gate.
 	AutoEnableCodemode *bool
 	Errors             []string
 	// ProjectConfig is the project `mcp.json` when the project is trusted,
@@ -297,7 +298,7 @@ func UpdateMcpServerConfig(path, name string, patch McpServerConfigPatch, option
 			}
 		}
 		if patch.Exposure != "" {
-			if patch.Exposure == extension.McpExposureCodemode && !keepDefaults {
+			if patch.Exposure == extension.McpExposureDeferred && !keepDefaults {
 				server.Delete("exposure")
 			} else {
 				_ = server.SetValue("exposure", string(patch.Exposure))

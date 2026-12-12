@@ -1,12 +1,9 @@
-//go:build !pig_strip_codemode
-
 package coding
 
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/agent"
@@ -50,33 +47,4 @@ func TestNestedToolCallRunnerReleasesAFileMutationReservationOnce(t *testing.T) 
 	}
 	ticket.Wait()
 	ticket.Release()
-}
-
-// The caller boundary: a codemode script edits one file twice at once. Pi registers each edit in the file mutation queue
-// in call order, so both apply, in order, and the process survives the second release.
-func TestCodemodeScriptEditsOneFileInCallOrder(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "a.txt")
-	if err := os.WriteFile(path, []byte("one"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	edit := &tools.EditTool{CWD: dir, Queue: tools.NewFileMutationQueue()}
-	h := newCodemodeHarness(t, codemodeHarnessOptions{tools: []agent.AgentTool{edit}, activeTools: []string{"codemode", "edit"}})
-	quoted, _ := json.Marshal(path)
-	result := codemodeRun(t, h, `
-		const results = await Promise.all([
-			tools.edit({ path: `+string(quoted)+`, edits: [{ oldText: "one", newText: "two" }] }),
-			tools.edit({ path: `+string(quoted)+`, edits: [{ oldText: "two", newText: "three" }] }),
-		]);
-		text(String(results.length));
-	`)
-	if result.IsError {
-		t.Fatalf("codemode failed: %s", codemodeResultText(t, result))
-	}
-	if got := codemodeResultText(t, result); strings.TrimSpace(got) != "2" {
-		t.Fatalf("output = %q", got)
-	}
-	if data, _ := os.ReadFile(path); string(data) != "three" {
-		t.Fatalf("file = %q, want %q", data, "three")
-	}
 }

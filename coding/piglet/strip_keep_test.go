@@ -84,7 +84,7 @@ func TestStripKeepModeParses(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(data), "codemode") || !strings.Contains(string(data), "extensions: []") {
+		if strings.Contains(string(data), "tool-search") || !strings.Contains(string(data), "extensions: []") {
 			t.Fatalf("marshalled Piglet writes the expansion, not the keep list:\n%s", data)
 		}
 		again, err := ParseBytes(data)
@@ -151,7 +151,7 @@ func TestStripKeepModeStripsNewTableIDs(t *testing.T) {
 // design table 2.3 and the keep-to-deny refusal.
 func TestStripKeepModeExtendsAlgebra(t *testing.T) {
 	dir := t.TempDir()
-	writePigletSource(t, dir, "keepbase", "name: keepbase\nstrip:\n  keep:\n    extensions: [mcp, codemode]\n")
+	writePigletSource(t, dir, "keepbase", "name: keepbase\nstrip:\n  keep:\n    extensions: [mcp, tool-search]\n")
 	writePigletSource(t, dir, "denybase", "name: denybase\nstrip:\n  extensions: [mcp]\n")
 	resolve := func(t *testing.T, name, body string) (*StripSpec, error) {
 		t.Helper()
@@ -176,7 +176,7 @@ func TestStripKeepModeExtendsAlgebra(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantKeep(t, strip, "codemode")
+		wantKeep(t, strip, "tool-search")
 	})
 	t.Run("keep base, child keeps K2 inside K: keep K and K2", func(t *testing.T) {
 		strip, err := resolve(t, "row2", "name: row2\nextends:\n  source: local:./keepbase.yaml\nstrip:\n  keep:\n    extensions: [mcp]\n")
@@ -186,17 +186,17 @@ func TestStripKeepModeExtendsAlgebra(t *testing.T) {
 		wantKeep(t, strip, "mcp")
 	})
 	t.Run("keep base, child keeps an ID outside K: error pointing to remove.strip", func(t *testing.T) {
-		_, err := resolve(t, "row2err", "name: row2err\nextends:\n  source: local:./keepbase.yaml\nstrip:\n  keep:\n    extensions: [mcp, tool-search]\n")
-		if err == nil || !strings.Contains(err.Error(), `strip.keep.extensions: "tool-search" is stripped by the base; re-enable it with extends.remove.strip.extensions and extends.allowWiden`) {
+		_, err := resolve(t, "row2err", "name: row2err\nextends:\n  source: local:./keepbase.yaml\nstrip:\n  keep:\n    extensions: [mcp, pig-login]\n")
+		if err == nil || !strings.Contains(err.Error(), `strip.keep.extensions: "pig-login" is stripped by the base; re-enable it with extends.remove.strip.extensions and extends.allowWiden`) {
 			t.Fatalf("error = %v", err)
 		}
 	})
 	t.Run("deny base D, child keeps K2: keep K2 minus D", func(t *testing.T) {
-		strip, err := resolve(t, "row3", "name: row3\nextends:\n  source: local:./denybase.yaml\nstrip:\n  keep:\n    extensions: [codemode]\n")
+		strip, err := resolve(t, "row3", "name: row3\nextends:\n  source: local:./denybase.yaml\nstrip:\n  keep:\n    extensions: [tool-search]\n")
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantKeep(t, strip, "codemode")
+		wantKeep(t, strip, "tool-search")
 	})
 	t.Run("deny base D, child keeps an ID of D: same error", func(t *testing.T) {
 		_, err := resolve(t, "row3err", "name: row3err\nextends:\n  source: local:./denybase.yaml\nstrip:\n  keep:\n    extensions: [mcp]\n")
@@ -205,17 +205,17 @@ func TestStripKeepModeExtendsAlgebra(t *testing.T) {
 		}
 	})
 	t.Run("keep base, remove.strip x needs allowWiden", func(t *testing.T) {
-		_, err := resolve(t, "row4narrow", "name: row4narrow\nextends:\n  source: local:./keepbase.yaml\n  remove:\n    strip:\n      extensions: [tool-search]\n")
-		if err == nil || !strings.Contains(err.Error(), "strip.extensions/tool-search") || !strings.Contains(err.Error(), "allowWiden") {
+		_, err := resolve(t, "row4narrow", "name: row4narrow\nextends:\n  source: local:./keepbase.yaml\n  remove:\n    strip:\n      extensions: [pig-login]\n")
+		if err == nil || !strings.Contains(err.Error(), "strip.extensions/pig-login") || !strings.Contains(err.Error(), "allowWiden") {
 			t.Fatalf("error = %v", err)
 		}
 	})
 	t.Run("keep base, remove.strip x with allowWiden: keep K plus x", func(t *testing.T) {
-		strip, err := resolve(t, "row4", "name: row4\nextends:\n  source: local:./keepbase.yaml\n  allowWiden: true\n  remove:\n    strip:\n      extensions: [tool-search]\n")
+		strip, err := resolve(t, "row4", "name: row4\nextends:\n  source: local:./keepbase.yaml\n  allowWiden: true\n  remove:\n    strip:\n      extensions: [pig-login]\n")
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantKeep(t, strip, "codemode", "mcp", "tool-search")
+		wantKeep(t, strip, "mcp", "pig-login", "tool-search")
 	})
 	t.Run("keep base, remove.strip of a kept ID: absent", func(t *testing.T) {
 		_, err := resolve(t, "row4absent", "name: row4absent\nextends:\n  source: local:./keepbase.yaml\n  allowWiden: true\n  remove:\n    strip:\n      extensions: [mcp]\n")
@@ -230,7 +230,7 @@ func TestStripKeepModeExtendsAlgebra(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantKeep(t, strip, "codemode", "mcp")
+		wantKeep(t, strip, "mcp", "tool-search")
 		if !slices.Contains(strip.Extensions, "memory") || !slices.Equal(strip.Commands, []string{"/share"}) {
 			t.Fatalf("grandchild strip = %#v, want the new memory extension stripped", strip)
 		}
@@ -372,7 +372,7 @@ func TestShowPrintsKeepModeAndTheStripDelta(t *testing.T) {
 	out := stdout.String()
 	for _, want := range []string{
 		"\nSlots:\n  tools  keep([read, bash, edit, write])\n  extensions  keep([])\n  tools.find  stripped(runtime)\n",
-		"  extensions.codemode  stripped(binary)\n",
+		"  extensions.mcp  stripped(binary)\n",
 		"\nStrip table: PiG 0.1.1 → " + pigversion.PigVersion + " adds 1 built-in ID\n  left out (keep mode):     none\n  now included (deny mode): commands./trust\n",
 		"    Slots:\n      extensions  keep([])\n",
 	} {

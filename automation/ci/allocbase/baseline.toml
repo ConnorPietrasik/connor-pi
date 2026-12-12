@@ -2990,11 +2990,6 @@ allocs = 10
 
 [[benchmark]]
 package = "./internal/codingagent"
-benchmark = "BenchmarkCompleteRowRedraw/codemode"
-allocs = 3069
-
-[[benchmark]]
-package = "./internal/codingagent"
 benchmark = "BenchmarkCompleteRowRedraw/write"
 allocs = 41
 

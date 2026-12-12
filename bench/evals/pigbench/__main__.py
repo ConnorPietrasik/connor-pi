@@ -113,9 +113,6 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=DEFAULT_SEED)
     p.add_argument("--out")
 
-    from . import k8s
-    k8s.add_parser(sub)
-
     p = sub.add_parser("report", help="render report.md and CSV from a raw.json")
     p.add_argument("dir")
 
@@ -157,8 +154,6 @@ def main(argv=None):
             return armlib.pin_binaries(args.arm)
         print(open(lock.LOCK).read())
         return 0
-    if args.cmd == "k8s":
-        return k8s.main(args)
     if args.cmd == "overhead":
         from . import overhead, report
         args.out = args.out or os.path.join(armlib.REPO, "tmp", "bench", "overhead")

@@ -1,5 +1,5 @@
 // Package builtin is the registry of upstream's built-in extensions that PiG implements natively: the
-// `builtin:<name>` extension paths of codemode and tool-search (docs/specs/builtin-codemode-tool-search.md).
+// `builtin:<name>` extension paths of tool-search and mcp.
 //
 // Ports packages/coding-agent/src/extensions/index.ts (builtInExtensions).
 package builtin
@@ -10,7 +10,7 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension"
 )
 
-// PathPrefix starts the path of a built-in extension, as in `builtin:codemode`.
+// PathPrefix starts the path of a built-in extension, as in `builtin:tool-search`.
 //
 // Ports packages/coding-agent/src/core/source-info.ts (BUILTIN_PATH_PREFIX).
 const PathPrefix = "builtin:"
@@ -30,8 +30,6 @@ func (e Extension) Path() string { return PathPrefix + e.Name }
 
 // Options configures the built-in extensions that need the session's settings or a cache location.
 type Options struct {
-	// Codemode configures the codemode extension (unused when built with the `pig_strip_codemode` tag).
-	Codemode CodemodeOptions
 	// Mcp configures the MCP extension (unused when built with the `pig_strip_mcp` tag).
 	Mcp McpOptions
 }
@@ -40,17 +38,16 @@ type Options struct {
 // pig additive (D92): each row comes from a registration shim a Piglet Binary compiles out with pig_strip_<name>.
 func All(options Options) []Extension {
 	registerCompiledInReferences()
-	entries := append(codemodeEntries(options), toolSearchEntries()...)
+	entries := toolSearchEntries()
 	entries = append(entries, mcpEntries(options)...)
 	// pig divergence (D2): the sprite login is PiG's own built-in; upstream's index.ts lists no such entry.
 	return append(entries, pigLoginEntries()...)
 }
 
-// registerCompiledInReferences makes the built-ins that are linked the ones an extension names by reference (createCodemodeExtension, createToolSearchExtension), as
+// registerCompiledInReferences makes the built-ins that are linked the ones an extension names by reference (createToolSearchExtension), as
 // the session graph looks them up (internal/compiledin). It runs where the host assembles its built-ins, not when this package is linked: linking a package adds no
 // compiled-in code to a session (coding/extension/factoryload TestNoPackageLevelFactoryRegistry).
 func registerCompiledInReferences() {
-	registerCodemodeReference()
 	registerToolSearchReference()
 }
 

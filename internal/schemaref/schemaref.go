@@ -1,5 +1,4 @@
-// Package schemaref resolves local JSON Schema `$ref`s (`#`, `#/$defs/Item`). Tool search ranks tools without the code mode sandbox, so the resolver lives
-// here, not in package codemode, which a pig_strip_codemode build leaves out; codemode re-exports it for decoded schemas of its own object type.
+// Package schemaref resolves local JSON Schema `$ref`s (`#`, `#/$defs/Item`). Tool search ranks tools with it, so the resolver lives here.
 //
 // Ports packages/codemode/src/declarations.ts (resolveSchemaRef), Pi 6d3e342b2 (#11803).
 package schemaref

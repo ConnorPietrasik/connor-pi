@@ -75,7 +75,7 @@ func TestMcpCommandReportsArgumentErrors(t *testing.T) {
 		{[]string{"add", "x", "--header", "A=1", "--", "c"}, "--header only applies to HTTP servers (--url)."},
 		{[]string{"add", "x", "--env", "A=1", "--url", "https://example.com"}, "--env only applies to stdio servers."},
 		{[]string{"add", "x", "--url", "ftp://example.com"}, `server "x": url must be an http or https URL`},
-		{[]string{"add", "x", "--exposure", "loud", "--", "c"}, `server "x": exposure must be one of "codemode", "deferred", "direct", "hidden"`},
+		{[]string{"add", "x", "--exposure", "loud", "--", "c"}, `server "x": exposure must be one of "deferred", "direct", "hidden"`},
 		{[]string{"add", "x", "--url", "https://example.com", "--oauth-callback-port", "abc"}, `server "x": oauth.callbackPort must be a port number`},
 		{[]string{"add", "x", "--url", "https://example.com", "--oauth-callback-port", "1.5"}, `server "x": oauth.callbackPort must be a port number`},
 	}
@@ -160,7 +160,7 @@ func TestMcpCommandReadsProjectServersOnlyWhenTheProjectIsTrusted(t *testing.T) 
 		t.Fatalf("untrusted list = %d %q", code, output)
 	}
 	code, output = run(func(string) (bool, error) { return true, nil }, "list")
-	if code != 0 || !strings.HasPrefix(output, "local: disabled (codemode, project)\n  x") {
+	if code != 0 || !strings.HasPrefix(output, "local: disabled (deferred, project)\n  x") {
 		t.Fatalf("trusted list = %d %q", code, output)
 	}
 	code, output = run(func(string) (bool, error) { return false, os.ErrPermission }, "list")
@@ -230,7 +230,7 @@ func follow(t *testing.T, wg *sync.WaitGroup) func(string) {
 func TestMcpCommandSignsInAndOutOfAnOAuthServer(t *testing.T) {
 	o := newOAuthRun(t)
 	if code, output := o.run(t, mcpext.McpCommandOptions{}, "list"); code != 1 ||
-		!strings.Contains(output, "oauth: needs sign-in (codemode, global)\n  "+o.server.URL+"\n  sign in with: pig mcp login oauth") {
+		!strings.Contains(output, "oauth: needs sign-in (deferred, global)\n  "+o.server.URL+"\n  sign in with: pig mcp login oauth") {
 		t.Fatalf("list before sign-in = %d %q", code, output)
 	}
 
@@ -243,7 +243,7 @@ func TestMcpCommandSignsInAndOutOfAnOAuthServer(t *testing.T) {
 	if code, output := o.run(t, mcpext.McpCommandOptions{}, "login", "oauth"); code != 0 || output != `Already signed in to MCP server "oauth" (1 tools).` {
 		t.Fatalf("second login = %d %q", code, output)
 	}
-	if code, output := o.run(t, mcpext.McpCommandOptions{}, "list"); code != 0 || !strings.HasPrefix(output, "oauth: connected, 1 tool (codemode, global)\n") {
+	if code, output := o.run(t, mcpext.McpCommandOptions{}, "list"); code != 0 || !strings.HasPrefix(output, "oauth: connected, 1 tool (deferred, global)\n") {
 		t.Fatalf("list after sign-in = %d %q", code, output)
 	}
 	if code, output := o.run(t, mcpext.McpCommandOptions{}, "logout", "oauth"); code != 0 || output != `Signed out of MCP server "oauth".` {
@@ -376,7 +376,7 @@ func TestMcpCommandListConnectsToTheServersConcurrently(t *testing.T) {
 		t.Fatalf("exit code = %d\n%s", result.exitCode, result.output)
 	}
 	for _, name := range []string{"a", "b", "c"} {
-		mustContain(t, result.output, name+": connected, 1 tool (codemode, global)")
+		mustContain(t, result.output, name+": connected, 1 tool (deferred, global)")
 	}
 	if strings.Index(result.output, "a: connected") > strings.Index(result.output, "b: connected") || strings.Index(result.output, "b: connected") > strings.Index(result.output, "c: connected") {
 		t.Fatalf("the servers are not reported in configuration order:\n%s", result.output)
@@ -442,7 +442,7 @@ func TestMcpCommandSendsTheTokenOfTheProviderNamedByAuthProvider(t *testing.T) {
 
 	// Without the provider's credentials the hint names the provider's /login, not `pi mcp login`.
 	code, output = run(func(context.Context, string) string { return "" }, "list")
-	if code != 1 || !strings.Contains(output, "radius: needs sign-in (codemode, global)") || !strings.Contains(output, "  sign in with: /login radius in pi") {
+	if code != 1 || !strings.Contains(output, "radius: needs sign-in (deferred, global)") || !strings.Contains(output, "  sign in with: /login radius in pi") {
 		t.Fatalf("signed out list = %d %q", code, output)
 	}
 	if code, output := run(nil, "list", "--json"); code != 1 || !strings.Contains(output, `"authProvider": "radius"`) {

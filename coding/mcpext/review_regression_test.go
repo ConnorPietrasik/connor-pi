@@ -139,8 +139,8 @@ func TestGetMcpToolExposurePatternsDoNotMatchAcrossLineTerminators(t *testing.T)
 	config := extension.McpServerConfig{Command: "x", ToolExposure: extension.NewOrderedExposures("a*b", "direct")}
 	for name, want := range map[string]extension.McpExposure{
 		"axb":      extension.McpExposureDirect,
-		"a\nb":     extension.McpExposureCodemode,
-		"a\u2028b": extension.McpExposureCodemode,
+		"a\nb":     extension.McpExposureDeferred,
+		"a\u2028b": extension.McpExposureDeferred,
 	} {
 		if got := extension.GetMcpToolExposure(config, name); got != want {
 			t.Errorf("%q: exposure = %s, want %s", name, got, want)

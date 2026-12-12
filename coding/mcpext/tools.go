@@ -30,13 +30,8 @@ import (
 // MCP tool declares a `CallToolResult` output schema. MCP errors (`isError`)
 // are error results for the model, but scripts still resolve to the result.
 
-// ToToolExposure is the tool exposure of an MCP exposure. `codemode` and
-// `deferred` both leave tools out of the codemode description; they differ only
-// in which tool the MCP extension activates to reach them.
+// ToToolExposure is the tool exposure of an MCP exposure.
 func ToToolExposure(exposure extension.McpExposure) extension.ToolExposure {
-	if exposure == extension.McpExposureCodemode {
-		return extension.ToolExposureDeferred
-	}
 	return extension.ToolExposure(exposure)
 }
 

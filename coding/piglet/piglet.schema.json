@@ -357,7 +357,6 @@
     "stripExtensionId": {
       "type": "string",
       "enum": [
-        "codemode",
         "llama.cpp",
         "mcp",
         "pig-login",

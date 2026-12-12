@@ -113,12 +113,12 @@ func TestMCPConfigValidatesExposureAndReadsAutoEnableCodemodeWithProjectPreceden
 	for _, s := range untrusted.Servers {
 		exposures = append(exposures, [2]string{s.Name, string(s.Config.Exposure)})
 	}
-	// `codemode-deferred` is an alias for `codemode`: mcp-servers.ts MCP_EXPOSURE_ALIASES, resolveExposureAliases.
-	jsonEqual(t, exposures, `[["later","deferred"],["scripts","codemode"],["off","hidden"],["described",""]]`)
+	// `codemode-deferred` and `codemode` are both aliases for `deferred`: mcp-servers.ts MCP_EXPOSURE_ALIASES, resolveExposureAliases.
+	jsonEqual(t, exposures, `[["later","deferred"],["scripts","deferred"],["off","hidden"],["described",""]]`)
 	if got := untrusted.Servers[1].Config.ToolExposure; got == nil || !reflect.DeepEqual(got.Keys(), []string{"a"}) {
 		t.Fatalf("toolExposure keys = %v", got)
-	} else if exposure, _ := got.Get("a"); exposure != extension.McpExposureCodemode {
-		t.Fatalf("toolExposure a = %q, want codemode", exposure)
+	} else if exposure, _ := got.Get("a"); exposure != extension.McpExposureDeferred {
+		t.Fatalf("toolExposure a = %q, want deferred", exposure)
 	}
 	if got := untrusted.Servers[3].Config.Description; got != "Docs search" {
 		t.Fatalf("description = %q", got)
@@ -201,8 +201,8 @@ func TestMCPConfigResolvesPerToolExposureFromExactNamesThenPatternsInOrder(t *te
 	config := loaded.Servers[0].Config
 	for tool, want := range map[string]extension.McpExposure{
 		"get_me":          extension.McpExposureDirect,
-		"get_issue":       extension.McpExposureCodemode,
-		"get_delete_hint": extension.McpExposureCodemode,
+		"get_issue":       extension.McpExposureDeferred,
+		"get_delete_hint": extension.McpExposureDeferred,
 		"delete_repo":     extension.McpExposureHidden,
 		"list_issues":     extension.McpExposureDeferred,
 	} {
@@ -212,8 +212,8 @@ func TestMCPConfigResolvesPerToolExposureFromExactNamesThenPatternsInOrder(t *te
 	}
 	// Only `*` is special.
 	only := extension.McpServerConfig{Command: "x", ToolExposure: extension.NewOrderedExposures("get_file.*", "direct")}
-	if got := extension.GetMcpToolExposure(only, "get_file_x"); got != extension.McpExposureCodemode {
-		t.Errorf("exposure of get_file_x = %s, want codemode", got)
+	if got := extension.GetMcpToolExposure(only, "get_file_x"); got != extension.McpExposureDeferred {
+		t.Errorf("exposure of get_file_x = %s, want deferred", got)
 	}
 }
 

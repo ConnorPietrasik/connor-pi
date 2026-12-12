@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
-	codemodetool "github.com/Pi-in-Go/PiG/coding/extension/builtin/codemode"
 	"github.com/Pi-in-Go/PiG/coding/extension/builtin/toolsearch"
 	"github.com/Pi-in-Go/PiG/coding/mcpext"
 	"github.com/Pi-in-Go/PiG/mcp"
@@ -279,15 +278,15 @@ func (h *fakeHost) tool(name string) (extension.ToolDefinition, bool) {
 	return d, ok
 }
 
-// callable is the tools callable from codemode scripts: codemode and deferred
-// tools whenever registered, direct tools while active, never hidden or
-// model-only tools, and never the codemode tool itself.
+// callable is the tools the model reaches indirectly: codemode and deferred tools
+// whenever registered, direct tools while active, never hidden or model-only
+// tools, and never the tool_search tool itself.
 func (h *fakeHost) callable() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var names []string
 	for _, name := range h.order {
-		if name == mcpext.CodemodeToolName {
+		if name == mcpext.ToolSearchToolName {
 			continue
 		}
 		switch h.tools[name].Exposure {
@@ -302,14 +301,11 @@ func (h *fakeHost) callable() []string {
 	return names
 }
 
-// registerBuiltin registers a stand-in for a built-in tool, inactive until activated. The codemode and tool_search
-// stand-ins reach other tools the way the built-in tools do (their ToolDefinition.ReachesTools).
+// registerBuiltin registers a stand-in for a built-in tool, inactive until activated. The tool_search stand-in
+// reaches other tools the way the built-in tool does (its ToolDefinition.ReachesTools).
 func (h *fakeHost) registerBuiltin(name, path string) {
 	definition := extension.ToolDefinition{Name: name}
-	switch path {
-	case "builtin:codemode":
-		definition.ReachesTools = codemodetool.Definition(codemodetool.Options{}).ReachesTools
-	case "builtin:tool-search":
+	if path == "builtin:tool-search" {
 		definition.ReachesTools = toolsearch.Definition().ReachesTools
 	}
 	h.registerFrom(path, definition, false)

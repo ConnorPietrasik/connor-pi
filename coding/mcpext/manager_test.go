@@ -471,7 +471,7 @@ func TestMcpManagerServersMenu(t *testing.T) {
 	if menu.Title != "MCP servers" || menu.ConfirmLabel != "manage" || menu.CancelLabel != "close" || menu.Error != "" {
 		t.Fatalf("menu = %+v", menu)
 	}
-	want := []string{"alpha|alpha|connected · 3 tools · codemode · test", "zulu|zulu|connected · 3 tools · codemode · test"}
+	want := []string{"alpha|alpha|connected · 3 tools · deferred · test", "zulu|zulu|connected · 3 tools · deferred · test"}
 	if got := itemsOf(menu); !slices.Equal(got, want) {
 		t.Fatalf("items = %q, want %q", got, want)
 	}
@@ -550,7 +550,7 @@ func TestMcpManagerServerMenuAndDisable(t *testing.T) {
 		t.Fatalf("details = %q", server.Details)
 	}
 	want := []string{"tools|Tools|3 offered", "reconnect|Reconnect|", "signout|Sign out|deletes the stored credentials",
-		"exposure|Exposure|codemode", "disable|Disable|saved to mcp.json"}
+		"exposure|Exposure|deferred", "disable|Disable|saved to mcp.json"}
 	if got := itemsOf(server); !slices.Equal(got, want) || server.Selected != "tools" {
 		t.Fatalf("items = %q selected %q", got, server.Selected)
 	}
@@ -577,7 +577,7 @@ func TestMcpManagerToolsMenu(t *testing.T) {
 	if tools.Title != "Tools of docs" || tools.ConfirmLabel != "back" || tools.CancelLabel != "back" || tools.Empty != "The server offers no tools." {
 		t.Fatalf("tools menu = %+v", tools)
 	}
-	if tools.Details != "Exposure codemode: called from codemode scripts, which find them with api()" {
+	if tools.Details != "Exposure deferred: not declared until tool_search loads them, then called directly" {
 		t.Fatalf("details = %q", tools.Details)
 	}
 	want := []string{"search|search|Search the docs.", "fail|fail|Always fails.", "shot|shot|Returns an image."}
@@ -594,12 +594,11 @@ func TestMcpManagerExposureMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	menu := ui.menus[2]
-	if menu.Title != "Exposure of docs" || menu.Details != "Saved to test." || menu.Selected != "codemode" || menu.ConfirmLabel != "save" || menu.CancelLabel != "back" {
+	if menu.Title != "Exposure of docs" || menu.Details != "Saved to test." || menu.Selected != "deferred" || menu.ConfirmLabel != "save" || menu.CancelLabel != "back" {
 		t.Fatalf("exposure menu = %+v", menu)
 	}
 	want := []string{
-		"codemode|✓ codemode|called from codemode scripts, which find them with api()",
-		"deferred|  deferred|not declared until tool_search loads them, then called directly; no codemode needed",
+		"deferred|✓ deferred|not declared until tool_search loads them, then called directly",
 		"direct|  direct|declared to the model like built-in tools",
 	}
 	if got := itemsOf(menu); !slices.Equal(got, want) {
@@ -647,7 +646,7 @@ func TestMcpManagerServersMenuListsFailedServersFirst(t *testing.T) {
 	if err := h.ext.Manage(t.Context(), ui, h.ctx.EventContext); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"fail-beta|fail-beta|failed: connection refused · codemode · test", "alpha|alpha|connected · 3 tools · codemode · test"}
+	want := []string{"fail-beta|fail-beta|failed: connection refused · deferred · test", "alpha|alpha|connected · 3 tools · deferred · test"}
 	if got := itemsOf(ui.menus[0]); !slices.Equal(got, want) {
 		t.Fatalf("items = %q, want %q", got, want)
 	}
@@ -668,7 +667,7 @@ func TestMcpManagerShowsTheMessageOfAFailedAction(t *testing.T) {
 	if failed.Error != "connection refused\nsecond line" {
 		t.Fatalf("failed server error = %q", failed.Error)
 	}
-	if got := itemsOf(failed); !slices.Equal(got, []string{"reconnect|Reconnect|", "exposure|Exposure|codemode", "disable|Disable|saved to mcp.json"}) {
+	if got := itemsOf(failed); !slices.Equal(got, []string{"reconnect|Reconnect|", "exposure|Exposure|deferred", "disable|Disable|saved to mcp.json"}) {
 		t.Fatalf("failed server items = %q", got)
 	}
 }
@@ -721,7 +720,6 @@ func TestMcpManagerDisablesAGlobalServerInThisProject(t *testing.T) {
 	}
 	calls := &callLog{}
 	host := newFakeHost()
-	host.registerBuiltin(mcpext.CodemodeToolName, "builtin:codemode")
 	host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
 	ext := mcpext.New(host, mcpext.Options{
 		CreateTransport: func(mcpext.McpServerEntry, string, mcp.AuthProvider) (mcp.Transport, error) {
@@ -745,7 +743,7 @@ func TestMcpManagerDisablesAGlobalServerInThisProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"tools|Tools|3 offered", "reconnect|Reconnect|", "signout|Sign out|deletes the stored credentials",
-		"exposure|Exposure|codemode", "disable|Disable|saved to the global mcp.json",
+		"exposure|Exposure|deferred", "disable|Disable|saved to the global mcp.json",
 		"disable-project|Disable in this project|saved to the project mcp.json"}
 	if got := itemsOf(ui.menus[1]); !slices.Equal(got, want) {
 		t.Fatalf("items = %q, want %q", got, want)

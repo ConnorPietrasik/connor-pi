@@ -59,7 +59,7 @@ func TestKeepModePigletBuildsASignedBinary(t *testing.T) {
 	}
 	for _, stripped := range []struct{ list, id string }{
 		{pigstrip.ListTools, "grep"}, {pigstrip.ListTools, "find"}, {pigstrip.ListTools, "ls"},
-		{pigstrip.ListExtensions, "codemode"}, {pigstrip.ListExtensions, "mcp"}, {pigstrip.ListExtensions, "tool-search"},
+		{pigstrip.ListExtensions, "mcp"}, {pigstrip.ListExtensions, "tool-search"},
 		{pigstrip.ListExtensions, "llama.cpp"}, {pigstrip.ListExtensions, "pig-login"},
 	} {
 		patterns, err := leakgate.Names(stripped.list, stripped.id)
@@ -168,8 +168,8 @@ func writePreviousBinaryRecord(t *testing.T, name string, keep, table []pigletar
 
 // Every `pig piglet build` of a Piglet with a previous Binary record prints
 // the strip delta report before the build runs, even when the build then
-// fails. The previous record's table lacks /trust and codemode, as a table
-// from before a core added them would: codemode is left out by the keep-mode
+// fails. The previous record's table lacks /trust and tool-search, as a table
+// from before a core added them would: tool-search is left out by the keep-mode
 // extensions list and /trust is now included by the deny-mode commands list.
 func TestRunBuildPrintsTheStripDeltaReport(t *testing.T) {
 	root := t.TempDir()
@@ -182,7 +182,7 @@ func TestRunBuildPrintsTheStripDeltaReport(t *testing.T) {
 	var table []pigletartifact.StripIDs
 	for _, list := range piglet.StripTable() {
 		table = append(table, pigletartifact.StripIDs{Kind: list.Kind, IDs: slices.DeleteFunc(slices.Clone(list.IDs), func(id string) bool {
-			return id == "/trust" || id == "codemode"
+			return id == "/trust" || id == "tool-search"
 		})})
 	}
 	run := func(t *testing.T, args ...string) (int, string, string) {
@@ -196,7 +196,7 @@ func TestRunBuildPrintsTheStripDeltaReport(t *testing.T) {
 	}
 	writePreviousBinaryRecord(t, "core", []pigletartifact.StripIDs{{Kind: "extension", IDs: []string{}}, {Kind: "tool", IDs: []string{"bash", "edit", "read", "write"}}}, table)
 	want := "Strip table: PiG 0.4.0 → " + coding.PigVersion + " adds 2 built-in IDs\n" +
-		"  left out (keep mode):     extensions.codemode\n" +
+		"  left out (keep mode):     extensions.tool-search\n" +
 		"  now included (deny mode): commands./trust\n"
 	code, _, stderr := run(t)
 	if code == 0 || !strings.Contains(stderr, want) {

@@ -196,14 +196,6 @@ count = 3
 class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
 
 [[hit]]
-file = "ai/azure_openai_responses.go"
-func = "NewAzureOpenAIResponsesProvider"
-pattern = "env-stat"
-detail = "os.Getenv"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
 file = "ai/classifier.go"
 func = "ClassifierAnswers.MarshalJSON"
 pattern = "nested-marshal"
@@ -580,14 +572,6 @@ count = 2
 class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
 
 [[hit]]
-file = "bench/k8s/cmd/k8sbench/render.go"
-func = "renderJob"
-pattern = "compile-in-func"
-detail = "template.Parse"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
 file = "chord/delta/handles.go"
 func = "integerKeysFirst"
 pattern = "sort-instance"
@@ -602,46 +586,6 @@ pattern = "sort-instance"
 detail = "slices.SortFunc"
 count = 1
 class = "hot-kept:array deltas of up to 100000 elements"
-
-[[hit]]
-file = "codemode/declarations.go"
-func = "objectType"
-pattern = "sort-instance"
-detail = "slices.SortFunc"
-count = 1
-class = "hot-kept:string or pointer element: the shape is already linked by the SDK copies, so package slices adds no code"
-
-[[hit]]
-file = "codemode/remote_protocol.go"
-func = "RemoteMessage.MarshalJSON"
-pattern = "nested-marshal"
-detail = "codemode.MarshalJSON"
-count = 1
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
-
-[[hit]]
-file = "codemode/remote_protocol.go"
-func = "RemoteMessage.MarshalJSON"
-pattern = "nested-marshal"
-detail = "json.Marshal"
-count = 1
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
-
-[[hit]]
-file = "codemode/remote_protocol.go"
-func = "RemoteReply.MarshalJSON"
-pattern = "nested-marshal"
-detail = "json.Marshal"
-count = 1
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
-
-[[hit]]
-file = "codemode/remote_protocol.go"
-func = "WorkerToHostMessage.MarshalJSON"
-pattern = "nested-marshal"
-detail = "json.Marshal"
-count = 1
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
 
 [[hit]]
 file = "coding/cli/agent_environment.go"
@@ -712,14 +656,6 @@ file = "coding/cli/build_command.go"
 func = "runBuildCommand"
 pattern = "env-stat"
 detail = "os.Stat"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "coding/cli/builtin_extensions.go"
-func = "wazeroCacheDir"
-pattern = "env-stat"
-detail = "os.Getenv"
 count = 1
 class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
 
@@ -1200,54 +1136,6 @@ file = "coding/extension/before_agent_start_options.go"
 func = "BeforeAgentStartSelectedTools"
 pattern = "marshal-compare"
 detail = "DeepEqual then Marshal"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "coding/extension/builtin/codemode/execute.go"
-func = "StoreEntryData.MarshalJSON"
-pattern = "nested-marshal"
-detail = "ecmascript.MarshalJSON"
-count = 1
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
-
-[[hit]]
-file = "coding/extension/builtin/codemode/execute.go"
-func = "StoreEntryData.MarshalJSON"
-pattern = "nested-marshal"
-detail = "json.Marshal"
-count = 1
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
-
-[[hit]]
-file = "coding/extension/builtin/codemode/execute.go"
-func = "formatOutput"
-pattern = "loop-format"
-detail = "fmt.Sprintf"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "coding/extension/builtin/codemode/execute.go"
-func = "storeOf"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: once per codemode execute; only codemode-store entries are encoded now, other entries are skipped"
-
-[[hit]]
-file = "coding/extension/builtin/codemode/models_args.go"
-func = "checkClassifierContext"
-pattern = "loop-format"
-detail = "fmt.Sprintf"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "coding/extension/builtin/codemode/models_args.go"
-func = "checkImagesContext"
-pattern = "loop-format"
-detail = "fmt.Sprintf"
 count = 1
 class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
 
@@ -5154,3 +5042,4 @@ pattern = "nested-marshal"
 detail = "json.Marshal"
 count = 2
 class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
+

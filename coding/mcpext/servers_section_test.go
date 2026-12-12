@@ -38,9 +38,9 @@ func TestMCPServersSectionListsServersWithHowTheirToolsAreReachedAndTheFirstLine
 		t.Fatal("no section")
 	}
 	want := []string{
-		"- mcp__docs (codemode): Docs search.",
+		"- mcp__docs (tool_search): Docs search.",
 		"- mcp__later (tool_search)",
-		"- mcp__plain (codemode): From instructions.",
+		"- mcp__plain (tool_search): From instructions.",
 	}
 	if got := strings.Split(section, "\n")[1:]; !slices.Equal(got, want) {
 		t.Fatalf("lines = %q, want %q", got, want)
@@ -62,7 +62,7 @@ func TestMCPServersSectionShortensDescriptionsToFitTheSizeLimit(t *testing.T) {
 	if n := len(strings.Split(section, "\n")); n != 41 {
 		t.Fatalf("section has %d lines, want 41", n)
 	}
-	if !strings.Contains(section, "- mcp__server39 (codemode): x") {
+	if !strings.Contains(section, "- mcp__server39 (tool_search): x") {
 		t.Fatalf("section = %q", section)
 	}
 }
@@ -78,7 +78,7 @@ func TestMCPServersSectionLeavesOutTheLastServersWhenTheirNamesAloneDoNotFit(t *
 	}
 	lines := strings.Split(section, "\n")
 	last := lines[len(lines)-1]
-	match := regexp.MustCompile(`^- … (\d+) more servers; find their tools with api\(\)$`).FindStringSubmatch(last)
+	match := regexp.MustCompile(`^- … (\d+) more servers; find their tools with tool_search$`).FindStringSubmatch(last)
 	if match == nil {
 		t.Fatalf("last line = %q", last)
 	}
@@ -88,20 +88,18 @@ func TestMCPServersSectionLeavesOutTheLastServersWhenTheirNamesAloneDoNotFit(t *
 	}
 }
 
-// upstream: packages/coding-agent/src/extensions/mcp/index.ts serversSectionIntro (1.0.0): the first line explains only
-// the ways of reaching tools that the listed servers use.
+// upstream: packages/coding-agent/src/extensions/mcp/index.ts serversSectionIntro (1.0.0): the first line names the
+// way of reaching the listed servers' tools.
 func TestMCPServersSectionIntroExplainsOnlyTheReachesTheListedServersUse(t *testing.T) {
 	const base = "MCP servers whose tools are not declared to you."
-	const codemode = " Call the tools of `codemode` servers from codemode scripts."
 	const toolSearch = " Load the tools of `tool_search` servers with `tool_search`."
 	for _, c := range []struct {
 		name    string
 		servers []mcpext.McpServerListing
 		want    string
 	}{
-		{"codemode", []mcpext.McpServerListing{sectionServer("docs", "", "")}, base + codemode},
 		{"tool_search", []mcpext.McpServerListing{sectionServer("later", "", extension.McpExposureDeferred)}, base + toolSearch},
-		{"both", []mcpext.McpServerListing{sectionServer("later", "", extension.McpExposureDeferred), sectionServer("docs", "", "")}, base + codemode + toolSearch},
+		{"two servers", []mcpext.McpServerListing{sectionServer("later", "", extension.McpExposureDeferred), sectionServer("docs", "", "")}, base + toolSearch},
 	} {
 		section, ok := mcpext.RenderServersSection(c.servers)
 		if !ok {
@@ -146,7 +144,7 @@ func TestMCPServersSectionSummarizesInstructionsThatStartWithABlankLine(t *testi
 	if !ok {
 		t.Fatal("no section")
 	}
-	want := []string{"- mcp__blank (codemode)", "- mcp__web (codemode): Web search for current information."}
+	want := []string{"- mcp__blank (tool_search)", "- mcp__web (tool_search): Web search for current information."}
 	if got := strings.Split(section, "\n")[1:]; !slices.Equal(got, want) {
 		t.Fatalf("lines = %q, want %q", got, want)
 	}

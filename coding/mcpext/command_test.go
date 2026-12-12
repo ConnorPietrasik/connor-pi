@@ -61,7 +61,6 @@ func newCommandHarnessWithCredentials(t *testing.T, backend mcpext.AuthStorageBa
 	t.Helper()
 	h := &commandHarness{notes: &leveledNotes{}}
 	host := newFakeHost()
-	host.registerBuiltin(mcpext.CodemodeToolName, "builtin:codemode")
 	host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
 	var entries []mcpext.McpServerEntry
 	for _, name := range names {

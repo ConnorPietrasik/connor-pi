@@ -43,7 +43,6 @@ var knownIDs = map[string][]string{
 		"/trust",
 	},
 	ListExtensions: {
-		"codemode",
 		"llama.cpp",
 		"mcp",
 		"pig-login",

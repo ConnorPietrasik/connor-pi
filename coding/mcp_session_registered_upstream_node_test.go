@@ -1,4 +1,4 @@
-//go:build !pig_strip_mcp && !pig_strip_codemode && !pig_strip_tool_search && !pig_strip_node_extensions
+//go:build !pig_strip_mcp && !pig_strip_tool_search && !pig_strip_node_extensions
 
 package coding
 
@@ -40,8 +40,8 @@ func TestAgentSessionMCPServersRegisteredByExtensionsConnectsAndDisconnectsServe
 	if len(entries) != 1 || entries[0].Name != "late" {
 		t.Fatalf("connected = %#v", entries)
 	}
-	// Codemode-exposed tools need the codemode tool, which is activated for them.
-	if !slices.Contains(h.session.ActiveToolNames(), "codemode") {
+	// Deferred tools need tool_search, which is activated for them.
+	if !slices.Contains(h.session.ActiveToolNames(), "tool_search") {
 		t.Errorf("active tools = %v", h.session.ActiveToolNames())
 	}
 

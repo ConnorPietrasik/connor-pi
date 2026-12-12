@@ -9,7 +9,7 @@ import "testing"
 // goes through when the tools are listed, searched or exposed. The tool matches the last pattern, so every pattern is tried.
 func BenchmarkGetMcpToolExposure(b *testing.B) {
 	config := McpServerConfig{
-		Exposure: McpExposureCodemode,
+		Exposure: McpExposureDeferred,
 		ToolExposure: NewOrderedExposures(
 			"read_exact", "direct", "list_*", "hidden", "get_*_by_id", "direct", "*_admin", "hidden",
 			"search_*", "direct", "create_*", "hidden", "update_*_field", "hidden", "delete_*", "hidden", "send_*_message", "direct",

@@ -26,7 +26,7 @@ func TestToolPatternRegExpIsCompiledOncePerPattern(t *testing.T) {
 
 // A lookup that tries every wildcard pattern allocates what reading the keys and the exact entry allocates, and nothing for the patterns once they are compiled.
 func TestGetMcpToolExposureAllocatesNothingForCompiledPatterns(t *testing.T) {
-	config := McpServerConfig{Exposure: McpExposureCodemode, ToolExposure: NewOrderedExposures("list_*", "hidden", "get_*_by_id", "hidden", "send_*_message", "direct")}
+	config := McpServerConfig{Exposure: McpExposureDeferred, ToolExposure: NewOrderedExposures("list_*", "hidden", "get_*_by_id", "hidden", "send_*_message", "direct")}
 	if GetMcpToolExposure(config, "send_user_message") != McpExposureDirect {
 		t.Fatal("wrong exposure")
 	}

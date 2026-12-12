@@ -8,7 +8,7 @@ import (
 )
 
 func TestExtensionMcpResourceClientListsAndReadsIgnoringAppResources(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{resources: true, raw: map[string]string{
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{resources: true, raw: map[string]string{
 		"resources/list":           `{"resources":[{"uri":"docs://guide","name":"Guide","mimeType":"text/markdown","size":42},{"uri":"ui://app-panel","name":"Panel","mimeType":"text/html"},{"uri":"docs://embedded","name":"Embedded","mimeType":"text/html; profile=mcp-app"}]}`,
 		"resources/templates/list": `{"resourceTemplates":[{"uriTemplate":"docs://page/{slug}","name":"Page","mimeType":"text/markdown"},{"uriTemplate":"ui://widget/{id}","name":"Widget","mimeType":"text/html"}]}`,
 		"resources/read":           `{"contents":[{"uri":"docs://guide","mimeType":"text/markdown","text":"# Guide\n","_meta":{"secret":1}},{"uri":"docs://empty","mimeType":"text/plain","text":""}]}`,

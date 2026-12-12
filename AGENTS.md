@@ -31,9 +31,3 @@ Also missing or wrong, depending on the container: `extensions/sdk-ts/node_modul
 ## pig-xvfb
 
 **`pig-xvfb`** exists because `Xvfb` executes `xkbcomp` via `/usr/bin/xkbcomp` absolute path which no unprivileged install can write to. It execs the command in a private mount namespace (`unshare -r --map-root-user --mount`) that has a copy of system `/usr/bin` plus `Xvfb` and `xkbcomp` in the prefix. Only run display tests in it — the caller uid maps to root inside, so a test that reads the uid may get a different answer than on the host.
-
-## Generated files
-
-- `docs/site/docs/` is the source of the shared documentation pages; `internal/pigdocs/content/` is generated *from* it (`automation/gen/gen-docs-bundle.py`). Edit the site page. (`providers.md` is in `deferred_pairs` in `internal/pigdocs/bundle-manifest.json`, so its bundle copy is hand-written and doesn't match the site page.)
-- The following cannot be regenerated in a container (pinned oracle `extensions/sdk-ts/node_modules` and `automation/pin/frozen/` missing): `ai/*_generated.go`, `extensions/sdk-ts/pi-pin.d.ts`, the vendored `shims/pi-dist/**` tree and its `shims/pi-dist/pi-ai/sdk-bundle/`. Hand-editing the generated Go files is this fork's established practice; the vendored JS tree isn't because the extension runtime loads the sdk bundle so to cut a module in there you have to regenerate the whole tree and bundle.
-- `ai/provider_names.go`'s `builtinProviderNames` map holds exactly the 39 keys of `ai.GeneratedProviders`, no more and no fewer.

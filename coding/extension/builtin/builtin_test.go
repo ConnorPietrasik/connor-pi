@@ -1,4 +1,4 @@
-//go:build !pig_strip_codemode && !pig_strip_tool_search
+//go:build !pig_strip_tool_search
 
 package builtin_test
 
@@ -20,20 +20,20 @@ func names(extensions []builtin.Extension) []string {
 	return out
 }
 
-// .upstream/v0.99.1/packages/coding-agent/src/extensions/index.ts:6-14 lists codemode, tool-search and mcp as
-// replaceable built-ins, in that order after llama.cpp. Only the entries this registry owns are compared.
-func TestAllListsTheCodemodeAndToolSearchBuiltinsAsReplaceable(t *testing.T) {
+// .upstream/v0.99.1/packages/coding-agent/src/extensions/index.ts:6-14 lists tool-search and mcp as replaceable
+// built-ins after llama.cpp. Only the entries this registry owns are compared.
+func TestAllListsTheToolSearchBuiltinAsReplaceable(t *testing.T) {
 	all := builtin.All(builtin.Options{})
 	var got []string
 	for _, extension := range all {
-		if extension.Name == "codemode" || extension.Name == "tool-search" {
+		if extension.Name == "tool-search" {
 			got = append(got, extension.Name)
 			if !extension.Replaceable {
 				t.Errorf("%s: Replaceable = false, upstream marks it replaceable (index.ts:10-11)", extension.Name)
 			}
 		}
 	}
-	if want := []string{"codemode", "tool-search"}; !slices.Equal(got, want) {
+	if want := []string{"tool-search"}; !slices.Equal(got, want) {
 		t.Fatalf("built-ins %v (registry %v), want %v in that order", got, names(all), want)
 	}
 }
@@ -54,7 +54,7 @@ func TestResolveReportsUnknownBuiltinsLikePi(t *testing.T) {
 // built-in extension's source info is `builtin:<name>` (docs/specs/builtin-codemode-tool-search.md, "Identity and
 // naming").
 func TestFactoriesRegisterTheirToolInactive(t *testing.T) {
-	for name, tool := range map[string]string{"codemode": "codemode", "tool-search": "tool_search"} {
+	for name, tool := range map[string]string{"tool-search": "tool_search"} {
 		entry, err := builtin.Resolve("builtin:"+name, builtin.Options{})
 		if err != nil {
 			t.Fatal(err)

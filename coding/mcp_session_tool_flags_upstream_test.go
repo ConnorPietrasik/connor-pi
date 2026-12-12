@@ -1,4 +1,4 @@
-//go:build !pig_strip_mcp && !pig_strip_codemode && !pig_strip_tool_search
+//go:build !pig_strip_mcp && !pig_strip_tool_search
 
 package coding
 
@@ -42,9 +42,9 @@ func requireContainsAll(t *testing.T, what string, got []string, want ...string)
 
 // "keeps MCP tools when --tools names no MCP tool"
 func TestAgentSessionMCPKeepsMCPToolsWhenToolsNamesNoMCPTool(t *testing.T) {
-	for _, exposure := range []extension.McpExposure{extension.McpExposureCodemode, extension.McpExposureDeferred} {
-		h := setupMCP(t, exposure, nil, mcpSessionOptions{allowedTools: toolSet("read", "codemode"), resources: true})
-		requireEqual(t, string(exposure)+" active tools", h.session.ActiveToolNames(), []string{"read", "codemode"})
+	for _, exposure := range []extension.McpExposure{extension.McpExposureDeferred, extension.McpExposureDeferred} {
+		h := setupMCP(t, exposure, nil, mcpSessionOptions{allowedTools: toolSet("read", "tool_search"), resources: true})
+		requireEqual(t, string(exposure)+" active tools", h.session.ActiveToolNames(), []string{"read", "tool_search"})
 		// Pi registers one server's tools in one synchronous step; here they register in turn, resource tools last.
 		want := []string{"mcp__docs__search", "mcp__docs__fail", "list_mcp_resources", "read_mcp_resource"}
 		mcpWaitFor(t, string(exposure)+" nested tools", func() bool {
@@ -59,9 +59,9 @@ func TestAgentSessionMCPKeepsMCPToolsWhenToolsNamesNoMCPTool(t *testing.T) {
 
 	// A direct MCP tool stays registered but is declared only when --tools names it.
 	direct := extension.NewOrderedExposures("fail", string(extension.McpExposureDirect))
-	h := setupMCP(t, extension.McpExposureCodemode, nil, mcpSessionOptions{allowedTools: toolSet("codemode"), toolExposure: direct})
+	h := setupMCP(t, extension.McpExposureDeferred, nil, mcpSessionOptions{allowedTools: toolSet("tool_search"), toolExposure: direct})
 	mcpWaitFor(t, "mcp__docs__fail to be registered", func() bool { return h.hasTool("mcp__docs__fail") })
-	requireEqual(t, "active tools", h.session.ActiveToolNames(), []string{"codemode"})
+	requireEqual(t, "active tools", h.session.ActiveToolNames(), []string{"tool_search"})
 }
 
 // "removes MCP tools with --no-tools"
@@ -90,7 +90,7 @@ func TestAgentSessionMCPDoesNotDeclareUnnamedMCPToolsRestoredFromTheTranscript(t
 	requireContainsAll(t, "declared tools", first.declaredToolNames(), "mcp__docs__search")
 
 	// Like `pi --tools read,codemode -c` followed by /tree.
-	second := setupMCP(t, extension.McpExposureDirect, nil, mcpSessionOptions{allowedTools: toolSet("read", "codemode"), sessionManager: first.session.Inner()})
+	second := setupMCP(t, extension.McpExposureDirect, nil, mcpSessionOptions{allowedTools: toolSet("read", "tool_search"), sessionManager: first.session.Inner()})
 	var firstAssistant string
 	for _, entry := range second.session.Inner().GetBranch() {
 		if message, ok := entry.(icodingagent.MessageEntry); ok && message.Message.Assistant != nil {
@@ -122,9 +122,9 @@ func TestAgentSessionMCPLetsToolSearchDeclareUnnamedMCPToolsWhenToolsNamesIt(t *
 // "filters MCP tools by the mcp__ entries of --tools"
 func TestAgentSessionMCPFiltersMCPToolsByTheMcpEntriesOfTools(t *testing.T) {
 	direct := extension.NewOrderedExposures("shot", string(extension.McpExposureDirect))
-	h := setupMCP(t, extension.McpExposureCodemode, nil, mcpSessionOptions{allowedTools: toolSet("codemode", "mcp__docs__s*"), resources: true, toolExposure: direct})
+	h := setupMCP(t, extension.McpExposureDeferred, nil, mcpSessionOptions{allowedTools: toolSet("tool_search", "mcp__docs__s*"), resources: true, toolExposure: direct})
 	mcpWaitFor(t, "mcp__docs__shot to be active", func() bool {
-		return slices.Equal(h.session.ActiveToolNames(), []string{"codemode", "mcp__docs__shot"})
+		return slices.Equal(h.session.ActiveToolNames(), []string{"tool_search", "mcp__docs__shot"})
 	})
 	// The first prompt waits for the connection of a server with direct tools, so its resource tools are registered or
 	// filtered out by then (Pi registers them in the same synchronous step as the tools).
@@ -141,7 +141,7 @@ func TestAgentSessionMCPFiltersMCPToolsByTheMcpEntriesOfTools(t *testing.T) {
 
 // "removes MCP tools matching --exclude-tools patterns"
 func TestAgentSessionMCPRemovesMCPToolsMatchingExcludeToolsPatterns(t *testing.T) {
-	h := setupMCP(t, extension.McpExposureCodemode, nil, mcpSessionOptions{allowedTools: toolSet("codemode"), excludedTools: toolSet("mcp__docs__f*")})
+	h := setupMCP(t, extension.McpExposureDeferred, nil, mcpSessionOptions{allowedTools: toolSet("tool_search"), excludedTools: toolSet("mcp__docs__f*")})
 	// The tools register in list order, search, fail, shot: with shot present, a missing fail was filtered out.
 	mcpWaitFor(t, "mcp__docs__shot to be registered", func() bool { return h.hasTool("mcp__docs__shot") })
 	registered := h.allToolNames()

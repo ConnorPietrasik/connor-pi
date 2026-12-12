@@ -45,7 +45,7 @@ func (s *fakeResourceServer) ReadResource(context.Context, string, mcp.RequestOp
 
 func resourceTool(t *testing.T, servers []McpResourceServer, name string) extension.ToolDefinition {
 	t.Helper()
-	for _, definition := range CreateMcpResourceToolDefinitions(ResourceToolsOptions{Exposure: extension.McpExposureCodemode, Servers: func() []McpResourceServer { return servers }}) {
+	for _, definition := range CreateMcpResourceToolDefinitions(ResourceToolsOptions{Exposure: extension.McpExposureDeferred, Servers: func() []McpResourceServer { return servers }}) {
 		if definition.Name == name {
 			return definition
 		}

@@ -27,8 +27,9 @@ type registrationRig struct {
 
 func newRegistrationRig(t *testing.T) *registrationRig {
 	t.Helper()
-	rig := &registrationRig{host: newFakeHost(), runtime: extension.CreateExtensionRuntime(), connecting: &serverList{}}
-	rig.host.registerBuiltin(mcpext.CodemodeToolName, "builtin:codemode")
+	host := newFakeHost()
+	host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
+	rig := &registrationRig{host: host, runtime: extension.CreateExtensionRuntime(), connecting: &serverList{}}
 	slow := make(chan struct{})
 	rig.release = sync.OnceFunc(func() { close(slow) })
 	rig.ext = mcpext.New(rig.host, mcpext.Options{
@@ -97,8 +98,8 @@ func TestAServerRegisteredAtRunTimeIsListedWhenTheRegistrationReturns(t *testing
 	if got := rig.listed(); !slices.Equal(got, []string{"slow"}) {
 		t.Fatalf("servers listed when the registration returned = %v, want [slow]", got)
 	}
-	if got := rig.host.GetActiveTools(); !slices.Contains(got, mcpext.CodemodeToolName) {
-		t.Fatalf("active tools when the registration returned = %v, want the discovery tool %s among them", got, mcpext.CodemodeToolName)
+	if got := rig.host.GetActiveTools(); !slices.Contains(got, mcpext.ToolSearchToolName) {
+		t.Fatalf("active tools when the registration returned = %v, want the discovery tool %s among them", got, mcpext.ToolSearchToolName)
 	}
 
 	rig.register(t, "fast")

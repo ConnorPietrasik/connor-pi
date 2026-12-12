@@ -24,7 +24,6 @@ type scalingMcpSession struct {
 
 func newScalingMcpSession(t testing.TB, count int) *scalingMcpSession {
 	h := &sessionHarness{host: newFakeHost(), calls: &callLog{}, servers: &serverSet{}, notes: &notifications{}}
-	h.host.registerBuiltin(mcpext.CodemodeToolName, "builtin:codemode")
 	h.host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
 	entries := make([]mcpext.McpServerEntry, count)
 	for i := range entries {

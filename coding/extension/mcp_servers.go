@@ -27,31 +27,29 @@ import (
 
 // McpExposure selects how the model reaches the tools of an MCP server.
 //
-//   - codemode: tools are callable from codemode scripts, but not declared to
-//     the model and not listed in the codemode description, which lists only
-//     the server's namespace. Scripts find them with searchTools().
-//     "codemode-deferred" is accepted as an alias.
 //   - deferred: not declared to the model until the tool_search tool loads
-//     them; the model then calls them directly. Does not need codemode.
-//   - direct: tools are declared to the model like any other tool (and callable
-//     from codemode).
+//     them; the model then calls them directly. The default.
+//   - direct: tools are declared to the model like any other tool.
 //   - hidden: tools are registered but unreachable.
+//
+// "codemode" and "codemode-deferred" are accepted as aliases of "deferred": the
+// codemode tool that reached these tools is gone, and tool_search reaches the
+// same set.
 type McpExposure string
 
 // The exposures of upstream's McpExposure union.
 const (
-	McpExposureCodemode McpExposure = "codemode"
 	McpExposureDeferred McpExposure = "deferred"
 	McpExposureDirect   McpExposure = "direct"
 	McpExposureHidden   McpExposure = "hidden"
 )
 
 var mcpExposures = []McpExposure{
-	McpExposureCodemode, McpExposureDeferred, McpExposureDirect, McpExposureHidden,
+	McpExposureDeferred, McpExposureDirect, McpExposureHidden,
 }
 
 // mcpExposureAliases maps the exposures that were renamed to their current names (MCP_EXPOSURE_ALIASES).
-var mcpExposureAliases = map[string]McpExposure{"codemode-deferred": McpExposureCodemode}
+var mcpExposureAliases = map[string]McpExposure{"codemode-deferred": McpExposureDeferred, "codemode": McpExposureDeferred}
 
 // McpOAuthConfig is OAuth client settings for servers that do not support
 // dynamic client registration.
@@ -373,7 +371,7 @@ func GetMcpToolExposure(config McpServerConfig, toolName string) McpExposure {
 	if config.Exposure != "" {
 		return config.Exposure
 	}
-	return McpExposureCodemode
+	return McpExposureDeferred
 }
 
 func objectMap(raw json.RawMessage) (map[string]json.RawMessage, bool) {

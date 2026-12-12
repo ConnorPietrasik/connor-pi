@@ -20,12 +20,12 @@ const (
 var (
 	probeServerTools   = []string{"mcp__docs__a", "mcp__docs__b"}
 	probeResourceTools = []string{extension.ReadMcpResourceTool}
-	probeReachTools    = []string{"codemode", "tool_search"}
+	probeReachTools    = []string{"tool_search"}
 )
 
 type scopeRow struct {
 	name string
-	// keeps reports whether the row keeps a probe tool in the registry, where codemode and tool_search reach it.
+	// keeps reports whether the row keeps a probe tool in the registry, where tool_search reaches it.
 	keeps func(extension.ToolInfo) bool
 	// offered reports whether the model is offered a probe tool of `direct` exposure at start.
 	offered func(extension.ToolInfo) bool
@@ -34,8 +34,6 @@ type scopeRow struct {
 func pigletRow(name string, p *Piglet) scopeRow {
 	owner := func(tool extension.ToolInfo) string {
 		switch tool.Name {
-		case "codemode":
-			return "codemode"
 		case "tool_search":
 			return "tool-search"
 		}
@@ -58,7 +56,7 @@ func filterRow(name string, allowed, excluded []string) scopeRow {
 		return out
 	}
 	filter := extension.NewToolFilter(set(allowed), set(excluded))
-	// A bare `--tools` list keeps MCP tools registered for codemode and tool_search, but offers the model only the tools it names.
+	// A bare `--tools` list keeps MCP tools registered for tool_search, but offers the model only the tools it names.
 	offered := func(info extension.ToolInfo) bool {
 		return filter.AllowsTool(info) && filter.MayBeActive(info.Name, extension.ToolExposureDirect, false)
 	}
@@ -72,9 +70,9 @@ func scopeRows() []scopeRow {
 		pigletRow("Piglet with `extensions:` but without `pig-mcp-adapter`", &Piglet{Extensions: []ExtensionEntry{{Name: "other"}}}),
 		pigletRow("Piglet with `pig-mcp-adapter` and no `tools:`", &Piglet{Extensions: []ExtensionEntry{{Name: MCPAdapterExtensionName}}}),
 		pigletRow("Piglet with `pig-mcp-adapter` and `tools: [mcp__docs__a]`", &Piglet{Extensions: []ExtensionEntry{{Name: MCPAdapterExtensionName, Tools: &adapterList}}}),
-		pigletRow("Piglet run with `-e builtin:codemode` and `-e builtin:tool-search`, without `pig-mcp-adapter`", &Piglet{Extensions: []ExtensionEntry{{Name: "other"}}}),
+		pigletRow("Piglet run with `-e builtin:tool-search`, without `pig-mcp-adapter`", &Piglet{Extensions: []ExtensionEntry{{Name: "other"}}}),
 		filterRow("Stock `--tools read`", []string{"read"}, nil),
-		filterRow("Stock `--tools read,codemode,tool_search,mcp__docs__a`", []string{"read", "codemode", "tool_search", "mcp__docs__a"}, nil),
+		filterRow("Stock `--tools read,tool_search,mcp__docs__a`", []string{"read", "tool_search", "mcp__docs__a"}, nil),
 		filterRow("Stock `--exclude-tools mcp__docs__b`", nil, []string{"mcp__docs__b"}),
 		filterRow("Stock `--no-tools`", []string{}, nil),
 	}
@@ -109,8 +107,8 @@ func verdict(keeps func(extension.ToolInfo) bool, names []string) string {
 func ToolScopeTableMarkdown() string {
 	var out strings.Builder
 	out.WriteString(ToolScopeTableStart + "\n\n")
-	out.WriteString("Columns 2 and 3 are the tools in the registry, where `codemode` and `tool_search` can reach them. Column 4 is what the model sees at start for a server with `direct` exposure.\n\n")
-	out.WriteString("| Case | MCP server tools in the registry | MCP resource tools in the registry | MCP server tools offered to the model | `codemode` and `tool_search` in the registry |\n|---|---|---|---|---|\n")
+	out.WriteString("Columns 2 and 3 are the tools in the registry, where `tool_search` can reach them. Column 4 is what the model sees at start for a server with `direct` exposure.\n\n")
+	out.WriteString("| Case | MCP server tools in the registry | MCP resource tools in the registry | MCP server tools offered to the model | `tool_search` in the registry |\n|---|---|---|---|---|\n")
 	for _, row := range scopeRows() {
 		out.WriteString("| " + row.name + " | " + verdict(row.keeps, probeServerTools) + " | " + verdict(row.keeps, probeResourceTools) + " | " + verdict(row.offered, probeServerTools) + " | " + verdict(row.keeps, probeReachTools) + " |\n")
 	}

@@ -1,4 +1,4 @@
-// pig-specific: the compiled-in extension factories an extension passes to a DefaultResourceLoader it constructs (resource-loader.ts extensionFactories). Pi's createCodemodeExtension, createToolSearchExtension and createMcpExtension return functions, which cannot cross the process boundary; the SDKs return a named reference instead and the host instantiates its own factory of that name with the options.
+// pig-specific: the compiled-in extension factories an extension passes to a DefaultResourceLoader it constructs (resource-loader.ts extensionFactories). Pi's createToolSearchExtension and createMcpExtension return functions, which cannot cross the process boundary; the SDKs return a named reference instead and the host instantiates its own factory of that name with the options.
 
 package coding
 
@@ -18,10 +18,10 @@ type graphExtensionFactory struct {
 }
 
 // factory builds the host's factory of the named extension. agentDir is the loader's agent directory, where the MCP extension keeps its configuration, credentials and log. scope is the extension's connection, where the functions an option names run.
-// The codemode and tool-search factories are registered by coding/extension/builtin (internal/compiledin), so a program that links this package without the built-ins links neither the sandbox nor the search index; the MCP factory lives in a file of its own strip tag (session_graph_extension_mcp*.go), so a build that strips it links none of its package.
+// The tool-search factory is registered by coding/extension/builtin (internal/compiledin), so a program that links this package without the built-ins links neither it nor the search index; the MCP factory lives in a file of its own strip tag (session_graph_extension_mcp*.go), so a build that strips it links none of its package.
 func (f graphExtensionFactory) factory(scope subprocess.SessionGraphScope, agentDir string) (extension.InlineExtension, error) {
 	switch f.Builtin {
-	case "codemode", "tool-search":
+	case "tool-search":
 		build, ok := compiledin.Lookup(f.Builtin)
 		if !ok {
 			return nil, f.absentError()

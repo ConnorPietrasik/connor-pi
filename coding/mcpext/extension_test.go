@@ -26,7 +26,7 @@ import (
 // Ports the MCP-side cases of packages/coding-agent/test/suite/agent-session-mcp.test.ts.
 //
 // Upstream drives a whole AgentSession with a faux provider. The cases that
-// call codemode scripts or tool_search (`codemode`, `tool_search`), and the ones
+// call tool_search, and the ones
 // that need the runner (registerMcpServer ownership, the unhandled-server
 // report), belong to the families that own those. The cases below exercise the
 // extension through its event methods against a host that behaves like the
@@ -208,7 +208,6 @@ func setupSession(t *testing.T, exposure extension.McpExposure, listTools func()
 	if options.other != nil {
 		options.other(h.host)
 	}
-	h.host.registerBuiltin(mcpext.CodemodeToolName, "builtin:codemode")
 	if !options.withoutToolSearch {
 		h.host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
 	}
@@ -311,7 +310,7 @@ func TestAgentSessionMCPDeclaresDirectlyExposedMCPToolsToTheModel(t *testing.T) 
 }
 
 func TestAgentSessionMCPWithdrawsAndRestoresMCPToolsTheServerChanges(t *testing.T) {
-	for _, exposure := range []extension.McpExposure{extension.McpExposureDirect, extension.McpExposureCodemode} {
+	for _, exposure := range []extension.McpExposure{extension.McpExposureDirect, extension.McpExposureDeferred} {
 		t.Run(string(exposure), func(t *testing.T) {
 			var mu sync.Mutex
 			tools := serverTools
@@ -406,11 +405,11 @@ func TestAgentSessionMCPListsAndReadsResourcesWithCodexResourceTools(t *testing.
 	}
 }
 
-func TestAgentSessionMCPMakesTheResourceToolsCallableFromCodemodeForCodemodeServers(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{resources: true})
+func TestAgentSessionMCPMakesTheResourceToolsCallableFromDeferredServers(t *testing.T) {
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{resources: true})
 	h.start()
 
-	if got := h.host.GetActiveTools(); !slices.Equal(got, []string{"codemode"}) {
+	if got := h.host.GetActiveTools(); !slices.Equal(got, []string{mcpext.ToolSearchToolName}) {
 		t.Fatalf("active tools = %v", got)
 	}
 	callable := h.host.callable()
@@ -441,12 +440,12 @@ func TestAgentSessionMCPMakesTheResourceToolsCallableFromCodemodeForCodemodeServ
 }
 
 func TestAgentSessionMCPAppliesPerToolExposureOverrides(t *testing.T) {
-	h := setupSession(t, extension.McpExposureHidden, nil, setupOptions{toolExposure: extension.NewOrderedExposures("search", "direct", "s*", "codemode")})
+	h := setupSession(t, extension.McpExposureHidden, nil, setupOptions{toolExposure: extension.NewOrderedExposures("search", "direct", "s*", "deferred")})
 	h.start()
 
-	// `search` is declared, `shot` is only callable from codemode, `fail` keeps the server's `hidden`. Codemode is
-	// activated from the config before the server connects, so it comes first (agent-session-mcp.test.ts 0.99.2).
-	if got := h.host.GetActiveTools(); !slices.Equal(got, []string{"codemode", "mcp__docs__search"}) {
+	// `search` is declared, `shot` is only callable through tool_search, `fail` keeps the server's `hidden`. tool_search
+	// is activated from the config before the server connects, so it comes first (agent-session-mcp.test.ts 0.99.2).
+	if got := h.host.GetActiveTools(); !slices.Equal(got, []string{mcpext.ToolSearchToolName, "mcp__docs__search"}) {
 		t.Fatalf("active tools = %v", got)
 	}
 	if got := h.host.callable(); !slices.Equal(got, []string{"mcp__docs__search", "mcp__docs__shot"}) {
@@ -454,12 +453,10 @@ func TestAgentSessionMCPAppliesPerToolExposureOverrides(t *testing.T) {
 	}
 }
 
-// "exposes codemode-only MCP tools through codemode" (0.99.2): the codemode description lists neither the server nor
-// its tools. Its listing skips tools with the `deferred` exposure, so codemode-exposed MCP tools register as deferred
-// (tools.ts toToolExposure); they stay callable from scripts, which find them with searchTools().
-func TestAgentSessionMCPRegistersCodemodeServersToolsAsDeferredSoTheCodemodeDescriptionDoesNotListThem(t *testing.T) {
+// MCP tools register with the tool exposure their server's exposure names, so the `deferred` exposure keeps them
+// out of the model's declarations until tool_search loads them.
+func TestAgentSessionMCPRegistersServerToolsWithTheirServerExposure(t *testing.T) {
 	for exposure, want := range map[extension.McpExposure]extension.ToolExposure{
-		extension.McpExposureCodemode: extension.ToolExposureDeferred,
 		extension.McpExposureDeferred: extension.ToolExposureDeferred,
 		extension.McpExposureDirect:   extension.ToolExposureDirect,
 		extension.McpExposureHidden:   extension.ToolExposureHidden,
@@ -474,9 +471,9 @@ func TestAgentSessionMCPRegistersCodemodeServersToolsAsDeferredSoTheCodemodeDesc
 			}
 		})
 	}
-	// The toToolExposure mapping itself.
-	if got := mcpext.ToToolExposure(extension.McpExposureCodemode); got != extension.ToolExposureDeferred {
-		t.Errorf("ToToolExposure(codemode) = %s", got)
+	// The exposure mapping itself.
+	if got := mcpext.ToToolExposure(extension.McpExposureDeferred); got != extension.ToolExposureDeferred {
+		t.Errorf("ToToolExposure(deferred) = %s", got)
 	}
 }
 
@@ -492,7 +489,7 @@ func TestAgentSessionMCPRoutesToolsWhoseNamesDifferOnlyInDashAndUnderscore(t *te
 			if reverse {
 				slices.Reverse(tools)
 			}
-			h := setupSession(t, extension.McpExposureCodemode, func() []map[string]any { return append(slices.Clone(tools), serverTools...) }, setupOptions{})
+			h := setupSession(t, extension.McpExposureDeferred, func() []map[string]any { return append(slices.Clone(tools), serverTools...) }, setupOptions{})
 			h.start()
 
 			byDescription := map[string]string{}
@@ -521,7 +518,7 @@ func TestAgentSessionMCPRoutesToolsWhoseNamesDifferOnlyInDashAndUnderscore(t *te
 // server's tools carries the configured description and, separately, the server instructions that
 // describeNamespace() returns; the system prompt lists the server with the configured description.
 func TestAgentSessionMCPDescribesTheServerWithItsConfiguredDescriptionAndKeepsItsInstructionsSeparate(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{
 		description: "Search the product docs", instructions: "Always search before reading.", builtInTools: []string{"tool_search"},
 	})
 	h.start()
@@ -533,7 +530,7 @@ func TestAgentSessionMCPDescribesTheServerWithItsConfiguredDescriptionAndKeepsIt
 		jsonEqual(t, tool.Namespace, `{"name":"mcp__docs","aliases":["docs"],"description":"Search the product docs","instructions":"Always search before reading."}`)
 	}
 	section, _ := h.serversSection()
-	if !strings.Contains(section, "- mcp__docs (codemode): Search the product docs") || strings.Contains(section, "Always search") {
+	if !strings.Contains(section, "- mcp__docs (tool_search): Search the product docs") || strings.Contains(section, "Always search") {
 		t.Fatalf("section = %q", section)
 	}
 }
@@ -541,7 +538,7 @@ func TestAgentSessionMCPDescribesTheServerWithItsConfiguredDescriptionAndKeepsIt
 // Without a configured description the namespace takes the server summary (first line of instructions),
 // truncated to maxServerDescriptionChars, so the `codemode` section lists it with that summary (Pi 4d1a0f0fa).
 func TestAgentSessionMCPNamespaceUsesServerSummaryWithoutAConfiguredDescription(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{instructions: "Docs search.\nLong guidance."})
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{instructions: "Docs search.\nLong guidance."})
 	h.start()
 
 	for _, tool := range h.host.GetAllTools() {
@@ -562,8 +559,8 @@ func TestAgentSessionMCPListsServersByTheFirstLineOfTheirInstructionsWithoutACon
 	}
 }
 
-func TestAgentSessionMCPDoesNotActivateCodemodeWhenAutoEnableCodemodeIsFalse(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{autoEnableCodemode: new(false)})
+func TestAgentSessionMCPDoesNotActivateToolSearchWhenAutoEnableCodemodeIsFalse(t *testing.T) {
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{autoEnableCodemode: new(false)})
 	h.start()
 
 	if got := h.host.GetActiveTools(); len(got) != 0 {
@@ -572,14 +569,14 @@ func TestAgentSessionMCPDoesNotActivateCodemodeWhenAutoEnableCodemodeIsFalse(t *
 	if !slices.Contains(h.host.callable(), "mcp__docs__search") {
 		t.Fatalf("callable = %v", h.host.callable())
 	}
-	want := []string{"MCP tools are only reachable from the codemode or tool_search tool, but neither is active (autoEnableCodemode is false); they cannot be called."}
+	want := []string{"MCP tools are reached through the tool_search tool, which is not active (autoEnableCodemode is false); they cannot be called."}
 	if got := h.notes.all(); !slices.Equal(got, want) {
 		t.Fatalf("notifications = %q", got)
 	}
 }
 
-func TestAgentSessionMCPTreatsCodemodeMCPToolsAsReachableThroughAnActiveToolSearch(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{autoEnableCodemode: new(false), builtInTools: []string{"tool_search"}})
+func TestAgentSessionMCPTreatsDeferredMCPToolsAsReachableThroughAnActiveToolSearch(t *testing.T) {
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{builtInTools: []string{"tool_search"}})
 	h.start()
 
 	if got := h.notes.all(); len(got) != 0 {
@@ -590,34 +587,14 @@ func TestAgentSessionMCPTreatsCodemodeMCPToolsAsReachableThroughAnActiveToolSear
 	}
 }
 
-func TestAgentSessionMCPReachesDeferredMCPToolsThroughCodemodeWhenToolSearchIsNotAvailable(t *testing.T) {
-	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{builtInTools: []string{"codemode"}, withoutToolSearch: true})
-	h.start()
-
-	if got := h.host.GetActiveTools(); !slices.Equal(got, []string{"codemode"}) {
-		t.Fatalf("active tools = %v", got)
-	}
-	if !slices.Contains(h.host.callable(), "mcp__docs__search") {
-		t.Fatalf("callable = %v", h.host.callable())
-	}
-	if got := h.notes.all(); len(got) != 0 {
-		t.Fatalf("notifications = %q", got)
-	}
-}
-
-func TestAgentSessionMCPWarnsWhenDeferredMCPToolsHaveNeitherToolSearchNorCodemode(t *testing.T) {
+func TestAgentSessionMCPWarnsWhenDeferredMCPToolsHaveNoToolSearch(t *testing.T) {
 	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{withoutToolSearch: true})
-	// No codemode tool is registered either.
-	h.host.mu.Lock()
-	delete(h.host.tools, mcpext.CodemodeToolName)
-	h.host.order = slices.DeleteFunc(h.host.order, func(name string) bool { return name == mcpext.CodemodeToolName })
-	h.host.mu.Unlock()
 	h.start()
 
 	if got := h.host.GetActiveTools(); len(got) != 0 {
 		t.Fatalf("active tools = %v", got)
 	}
-	want := []string{"MCP tools are only reachable from the codemode or tool_search tool, but neither is active; they cannot be called."}
+	want := []string{"MCP tools are reached through the tool_search tool, which is not active; they cannot be called."}
 	if got := h.notes.all(); !slices.Equal(got, want) {
 		t.Fatalf("notifications = %q", got)
 	}
@@ -684,7 +661,6 @@ func setupSlow(t *testing.T, config slowConfig, initializeDelay time.Duration) *
 		})
 	}
 	h := &sessionHarness{host: newFakeHost(), calls: &callLog{}, servers: &serverSet{}, notes: &notifications{}}
-	h.host.registerBuiltin(mcpext.CodemodeToolName, "builtin:codemode")
 	h.host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
 	entry := mcpext.McpServerEntry{
 		Name: config.name, Source: "test",
@@ -738,8 +714,8 @@ func TestAgentSessionMCPDoesNotHoldTheFirstPromptForCodemodeServersThatAreStillC
 
 	within(t, "before_agent_start", 2*time.Second, h.prompt)
 
-	if got := h.host.GetActiveTools(); !slices.Equal(got, []string{"codemode"}) {
-		t.Fatalf("active tools = %v, want codemode activated from the config before the server connects", got)
+	if got := h.host.GetActiveTools(); !slices.Equal(got, []string{mcpext.ToolSearchToolName}) {
+		t.Fatalf("active tools = %v, want tool_search activated from the config before the server connects", got)
 	}
 	if got := h.notes.all(); len(got) != 0 {
 		t.Fatalf("notifications = %q", got)
@@ -756,14 +732,14 @@ func TestAgentSessionMCPListsAServerBeforeItConnectsAndAddsItsSummaryWithTheNext
 
 	h.prompt()
 	first, ok := h.serversSection()
-	if !ok || !slices.Contains(strings.Split(first, "\n"), "- mcp__slow (codemode)") {
+	if !ok || !slices.Contains(strings.Split(first, "\n"), "- mcp__slow (tool_search)") {
 		t.Fatalf("first section = %q, want the server listed by name only", first)
 	}
 	close(gate)
 	waitFor(t, "the server's tools", func() bool { return toolRegistered(h.host, "mcp__slow__search") })
 	h.prompt()
 	second, _ := h.serversSection()
-	if !strings.Contains(second, "- mcp__slow (codemode): Slow docs.") || strings.Contains(second, "More.") {
+	if !strings.Contains(second, "- mcp__slow (tool_search): Slow docs.") || strings.Contains(second, "More.") {
 		t.Fatalf("second section = %q", second)
 	}
 }
@@ -778,17 +754,17 @@ func TestAgentSessionMCPListsAServerThatConnectedBeforeThePromptWithItsSummary(t
 
 	h.prompt()
 
-	if section, _ := h.serversSection(); !strings.Contains(section, "- mcp__slow (codemode): Slow docs.") || strings.Contains(section, "More.") {
+	if section, _ := h.serversSection(); !strings.Contains(section, "- mcp__slow (tool_search): Slow docs.") || strings.Contains(section, "More.") {
 		t.Fatalf("section = %q, want the connected server listed with its summary", section)
 	}
 }
 
 func TestAgentSessionMCPWaitsForServersWithDirectToolsBeforeListingTheServers(t *testing.T) {
-	h := setupSlow(t, slowConfig{exposure: extension.McpExposureDirect, toolExposure: extension.NewOrderedExposures("shot", "codemode"), instructions: "Slow docs."}, 30*time.Millisecond)
+	h := setupSlow(t, slowConfig{exposure: extension.McpExposureDirect, toolExposure: extension.NewOrderedExposures("shot", "deferred"), instructions: "Slow docs."}, 30*time.Millisecond)
 
 	h.prompt()
 
-	if section, _ := h.serversSection(); !strings.Contains(section, "- mcp__slow (codemode): Slow docs.") {
+	if section, _ := h.serversSection(); !strings.Contains(section, "- mcp__slow (tool_search): Slow docs.") {
 		t.Fatalf("section = %q", section)
 	}
 }
@@ -819,7 +795,7 @@ func TestAgentSessionMCPRemovesAStaleServersSectionWhenNoServerNeedsIt(t *testin
 }
 
 func TestAgentSessionMCPReplacesAnExistingServersSectionInPlace(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{})
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{})
 	h.start()
 	stale := "stale"
 	sections := ai.OrderedSections{{Name: mcpext.McpServersSection, Value: &stale}, {Name: "other", Value: &stale}}
@@ -831,76 +807,6 @@ func TestAgentSessionMCPReplacesAnExistingServersSectionInPlace(t *testing.T) {
 	if len(got) != 2 || got[0].Name != mcpext.McpServersSection || *got[0].Value == stale || got[1].Name != "other" {
 		t.Fatalf("sections = %+v, want the section replaced in place", got)
 	}
-}
-
-func codemodeCall(code string) json.RawMessage {
-	raw, _ := json.Marshal(map[string]string{"code": code})
-	return raw
-}
-
-func TestAgentSessionMCPCodemodeScriptWaitsForTheServersItNames(t *testing.T) {
-	// The server's answer to `initialize` is held until the gate closes. A delay's timer fires on its own thread as soon as
-	// the time has passed, so on a loaded host the server connects before the assertion that it has not.
-	gate := make(chan struct{})
-	h := setupSlow(t, slowConfig{initializeGate: gate}, 0)
-	if toolRegistered(h.host, "mcp__slow__search") {
-		t.Fatal("the server connected while its answer to initialize was held")
-	}
-
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		h.ext.ToolCall(t.Context(), "codemode", codemodeCall(`return (await tools.mcp__slow__search({ query: "q" })).structuredContent;`))
-	}()
-	select {
-	case <-finished:
-		t.Fatal("the script ran before the server it names connected")
-	case <-time.After(100 * time.Millisecond):
-	}
-	close(gate)
-	within(t, "tool_call", 5*time.Second, func() { <-finished })
-
-	if !toolRegistered(h.host, "mcp__slow__search") {
-		t.Fatal("the script ran before the server it names connected")
-	}
-}
-
-func TestAgentSessionMCPCodemodeScriptWaitsForServersWhoseScriptIdentifiersDifferFromTheirNames(t *testing.T) {
-	h := setupSlow(t, slowConfig{name: "slow-docs"}, 30*time.Millisecond)
-
-	h.ext.ToolCall(t.Context(), "codemode", codemodeCall(`await tools.mcp__slow_docs__search({ query: "q" });`))
-
-	if !toolRegistered(h.host, "mcp__slow_docs__search") {
-		t.Fatal("the script ran before the server connected")
-	}
-}
-
-func TestAgentSessionMCPCodemodeScriptThatSearchesOrEnumeratesWaitsForEveryServer(t *testing.T) {
-	for _, code := range []string{`await searchTools("docs")`, `await describeNamespace("slow")`, `await describeTool("x")`, `return ALL_TOOLS.length`} {
-		t.Run(code, func(t *testing.T) {
-			h := setupSlow(t, slowConfig{}, 30*time.Millisecond)
-			h.ext.ToolCall(t.Context(), "codemode", codemodeCall(code))
-			if !toolRegistered(h.host, "mcp__slow__search") {
-				t.Fatal("the script ran before the server connected")
-			}
-		})
-	}
-}
-
-func TestAgentSessionMCPCodemodeScriptDoesNotWaitForServersItDoesNotName(t *testing.T) {
-	h := setupSlow(t, slowConfig{}, never)
-
-	within(t, "tool_call", 2*time.Second, func() { h.ext.ToolCall(t.Context(), "codemode", codemodeCall("return 1 + 1;")) })
-}
-
-func TestAgentSessionMCPWaitingForAServerEndsWhenTheCallIsAborted(t *testing.T) {
-	h := setupSlow(t, slowConfig{}, never)
-	ctx, cancel := context.WithCancel(t.Context())
-	time.AfterFunc(20*time.Millisecond, cancel)
-
-	within(t, "tool_call", 5*time.Second, func() { h.ext.ToolCall(ctx, "codemode", codemodeCall(`await searchTools("x")`)) })
-	// Already aborted: no wait at all.
-	within(t, "tool_call", 2*time.Second, func() { h.ext.ToolCall(ctx, "codemode", codemodeCall(`await searchTools("x")`)) })
 }
 
 func TestAgentSessionMCPToolSearchAndTheResourceToolsWaitForEveryServer(t *testing.T) {
@@ -967,10 +873,10 @@ func TestAgentSessionMCPStartupWaitOfZeroDoesNotHoldTheFirstPrompt(t *testing.T)
 	}
 }
 
-func TestAgentSessionMCPDoesNotLetCodemodeCallItselfOrInactiveDirectTools(t *testing.T) {
+func TestAgentSessionMCPDoesNotLetTheDiscoveryToolCallItselfOrInactiveDirectTools(t *testing.T) {
 	h := setupSession(t, extension.McpExposureDirect, nil, setupOptions{})
 	h.start()
-	h.host.SetActiveTools([]string{"codemode", "mcp__docs__search"})
+	h.host.SetActiveTools([]string{mcpext.ToolSearchToolName, "mcp__docs__search"})
 
 	if got := h.host.callable(); !slices.Equal(got, []string{"mcp__docs__search"}) {
 		t.Fatalf("callable = %v", got)
@@ -982,7 +888,7 @@ func TestAgentSessionMCPDoesNotLetCodemodeCallItselfOrInactiveDirectTools(t *tes
 func setupRegistered(t *testing.T, configured []mcpext.McpServerEntry) (*sessionHarness, *serverList) {
 	t.Helper()
 	host := newFakeHost()
-	host.registerBuiltin(mcpext.CodemodeToolName, "builtin:codemode")
+	host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
 	connected := &serverList{}
 	h := &sessionHarness{host: host, calls: &callLog{}, servers: &serverSet{}, notes: &notifications{}}
 	h.ext = mcpext.New(host, mcpext.Options{
@@ -1049,8 +955,8 @@ func TestAgentSessionMCPServersRegisteredByExtensionsConnectsAndDisconnectsServe
 	if len(entries) != 1 || entries[0].Name != "late" {
 		t.Fatalf("connected = %#v", entries)
 	}
-	// Codemode-exposed tools need the codemode tool, which is activated for them.
-	if !slices.Contains(h.host.GetActiveTools(), "codemode") {
+	// Deferred tools need tool_search, which is activated for them.
+	if !slices.Contains(h.host.GetActiveTools(), mcpext.ToolSearchToolName) {
 		t.Fatalf("active tools = %v", h.host.GetActiveTools())
 	}
 
@@ -1088,7 +994,7 @@ func TestAgentSessionMCPServersRegisteredByExtensionsPrefersTheMCPJSONServerOver
 // U+0085 (Node: "\uFEFF Docs.\u0085".trim() is "Docs.\u0085"), and the namespace carries that value
 // (index.ts:352-357).
 func TestAgentSessionMCPTrimsServerInstructionsAsJavaScriptDoes(t *testing.T) {
-	h := setupSession(t, extension.McpExposureCodemode, nil, setupOptions{instructions: "\uFEFF Docs.\u0085"})
+	h := setupSession(t, extension.McpExposureDeferred, nil, setupOptions{instructions: "\uFEFF Docs.\u0085"})
 	h.start()
 
 	found := false
@@ -1267,7 +1173,7 @@ func TestAgentSessionMCPNamesCollidingToolsAcrossTheWholeCatalog(t *testing.T) {
 		return map[string]any{"name": name, "description": description, "inputSchema": map[string]any{"type": "object"}}
 	}
 	listed := []map[string]any{tool("a-b", "dash"), tool("plain", "first"), tool("a_b", "under"), tool("plain", "second"), tool("a.b", "dot"), tool("solo", "solo")}
-	h := setupSession(t, extension.McpExposureCodemode, func() []map[string]any { return listed }, setupOptions{})
+	h := setupSession(t, extension.McpExposureDeferred, func() []map[string]any { return listed }, setupOptions{})
 	h.start()
 	names := map[string]string{}
 	for _, info := range h.host.GetAllTools() {

@@ -48,8 +48,6 @@ SHARDED_SPEC=(
   ./internal/codingagent:13
   ./test/parity/interface-closure/autobind:4
   ./test/parity/cmd/portmapcheck:4
-  ./codemode:2
-  ./durable/codemode:2
   ./coding/extension/host/subprocess:5
   ./test/extension-conformance:20
   ./tui/internal/hljs:2

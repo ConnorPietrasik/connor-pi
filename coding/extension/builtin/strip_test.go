@@ -71,8 +71,8 @@ func TestStripToolSearchBuildOmitsToolSearch(t *testing.T) {
 	if !slices.Contains(goListDeps(t, "", pigModule+"/cmd/pig"), toolsearch) {
 		t.Errorf("the stock cmd/pig does not link %s", toolsearch)
 	}
-	if slices.Contains(goListDeps(t, "pig_strip_tool_search,pig_strip_codemode", pigModule+"/cmd/pig"), toolsearch) {
-		t.Errorf("a pig_strip_tool_search,pig_strip_codemode build of cmd/pig links %s", toolsearch)
+	if slices.Contains(goListDeps(t, "pig_strip_tool_search", pigModule+"/cmd/pig"), toolsearch) {
+		t.Errorf("a pig_strip_tool_search build of cmd/pig links %s", toolsearch)
 	}
 }
 
@@ -97,7 +97,7 @@ func TestStripPigLoginBuildOmitsSpriteRegistration(t *testing.T) {
 // order. Unstripped, the registry is the stock list.
 func TestRuntimeStripDropsBuiltinRows(t *testing.T) {
 	stock := entryNamesOf(builtin.All(builtin.Options{}))
-	for _, name := range []string{"codemode", "tool-search", "mcp", "pig-login"} {
+	for _, name := range []string{"tool-search", "mcp", "pig-login"} {
 		if pigstrip.Has(pigstrip.ListExtensions, name) {
 			continue // compiled out of this test binary: its OFF shim recorded the strip
 		}

@@ -77,7 +77,7 @@ func TestUpdateAddAndRemoveMcpServerConfigKeepOtherContentAndIndentation(t *test
 	}
 	// The defaults remove the keys again.
 	enabled := true
-	if err := mcpext.UpdateMcpServerConfig(path, "docs", mcpext.McpServerConfigPatch{Enabled: &enabled, Exposure: extension.McpExposureCodemode}, mcpext.UpdateMcpServerConfigOptions{}); err != nil {
+	if err := mcpext.UpdateMcpServerConfig(path, "docs", mcpext.McpServerConfigPatch{Enabled: &enabled, Exposure: extension.McpExposureDeferred}, mcpext.UpdateMcpServerConfigOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ = os.ReadFile(path)
@@ -164,7 +164,7 @@ func TestCreateMcpToolDefinitionMatchesUpstreamProbes(t *testing.T) {
 			t.Fatal(err)
 		}
 		return mcpext.CreateMcpToolDefinition(mcpext.McpToolOptions{
-			Server: "s", Tool: parsed, Name: "mcp__s__t", Exposure: extension.McpExposureCodemode,
+			Server: "s", Tool: parsed, Name: "mcp__s__t", Exposure: extension.McpExposureDeferred,
 			Namespace: extension.ToolNamespace{Name: "mcp__s"}, Timeout: 1,
 		})
 	}

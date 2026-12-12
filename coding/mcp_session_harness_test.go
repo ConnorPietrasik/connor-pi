@@ -332,7 +332,6 @@ func newMCPSession(t *testing.T, exposure extension.McpExposure, listTools func(
 	extensions := slices.Clone(opts.extensions)
 	runtime := extension.CreateExtensionRuntime()
 	if !opts.onlyMCP {
-		extensions = append(extensions, loadMcpBuiltin(t, runtime, "codemode", options))
 		if !opts.withoutToolSearch {
 			extensions = append(extensions, loadMcpBuiltin(t, runtime, "tool-search", options))
 		}

@@ -34,20 +34,17 @@ import (
 // `pi.registerMcpServer()` when a session starts, and servers registered later
 // right away. A server in `mcp.json` takes precedence over a registered server
 // of the same name. Connections run in the background: the first prompt waits
-// only for servers with `direct` tools, and codemode scripts, `tool_search`,
-// and the resource tools wait for the servers they need when they run. Tools
-// are registered as `mcp__<server>__<tool>`. By default
-// (`"exposure": "codemode"`) the tools are only callable from codemode scripts,
-// which keeps MCP tools out of the model's tool declarations and the codemode
-// description: scripts find the tools with `searchTools()` and the server
-// instructions with `describeNamespace()`. The codemode tool is activated for
-// that unless `autoEnableCodemode` is false. `"deferred"` declares the tools to
-// the model once the `tool_search` tool loads them, and activates `tool_search`
-// instead of codemode. `"exposure": "direct"`
-// declares them to the model right away, and `"hidden"` makes them unreachable.
-// `toolExposure` overrides the exposure of single tools. Servers with resources
-// are reached through Codex's `list_mcp_resources`,
-// `list_mcp_resource_templates`, and `read_mcp_resource` tools (resources.go).
+// only for servers with `direct` tools, and `tool_search` and the resource
+// tools wait for the servers they need when they run. Tools are registered as
+// `mcp__<server>__<tool>`. By default (`"exposure": "deferred"`) the tools are
+// not declared to the model: `tool_search` loads them and the model then calls
+// them directly. `tool_search` is activated for that unless `autoEnableCodemode`
+// is false. `"exposure": "direct"` declares them to the model right away, and
+// `"hidden"` makes them unreachable. `"codemode"` and `"codemode-deferred"` are
+// accepted as aliases of `"deferred"`. `toolExposure` overrides the exposure of
+// single tools. Servers with resources are reached through Codex's
+// `list_mcp_resources`, `list_mcp_resource_templates`, and `read_mcp_resource`
+// tools (resources.go).
 //
 // Every call runs through pi's tool pipeline, so `tool_call`/`tool_result`
 // hooks and permission extensions apply to MCP tools the same way they do to
@@ -155,8 +152,7 @@ const (
 	// defaultStartupWaitMs is the startup wait of an Options without StartupWaitMs.
 	// upstream: packages/coding-agent/src/extensions/mcp/index.ts:DEFAULT_STARTUP_WAIT_MS
 	defaultStartupWaitMs = 10_000
-	// CodemodeToolName and ToolSearchToolName are the tools that reach MCP tools that are not declared.
-	CodemodeToolName   = "codemode"
+	// ToolSearchToolName is the tool that reaches MCP tools that are not declared.
 	ToolSearchToolName = "tool_search"
 )
 
@@ -188,7 +184,7 @@ func exposureOf(entry McpServerEntry) extension.McpExposure {
 	if entry.Config.Exposure != "" {
 		return entry.Config.Exposure
 	}
-	return extension.McpExposureCodemode
+	return extension.McpExposureDeferred
 }
 
 // configuredExposures are the exposures the server's tools can have, known from its config before it connects.
@@ -212,10 +208,9 @@ func hasDirectTools(entry McpServerEntry) bool {
 	return configuredExposures(entry)[extension.McpExposureDirect]
 }
 
-// hasIndirectTools reports whether some of the server's tools are reached through codemode or tool_search.
+// hasIndirectTools reports whether some of the server's tools are reached through tool_search.
 func hasIndirectTools(entry McpServerEntry) bool {
-	exposures := configuredExposures(entry)
-	return exposures[extension.McpExposureCodemode] || exposures[extension.McpExposureDeferred]
+	return configuredExposures(entry)[extension.McpExposureDeferred]
 }
 
 func firstLine(text string) string {
@@ -252,18 +247,11 @@ type McpServerListing struct {
 // upstream: packages/coding-agent/src/extensions/mcp/index.ts:MAX_SERVER_DESCRIPTION_CHARS
 const maxServerDescriptionChars = 250
 
-// serversSectionIntro is the first line of the `mcp_servers` section. It explains only the ways of reaching tools that
-// the listed servers use.
+// serversSectionIntro is the first line of the `mcp_servers` section. Every listed server's tools are reached
+// through tool_search.
 // upstream: packages/coding-agent/src/extensions/mcp/index.ts:serversSectionIntro
-func serversSectionIntro(reaches map[string]bool) string {
-	intro := "MCP servers whose tools are not declared to you."
-	if reaches["codemode"] {
-		intro += " Call the tools of `codemode` servers from codemode scripts."
-	}
-	if reaches["tool_search"] {
-		intro += " Load the tools of `tool_search` servers with `tool_search`."
-	}
-	return intro
+func serversSectionIntro() string {
+	return "MCP servers whose tools are not declared to you. Load the tools of `tool_search` servers with `tool_search`."
 }
 
 // jsLength is JavaScript's string length: UTF-16 code units.
@@ -305,21 +293,15 @@ func RenderServersSection(servers []McpServerListing) (string, bool) {
 	}
 	sortx.Stable(listed, func(a, b McpServerListing) int { return localecompare.Compare(a.Entry.Name, b.Entry.Name) })
 	heads := make([]string, len(listed))
-	reaches := map[string]bool{}
 	for i, server := range listed {
-		reach := "tool_search"
-		if configuredExposures(server.Entry)[extension.McpExposureCodemode] {
-			reach = "codemode"
-		}
-		reaches[reach] = true
-		heads[i] = fmt.Sprintf("- %s (%s)", mcp.McpNamespace(server.Entry.Name), reach)
+		heads[i] = fmt.Sprintf("- %s (tool_search)", mcp.McpNamespace(server.Entry.Name))
 	}
-	intro := serversSectionIntro(reaches)
+	intro := serversSectionIntro()
 	omitted := func(count int) []string {
 		if count <= 0 {
 			return nil
 		}
-		return []string{fmt.Sprintf("- … %d more server%s; find their tools with api()", count, pluralSuffix(count))}
+		return []string{fmt.Sprintf("- … %d more server%s; find their tools with tool_search", count, pluralSuffix(count))}
 	}
 	// Characters of the intro, the first `kept` server lines without descriptions, and the omission line.
 	size := func(kept int) int {
@@ -720,7 +702,7 @@ func (e *Extension) resourceToolChange() (definitions []extension.ToolDefinition
 		exposures[exposureOf(s.entry)] = true
 	}
 	next := extension.McpExposureHidden
-	for _, candidate := range []extension.McpExposure{extension.McpExposureDirect, extension.McpExposureCodemode, extension.McpExposureDeferred} {
+	for _, candidate := range []extension.McpExposure{extension.McpExposureDirect, extension.McpExposureDeferred} {
 		if exposures[candidate] {
 			next = candidate
 			break
@@ -757,10 +739,10 @@ func (e *Extension) deactivateResourceTools(definitions []extension.ToolDefiniti
 }
 
 // ensureDiscoveryActive: tools that are not declared to the model are reached
-// through the codemode tool (scripts call them) or the tool_search tool (it
-// declares them). Either reaches every such tool. It activates the one the
-// tools' exposure asks for: codemode for `codemode` unless
-// `autoEnableCodemode` is false, tool_search for `deferred`.
+// ensureDiscoveryActive: tools that are not declared to the model are reached
+// through the tool_search tool, which declares them. It activates that tool for
+// `deferred` unless `autoEnableCodemode` is false, the name the setting keeps
+// from when codemode was the tool it activated.
 func (e *Extension) ensureDiscoveryActive(ctx EventContext) {
 	// From the config, so the tool is active before the servers connect, and from connected
 	// servers' demoted tools. Resource tools share their server's exposure.
@@ -778,13 +760,12 @@ func (e *Extension) ensureDiscoveryActive(ctx EventContext) {
 		}
 		if conn := s.connection.Load(); conn != nil {
 			if slices.ContainsFunc(conn.Tools(), func(tool mcp.Tool) bool { return isDemoted(s.entry, tool) }) {
-				exposures[extension.McpExposureCodemode] = true
+				exposures[extension.McpExposureDeferred] = true
 			}
 		}
 	}
-	needsCodemode := exposures[extension.McpExposureCodemode]
 	needsToolSearch := exposures[extension.McpExposureDeferred]
-	if !needsCodemode && !needsToolSearch {
+	if !needsToolSearch {
 		return
 	}
 	// Only a tool of these names that declares ReachesTools can reach MCP tools; another extension's tool of the
@@ -793,23 +774,16 @@ func (e *Extension) ensureDiscoveryActive(ctx EventContext) {
 	hasReachingTool := func(name string) bool {
 		return slices.ContainsFunc(all, func(tool extension.ToolInfo) bool { return tool.Name == name && tool.ReachesTools != nil })
 	}
-	hasCodemode := hasReachingTool(CodemodeToolName)
 	hasToolSearch := hasReachingTool(ToolSearchToolName)
 	active := e.host.GetActiveTools()
 	var activate []string
-	if needsCodemode && hasCodemode && autoEnable && !slices.Contains(active, CodemodeToolName) {
-		activate = append(activate, CodemodeToolName)
-	}
-	if needsToolSearch && hasToolSearch && !slices.Contains(active, ToolSearchToolName) {
+	if needsToolSearch && hasToolSearch && autoEnable && !slices.Contains(active, ToolSearchToolName) {
 		activate = append(activate, ToolSearchToolName)
 	}
 	if len(activate) > 0 {
 		e.host.SetActiveTools(append(slices.Clone(active), activate...))
 	}
 	reachable := append(slices.Clone(active), activate...)
-	if hasCodemode && slices.Contains(reachable, CodemodeToolName) {
-		return
-	}
 	if hasToolSearch && slices.Contains(reachable, ToolSearchToolName) {
 		return
 	}
@@ -820,11 +794,11 @@ func (e *Extension) ensureDiscoveryActive(ctx EventContext) {
 	if warned {
 		return
 	}
-	reason := ""
-	if needsCodemode && hasCodemode && !autoEnable {
-		reason = " (autoEnableCodemode is false)"
+	if !autoEnable {
+		ctx.notify("MCP tools are reached through the tool_search tool, which is not active (autoEnableCodemode is false); they cannot be called.", "warning")
+		return
 	}
-	ctx.notify(fmt.Sprintf("MCP tools are only reachable from the codemode or tool_search tool, but neither is active%s; they cannot be called.", reason), "warning")
+	ctx.notify("MCP tools are reached through the tool_search tool, which is not active; they cannot be called.", "warning")
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1117,7 +1091,7 @@ func (e *Extension) reportProblems(ctx EventContext, only []*server) {
 			}
 		}
 		if len(demoted) > 0 {
-			lines = append(lines, s.entry.Name+": "+strings.Join(demoted, ", ")+" only reachable from codemode (parameter names providers reject)")
+			lines = append(lines, s.entry.Name+": "+strings.Join(demoted, ", ")+" only reachable through tool_search (parameter names providers reject)")
 		}
 	}
 	if len(lines) == 0 {
@@ -1677,16 +1651,8 @@ func (e *Extension) waitForDirectServers(ctx EventContext) {
 // ([Extension.waitForDirectServers]). Every prompt lists the servers in the `mcp_servers` section as they are when it
 // starts; the session appends the section to the conversation when it changed, for example after a server connected.
 func (e *Extension) BeforeAgentStart(ctx EventContext, options *extension.BuildSystemPromptOptions) {
-	listed := map[string]bool{}
-	if options != nil && hasPromptSection(options, "codemode") {
-		for _, tool := range e.host.GetAllTools() {
-			if (tool.Exposure == extension.ToolExposureCodemode || tool.Exposure == extension.ToolExposureDeferred) && tool.Namespace != nil {
-				listed[tool.Namespace.Name] = true
-			}
-		}
-	}
 	e.waitForDirectServers(ctx)
-	// A connected server's demoted tools need codemode.
+	// A connected server's demoted tools need tool_search.
 	e.ensureDiscoveryActive(ctx)
 	if options == nil {
 		return
@@ -1694,9 +1660,6 @@ func (e *Extension) BeforeAgentStart(ctx EventContext, options *extension.BuildS
 	e.mu.Lock()
 	listing := make([]McpServerListing, 0, len(e.servers))
 	for _, s := range e.servers {
-		if listed[mcp.McpNamespace(s.entry.Name)] {
-			continue
-		}
 		item := McpServerListing{Entry: s.entry}
 		if conn := s.connection.Load(); conn != nil {
 			item.Instructions = conn.Instructions()
@@ -1706,18 +1669,6 @@ func (e *Extension) BeforeAgentStart(ctx EventContext, options *extension.BuildS
 	e.mu.Unlock()
 	section, ok := RenderServersSection(listing)
 	setPromptSection(options, McpServersSection, section, ok)
-}
-
-func hasPromptSection(options *extension.BuildSystemPromptOptions, name string) bool {
-	if options == nil || options.Sections == nil {
-		return false
-	}
-	for _, section := range *options.Sections {
-		if section.Name == name && section.Value != nil {
-			return true
-		}
-	}
-	return false
 }
 
 // setPromptSection sets the section of a per-run collection (`sections[name] = value`: a new name goes last, an

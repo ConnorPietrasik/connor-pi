@@ -102,16 +102,16 @@ func TestMcpCommandListsServersWithTheirStateToolsAndErrors(t *testing.T) {
 	if result.exitCode != 1 {
 		t.Fatalf("exit code = %d, want 1\n%s", result.exitCode, result.output)
 	}
-	mustContain(t, result.output, "fixture: connected, 1 tool (codemode, global)\n")
+	mustContain(t, result.output, "fixture: connected, 1 tool (deferred, global)\n")
 	mustContain(t, result.output, "  tools: echo")
-	broken := "broken: failed (codemode, global)\n  pi-test-missing-mcp-server\n  "
+	broken := "broken: failed (deferred, global)\n  pi-test-missing-mcp-server\n  "
 	if runtime.GOOS == "windows" {
 		// cross-spawn runs an unresolved command through cmd.exe, which starts, so the reason is the closed connection and cmd.exe's own localized stderr, not a spawn error (mcp/stdio_windows_test.go TestStdioTransportReportsAMissingCommandAsAClosedConnection).
 		mustContain(t, result.output, broken)
 	} else {
 		mustContain(t, result.output, broken+"spawn pi-test-missing-mcp-server ENOENT")
 	}
-	mustContain(t, result.output, "parked: disabled (codemode, global)")
+	mustContain(t, result.output, "parked: disabled (deferred, global)")
 	mustContain(t, result.output, "config error: ")
 	mustContain(t, result.output, `server "bad" needs either "command"`)
 
@@ -130,7 +130,7 @@ func TestMcpCommandListReportsThatAServerOffersResourcesWithoutCountingThem(t *t
 	if text.exitCode != 0 {
 		t.Fatalf("exit code = %d\n%s", text.exitCode, text.output)
 	}
-	mustContain(t, text.output, "docs: connected, 1 tool (codemode, global)\n")
+	mustContain(t, text.output, "docs: connected, 1 tool (deferred, global)\n")
 	if got := strings.Count(text.output, "  offers resources\n"); got != 1 {
 		t.Fatalf("`offers resources` appears %d times, want once (docs only):\n%s", got, text.output)
 	}
@@ -276,7 +276,7 @@ func TestMcpCommandAddsHTTPServersAndKeepsOtherContentOfTheFile(t *testing.T) {
 	}
 }
 
-// cli.ts add writes the value validateMcpServerConfig returns (addMcpServerConfig(path, name, validated)), a copy with exposure aliases resolved (mcp-servers.ts resolveExposureAliases), so `--exposure codemode-deferred` is saved as `codemode` in its place among the members.
+// cli.ts add writes the value validateMcpServerConfig returns (addMcpServerConfig(path, name, validated)), a copy with exposure aliases resolved (mcp-servers.ts resolveExposureAliases), so `--exposure codemode-deferred` is saved as `deferred` in its place among the members.
 func TestMcpCommandAddSavesTheResolvedExposureAlias(t *testing.T) {
 	added := runMcp(t, []string{"add", "docs", "--url", "https://example.com/mcp", "--exposure", "codemode-deferred", "--description", "Docs"}, nil, "")
 	if added.exitCode != 0 {
@@ -288,7 +288,7 @@ func TestMcpCommandAddSavesTheResolvedExposureAlias(t *testing.T) {
 	}
 	if want := `"docs": {
       "url": "https://example.com/mcp",
-      "exposure": "codemode",
+      "exposure": "deferred",
       "description": "Docs"
     }`; !strings.Contains(string(data), want) {
 		t.Fatalf("mcp.json = %s, want the entry %s", data, want)
@@ -417,7 +417,7 @@ func TestMcpCommandListReportsTheProjectOverrideOfAGlobalServer(t *testing.T) {
 		return strings.Join(output, "\n")
 	}
 	text := run("list")
-	mustContain(t, text, "fixture: disabled (codemode, global)\n  "+os.Args[0]+" -test.run=^$\n  project override: "+overrideFile)
+	mustContain(t, text, "fixture: disabled (deferred, global)\n  "+os.Args[0]+" -test.run=^$\n  project override: "+overrideFile)
 	var listing struct {
 		Servers []struct {
 			Name     string `json:"name"`

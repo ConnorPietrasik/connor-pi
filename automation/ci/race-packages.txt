@@ -52,10 +52,7 @@ libs  ./chord/nextnode/plugins/model
 libs  ./chord/nextnode/surfaces
 libs  ./chord/nextnode/tui
 libs  ./chord/nextnode/workers
-libs  ./codemode
-libs  ./coding/extension/builtin/codemode
 libs  ./durable
-libs  ./durable/codemode
 libs  ./durable/env/node
 libs  ./durable/session
 libs  ./env
@@ -117,7 +114,6 @@ shared  ./automation/ci/gocacheprog
 shared  ./automation/ci/hermeticcheck
 shared  ./automation/portlens
 shared  ./bench/durableperf
-shared  ./bench/k8s/cmd/k8sbench
 shared  ./bench/sessionscale/cmd/sessionscale
 shared  ./chord/context
 shared  ./chord/delta

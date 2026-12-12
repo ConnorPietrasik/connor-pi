@@ -1,4 +1,4 @@
-//go:build !pig_strip_mcp && !pig_strip_codemode && !pig_strip_tool_search
+//go:build !pig_strip_mcp && !pig_strip_tool_search
 
 package coding
 
@@ -85,7 +85,7 @@ func setupMCPRegistered(t *testing.T, opts mcpRegisteredOptions) (*mcpSession, *
 		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	}}
-	loaded = append(loaded, loadMcpBuiltin(t, host.Runtime(), "codemode", options))
+	loaded = append(loaded, loadMcpBuiltin(t, host.Runtime(), "tool-search", options))
 	if !opts.withoutMCP {
 		loaded = append(loaded, loadMcpBuiltin(t, host.Runtime(), "mcp", options))
 	}

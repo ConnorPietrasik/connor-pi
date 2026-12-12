@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/codemode"
 	"github.com/Pi-in-Go/PiG/coding/mcpext"
 	"github.com/Pi-in-Go/PiG/mcp"
 )
@@ -43,49 +42,6 @@ func TestMCPToolsCreatesProviderSafeToolNames(t *testing.T) {
 	second := mcp.CreateMcpToolName("s", "a-b", func(name string) bool { return name == taken })
 	if !regexp.MustCompile(`^mcp__s__a_b_[0-9a-f]{8}$`).MatchString(second) {
 		t.Fatalf("second = %s", second)
-	}
-}
-
-// Pi 1.2.0 mcp-extension.test.ts "declares the CallToolResult scripts receive, keeping references in the server's output schema".
-func TestMCPToolsDeclaresTheCallToolResultScriptsReceiveKeepingReferencesInTheServersOutputSchema(t *testing.T) {
-	content := `content: Array<{ data?: string; mimeType?: string; text?: string; type: "text" | "image" | "audio" | "resource_link" | "resource"; [key: string]: unknown; }>; isError?: boolean;`
-	// #10416: without an output schema, structured content may be any JSON value.
-	rendered := codemode.RenderToolOutputType(mcp.CreateMcpResultSchema(nil))
-	if want := "{ " + content + " structuredContent?: unknown; [key: string]: unknown; }"; rendered != want {
-		t.Errorf("without an output schema:\n got %s\nwant %s", rendered, want)
-	}
-
-	hit := `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`
-	schema := mcp.CreateMcpResultSchema(json.RawMessage(`{
-		"type": "object",
-		"properties": {
-			"hits": {"type": "array", "items": {"$ref": "#/$defs/Hit~1v1"}},
-			"again": {"$ref": "#/properties/hits"},
-			"children": {"type": "array", "items": {"$ref": "#"}},
-			"default": {"$ref": "#/definitions/Hit"},
-			"remote": {"$ref": "https://example.com/schema.json"}
-		},
-		"required": ["hits"],
-		"$defs": {"Hit/v1": {"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"default":{"$ref":"#/stays"}}},
-		"definitions": {"Hit": ` + hit + `}
-	}`))
-	var decoded struct {
-		Properties struct {
-			StructuredContent struct {
-				Defs map[string]struct {
-					Default json.RawMessage `json:"default"`
-				} `json:"$defs"`
-			} `json:"structuredContent"`
-		} `json:"properties"`
-	}
-	if err := json.Unmarshal(schema, &decoded); err != nil {
-		t.Fatal(err)
-	}
-	// Data that looks like a reference is kept as is.
-	jsonEqual(t, decoded.Properties.StructuredContent.Defs["Hit/v1"].Default, `{"$ref":"#/stays"}`)
-	rendered = codemode.RenderToolOutputType(schema)
-	if want := "{ " + content + " structuredContent?: { again?: Array<{ id: string; }>; children?: Array<{ again?: Array<{ id: string; }>; children?: Array<unknown>; default?: { id: string; }; hits: Array<{ id: string; }>; remote?: unknown; }>; default?: { id: string; }; hits: Array<{ id: string; }>; remote?: unknown; }; [key: string]: unknown; }"; rendered != want {
-		t.Errorf("with an output schema:\n got %s\nwant %s", rendered, want)
 	}
 }
 
