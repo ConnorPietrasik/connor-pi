@@ -24,7 +24,7 @@ func TestCloneCatalogInputDoesNotAllocateInlineStructs(t *testing.T) {
 	}
 }
 
-// BenchmarkCloneCatalogInput measures the snapshot copy on a fixed input: the synthetic catalog of internal/catalogfixture, sized and shaped like the shipped one on 2026-11-16, so a catalog refresh does not move its row. The copy of the live catalog is bounded per entry by TestCloneCatalogInputLiveAllocationBudget.
+// BenchmarkCloneCatalogInput measures the snapshot copy on a fixed input: the synthetic catalog of internal/catalogfixture, so a catalog refresh does not move its row. The copy of the live catalog is bounded per entry by TestCloneCatalogInputLiveAllocationBudget.
 func BenchmarkCloneCatalogInput(b *testing.B) {
 	value := reflect.ValueOf(catalogfixture.Models())
 	b.ReportAllocs()
@@ -53,11 +53,11 @@ func TestCloneCatalogInputLiveAllocationBudget(t *testing.T) {
 	}
 }
 
-// The fixture of BenchmarkCloneCatalogInput stands for the shipped catalog: its snapshot copy costs the 17.69 allocations per entry that the shipped catalog's copy cost on 2026-11-16, within 3 %. The figure is pinned, not read from the live catalog, so a refresh does not turn this test red.
-func TestCatalogFixtureCloneCostMatchesTheShippedCatalog(t *testing.T) {
+// The fixture of BenchmarkCloneCatalogInput is a fixed synthetic input, so its snapshot copy costs the same 13.24 allocations per entry every run: the figure is pinned here, not measured against the live catalog, so a catalog refresh does not turn this test red. The live catalog's own cost per entry is the budget of TestCloneCatalogInputLiveAllocationBudget.
+func TestCatalogFixtureCloneCostIsPinned(t *testing.T) {
 	models := catalogfixture.Models()
-	if len(models) != catalogfixture.LiveEntries {
-		t.Fatalf("fixture has %d entries, want %d", len(models), catalogfixture.LiveEntries)
+	if len(models) != catalogfixture.FixtureEntries {
+		t.Fatalf("fixture has %d entries, want %d", len(models), catalogfixture.FixtureEntries)
 	}
 	value := reflect.ValueOf(models)
 	got := testing.AllocsPerRun(5, func() {
@@ -65,8 +65,8 @@ func TestCatalogFixtureCloneCostMatchesTheShippedCatalog(t *testing.T) {
 			t.Fatal("catalog snapshot rejected")
 		}
 	}) / float64(len(models))
-	const shipped = 17.69
-	if got < shipped*0.97 || got > shipped*1.03 {
-		t.Fatalf("fixture snapshot allocates %.2f times per entry, want %.2f within 3 %%", got, shipped)
+	const pinned = 13.24
+	if got < pinned*0.97 || got > pinned*1.03 {
+		t.Fatalf("fixture snapshot allocates %.2f times per entry, want %.2f within 3 %%", got, pinned)
 	}
 }

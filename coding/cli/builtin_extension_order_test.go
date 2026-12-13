@@ -21,7 +21,7 @@ func commandNames(runner *inproc.Runner) []string {
 }
 
 // Ports .upstream/v0.99.2/packages/coding-agent/src/extensions/index.ts:7-14 with src/core/package-manager.ts:970-986 and
-// src/core/resource-loader.ts:703-735: builtInExtensions is [llama.cpp, codemode, tool-search, mcp] and the loader runs the
+// src/core/resource-loader.ts:703-735: builtInExtensions is [llama.cpp, tool-search, mcp] and the loader runs the
 // enabled `builtin:<name>` paths in that order, so /llama is listed before /mcp (Pi 0.99.2 `get_commands` probe: llama, then mcp).
 func TestBuiltinExtensionsLoadInIndexOrderWithLlamaFirst(t *testing.T) {
 	result := loadProductionExtensionSet(t, nil)

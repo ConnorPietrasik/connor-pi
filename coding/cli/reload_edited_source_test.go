@@ -2,7 +2,6 @@ package cli
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -24,10 +23,6 @@ type reloadSourceProbe struct {
 
 func reloadSourceProbes(t *testing.T) []reloadSourceProbe {
 	t.Helper()
-	rustSDK, err := filepath.Abs(filepath.Join("..", "..", "extensions", "sdk-rs"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	return []reloadSourceProbe{{
 		name: "node-ts",
 		files: map[string]string{
@@ -46,15 +41,6 @@ func reloadSourceProbes(t *testing.T) []reloadSourceProbe {
 		version: "version.mjs",
 	},
 		{
-			name: "python",
-			files: map[string]string{
-				"reload_probe.py":         "import os\n\nimport pig_sdk\nfrom reload_probe_version import VERSION\n\n\ndef new_extension() -> pig_sdk.Extension:\n    ext = pig_sdk.Extension(\"reload_probe\")\n    with open(os.environ[\"RELOAD_PROBE_LOG\"], \"a\", newline=\"\") as log:\n        log.write(\"factory:\" + VERSION + \"\\n\")\n    ext.command(\"rl\", \"Reload\", lambda ctx, args: ctx.reload())\n    return ext\n",
-				"reload_probe_version.py": "VERSION = \"v1\"\n",
-			},
-			entry:   "reload_probe.py",
-			version: "reload_probe_version.py",
-		},
-		{
 			name: "go",
 			files: map[string]string{
 				"reloadprobego/go.mod":       "module example.test/reloadprobego\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\n",
@@ -63,31 +49,16 @@ func reloadSourceProbes(t *testing.T) []reloadSourceProbe {
 			},
 			entry:   "reloadprobego",
 			version: "reloadprobego/version.go",
-		},
-		{
-			name: "rust",
-			files: map[string]string{
-				"reload_probe_rs/Cargo.toml":     "[package]\nname = \"reload_probe_rs\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[dependencies]\npig-sdk = { path = " + strconv.Quote(filepath.ToSlash(rustSDK)) + " }\n",
-				"reload_probe_rs/src/lib.rs":     "use pig_sdk::{CommandResult, Extension};\nuse std::io::Write;\n\nmod version;\n\npub fn new_extension() -> Extension {\n    if let Ok(mut log) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::var(\"RELOAD_PROBE_LOG\").unwrap_or_default()) {\n        let _ = writeln!(log, \"factory:{}\", version::VERSION);\n    }\n    let mut ext = Extension::new(\"reload_probe_rs\");\n    ext.command(\"rl\", \"Reload\", |ctx, _| match ctx.reload() {\n        Ok(()) => CommandResult::Ok,\n        Err(error) => CommandResult::Error(error.to_string()),\n    });\n    ext\n}\n",
-				"reload_probe_rs/src/version.rs": "pub const VERSION: &str = \"v1\";\n",
-			},
-			entry:   "reload_probe_rs",
-			version: "reload_probe_rs/src/version.rs",
-			// A cold build compiles the SDK crate and its dependencies.
-			build: 10 * time.Minute,
 		}}
 }
 
-// Pi's loader imports extensions through jiti with moduleCache: false (core/extensions/loader.ts:588-593 in Pi 1.5.2), so /reload runs a TypeScript extension's factory from the source as it is now, its local imports included: an -e extension edited after it loaded reloads the edit (probed with Pi 1.0.0 in RPC mode). Pi keeps an edited .mjs extension's old code, which Node's ES module cache holds; PiG evaluates it again (D93). PiG re-invokes the factory in the process that holds the extension, and the Python runner re-imports an extension whose source changed since its import, so a Python extension reloads its edit as a TypeScript one does. A Go or Rust extension's source identifies its build, so an edit rebuilds it.
+// Pi's loader imports extensions through jiti with moduleCache: false (core/extensions/loader.ts:588-593 in Pi 1.5.2), so /reload runs a TypeScript extension's factory from the source as it is now, its local imports included: an -e extension edited after it loaded reloads the edit (probed with Pi 1.0.0 in RPC mode). Pi keeps an edited .mjs extension's old code, which Node's ES module cache holds; PiG evaluates it again (D93). PiG re-invokes the factory in the process that holds the extension. A Go extension's source identifies its build, so an edit rebuilds it.
 func TestReloadRunsTheCurrentSourceOfACommandLineExtension(t *testing.T) {
 	if testing.Short() {
-		t.Skip("builds the pig binary and starts Node, Python, Go and Rust extensions")
+		t.Skip("builds the pig binary and starts Node and Go extensions")
 	}
 	for _, probe := range reloadSourceProbes(t) {
 		t.Run(probe.name, func(t *testing.T) {
-			if _, err := exec.LookPath("cargo"); err != nil && probe.name == "rust" {
-				t.Skipf("cargo not found: %v", err)
-			}
 			dir := t.TempDir()
 			for name, content := range probe.files {
 				path := filepath.Join(dir, filepath.FromSlash(name))

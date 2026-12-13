@@ -149,7 +149,7 @@ func init() {
 	// The cross-extension object realm exists only between Node runtimes: the
 	// host routes xref operations and event-bus lockstep and migration only to
 	// a member whose nodeRealm is set (event_bus.go migrateEventBus, xref.go).
-	for _, sdk := range []string{"go", "py", "rust"} {
+	for _, sdk := range []string{"go"} {
 		for _, frame := range []string{"request xref.op", "notify xref.unpin", "request events.migrate", "notify events.proceed"} {
 			undeliveredHostFrames[frame+" by "+sdk] = "Node realm only: the host sends it only to a member whose nodeRealm is set"
 		}
@@ -161,14 +161,14 @@ func init() {
 		// host.go notifyReloadStarted and EndInput send these only to a connection whose nodeRealm is set: they end the Node runtime's in-place wait for the host's next step and release its command-suspension reports (TestNodeOnlyNotificationsReachOnlyNodeRuntimes).
 		undeliveredHostFrames["notify reload_started by "+sdk] = "sent only to a Node runtime, which waits in place for the host's next step"
 		undeliveredHostFrames["notify runtime_input_end by "+sdk] = "sent only to a Node runtime, which reports command suspension after stdin's end"
-		// host.go buildExtension sets Extension.EventLoopTurn only for a Node runtime: the Node process takes one turn of its own event loop before a tool's result, which Pi runs on that loop; the Go, Python and Rust SDKs have no loop of that kind (TestEventLoopTurnIsOfferedOnlyForNodeRuntimes)
+		// host.go buildExtension sets Extension.EventLoopTurn only for a Node runtime: the Node process takes one turn of its own event loop before a tool's result, which Pi runs on that loop; the Go SDK has no loop of that kind (TestEventLoopTurnIsOfferedOnlyForNodeRuntimes)
 		undeliveredHostFrames["request event_loop_turn by "+sdk] = "sent only to a Node runtime, which takes one turn of its own event loop before a tool's result"
 		// Turns.Arm (sendTimerDefer) tells only the Node runtimes of the host to hold their timer and immediate callbacks while an RPC command runs; the native SDKs have no event loop of Pi's kind to hold, and mark a deferred call themselves (callMsg.Timer).
 		undeliveredHostFrames["notify timer_defer by "+sdk] = "sent only to a Node runtime, which holds its timer and immediate callbacks while an RPC stdin command runs"
 		// endRequestWindowByReport answers the request_state report "blocked external_io", which only the Node runtime sends after a tool's execute returned its Promise; a native handler's window closes at its first Promise-returning host call or its answer.
 		undeliveredHostFrames["notify tool_window_settled by "+sdk] = "answers a Node runtime's report that a tool's execute awaits something that is not a host call; native handlers send no such report"
 	}
-	for _, sdk := range []string{"go", "py", "rust"} {
+	for _, sdk := range []string{"go"} {
 		// admitSurface reports a retired surface only when it has an id, which only the Node runtime assigns. Surface ids are Pig transport mechanics for
 		// the Node runtime's retained components, not a Pi API; a native SDK renders through host calls and retains no component.
 		undeliveredHostFrames["notify ui.surface_retired by "+sdk] = "transport mechanics, not a Pi API: sent only for a surface with an id, which only the Node runtime assigns"
@@ -178,18 +178,18 @@ func init() {
 		// offering it from Node is an owner product item recorded in the release notes draft.
 		undeliveredHostFrames["request "+request+" by node"] = "sent only to an OAuth registration with has_credential_store, which the Node runtime never declares"
 	}
-	// child_session.go: only the Go, Python and Rust SDKs ask the host for a child session (childSession.*); Node runs Pi's own createAgentSession in the extension process (runtime-node/shims/independent-session.mjs) and its AgentSession emits to its listeners directly, so the host has nothing to forward (TestNodeCreateAgentSessionSentinelScenarioMatchesPi).
+	// child_session.go: only the Go SDK asks the host for a child session (childSession.*); Node runs Pi's own createAgentSession in the extension process (runtime-node/shims/independent-session.mjs) and its AgentSession emits to its listeners directly, so the host has nothing to forward (TestNodeCreateAgentSessionSentinelScenarioMatchesPi).
 	undeliveredHostFrames["notify childSession.event by node"] = "Node's createAgentSession runs in the extension process; its events never cross the wire"
-	// builtin_tool.go, session_graph.go: only the Go, Python and Rust SDKs build Pi's built-in tools and session graph objects through the host (builtinTool.*, sessionGraph.*); Node runs Pi's own factories and classes in the extension process, so the host never asks it for a callback.
+	// builtin_tool.go, session_graph.go: only the Go SDK builds Pi's built-in tools and session graph objects through the host (builtinTool.*, sessionGraph.*); Node runs Pi's own factories and classes in the extension process, so the host never asks it for a callback.
 	for _, request := range []string{"builtin_tool_callback", "builtin_tool_exec_data", "sessionGraph.callback"} {
 		undeliveredHostFrames["request "+request+" by node"] = "Node runs Pi's own built-in tools and session graph in the extension process; its callbacks never cross the wire"
 	}
-	// tui_alt_bridge.go: only the Go, Python, Rust and Lisp SDKs construct a TuiAltScreen through the host (tui.alt) and answer its component, terminal and listener needs (tui.alt.cb); Node runs Pi's own TuiAltScreen in the extension process.
+	// tui_alt_bridge.go: only the Go SDK constructs a TuiAltScreen through the host (tui.alt) and answer its component, terminal and listener needs (tui.alt.cb); Node runs Pi's own TuiAltScreen in the extension process.
 	undeliveredHostFrames["request tui.alt.cb by node"] = "Node runs Pi's own TuiAltScreen in the extension process; its callbacks never cross the wire"
 	// view_wire.go: a Node frame carries the lines Pi's components rendered, so the host routes every key to ui.custom.input.
 	undeliveredHostFrames["notify ui.view.event by node"] = "a Node view frame is rendered lines; keys go to ui.custom.input (TestEverySDKReceivesEveryHostNotifyCapability)"
 	// tool_partial_args (D665): only sent for tools that explicitly declare streamsPartialArgs, currently realized in the Go SDK only (D19).
-	for _, sdk := range []string{"node", "py", "rust"} {
+	for _, sdk := range []string{"node"} {
 		undeliveredHostFrames["notify tool_partial_args by "+sdk] = "sent only to tools opting into streamsPartialArgs, currently Go SDK only (D665)"
 	}
 }
@@ -244,10 +244,9 @@ func TestSDKFramesAreSentOrHandled(t *testing.T) {
 	l.finish()
 }
 
-// TestTextSDKNotifiesHaveHostHandlers: every notify the Node runtime, the
-// Python SDK and the Rust SDK send is one the host dispatches on. A notify has
-// no reply, so a method the host does not handle is dropped without a trace,
-// as the editor components' ui.notify was.
+// TestTextSDKNotifiesHaveHostHandlers: every notify the Node runtime sends is
+// one the host dispatches on. A notify has no reply, so a method the host does
+// not handle is dropped without a trace, as the editor components' ui.notify was.
 func TestTextSDKNotifiesHaveHostHandlers(t *testing.T) {
 	host := goPkg(t, "coding/extension/host/subprocess")
 	hostHandled, _ := host.handledMethods(host.envelopeFieldType(t, "notify"))

@@ -22,8 +22,8 @@ func TestCodingDoesNotImportThePigSDKStager(t *testing.T) {
 	}
 }
 
-// The public coding package must not link the compiled-in extensions an extension names by reference (createCodemodeExtension, createToolSearchExtension): the
-// sandbox's wasm runtime and the tool-search index are most of a megabyte that a program embedding coding without them never runs. coding/extension/builtin registers
+// The public coding package must not link the compiled-in extensions an extension names by reference (createToolSearchExtension): the
+// tool-search index is most of a megabyte that a program embedding coding without it never runs. coding/extension/builtin registers
 // their factories (internal/compiledin), and the pig command links it. Nor may it link the TypeBox type engine, which coding/extension/pigsdk registers with the host.
 func TestCodingDoesNotLinkTheBuiltInsOrTheTypeEngine(t *testing.T) {
 	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", ".").CombinedOutput()
@@ -31,7 +31,7 @@ func TestCodingDoesNotLinkTheBuiltInsOrTheTypeEngine(t *testing.T) {
 		t.Fatalf("go list -deps: %v\n%s", err, out)
 	}
 	for dep := range strings.SplitSeq(string(out), "\n") {
-		for _, suffix := range []string{"/coding/extension/builtin", "/coding/extension/builtin/codemode", "/coding/extension/builtin/toolsearch", "/internal/typebox/engine"} {
+		for _, suffix := range []string{"/coding/extension/builtin", "/coding/extension/builtin/toolsearch", "/internal/typebox/engine"} {
 			if strings.HasSuffix(dep, suffix) {
 				t.Errorf("package coding links %s", dep)
 			}

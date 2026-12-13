@@ -42,38 +42,6 @@ func Extension() *sdk.Extension {
 }
 `
 
-const pyModeProbeSource = `import os
-import sys
-
-sys.path.insert(0, os.environ["PIG_SDK_PY_ROOT"])
-import pig_sdk
-
-
-def new_extension() -> pig_sdk.Extension:
-    ext = pig_sdk.Extension("pyprobe")
-
-    def start(ctx, _event):
-        with open(os.environ["MODE_REPORT"], "a") as report:
-            report.write("py=" + ctx.mode + "\n")
-
-    ext.on_event("session_start", start)
-    return ext
-`
-
-const rsModeProbeSource = `use pig_sdk::Extension;
-use std::io::Write;
-
-pub fn new_extension() -> Extension {
-    let mut ext = Extension::new("rsprobe");
-    ext.on_event("session_start", |ctx, _data| {
-        let mut report = std::fs::OpenOptions::new().append(true).create(true).open(std::env::var("MODE_REPORT").unwrap()).unwrap();
-        let _ = writeln!(report, "rs={}", ctx.mode());
-        None
-    });
-    ext
-}
-`
-
 const nodeModeProbeSource = `import { appendFileSync } from "node:fs";
 
 export default function (pi) {
@@ -87,7 +55,7 @@ export default function (pi) {
 func writeModeProbes(t *testing.T) []string {
 	t.Helper()
 	var paths []string
-	for _, language := range []string{"go", "py", "rs", "node"} {
+	for _, language := range []string{"go", "node"} {
 		root := filepath.Join(t.TempDir(), language+"probe")
 		if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
 			t.Fatal(err)
@@ -101,11 +69,6 @@ func writeModeProbes(t *testing.T) []string {
 		case "go":
 			write("go.mod", fmt.Sprintf("module example.com/goprobe\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.3.0\n\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => %s\n", filepath.Join(fixtureSourceRoot, "extensions", "sdk")))
 			write("extension.go", goModeProbeSource)
-		case "py":
-			write("pyprobe.py", pyModeProbeSource)
-		case "rs":
-			write("Cargo.toml", fmt.Sprintf("[package]\nname = \"rsprobe\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\npig-sdk = { path = %q }\n", filepath.Join(fixtureSourceRoot, "extensions", "sdk-rs")))
-			write("src/lib.rs", rsModeProbeSource)
 		case "node":
 			write("nodeprobe.mjs", nodeModeProbeSource)
 			root = filepath.Join(root, "nodeprobe.mjs")

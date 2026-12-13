@@ -16,7 +16,7 @@ const pickerBenchmarkModels = 67
 // pickerBenchmarkProviders are the providers of the fixture that the picker benchmarks configure with a key: nvidia 18, ant-ling 30, radius 15, anthropic 2 and fireworks 2 entries, pickerBenchmarkModels in all, on three APIs, with and without image input and reasoning.
 var pickerBenchmarkProviders = []string{"nvidia", "ant-ling", "radius", "anthropic", "fireworks"}
 
-// fixtureModelRegistry is the production registry (NewModelRegistry) over the models.json of catalogfixture.ModelsJSON: all catalogfixture.LiveEntries fixture models as custom models of 19 providers, those of pickerBenchmarkProviders with an API key, so they are the available models. The built-in catalog adds no available model, so the picker benchmarks do not move when it is refreshed. A built-in provider that the environment configures lists a model outside the fixture, and the registry fails the benchmark or test.
+// fixtureModelRegistry is the production registry (NewModelRegistry) over the models.json of catalogfixture.ModelsJSON: all catalogfixture.FixtureEntries fixture models as custom models of 19 providers, those of pickerBenchmarkProviders with an API key, so they are the available models. The built-in catalog adds no available model, so the picker benchmarks do not move when it is refreshed. A built-in provider that the environment configures lists a model outside the fixture, and the registry fails the benchmark or test.
 func fixtureModelRegistry(tb testing.TB) *ModelRegistry {
 	tb.Helper()
 	tb.Setenv("PIG_OFFLINE", "1")
@@ -36,14 +36,14 @@ func fixtureModelRegistry(tb testing.TB) *ModelRegistry {
 	return registry
 }
 
-// The picker benchmarks' input is the fixture and nothing the built-in catalog changes: the registry lists exactly the fixture entries of the keyed providers, from the fixture of catalogfixture.LiveEntries entries, with the shapes the picker's rows come from (image input or not, reasoning or not, several providers).
+// The picker benchmarks' input is the fixture and nothing the built-in catalog changes: the registry lists exactly the fixture entries of the keyed providers, from the fixture of catalogfixture.FixtureEntries entries, with the shapes the picker's rows come from (image input or not, reasoning or not, several providers).
 func TestPickerBenchmarkRegistryIsTheFixtureAlone(t *testing.T) {
 	registry := fixtureModelRegistry(t)
 	entries := registry.GetAvailable()
 	want := map[string]bool{}
 	rows := catalogfixture.GeneratedModels()
-	if len(rows) != catalogfixture.LiveEntries {
-		t.Fatalf("fixture has %d entries, want %d", len(rows), catalogfixture.LiveEntries)
+	if len(rows) != catalogfixture.FixtureEntries {
+		t.Fatalf("fixture has %d entries, want %d", len(rows), catalogfixture.FixtureEntries)
 	}
 	for _, row := range rows {
 		if slices.Contains(pickerBenchmarkProviders, row.Provider) {

@@ -1,4 +1,4 @@
-//go:build !pig_strip_extension_sdk_go && !pig_strip_extension_sdk_rust && !pig_strip_extension_sdk_python
+//go:build !pig_strip_extension_sdk_go
 
 package pigsdk
 
@@ -26,7 +26,7 @@ func TestReloadStagesAndPrunesInOneCommand(t *testing.T) {
 	// A restage is what makes a build stale, so pruning has to happen in the
 	// same command; otherwise the SDK is current while the builds selected
 	// against it are not.
-	for _, want := range []string{"staged go", "staged python", "staged rust", "unreachable build"} {
+	for _, want := range []string{"staged go", "unreachable build"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output missing %q:\n%s", want, got)
 		}
@@ -71,24 +71,17 @@ func TestReloadSDKPathAcceptsALanguage(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("PIG_HOME", root)
 
-	for _, tc := range []struct {
-		args []string
-		lang string
-	}{
-		{[]string{"reload", "--sdk-path", "rust"}, "rust"},
-		{[]string{"reload", "--sdk-path=python"}, "python"},
-		{[]string{"reload", "--sdk-path"}, "go"}, // defaults to go
-	} {
+	for _, args := range [][]string{{"reload", "--sdk-path", "go"}, {"reload", "--sdk-path=go"}, {"reload", "--sdk-path"}} {
 		var out, errOut bytes.Buffer
-		if code := RunCommand(tc.args, &out, &errOut); code != 0 {
-			t.Fatalf("%v: exit %d, stderr=%s", tc.args, code, errOut.String())
+		if code := RunCommand(args, &out, &errOut); code != 0 {
+			t.Fatalf("%v: exit %d, stderr=%s", args, code, errOut.String())
 		}
-		want, err := SDKDirFor(root, tc.lang)
+		want, err := SDKDirFor(root, "go")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := strings.TrimSpace(out.String()); got != want {
-			t.Errorf("%v printed %q, want %q", tc.args, got, want)
+			t.Errorf("%v printed %q, want %q", args, got, want)
 		}
 	}
 }

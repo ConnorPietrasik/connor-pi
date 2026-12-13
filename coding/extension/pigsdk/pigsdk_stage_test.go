@@ -1,4 +1,4 @@
-//go:build !pig_strip_extension_sdk_python
+//go:build !pig_strip_extension_sdk_go
 
 package pigsdk
 
@@ -24,11 +24,11 @@ import (
 func TestSyncSwapsCompleteTreeAndRemovesStagingLeftovers(t *testing.T) {
 	root := t.TempDir()
 	stateDir := filepath.Join(root, "state", "pigsdk")
-	crashed := filepath.Join(stateDir, stagePrefix(pythonSDKDir(t, root))+"crashed")
+	crashed := filepath.Join(stateDir, stagePrefix(goSDKDir(t, root))+"crashed")
 	if err := os.MkdirAll(crashed, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(crashed, "partial.py"), []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(crashed, "partial.go"), []byte("package partial"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Sync(root, false); err != nil {
@@ -41,16 +41,6 @@ func TestSyncSwapsCompleteTreeAndRemovesStagingLeftovers(t *testing.T) {
 	if len(leftovers) != 0 {
 		t.Fatalf("staging trees after Sync = %v, want none", leftovers)
 	}
-}
-
-// pythonSDKDir is the directory this build stages its Python SDK in under root.
-func pythonSDKDir(t *testing.T, root string) string {
-	t.Helper()
-	dir, err := SDKDirFor(root, "python")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return dir
 }
 
 // The documented modes are 0755 for a directory and 0644 for a file. Windows
@@ -128,14 +118,14 @@ func TestSyncedTreeHoldsExactlyTheBundleWithDocumentedModes(t *testing.T) {
 // A failed sync leaves the previously staged tree intact and removes its staging tree.
 func TestSyncFailureKeepsPreviousTreeAndCleansStaging(t *testing.T) {
 	root := t.TempDir()
-	bundle, ok := bundleFor("python")
+	bundle, ok := bundleFor("go")
 	if !ok {
-		t.Fatal("no python bundle")
+		t.Fatal("no go bundle")
 	}
 	if _, err := bundle.sync(root); err != nil {
 		t.Fatal(err)
 	}
-	dir := pythonSDKDir(t, root)
+	dir := goSDKDir(t, root)
 	before, err := os.ReadFile(filepath.Join(dir, markerFile))
 	if err != nil {
 		t.Fatal(err)
@@ -231,14 +221,14 @@ func TestPruneClassifiesBuildPublishedWhileWaitingForGCLock(t *testing.T) {
 // A rename failure or a crash during the swap must not lose the previously valid SDK: until the new tree is in place, the previous tree still exists beside the target, and a failed swap puts it back.
 func TestSyncSwapNeverLosesPreviousTree(t *testing.T) {
 	root := t.TempDir()
-	bundle, ok := bundleFor("python")
+	bundle, ok := bundleFor("go")
 	if !ok {
-		t.Fatal("no python bundle")
+		t.Fatal("no go bundle")
 	}
 	if _, err := bundle.sync(root); err != nil {
 		t.Fatal(err)
 	}
-	dir := pythonSDKDir(t, root)
+	dir := goSDKDir(t, root)
 	previous, err := os.ReadFile(filepath.Join(dir, markerFile))
 	if err != nil {
 		t.Fatal(err)
@@ -291,14 +281,14 @@ func TestSyncSwapNeverLosesPreviousTree(t *testing.T) {
 // A swap whose rollback also failed leaves the previous SDK only beside the target. The next sync must put it back before it removes staging leftovers, so a retry that fails still leaves the previous SDK in place.
 func TestSyncRestoresPreviousTreeStrandedByFailedRollback(t *testing.T) {
 	root := t.TempDir()
-	bundle, ok := bundleFor("python")
+	bundle, ok := bundleFor("go")
 	if !ok {
-		t.Fatal("no python bundle")
+		t.Fatal("no go bundle")
 	}
 	if _, err := bundle.sync(root); err != nil {
 		t.Fatal(err)
 	}
-	dir := pythonSDKDir(t, root)
+	dir := goSDKDir(t, root)
 	if err := os.WriteFile(filepath.Join(dir, markerFile), []byte("older\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -330,51 +320,28 @@ func TestSyncRestoresPreviousTreeStrandedByFailedRollback(t *testing.T) {
 	}
 }
 
-// A process killed after the swap but before it removed the previous tree strands that tree. A start that finds every SDK current must still remove it, and only the languages it was asked about.
+// A process killed after the swap but before it removed the previous tree strands that tree. A start that finds every SDK current must still remove it.
 func TestEnsureSyncedRemovesStagingLeftoversWhenSDKIsCurrent(t *testing.T) {
-	operations := map[string]struct {
-		run       func(root string) error
-		keepOther bool
-	}{
-		"all languages": {EnsureSynced, false},
-		"one language":  {func(root string) error { return EnsureSyncedLang(root, "python") }, true},
+	operations := map[string]func(root string) error{
+		"all languages": EnsureSynced,
+		"one language":  func(root string) error { return EnsureSyncedLang(root, "go") },
 	}
-	for name, operation := range operations {
+	for name, run := range operations {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			if _, _, err := Sync(root, false); err != nil {
 				t.Fatal(err)
 			}
 			stateDir := filepath.Join(root, "state", "pigsdk")
-			removed := stagePrefix(pythonSDKDir(t, root)) + "crashed.old"
-			leftovers := []string{removed}
-			var kept string
-			if operation.keepOther {
-				// Another language's tree: Rust, or Go in a Piglet that strips the Rust SDK.
-				otherDir, err := SDKDirFor(root, "rust")
-				if err != nil {
-					if otherDir, err = SDKDirFor(root, "go"); err != nil {
-						t.Fatal(err)
-					}
-				}
-				kept = stagePrefix(otherDir) + "crashed"
-				leftovers = append(leftovers, kept)
+			removed := stagePrefix(goSDKDir(t, root)) + "crashed.old"
+			if err := os.MkdirAll(filepath.Join(stateDir, removed), 0o755); err != nil {
+				t.Fatal(err)
 			}
-			for _, leftover := range leftovers {
-				if err := os.MkdirAll(filepath.Join(stateDir, leftover), 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := operation.run(root); err != nil {
+			if err := run(root); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := os.Stat(filepath.Join(stateDir, removed)); !os.IsNotExist(err) {
 				t.Errorf("stranded %s survived a start with current SDKs: %v", removed, err)
-			}
-			if kept != "" {
-				if _, err := os.Stat(filepath.Join(stateDir, kept)); err != nil {
-					t.Errorf("start for one language removed another language's tree: %v", err)
-				}
 			}
 		})
 	}
@@ -384,7 +351,7 @@ func TestEnsureSyncedRemovesStagingLeftoversWhenSDKIsCurrent(t *testing.T) {
 func TestStagingLeavesAnotherBuildsStagingTrees(t *testing.T) {
 	root := t.TempDir()
 	stateDir := filepath.Join(root, "state", "pigsdk")
-	foreign := []string{".stage-sdk-py-aaaaaaaaaaaaaaaa-crashed", ".stage-sdk-py-aaaaaaaaaaaaaaaa-crashed.old", ".stage-python-crashed.old"}
+	foreign := []string{".stage-sdk-aaaaaaaaaaaaaaaa-crashed", ".stage-sdk-aaaaaaaaaaaaaaaa-crashed.old", ".stage-go-crashed.old"}
 	for _, name := range foreign {
 		if err := os.MkdirAll(filepath.Join(stateDir, name), 0o755); err != nil {
 			t.Fatal(err)
@@ -398,8 +365,8 @@ func TestStagingLeavesAnotherBuildsStagingTrees(t *testing.T) {
 			t.Errorf("another build's staging tree %s was removed: %v", name, err)
 		}
 	}
-	if data, err := os.ReadFile(filepath.Join(pythonSDKDir(t, root), markerFile)); err != nil || len(data) == 0 {
-		t.Fatalf("this build's Python SDK marker = %q, %v", data, err)
+	if data, err := os.ReadFile(filepath.Join(goSDKDir(t, root), markerFile)); err != nil || len(data) == 0 {
+		t.Fatalf("this build's Go SDK marker = %q, %v", data, err)
 	}
 }
 

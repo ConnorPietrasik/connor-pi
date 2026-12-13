@@ -37,7 +37,7 @@ name: lean-reviewer
 strip:
   tools: [bash]
   commands: [/share, /export]
-  extensions: [mcp, codemode]
+  extensions: [mcp]
   features: [themes]
 ```
 
@@ -45,7 +45,7 @@ strip:
 |---|---|
 | `tools` | The tool leaves the registry, the active tools, and the system prompt. The effective built-in set is root `tools` minus `strip.tools`. |
 | `commands` | The slash command leaves the registry and autocomplete. Typed text goes to the model like any unknown command. |
-| `extensions` | The built-in extension (`codemode`, `llama.cpp`, `mcp`, `pig-login`, `tool-search`) does not load. |
+| `extensions` | The built-in extension (`llama.cpp`, `mcp`, `pig-login`, `tool-search`) does not load. |
 | `apis` | The models of that API are offered nowhere. `--model` naming one fails with a strip message. |
 | `features` | One feature is off, for example `themes`, `skills`, `prompt-templates`, `docs`, `self-update`. |
 

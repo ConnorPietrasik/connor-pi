@@ -36,7 +36,7 @@ model:
   provider: openai
   name: gpt-5
 strip:
-  extensions: [mcp, codemode, tool-search]
+  extensions: [mcp, tool-search]
   commands: [/share]
 ```
 

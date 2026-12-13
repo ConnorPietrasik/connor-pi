@@ -27,7 +27,7 @@ const execEchoHelperEnv = "PIG_TEST_EXEC_ECHO_HELPER"
 
 var fixtureRoot, fixtureSourceRoot string
 
-// TestMain isolates the config root and points the SDK roots at this tree.
+// TestMain isolates the config root and points the Go SDK root at this tree.
 func TestMain(m *testing.M) {
 	testenv.GrabTerminalIfRequested()
 	if mode := os.Getenv(processExitHelperEnv); mode != "" {
@@ -97,8 +97,6 @@ func TestMain(m *testing.M) {
 	for key, value := range map[string]string{
 		"PIG_HOME":        filepath.Join(testRoot, "pig"),
 		"PIG_SDK_GO_ROOT": filepath.Join(sourceRoot, "extensions", "sdk"),
-		"PIG_SDK_PY_ROOT": filepath.Join(sourceRoot, "extensions", "sdk-py"),
-		"PIG_SDK_RS_ROOT": filepath.Join(sourceRoot, "extensions", "sdk-rs"),
 	} {
 		if err := os.Setenv(key, value); err != nil {
 			fmt.Fprintf(os.Stderr, "set isolated %s: %v\n", key, err)
@@ -107,19 +105,6 @@ func TestMain(m *testing.M) {
 		}
 	}
 	fixtureRoot, fixtureSourceRoot = testRoot, sourceRoot
-	// Rust SDK dependencies compile once per machine into a persistent target keyed by the SDK lock, not once per package run (more than 10 minutes under load).
-	if os.Getenv("CARGO_TARGET_DIR") == "" {
-		sdk := filepath.Join(sourceRoot, "extensions", "sdk-rs")
-		target, err := testenv.SharedCargoTargetDir("cli", filepath.Join(sdk, "Cargo.lock"), filepath.Join(sdk, "Cargo.toml"))
-		if err == nil {
-			err = os.Setenv("CARGO_TARGET_DIR", target)
-		}
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "set package Cargo target:", err)
-			_ = os.RemoveAll(testRoot)
-			os.Exit(2)
-		}
-	}
 	stopStallDump()
 	code := m.Run()
 	if err := os.RemoveAll(testRoot); err != nil {

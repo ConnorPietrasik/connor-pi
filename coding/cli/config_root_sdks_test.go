@@ -1,4 +1,4 @@
-//go:build !pig_strip_extension_sdk_go && !pig_strip_extension_sdk_python && !pig_strip_extension_sdk_rust
+//go:build !pig_strip_extension_sdk_go
 
 package cli
 
@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/pigdocs"
@@ -15,7 +14,7 @@ import (
 
 // Issue #200: with XDG_CONFIG_HOME set, no PIG_HOME and Pi-sharing mode (PIG_USE_PI_DIRS=1), a fresh CLI writes its documentation bundle (before
 // its first tool call) and stages the extension SDKs (`pig reload`, or before its first extension) under $XDG_CONFIG_HOME/pig, never under ~/.pig. Pi-sharing mode moves only the agent directory (PI_CODING_AGENT_DIR) and the
-// project directory (D2). The staged Python SDK then names the same root through Context.config_home, where it used to answer ~/.pig.
+// project directory (D2).
 func TestFreshCLIInPiSharingModeUsesTheXDGConfigRoot(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the pig binary")
@@ -53,8 +52,6 @@ func TestFreshCLIInPiSharingModeUsesTheXDGConfigRoot(t *testing.T) {
 	for _, want := range []string{
 		filepath.Join(pigdocs.DocsDir(pigRoot), "README.md"),
 		filepath.Join(stagedSDKDir(t, pigRoot, "go"), "go.mod"),
-		filepath.Join(stagedSDKDir(t, pigRoot, "python"), "pig_sdk", "__init__.py"),
-		filepath.Join(stagedSDKDir(t, pigRoot, "rust"), "Cargo.toml"),
 		filepath.Join(piAgent, "auth.json"),
 	} {
 		if _, err := os.Stat(want); err != nil {
@@ -65,15 +62,4 @@ func TestFreshCLIInPiSharingModeUsesTheXDGConfigRoot(t *testing.T) {
 		t.Errorf("the fresh CLI wrote into HOME: %v, %v", entries, err)
 	}
 
-	// sys.stdout.write, not print: on Windows Python's text-mode stdout turns print's "\n" into "\r\n", which is the console's line ending and
-	// not part of config_home.
-	py := exec.CommandContext(ctx, "python3", "-c", "import sys, pig_sdk; sys.stdout.write(pig_sdk.Context(extension=None).config_home)")
-	py.Env = append(slices.Clone(env), "PYTHONPATH="+stagedSDKDir(t, pigRoot, "python"), "PYTHONDONTWRITEBYTECODE=1")
-	out, err := py.Output()
-	if err != nil {
-		t.Fatalf("python SDK: %v", err)
-	}
-	if got := string(out); got != pigRoot {
-		t.Errorf("the staged Python SDK's config_home = %q, want %q", got, pigRoot)
-	}
 }

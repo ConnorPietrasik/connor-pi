@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// shippedPaths are the members, nested members and null values that the shipped catalog's entries set on 2026-11-16 (a header map counts as Headers.*), as the JSON of a GeneratedModel spells them. The fixture sets every one of them, so the benchmarks that copy it exercise every field the shipped records exercised.
+// shippedPaths are the members, nested members and null values that the shipped catalog's entries set (1,367 entries; a header map counts as Headers.*), as the JSON of a GeneratedModel spells them. The fixture sets every one of them, so the benchmarks that copy it exercise every field the shipped records exercise.
 var shippedPaths = []string{
 	"API",
 	"BaseURL",
@@ -36,7 +36,6 @@ var shippedPaths = []string{
 	"Compat.sessionAffinityFormat",
 	"Compat.supportsAdditionalTools",
 	"Compat.supportsCacheControlOnTools",
-	"Compat.supportsDeveloperRole",
 	"Compat.supportsEagerToolInputStreaming",
 	"Compat.supportsExplicitPromptCacheMode",
 	"Compat.supportsLongCacheRetention",
@@ -66,7 +65,6 @@ var shippedPaths = []string{
 	"InputCostPerMTokens",
 	"InputLimits",
 	"InputLimits.images",
-	"InputLimits.images.maxPerMessage",
 	"InputLimits.images.maxPerRequest",
 	"InputLimits.images.resize",
 	"InputLimits.images.resize.jpegQuality",
@@ -168,10 +166,10 @@ func TestFixtureSetsEveryFieldTheShippedCatalogSet(t *testing.T) {
 	}
 }
 
-func TestFixtureHasTheShippedSizeAndDistinctEntries(t *testing.T) {
+func TestFixtureHasItsSizeAndDistinctEntries(t *testing.T) {
 	rows := GeneratedModels()
-	if len(rows) != LiveEntries || len(Models()) != LiveEntries || len(Compats()) != LiveEntries {
-		t.Fatalf("fixture has %d rows, %d models, %d compats, want %d", len(rows), len(Models()), len(Compats()), LiveEntries)
+	if len(rows) != FixtureEntries || len(Models()) != FixtureEntries || len(Compats()) != FixtureEntries {
+		t.Fatalf("fixture has %d rows, %d models, %d compats, want %d", len(rows), len(Models()), len(Compats()), FixtureEntries)
 	}
 	seen := map[string]bool{}
 	for _, row := range rows {

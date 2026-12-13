@@ -1,4 +1,4 @@
-//go:build !pig_strip_extension_sdk_go && !pig_strip_extension_sdk_rust && !pig_strip_extension_sdk_python
+//go:build !pig_strip_extension_sdk_go
 
 package pigsdk
 
@@ -61,37 +61,21 @@ func TestSyncStagesAllLanguages(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
-	dirs := map[string]string{}
-	for _, lang := range []string{"go", "python", "rust"} {
-		dir, err := SDKDirFor(root, lang)
-		if err != nil {
-			t.Fatalf("SDKDirFor(%s): %v", lang, err)
-		}
-		dirs[lang] = dir
+	dir, err := SDKDirFor(root, "go")
+	if err != nil {
+		t.Fatalf("SDKDirFor(go): %v", err)
 	}
 	// Go: flat module files.
 	if counts["go"] != len(gosdkbundle.BundledFiles()) {
 		t.Fatalf("go staged %d files, want %d", counts["go"], len(gosdkbundle.BundledFiles()))
 	}
 	for _, name := range gosdkbundle.BundledFiles() {
-		if _, err := os.Stat(filepath.Join(dirs["go"], filepath.FromSlash(name))); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name))); err != nil {
 			t.Fatalf("missing staged go/%s: %v", name, err)
 		}
 	}
-	// Python: subdir package must be recreated on disk.
-	if _, err := os.Stat(filepath.Join(dirs["python"], "pig_sdk", "__init__.py")); err != nil {
-		t.Fatalf("missing staged python pig_sdk/__init__.py: %v", err)
-	}
-	// Rust: crate root + src subdir.
-	for _, rel := range []string{"Cargo.toml", filepath.Join("src", "lib.rs")} {
-		if _, err := os.Stat(filepath.Join(dirs["rust"], rel)); err != nil {
-			t.Fatalf("missing staged rust %s: %v", rel, err)
-		}
-	}
-	for lang, dir := range dirs {
-		if _, err := os.Stat(filepath.Join(dir, markerFile)); err != nil {
-			t.Fatalf("missing %s marker: %v", lang, err)
-		}
+	if _, err := os.Stat(filepath.Join(dir, markerFile)); err != nil {
+		t.Fatalf("missing go marker: %v", err)
 	}
 }
 
@@ -192,10 +176,10 @@ func BenchmarkEnsureSyncedWarm(b *testing.B) {
 
 func TestEnsureSyncedReStagesOnDrift(t *testing.T) {
 	root := t.TempDir()
-	if err := EnsureSyncedLang(root, "python"); err != nil {
-		t.Fatalf("EnsureSyncedLang python: %v", err)
+	if err := EnsureSyncedLang(root, "go"); err != nil {
+		t.Fatalf("EnsureSyncedLang go: %v", err)
 	}
-	dir, err := SDKDirFor(root, "python")
+	dir, err := SDKDirFor(root, "go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,8 +191,8 @@ func TestEnsureSyncedReStagesOnDrift(t *testing.T) {
 	if err := os.WriteFile(marker, []byte("stale-hash\n"), 0o644); err != nil {
 		t.Fatalf("corrupt marker: %v", err)
 	}
-	if err := EnsureSyncedLang(root, "python"); err != nil {
-		t.Fatalf("re-stage EnsureSyncedLang python: %v", err)
+	if err := EnsureSyncedLang(root, "go"); err != nil {
+		t.Fatalf("re-stage EnsureSyncedLang go: %v", err)
 	}
 	data, err := os.ReadFile(marker)
 	if err != nil {

@@ -35,10 +35,11 @@
 //
 //	<config-root>/state/pigsdk/
 //	  sdk-<hash16>/      go.mod + *.go              (Go)
-//	  sdk-py-<hash16>/   pig_sdk/__init__.py + ...  (Python)
-//	  sdk-lisp-<hash16>/ pig-sdk.asd + src/*.lisp   (Lisp)
-//	  sdk-rs-<hash16>/   Cargo.toml + src/*.rs      (Rust)
 //	each with a .pig-sdk-version content-hash marker.
+//
+// The Python, Rust and Lisp SDKs are in no build of this tree: their shims
+// record the strip, so a start stages no tree for them and a build that needs one
+// reports the strip.
 package pigsdk
 
 import (

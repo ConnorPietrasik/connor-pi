@@ -15,7 +15,7 @@ import (
 func thinkingCompletionMode(t *testing.T) *InteractiveMode {
 	t.Helper()
 	m, _ := newCustomEditorDispatchMode(t)
-	model, ok := ai.LookupModelExact("amazon-bedrock/anthropic.claude-fable-5")
+	model, ok := ai.LookupModelExact("anthropic/claude-sonnet-5-5")
 	if !ok {
 		t.Fatal("missing fixture model")
 	}

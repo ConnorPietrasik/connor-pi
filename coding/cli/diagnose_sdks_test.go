@@ -1,4 +1,4 @@
-//go:build !pig_strip_extension_sdk_go && !pig_strip_extension_sdk_python && !pig_strip_extension_sdk_rust
+//go:build !pig_strip_extension_sdk_go
 
 package cli
 
@@ -19,7 +19,8 @@ func TestDiagnoseReportsExtensionSDKStaging(t *testing.T) {
 	if !strings.Contains(out, "extension SDKs") {
 		t.Fatal("diagnose has no extension SDK section, so the startup warning points at nothing")
 	}
-	for _, lang := range []string{"go:", "python:", "rust:"} {
+	// Go is the only SDK this build stages; the Python, Rust and Lisp SDKs are in no build, so Status lists no row for them.
+	for _, lang := range []string{"go:"} {
 		if !strings.Contains(out, lang) {
 			t.Errorf("diagnose omits the %s SDK", strings.TrimSuffix(lang, ":"))
 		}

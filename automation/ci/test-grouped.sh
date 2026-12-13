@@ -6,8 +6,8 @@ cd "$ROOT"
 
 FAST_PARALLEL=${TEST_FAST_PARALLEL:-12}
 # Subprocess-heavy packages launch real extension processes and bind Unix
-# sockets. With per-test isolated socket dirs (see integration_test.go and
-# conformance_test.go), package-level parallelism of 2 is safe. Raise via
+# sockets. With per-test isolated socket dirs (see integration_test.go),
+# package-level parallelism of 2 is safe. Raise via
 # TEST_SUBPROCESS_PARALLEL only after proving with -count=3 first.
 SUBPROCESS_PARALLEL=${TEST_SUBPROCESS_PARALLEL:-2}
 SERIAL_PARALLEL=${TEST_SERIAL_PARALLEL:-1}
@@ -39,17 +39,13 @@ fi
 CLI_SHARDS=8
 CLI_PKG=./coding/cli
 SUBPROCESS_PKG=./coding/extension/host/subprocess
-CONFORMANCE_PKG=./test/extension-conformance
 # Heavy packages that run as several go test processes, each under its own package timeout and each warm from the shared Go and Cargo caches, like cmd/pig: <package>:<shards>. test-shard-pattern.sh partitions each package's tests by name hash, with the slowest pinned to shards by automation/ci/test-shard-weights.txt for the shard count declared here, and run_sharded_pkg refuses to run a package unless its shard patterns select every listed test exactly once. changed mode runs these packages whole.
 # A count bounds two things: a shard's time, and the length of its -run pattern, which lists every test of the shard by name and which test-shard-pattern.sh refuses past 24000 characters (the Windows command line). A package whose tests fit its time can still outgrow its pattern: in November 2026 the third extension host shard needed 24209 characters and make test-subprocess ran no test, with ./internal/codingagent at 23863, ./coding at 22892, ./tui at 21158 and ./ai at 21008. So each count here keeps the longest pattern at or under 70% of the limit (16800 characters) as measured then (./internal/codingagent 16796, ./tui 16059, ./coding 15116, the extension host 15034, ./ai 14599); raise a count when a pattern of its package passes 80% (19200), before test-shard-pattern.sh stops the run. The extension host count is also the Windows extension-host jobs' (.github/workflows/ci.yml, automation/ci/ci-tiers.txt), the macOS units' (automation/ci/macos-units.sh) and its pins' (automation/ci/test-shard-weights.txt); test/ci-images checks that they agree.
 SHARDED_SPEC=(
   ./ai:10
   ./coding:6
   ./internal/codingagent:13
-  ./test/parity/interface-closure/autobind:4
-  ./test/parity/cmd/portmapcheck:4
   ./coding/extension/host/subprocess:5
-  ./test/extension-conformance:20
   ./tui/internal/hljs:2
   ./tui:8
 )
@@ -77,7 +73,6 @@ TAG_FLAG=()
 HEAVY_PKGS=(
   "$CLI_PKG"
   ./coding/extension/host/subprocess
-  ./test/extension-conformance
 )
 # Packages that start real processes and gate what those use, and need the machine to themselves: they run after the parallel groups, one package at a time, each with every CPU. test/perfgate runs pig under a pseudo-terminal and cross-builds the release binaries in one go test process under the default 10-minute package timeout. Beside the 12-way pool of the fast group on a 4-CPU runner it took 390-494 s, 96 s with the machine to itself; a run that cold-built more of the binaries took 597 s, and the hang bounds that testbudget.Wait derives from the package deadline then cut its last tests short and killed their pig children.
 SERIAL_PKGS=(
@@ -108,7 +103,6 @@ HEAVY_PKGS=()
 while IFS= read -r pkg; do HEAVY_PKGS+=("$pkg"); done <<<"$heavy_pkgs"
 CLI_PKG=$(go list "$CLI_PKG")
 SUBPROCESS_PKG=$(go list "$SUBPROCESS_PKG")
-CONFORMANCE_PKG=$(go list "$CONFORMANCE_PKG")
 if [[ ${#SERIAL_PKGS[@]} -gt 0 ]]; then
   serial_pkgs=$(go list "${SERIAL_PKGS[@]}")
   SERIAL_PKGS=()
@@ -573,11 +567,11 @@ run_shard_pool() {
   return "$status"
 }
 
-# shard_concurrency_for_pkg <pkg>: subprocess/conformance shards stay bounded by SUBPROCESS_PARALLEL;
+# shard_concurrency_for_pkg <pkg>: subprocess shards stay bounded by SUBPROCESS_PARALLEL;
 # other sharded packages use SHARD_PARALLEL (bounded by min(nproc, TEST_FAST_PARALLEL)).
 shard_concurrency_for_pkg() {
   local pkg="$1" cap="$SHARD_PARALLEL"
-  if [[ "$pkg" == "$SUBPROCESS_PKG" || "$pkg" == "$CONFORMANCE_PKG" ]]; then
+  if [[ "$pkg" == "$SUBPROCESS_PKG" ]]; then
     if (( SUBPROCESS_PARALLEL < cap )); then
       cap="$SUBPROCESS_PARALLEL"
     fi
@@ -637,7 +631,7 @@ run_sharded() {
       for o in "${only[@]}"; do [[ "$o" == "$pkg" ]] && hit=1; done
       [[ -n "$hit" ]] || continue
     fi
-    if [[ "$pkg" == "$SUBPROCESS_PKG" || "$pkg" == "$CONFORMANCE_PKG" ]]; then
+    if [[ "$pkg" == "$SUBPROCESS_PKG" ]]; then
       bounded_pkgs+=("$pkg")
     else
       fast_pool_pkgs+=("$pkg")
@@ -712,9 +706,9 @@ case "$MODE" in
       run_group fast-parallel "$FAST_PARALLEL" ${FAST_PKGS[@]+"${FAST_PKGS[@]}"} || status=$?
     fi
     if [[ "$MODE" != fast-parallel ]]; then
-      # Every sharded package but the extension host and the conformance suite, which test-subprocess and test-conformance run.
+      # Every sharded package but the extension host, which test-subprocess runs.
       fast_sharded=()
-      for pkg in ${SHARD_COUNT_PKGS[@]+"${SHARD_COUNT_PKGS[@]}"}; do [[ "$pkg" == "$SUBPROCESS_PKG" || "$pkg" == "$CONFORMANCE_PKG" ]] || fast_sharded+=("$pkg"); done
+      for pkg in ${SHARD_COUNT_PKGS[@]+"${SHARD_COUNT_PKGS[@]}"}; do [[ "$pkg" == "$SUBPROCESS_PKG" ]] || fast_sharded+=("$pkg"); done
       if [[ "$MODE" == fast-sharded && $# -gt 1 ]]; then
         half_idx="${2:-}"
         half_total="${3:-}"
@@ -758,13 +752,9 @@ case "$MODE" in
     # cli [<first> <last>]: CI runs the shards in two jobs; make test-cli runs all of them.
     run_cli_shards "$SUBPROCESS_PARALLEL" "${2:-1}" "${3:-$CLI_SHARDS}"
     ;;
-  subprocess|conformance)
-    case "$MODE" in
-      subprocess) selected=./coding/extension/host/subprocess ;;
-      conformance) selected=./test/extension-conformance ;;
-    esac
-    selected=$(go list "$selected")
-    # subprocess|conformance [<first> <last>]: CI runs the conformance shards in four jobs; make test-conformance runs all of them.
+  subprocess)
+    selected=$(go list ./coding/extension/host/subprocess)
+    # subprocess [<first> <last>]: CI runs the shards in several jobs; make test-subprocess runs all of them.
     if shard_count_get "$selected" >/dev/null; then
       run_sharded_pkg sharded "$SUBPROCESS_PARALLEL" "$selected" "$(shard_count_get "$selected")" "${2:-1}" "${3:-$(shard_count_get "$selected")}"
     elif [[ $# -gt 1 ]]; then
@@ -844,7 +834,7 @@ case "$MODE" in
     if [[ ${#SERIAL_PKGS[@]} -eq 0 ]]; then echo '  (none)'; else printf '  %s\n' "${SERIAL_PKGS[@]}"; fi
     ;;
   *)
-    echo "usage: $0 [default|fast|fast-parallel|fast-sharded [<part> <total>]|fast-unit|cli [<first> <last>]|subprocess [<first> <last>]|conformance [<first> <last>]|changed|stress|report]" >&2
+    echo "usage: $0 [default|fast|fast-parallel|fast-sharded [<part> <total>]|fast-unit|cli [<first> <last>]|subprocess [<first> <last>]|changed|stress|report]" >&2
     exit 2
     ;;
 esac

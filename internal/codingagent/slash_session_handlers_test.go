@@ -845,7 +845,7 @@ func TestSettingsHandlerTUI_ThemeSubmenuPersistsSelectedTheme(t *testing.T) {
 func TestSettingsHandlerTUI_ModelThinkingSubmenuSetsPerModelOverride(t *testing.T) {
 	tmp := t.TempDir()
 	sm := NewSettingsManager(tmp, tmp)
-	const spec = "amazon-bedrock/anthropic.claude-fable-5"
+	const spec = "anthropic/claude-sonnet-5-5"
 	fixtureModel, ok := ai.LookupModelExact(spec)
 	if !ok {
 		t.Fatal("missing fixture model")
@@ -871,7 +871,7 @@ func TestSettingsHandlerTUI_ModelThinkingSubmenuSetsPerModelOverride(t *testing.
 		list.HandleInput("\r")
 		list.HandleInput("\r")
 		text := stripANSITest(strings.Join(list.Render(100), "\n"))
-		if !strings.Contains(text, "Thinking Level for anthropic.claude-fable-5 [amazon-bedrock]") || !strings.Contains(text, "Select default thinking level for this model") {
+		if !strings.Contains(text, "Thinking Level for claude-sonnet-5-5 [anthropic]") || !strings.Contains(text, "Select default thinking level for this model") {
 			t.Fatalf("level step = %s", text)
 		}
 		if strings.Contains(text, "(clear override)") || strings.Contains(text, "✓") {
@@ -907,14 +907,14 @@ func TestSettingsHandlerTUI_ModelThinkingSubmenuSetsPerModelOverride(t *testing.
 func TestSettingsHandlerTUI_ModelThinkingSubmenuClearsOverride(t *testing.T) {
 	tmp := t.TempDir()
 	sm := NewSettingsManager(tmp, tmp)
-	const spec = "amazon-bedrock/anthropic.claude-fable-5"
+	const spec = "anthropic/claude-sonnet-5-5"
 	fixtureModel, ok := ai.LookupModelExact(spec)
 	if !ok {
 		t.Fatal("missing fixture model")
 	}
 	model := fixtureModel.ToModel()
 	levels := levelsForModel(model)
-	if err := sm.SetModelThinkingLevel("amazon-bedrock", "anthropic.claude-fable-5", ai.ThinkingLevel(levels[0])); err != nil {
+	if err := sm.SetModelThinkingLevel("anthropic", "claude-sonnet-5-5", ai.ThinkingLevel(levels[0])); err != nil {
 		t.Fatal(err)
 	}
 

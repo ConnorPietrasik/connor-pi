@@ -37,7 +37,7 @@ var spriteProbePig = []string{
 	"...OOOOOOOOOO...", "................",
 }
 
-func spriteProbeSources() (goSource, pySource, rsSource string) {
+func spriteProbeSources() (goSource string) {
 	pig, _ := json.Marshal(spriteProbePig)
 	palette := `{"O": "#18141E", "K": "#18141E", "W": "#FFFFFF", "P": "#5B8DEF", "p": "#8FB2F5", "s": "#3D6BC4", "b": "#F49AA6", "e": "#4A7BD8"}`
 	goSource = fmt.Sprintf(`package spriteprobe
@@ -60,45 +60,7 @@ func Extension() *sdk.Extension {
 	return ext
 }
 `, pig, palette)
-	pySource = fmt.Sprintf(`import json
-import os
-import sys
-
-sys.path.insert(0, os.environ["PIG_SDK_PY_ROOT"])
-import pig_sdk
-
-
-def new_extension() -> pig_sdk.Extension:
-    ext = pig_sdk.Extension("spriteprobe")
-
-    def start(ctx, _event):
-        ctx.register_sprite(pig_sdk.SpriteDefinition(
-            id="blue-pig", name="Blue PiG", tagline="Registered by a Python extension.",
-            mascot=json.loads(%q), palette=json.loads(%q)))
-
-    ext.on_event("session_start", start)
-    return ext
-`, pig, palette)
-	rsSource = fmt.Sprintf(`use pig_sdk::{Extension, SpriteDefinition};
-
-pub fn new_extension() -> Extension {
-    let mut ext = Extension::new("spriteprobe");
-    ext.on_event("session_start", |ctx, _data| {
-        let mascot: Vec<String> = serde_json::from_str(%q).unwrap();
-        let palette = serde_json::from_str(%q).unwrap();
-        let _ = ctx.register_sprite(&SpriteDefinition {
-            id: "blue-pig".to_string(),
-            name: "Blue PiG".to_string(),
-            tagline: "Registered by a Rust extension.".to_string(),
-            mascot,
-            palette,
-        });
-        None
-    });
-    ext
-}
-`, pig, palette)
-	return goSource, pySource, rsSource
+	return goSource
 }
 
 func writeSpriteProbe(t *testing.T, language string) string {
@@ -112,16 +74,11 @@ func writeSpriteProbe(t *testing.T, language string) string {
 			t.Fatal(err)
 		}
 	}
-	goSource, pySource, rsSource := spriteProbeSources()
+	goSource := spriteProbeSources()
 	switch language {
 	case "go":
 		write("go.mod", fmt.Sprintf("module example.com/spriteprobe\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.3.0\n\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => %s\n", filepath.Join(fixtureSourceRoot, "extensions", "sdk")))
 		write("extension.go", goSource)
-	case "py":
-		write("spriteprobe.py", pySource)
-	case "rs":
-		write("Cargo.toml", fmt.Sprintf("[package]\nname = \"spriteprobe\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\npig-sdk = { path = %q }\nserde_json = \"1\"\n", filepath.Join(fixtureSourceRoot, "extensions", "sdk-rs")))
-		write("src/lib.rs", rsSource)
 	}
 	return root
 }
@@ -234,7 +191,7 @@ func savedSprite(t *testing.T, pigHome string) string {
 
 func TestExtensionSpriteJoinsSpriteAndPersistsAcrossRestarts(t *testing.T) {
 	binary := buildPigBinaryForSignalTest(t)
-	for _, language := range []string{"go", "py", "rs"} {
+	for _, language := range []string{"go"} {
 		t.Run(language, func(t *testing.T) {
 			t.Parallel()
 			probe := writeSpriteProbe(t, language)

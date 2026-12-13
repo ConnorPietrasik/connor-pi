@@ -80,8 +80,6 @@ func TestMain(m *testing.M) {
 	}
 	for key, path := range map[string]string{
 		"PIG_SDK_GO_ROOT": filepath.Join(root, "extensions", "sdk"),
-		"PIG_SDK_PY_ROOT": filepath.Join(root, "extensions", "sdk-py"),
-		"PIG_SDK_RS_ROOT": filepath.Join(root, "extensions", "sdk-rs"),
 	} {
 		if err := os.Setenv(key, path); err != nil {
 			fmt.Fprintf(os.Stderr, "set %s: %v\n", key, err)
@@ -90,19 +88,6 @@ func TestMain(m *testing.M) {
 		}
 	}
 	fixtureRoot = filepath.Join(testRoot, "fixtures")
-	// Rust SDK dependencies compile once per machine into a persistent target keyed by the SDK lock, not once per package run (more than 10 minutes under load).
-	if os.Getenv("CARGO_TARGET_DIR") == "" {
-		sdk := filepath.Join(root, "extensions", "sdk-rs")
-		target, err := testenv.SharedCargoTargetDir("subprocess", filepath.Join(sdk, "Cargo.lock"), filepath.Join(sdk, "Cargo.toml"))
-		if err == nil {
-			err = os.Setenv("CARGO_TARGET_DIR", target)
-		}
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "set package Cargo target:", err)
-			_ = os.RemoveAll(testRoot)
-			os.Exit(2)
-		}
-	}
 	code := testenv.RunWithoutGoroutineLeaks(m)
 	if err := os.RemoveAll(testRoot); err != nil {
 		fmt.Fprintln(os.Stderr, "remove isolated test home:", err)

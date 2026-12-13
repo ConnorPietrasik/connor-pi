@@ -9,7 +9,7 @@ import (
 
 // Ports .upstream/v0.99.2/packages/coding-agent/src/core/package-manager.ts:970-986,996-1006 and resource-loader.ts:703-735:
 // `-e builtin:<name>` paths come first, in the order given, then the enabled settings paths in builtInExtensions order. The
-// production list is llama.cpp, codemode, tool-search, mcp, so an explicit mcp precedes llama.cpp and a file extension sits
+// production list is llama.cpp, tool-search, mcp, so an explicit mcp precedes llama.cpp and a file extension sits
 // between the explicit and the default built-ins.
 func TestExplicitBuiltinExtensionsPrecedeTheIndexOrderedOnes(t *testing.T) {
 	root, cwd, agentDir := resourceExtensionFixture(t)

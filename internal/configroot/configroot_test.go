@@ -12,7 +12,7 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 )
 
-// matrixCase is one row of the env matrix every PiG config root getter (host, Go, Python, Rust and Node SDKs) must answer identically.
+// matrixCase is one row of the env matrix every PiG config root getter must answer identically.
 type matrixCase struct {
 	Name string             `json:"name"`
 	Env  map[string]*string `json:"env"`
@@ -21,7 +21,7 @@ type matrixCase struct {
 
 func loadMatrix(t *testing.T) []matrixCase {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "test", "extension-conformance", "testdata", "configroot-matrix.json"))
+	raw, err := os.ReadFile(filepath.Join("testdata", "configroot-matrix.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

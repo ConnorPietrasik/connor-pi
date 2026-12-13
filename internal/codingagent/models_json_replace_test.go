@@ -16,14 +16,14 @@ func TestModelsJSONEntryForAnExposedModelReplacesItAndModelOverridesKeepItsField
 	load := func(t *testing.T, provider string) *ai.Model {
 		t.Helper()
 		path := filepath.Join(t.TempDir(), "models.json")
-		if err := os.WriteFile(path, []byte(`{"providers":{"azure":`+provider+`}}`), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(`{"providers":{"openai":`+provider+`}}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		r := NewModelRegistryWithModelsPath(path)
 		if r.LoadError() != "" {
 			t.Fatal(r.LoadError())
 		}
-		models := r.GetProviderModelData("azure")
+		models := r.GetProviderModelData("openai")
 		i := slices.IndexFunc(models, func(m *ai.Model) bool { return m.ID == "gpt-5.4" })
 		if i < 0 {
 			t.Fatal("gpt-5.4 missing")

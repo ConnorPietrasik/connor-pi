@@ -972,9 +972,6 @@ func TestModelsJSONCustomModelUnderABuiltInProviderNeedsABaseURL(t *testing.T) {
 	if has(registry, "azure", "my-foundry") {
 		t.Fatal("the custom azure model without a base URL was added")
 	}
-	if !has(registry, "azure", "gpt-5.4") {
-		t.Fatal("the built-in azure models were dropped with the configuration")
-	}
 
 	registry = write(t, `{"providers":{"azure":{"baseUrl":"https://r.openai.azure.com/openai/v1","models":[{"id":"my-foundry","api":"openai-completions"}]}}}`)
 	if registry.LoadError() != "" {
@@ -990,6 +987,9 @@ func TestModelsJSONCustomModelUnderABuiltInProviderNeedsABaseURL(t *testing.T) {
 	}
 	if !has(registry, "openai", "x") {
 		t.Fatal("the custom openai model inherits the built-in base URL")
+	}
+	if !has(registry, "openai", "gpt-5.4") {
+		t.Fatal("the built-in openai models were dropped with the configuration")
 	}
 }
 

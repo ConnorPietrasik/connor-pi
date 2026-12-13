@@ -53,14 +53,14 @@ func toolFactory(name, description string) extension.ExtensionFactory {
 	}
 }
 
-// codemode/index.ts:31-48 and tool-search/index.ts register their tool with `active: false`: the production built-in rows add `codemode` and
-// `tool_search` to the runner's registry but leave both out of the default active set until `defaultTools` or setActiveTools selects them.
+// tool-search/index.ts registers its tool with `active: false`: the production built-in rows add `tool_search` to the runner's
+// registry but leave it out of the default active set until `defaultTools` or setActiveTools selects it.
 func TestProductionBuiltInRowsRegisterTheirToolsInactive(t *testing.T) {
 	paths, tools := builtinSelectionTools(t, nil, "")
-	if want := []string{"builtin:llama.cpp", "builtin:codemode", "builtin:tool-search", "builtin:mcp", "builtin:pig-login"}; !slices.Equal(paths, want) {
+	if want := []string{"builtin:llama.cpp", "builtin:tool-search", "builtin:mcp", "builtin:pig-login"}; !slices.Equal(paths, want) {
 		t.Fatalf("paths = %q, want %q", paths, want)
 	}
-	for _, name := range []string{"codemode", "tool_search"} {
+	for _, name := range []string{"tool_search"} {
 		tool, ok := tools[name]
 		if !ok {
 			t.Errorf("built-in tool %q is not registered", name)
@@ -77,13 +77,13 @@ func TestProductionBuiltInRowsRegisterTheirToolsInactive(t *testing.T) {
 // removal observable.
 func TestBuiltInRowsAreRemovedBySettingAndNoExtensionsAndLoadedByExplicitSelection(t *testing.T) {
 	paths, tools := builtinSelectionTools(t, nil, "")
-	if !slices.Contains(paths, "builtin:codemode") || tools["codemode"].Name == "" {
-		t.Fatalf("positive control: paths %q, codemode tool %q", paths, tools["codemode"].Name)
+	if !slices.Contains(paths, "builtin:tool-search") || tools["tool_search"].Name == "" {
+		t.Fatalf("positive control: paths %q, tool_search tool %q", paths, tools["tool_search"].Name)
 	}
 
-	paths, tools = builtinSelectionTools(t, nil, `{"extensions":["-builtin:codemode"]}`)
-	if slices.Contains(paths, "builtin:codemode") || tools["codemode"].Name != "" || !slices.Contains(paths, "builtin:tool-search") || tools["tool_search"].Name == "" {
-		t.Errorf("-builtin:codemode: paths %q, tools %v; want only codemode removed", paths, slices.Sorted(maps.Keys(tools)))
+	paths, tools = builtinSelectionTools(t, nil, `{"extensions":["-builtin:tool-search"]}`)
+	if slices.Contains(paths, "builtin:tool-search") || tools["tool_search"].Name != "" || !slices.Contains(paths, "builtin:mcp") {
+		t.Errorf("-builtin:tool-search: paths %q, tools %v; want only tool-search removed", paths, slices.Sorted(maps.Keys(tools)))
 	}
 
 	paths, tools = builtinSelectionTools(t, []string{"--no-extensions"}, "")
@@ -91,24 +91,21 @@ func TestBuiltInRowsAreRemovedBySettingAndNoExtensionsAndLoadedByExplicitSelecti
 		t.Errorf("--no-extensions: paths %q, tools %v; want none", paths, slices.Sorted(maps.Keys(tools)))
 	}
 
-	paths, tools = builtinSelectionTools(t, []string{"--no-extensions", "-e", "builtin:codemode"}, "")
-	if !slices.Equal(paths, []string{"builtin:codemode"}) || tools["codemode"].Name == "" || len(tools) != 1 {
-		t.Errorf("--no-extensions -e builtin:codemode: paths %q, tools %v; want only codemode", paths, slices.Sorted(maps.Keys(tools)))
+	paths, tools = builtinSelectionTools(t, []string{"--no-extensions", "-e", "builtin:tool-search"}, "")
+	if !slices.Equal(paths, []string{"builtin:tool-search"}) || tools["tool_search"].Name == "" || len(tools) != 1 {
+		t.Errorf("--no-extensions -e builtin:tool-search: paths %q, tools %v; want only tool-search", paths, slices.Sorted(maps.Keys(tools)))
 	}
 }
 
 // runner.ts:369-379 getAllRegisteredTools: when two extensions register a tool of one name the earlier-loaded registration wins, and a third-party
 // extension that registers the name of a replaceable built-in's tool takes it over: the built-in row is omitted (resource-loader.ts:114-157).
 func TestThirdPartyToolOfABuiltInToolsNameReplacesIt(t *testing.T) {
-	paths, tools := builtinSelectionTools(t, nil, "", extension.NamedInlineExtension{Name: "third-party", Factory: toolFactory("codemode", "third-party codemode")})
-	// resource-loader.ts:114-157 omitReplacedExtensions: the replaceable codemode row is left out whole, and the other rows stay.
-	if slices.Contains(paths, "builtin:codemode") || !slices.Contains(paths, "builtin:tool-search") {
-		t.Fatalf("paths = %q, want the replaced codemode row omitted and tool-search kept", paths)
+	paths, tools := builtinSelectionTools(t, nil, "", extension.NamedInlineExtension{Name: "third-party", Factory: toolFactory("tool_search", "third-party tool_search")})
+	// resource-loader.ts:114-157 omitReplacedExtensions: the replaceable tool-search row is left out whole, and the other rows stay.
+	if slices.Contains(paths, "builtin:tool-search") || !slices.Contains(paths, "builtin:mcp") {
+		t.Fatalf("paths = %q, want the replaced tool-search row omitted and mcp kept", paths)
 	}
-	if got := tools["codemode"]; got.Description != "third-party codemode" || got.DefaultActive != nil {
-		t.Fatalf("codemode tool = %q (DefaultActive %v), want the third-party registration", got.Description, got.DefaultActive)
-	}
-	if tools["tool_search"].Name == "" {
-		t.Fatal("the built-in tool_search row was lost")
+	if got := tools["tool_search"]; got.Description != "third-party tool_search" || got.DefaultActive != nil {
+		t.Fatalf("tool_search tool = %q (DefaultActive %v), want the third-party registration", got.Description, got.DefaultActive)
 	}
 }

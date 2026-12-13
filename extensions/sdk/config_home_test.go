@@ -14,11 +14,11 @@ type configHomeCase struct {
 	Want *string            `json:"want"`
 }
 
-// Context.ConfigHome answers the shared env matrix (test/extension-conformance/testdata/configroot-matrix.json) as the host's internal/configroot and
-// the Python, Rust and Node SDKs do: PIG_HOME, else XDG_CONFIG_HOME/pig, else ~/.pig; empty falls through; ~ and ~/ expand; other values stay
+// Context.ConfigHome answers the shared env matrix (internal/configroot/testdata/configroot-matrix.json) as the host's
+// internal/configroot does: PIG_HOME, else XDG_CONFIG_HOME/pig, else ~/.pig; empty falls through; ~ and ~/ expand; other values stay
 // literal; an unavailable home directory is an error, never a relative path.
 func TestConfigHomeMatchesTheSharedMatrix(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "test", "extension-conformance", "testdata", "configroot-matrix.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "internal", "configroot", "testdata", "configroot-matrix.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

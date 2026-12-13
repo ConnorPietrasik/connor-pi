@@ -79,67 +79,6 @@ func Extension() *sdk.Extension {
 }
 `
 
-const pyFooterProbeSource = `import os
-import sys
-
-sys.path.insert(0, os.environ["PIG_SDK_PY_ROOT"])
-import pig_sdk
-
-
-def fit(width):
-    width = width or 128
-    first = "PROBE-A "
-    return [first + "a" * (width - len(first) - 6) + " w=%3d" % width, "PROBE-B ok"]
-
-
-def new_extension() -> pig_sdk.Extension:
-    ext = pig_sdk.Extension("pyprobe")
-
-    def start(ctx, _event):
-        if os.environ.get("F104_WIDGET") == "1":
-            ctx.set_widget("probe-wide", ["WIDGET-" + "W" * 200])
-        if os.environ.get("F104_MODE") == "none":
-            return
-        if os.environ.get("F104_MODE") == "renderer":
-            ctx.set_footer_renderer(fit)
-        else:
-            ctx.set_footer(fit(ctx.width))
-
-    ext.on_event("session_start", start)
-    return ext
-`
-
-const rsFooterProbeSource = `use pig_sdk::Extension;
-
-fn fit(width: u32) -> Vec<String> {
-    let width = if width == 0 { 128 } else { width as usize };
-    let first = "PROBE-A ";
-    vec![
-        format!("{first}{} w={width:3}", "a".repeat(width - first.len() - 6)),
-        "PROBE-B ok".to_string(),
-    ]
-}
-
-pub fn new_extension() -> Extension {
-    let mut ext = Extension::new("rsprobe");
-    ext.on_event("session_start", |ctx, _data| {
-        if std::env::var("F104_WIDGET").as_deref() == Ok("1") {
-            let _ = ctx.set_widget("probe-wide", vec![format!("WIDGET-{}", "W".repeat(200))]);
-        }
-        if std::env::var("F104_MODE").as_deref() == Ok("none") {
-            return None;
-        }
-        if std::env::var("F104_MODE").as_deref() == Ok("renderer") {
-            let _ = ctx.set_footer_renderer(Some(fit));
-        } else {
-            let _ = ctx.set_footer(fit(ctx.width()));
-        }
-        None
-    });
-    ext
-}
-`
-
 func writeFooterProbe(t *testing.T, language string) string {
 	t.Helper()
 	root := filepath.Join(t.TempDir(), language+"probe")
@@ -155,11 +94,6 @@ func writeFooterProbe(t *testing.T, language string) string {
 	case "go":
 		write("go.mod", fmt.Sprintf("module example.com/goprobe\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.3.0\n\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => %s\n", filepath.Join(fixtureSourceRoot, "extensions", "sdk")))
 		write("extension.go", goFooterProbeSource)
-	case "py":
-		write("pyprobe.py", pyFooterProbeSource)
-	case "rs":
-		write("Cargo.toml", fmt.Sprintf("[package]\nname = \"rsprobe\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\npig-sdk = { path = %q }\n", filepath.Join(fixtureSourceRoot, "extensions", "sdk-rs")))
-		write("src/lib.rs", rsFooterProbeSource)
 	}
 	return root
 }
@@ -185,7 +119,7 @@ type footerProbe struct{ extension, pigHome string }
 func footerProbes(t *testing.T, binary string) map[string]footerProbe {
 	t.Helper()
 	probes := map[string]footerProbe{}
-	for _, language := range []string{"go", "py", "rs"} {
+	for _, language := range []string{"go"} {
 		probe := footerProbe{extension: writeFooterProbe(t, language), pigHome: t.TempDir()}
 		prebuildExtension(t, binary, probe.pigHome, seededAgentDir(t), probe.extension, "F104_MODE=none")
 		probes[language] = probe
@@ -202,10 +136,6 @@ func TestExtensionFooterSurvivesNarrowingResize(t *testing.T) {
 		{language: "go", mode: "static", staleFooterUnpainted: true},
 		{language: "go", mode: "contextinfo"},
 		{language: "go", mode: "renderer"},
-		{language: "py", mode: "static", staleFooterUnpainted: true},
-		{language: "py", mode: "renderer"},
-		{language: "rs", mode: "static", staleFooterUnpainted: true},
-		{language: "rs", mode: "renderer"},
 	} {
 		tc.probe = probes[tc.language]
 		// Each case owns its pseudo-terminal and PiG process; run them together.
@@ -219,7 +149,7 @@ func TestExtensionFooterSurvivesNarrowingResize(t *testing.T) {
 func TestExtensionStringWidgetIsWrappedByTheHost(t *testing.T) {
 	binary := buildPigBinaryForSignalTest(t)
 	probes := footerProbes(t, binary)
-	for _, language := range []string{"go", "py", "rs"} {
+	for _, language := range []string{"go"} {
 		t.Run(language, func(t *testing.T) {
 			t.Parallel()
 			runFooterProbe(t, binary, footerProbeCase{language: language, mode: "none", widget: true, probe: probes[language]})

@@ -89,8 +89,8 @@ func TestPackedSDKDirectoriesHoldNoSupersededBundleFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	packs = append(packs, gosdk...)
-	if len(packs) < 4 {
-		t.Fatalf("found %v: want the Go, Lisp, Python and Rust SDK bundle_pack.go files at least, or the check would pass on nothing", packs)
+	if len(packs) < 1 {
+		t.Fatalf("found no bundle_pack.go: want internal/gosdkbundle at least, or the check would pass on nothing")
 	}
 	for _, pack := range packs {
 		root := filepath.Dir(pack)

@@ -14,10 +14,10 @@ import (
 var stripTagPattern = regexp.MustCompile(`(!?)(pig_strip_[A-Za-z0-9_]+)`)
 
 // TestStripBuildTagsHaveRegistrationShims pins the tag table against the
-// source tree: every tag a Piglet Binary can be built with has a shim pair
-// (a production file built without the tag and one built with it), and every
-// pig_strip_ tag a production file names is in the table, so a renamed ID or
-// a forgotten shim fails here instead of silently linking the feature.
+// source tree: every pig_strip_ tag a production file names is a tag of a strip
+// ID, and a tag that compiles something out has a file that links it without the
+// tag, so a renamed ID or a forgotten shim fails here instead of silently
+// linking the feature.
 func TestStripBuildTagsHaveRegistrationShims(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -59,9 +59,12 @@ func TestStripBuildTagsHaveRegistrationShims(t *testing.T) {
 		t.Fatal(err)
 	}
 	tags := StripBuildTags()
+	// A tag the tree compiles something out with needs a file that links the feature without it too, or the build that
+	// carries the feature is the one nobody tests. An ID whose feature this build never carries has only its off shim:
+	// the Python, Rust and Lisp SDKs report the strip in every build, so no file links them without a tag.
 	for _, tag := range tags {
-		if len(on[tag]) == 0 || len(off[tag]) == 0 {
-			t.Errorf("%s: shims built without the tag %v, with it %v; want at least one of each", tag, on[tag], off[tag])
+		if len(off[tag]) > 0 && len(on[tag]) == 0 {
+			t.Errorf("%s: %v is compiled out, but no file links the feature without the tag", tag, off[tag])
 		}
 	}
 	for tag, files := range on {

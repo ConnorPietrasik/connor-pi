@@ -10,12 +10,12 @@ import (
 	"testing"
 )
 
-// The Node runtime's getConfigRoot answers the shared env matrix (test/extension-conformance/testdata/configroot-matrix.json) as the host's
-// internal/configroot and the Go, Python and Rust SDKs do: PIG_HOME, else XDG_CONFIG_HOME/pig, else ~/.pig; an empty variable falls through; ~ and
-// ~/ expand; any other value stays literal; an unavailable home directory is an error, never a relative path. Pi-sharing mode does not move it (D2).
+// The Node runtime's getConfigRoot answers the shared env matrix (internal/configroot/testdata/configroot-matrix.json) as the host's
+// internal/configroot does: PIG_HOME, else XDG_CONFIG_HOME/pig, else ~/.pig; an empty variable falls through; ~ and ~/ expand; any other value
+// stays literal; an unavailable home directory is an error, never a relative path. Pi-sharing mode does not move it (D2).
 func TestNodeConfigRootMatchesTheSharedMatrix(t *testing.T) {
 	root := findModuleRoot(t)
-	raw, err := os.ReadFile(filepath.Join(root, "test", "extension-conformance", "testdata", "configroot-matrix.json"))
+	raw, err := os.ReadFile(filepath.Join(root, "internal", "configroot", "testdata", "configroot-matrix.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

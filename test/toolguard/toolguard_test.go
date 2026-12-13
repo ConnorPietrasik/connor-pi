@@ -102,7 +102,6 @@ var testFloor = map[string]int{
 	"agent":                  120,
 	"ai":                     900,
 	"chord":                  5,
-	"codemode":               40,
 	"coding":                 500,
 	"coding/cli":             600,
 	"durable":                30,
@@ -160,7 +159,7 @@ func makefile(t *testing.T) (string, map[string]bool) {
 		if m[1] == ".PHONY" || strings.HasPrefix(strings.TrimSpace(m[2]), "=") {
 			continue
 		}
-		for _, name := range strings.Fields(m[1]) {
+		for name := range strings.FieldsSeq(m[1]) {
 			defined[name] = true
 		}
 	}

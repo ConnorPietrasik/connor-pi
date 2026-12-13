@@ -17,10 +17,10 @@ type sourceFile struct {
 	text string
 }
 
-// textSDK is an SDK whose wire code is read as text: the Node runtime, the
-// Python SDK and the Rust SDK. Each language names its wire method parameter
-// `method`, so a function with that parameter whose body builds the call frame,
-// or forwards the parameter to such a function, is a sender.
+// textSDK is an SDK whose wire code is read as text: the Node runtime. Each
+// language names its wire method parameter `method`, so a function with that
+// parameter whose body builds the call frame, or forwards the parameter to such
+// a function, is a sender.
 type textSDK struct {
 	name  string
 	files []sourceFile
@@ -30,12 +30,6 @@ type textSDK struct {
 	sink []*regexp.Regexp
 	// notifySink matches, all together, the notify frame construction that carries the method parameter.
 	notifySink []*regexp.Regexp
-	// python bodies end by indentation, the others at the closing brace.
-	python bool
-	// wrapperFiles says a file that defines its own function of a sender's name without a method parameter calls that function, not the sender: TuiAltScreen's
-	// `_call(op, ...)` in Python and `call(&self, op, ...)` in Rust each wrap one `tui.alt` call, so their calls name ops of it and the file names no wire
-	// method. Node sets it false: its `transport.call(...)` shares its name with a member of another object in its file.
-	wrapperFiles bool
 }
 
 func readSourceTree(t *testing.T, rel, suffix string) []sourceFile {
@@ -49,12 +43,12 @@ func readSourceTree(t *testing.T, rel, suffix string) []sourceFile {
 		name := entry.Name()
 		if entry.IsDir() {
 			switch name {
-			case "testdata", "shims", "harness", "__pycache__", "node_modules", "tests":
+			case "testdata", "shims", "harness", "node_modules", "tests":
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if !strings.HasSuffix(name, suffix) || strings.HasPrefix(name, "test_") || strings.HasSuffix(name, "_tests.rs") || strings.HasSuffix(name, "_test.rs") {
+		if !strings.HasSuffix(name, suffix) || strings.HasPrefix(name, "test_") {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -62,7 +56,7 @@ func readSourceTree(t *testing.T, rel, suffix string) []sourceFile {
 			return err
 		}
 		relPath, _ := filepath.Rel(moduleRoot, path)
-		files = append(files, sourceFile{path: filepath.ToSlash(relPath), text: stripRustTests(name, string(data))})
+		files = append(files, sourceFile{path: filepath.ToSlash(relPath), text: string(data)})
 		return nil
 	})
 	if err != nil {
@@ -74,35 +68,6 @@ func readSourceTree(t *testing.T, rel, suffix string) []sourceFile {
 	return files
 }
 
-// rustTestModule is the start of a test-only module: #[cfg(test)] or #[cfg(all(test, ...))], other attributes, a visibility,
-// then "mod name {".
-var rustTestModule = regexp.MustCompile(`\n#\[cfg\((?:test|all\(test\b[^\]\n]*\))\)\]\s*\n(?:\s*#\[[^\]\n]*\]\s*\n)*\s*(?:pub(?:\([^)]*\))?\s+)?mod \w+\s*\{`)
-
-// stripRustTests drops each inline top-level #[cfg(test)] module of a Rust file, which is not production wiring, through the
-// line that closes it ("}" in column 0, as rustfmt writes it), keeping the file's line count. Production items after a test
-// module stay visible; a module without a column-0 close drops the rest of the file.
-func stripRustTests(name, text string) string {
-	if !strings.HasSuffix(name, ".rs") {
-		return text
-	}
-	var out strings.Builder
-	for {
-		loc := rustTestModule.FindStringIndex(text)
-		if loc == nil {
-			out.WriteString(text)
-			return out.String()
-		}
-		out.WriteString(text[:loc[0]])
-		end := strings.Index(text[loc[1]:], "\n}")
-		if end < 0 {
-			return out.String()
-		}
-		// Blank lines keep the line numbers of what follows, which the reports cite.
-		out.WriteString(strings.Repeat("\n", strings.Count(text[loc[0]:loc[1]+end+2], "\n")))
-		text = text[loc[1]+end+2:]
-	}
-}
-
 func sdkSources(t *testing.T) []*textSDK {
 	t.Helper()
 	return []*textSDK{
@@ -112,23 +77,6 @@ func sdkSources(t *testing.T) []*textSDK {
 			def:        regexp.MustCompile(`(?m)^[ \t]*(?:async[ \t]+)?(?:function[ \t]+)?([A-Za-z_]\w*)[ \t]*\(([^()]*)\)[ \t]*\{`),
 			sink:       []*regexp.Regexp{regexp.MustCompile(`call:\s*\{\s*method\b`)},
 			notifySink: []*regexp.Regexp{regexp.MustCompile(`type:\s*"notify",\s*notify:\s*\{\s*method\b`)},
-		},
-		{
-			name:         "py",
-			files:        readSourceTree(t, "extensions/sdk-py/pig_sdk", ".py"),
-			def:          regexp.MustCompile(`(?m)^[ \t]*def[ \t]+(\w+)\(([^)]*)\)`),
-			sink:         []*regexp.Regexp{regexp.MustCompile(`"type":\s*"call"`), regexp.MustCompile(`\{"method":\s*method\b`)},
-			notifySink:   []*regexp.Regexp{regexp.MustCompile(`"type":\s*"notify",\s*"notify":\s*\{"method":\s*method\b`)},
-			python:       true,
-			wrapperFiles: true,
-		},
-		{
-			name:         "rust",
-			files:        readSourceTree(t, "extensions/sdk-rs/src", ".rs"),
-			def:          regexp.MustCompile(`(?m)^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?fn[ \t]+(\w+)(?:<[^>]*>)?\(([^)]*)\)`),
-			sink:         []*regexp.Regexp{regexp.MustCompile(`Call\s*\{\s*method\b`)},
-			notifySink:   []*regexp.Regexp{regexp.MustCompile(`msg_type:\s*"notify"`), regexp.MustCompile(`\bmethod(?::\s*method\b|,)`)},
-			wrapperFiles: true,
 		},
 	}
 }
@@ -159,9 +107,6 @@ func (s *textSDK) functions() []function {
 				param, _, _ = strings.Cut(param, "=")
 				params = append(params, strings.TrimSpace(param))
 			}
-			if len(params) > 0 && (params[0] == "self" || params[0] == "&self" || params[0] == "&mut self") {
-				params = params[1:]
-			}
 			out = append(out, function{file: file, name: name, params: params, body: s.bodyAt(file.text, match[0]), line: strings.Count(file.text[:match[0]], "\n") + 1})
 		}
 	}
@@ -178,19 +123,13 @@ func (s *textSDK) bodyAt(text string, start int) string {
 	for i, line := range lines {
 		body.WriteString(line)
 		if i == 0 {
-			if !s.python && strings.HasSuffix(strings.TrimSpace(line), "}") && strings.Count(line, "{") <= strings.Count(line, "}") {
+			if strings.HasSuffix(strings.TrimSpace(line), "}") && strings.Count(line, "{") <= strings.Count(line, "}") {
 				break
 			}
 			continue
 		}
 		trimmed := strings.TrimSpace(line)
 		lead := len(line) - len(strings.TrimLeft(line, " \t"))
-		if s.python {
-			if trimmed != "" && lead <= indent {
-				return strings.TrimSuffix(body.String(), line)
-			}
-			continue
-		}
 		if lead == indent && strings.HasPrefix(trimmed, "}") {
 			break
 		}
@@ -276,19 +215,10 @@ func (s *textSDK) sentFrames(sink []*regexp.Regexp) methodSet {
 			}
 		}
 	}
-	shadowed := map[[2]string]bool{}
-	for _, fn := range fns {
-		if _, sender := senders[fn.name]; sender && s.wrapperFiles && !slices.Contains(fn.params, "method") {
-			shadowed[[2]string{fn.file.path, fn.name}] = true
-		}
-	}
 	sent := methodSet{}
 	for i := range s.files {
 		file := &s.files[i]
 		for name, at := range senders {
-			if shadowed[[2]string{file.path, name}] {
-				continue
-			}
 			calls, offsets := callArgs(file.text, name)
 			for j, args := range calls {
 				if at < len(args) {
@@ -346,38 +276,10 @@ func (s *textSDK) declaredObjectMethods(t *testing.T) methodSet {
 	}
 	for i := range s.files {
 		file := &s.files[i]
-		switch s.name {
-		case "node":
-			// methods: paths.filter(...) keeps the members the object has.
-			if m := regexp.MustCompile(`const methods = (\w+)\.filter`).FindStringSubmatch(file.text); m != nil {
-				if list := regexp.MustCompile(`const ` + m[1] + ` = \[([^\]]*)\]`).FindStringSubmatchIndex(file.text); list != nil {
-					add(file, list[0], quotedIn(file.text[list[2]:list[3]])...)
-				}
-			}
-		case "py":
-			// "methods": [m for m in METHODS if callable(...)] keeps the members the object has.
-			if m := regexp.MustCompile(`"methods": \[\w+ for \w+ in (\w+)`).FindStringSubmatch(file.text); m != nil {
-				if list := regexp.MustCompile(`(?m)^` + m[1] + ` = \(([^)]*)\)`).FindStringSubmatchIndex(file.text); list != nil {
-					add(file, list[0], quotedIn(file.text[list[2]:list[3]])...)
-				}
-			}
-		case "rust":
-			// The function that serializes "methods":methods builds the list it pushes to.
-			for _, fn := range s.functions() {
-				if fn.file != file || !strings.Contains(fn.body, `"methods":methods`) {
-					continue
-				}
-				offset := strings.Index(file.text, fn.body)
-				for _, pattern := range []string{`let mut methods = vec!\[([^\]]*)\]`, `methods\.push\(("[^"]+")\)`, `methods\.extend\(\[([^\]]*)\]\)`} {
-					for _, m := range regexp.MustCompile(pattern).FindAllStringSubmatch(fn.body, -1) {
-						add(file, offset, quotedIn(m[1])...)
-					}
-				}
-				if strings.Contains(fn.body, "methods.push(method)") {
-					for _, m := range regexp.MustCompile(`\(\s*"([^"]+)",\s*provider\.`).FindAllStringSubmatch(fn.body, -1) {
-						add(file, offset, m[1])
-					}
-				}
+		// methods: paths.filter(...) keeps the members the object has.
+		if m := regexp.MustCompile(`const methods = (\w+)\.filter`).FindStringSubmatch(file.text); m != nil {
+			if list := regexp.MustCompile(`const ` + m[1] + ` = \[([^\]]*)\]`).FindStringSubmatchIndex(file.text); list != nil {
+				add(file, list[0], quotedIn(file.text[list[2]:list[3]])...)
 			}
 		}
 	}
@@ -385,34 +287,4 @@ func (s *textSDK) declaredObjectMethods(t *testing.T) methodSet {
 		t.Fatalf("%s SDK: found no provider declaration methods list; update this check's extraction", s.name)
 	}
 	return declared
-}
-
-// A production item after a test module stays in the scanned text (theme.rs keeps encase_line_breaks after its tests,
-// protocol.rs its frame constants); every test module, with or without a visibility, is dropped.
-func TestStripRustTestsKeepsProductionAfterATestModule(t *testing.T) {
-	text := "fn a() {}\n#[cfg(all(test, unix))]\n#[allow(dead_code)]\nmod tests {\n    fn t() { send(\"x\"); }\n}\n\nfn b() {}\n#[cfg(test)]\npub(crate) mod more {\n    fn u() {}\n}\nconst C: u32 = 1;\n"
-	got := stripRustTests("x.rs", text)
-	if strings.Count(got, "\n") != strings.Count(text, "\n") {
-		t.Fatalf("stripRustTests changed the line count: %q", got)
-	}
-	if !strings.Contains(got, "fn a()") || !strings.Contains(got, "fn b()") || !strings.Contains(got, "const C") || strings.Contains(got, "send(") || strings.Contains(got, "fn u()") {
-		t.Fatalf("stripRustTests = %q", got)
-	}
-}
-
-// A Python or Rust file that wraps one wire call in its own function of a sender's name (TuiAltScreen's `_call(op, ...)` sends `tui.alt`) names no wire
-// method with it: its `_call("addChild")` is an op of that call, while the same name with a method parameter in another file sends the method it is given.
-func TestLocalWrapperCallsNameNoWireMethod(t *testing.T) {
-	py := *sdkSources(t)[1]
-	py.files = []sourceFile{
-		{path: "pig_sdk/extension.py", text: "class Extension:\n    def _call(self, method, params=None):\n        return {\"type\": \"call\", \"call\": {\"method\": method, \"params\": params}}\n\n    def setup(self):\n        self._call(\"setLabel\")\n"},
-		{path: "pig_sdk/screen.py", text: "class Screen:\n    def _call(self, op, fields=None):\n        return self._extension._call(\"tui.alt\", {\"op\": op})\n\n    def add(self):\n        self._call(\"addChild\")\n"},
-	}
-	got := py.sentMethods()
-	if !got.has("setLabel") {
-		t.Errorf("sent methods = %v, want setLabel, which the other file's sender is given", got.sorted())
-	}
-	if got.has("addChild") {
-		t.Errorf("sent methods = %v: the wrapper's op addChild is not a wire method", got.sorted())
-	}
 }
