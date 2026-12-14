@@ -179,7 +179,7 @@ Go type: `agent.AssistantMessage`, or `ai.AssistantMessage` for a provider reque
 | `content` | array | Text and image blocks that the model sees. |
 | `details` | any, optional | Tool-specific data for renderers and extensions. The model does not see it. |
 | `usage` | object, optional | Model usage of the tool itself. |
-| `nestedCalls` | object, optional | The calls this tool made to other tools, for example from a codemode script: `calls`, each with `id`, `name`, `status` (`ok`, `error` or `unfinished`), and optional `arguments`, `argumentsBytes`, `durationMs` and `error`; and `complete`, which is `false` when calls were dropped, arguments were omitted or calls had not finished. The record is kept in the session; the model does not see it. |
+| `nestedCalls` | object, optional | The calls this tool made to other tools: `calls`, each with `id`, `name`, `status` (`ok`, `error` or `unfinished`), and optional `arguments`, `argumentsBytes`, `durationMs` and `error`; and `complete`, which is `false` when calls were dropped, arguments were omitted or calls had not finished. The record is kept in the session; the model does not see it. |
 | `isError` | boolean | Whether the tool failed. |
 | `durationMs` | number, optional | Milliseconds the tool's `execute()` took, measured with a monotonic clock and excluding hooks. Absent in older messages and for a call that did not run. |
 

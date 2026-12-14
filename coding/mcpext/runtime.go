@@ -680,8 +680,6 @@ func (c *Connection) open(ctx context.Context) (*mcp.Client, error) {
 // pathToFileURL is Node's url.pathToFileURL(path).href (Node 24.19.0).
 func pathToFileURL(path string) string { return nodeurl.PathToFileURL(path, false) }
 
-func pathToFileURLFor(path string, windows bool) string { return nodeurl.PathToFileURL(path, windows) }
-
 func (c *Connection) connectOnce(ctx context.Context, protocol mcp.McpProtocolMode, connectTimeoutMs int) (*mcp.Client, error) {
 	timeoutMs := int(c.Timeout().Milliseconds())
 	opts := mcp.ClientOptions{

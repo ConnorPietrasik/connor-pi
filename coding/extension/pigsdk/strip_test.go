@@ -59,21 +59,21 @@ func TestStripExtensionSDKRuntimeReportsStrip(t *testing.T) {
 	}
 }
 
-// The Python, Rust and Lisp SDKs are not part of this build at all: each reports
-// the strip like a Piglet that names it, and no start stages one.
+// The Python, Rust and Lisp SDKs are not part of this build at all: each says so
+// and names no strip entry, and no start stages one.
 func TestOnlyTheGoSDKIsStaged(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("PIG_HOME", root)
 	if err := EnsureSynced(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ lang, id, what, dir string }{
-		{"python", pigstrip.ExtensionSDKPython, "The Python extension SDK", "sdk-py"},
-		{"rust", pigstrip.ExtensionSDKRust, "The Rust extension SDK", "sdk-rs"},
-		{"lisp", pigstrip.ExtensionSDKLisp, "The Lisp extension SDK", "sdk-lisp"},
+	for _, tc := range []struct{ lang, what, dir string }{
+		{"python", "The Python extension SDK", "sdk-py"},
+		{"rust", "The Rust extension SDK", "sdk-rs"},
+		{"lisp", "The Lisp extension SDK", "sdk-lisp"},
 	} {
 		t.Run(tc.lang, func(t *testing.T) {
-			want := pigstrip.Error(tc.what, pigstrip.ListFeatures, tc.id).Error()
+			want := tc.what + " is not part of this build"
 			if _, err := SDKDirFor(root, tc.lang); err == nil || err.Error() != want {
 				t.Fatalf("SDKDirFor(%s) = %v, want %q", tc.lang, err, want)
 			}

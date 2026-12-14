@@ -91,7 +91,7 @@ func sdkBase(lang string) string {
 	return ""
 }
 
-// registerBundle makes lang's staged directory resolvable through pigsdklock.StagedSDKDir. Its hash fails with the strip error while the active Piglet strips lang at run time.
+// registerBundle makes lang's staged directory resolvable through pigsdklock.StagedSDKDir. A language with no embedded SDK fails with the error unknownLanguage gives it.
 func registerBundle(lang string, bundle func() (sdkBundle, bool)) {
 	pigsdklock.RegisterSDK(lang, sdkBase(lang), func() (string, error) {
 		b, ok := bundle()
@@ -102,8 +102,9 @@ func registerBundle(lang string, bundle func() (sdkBundle, bool)) {
 	})
 }
 
-// bundles lists the embedded SDKs in staging order (go, python, lisp, rust).
-// pig additive (D92): each language's SDK lives in its sdk_<lang>_on.go shim, which a Piglet Binary compiles out with pig_strip_extension_sdk_<lang>; a stripped language is left out.
+// bundles lists the embedded SDKs in staging order. Go has a real on/off pair
+// (sdk_go_on.go / sdk_go_off.go, pig_strip_extension_sdk_go); the Python, Rust
+// and Lisp stubs in sdk_absent.go report no bundle, so a start stages only Go.
 func bundles() []sdkBundle {
 	out := make([]sdkBundle, 0, 4)
 	for _, bundle := range [...]func() (sdkBundle, bool){goBundle, pythonBundle, lispBundle, rustBundle} {
@@ -124,8 +125,8 @@ func bundleFor(lang string) (sdkBundle, bool) {
 }
 
 // unknownLanguage is the error for a language with no embedded SDK; prefix
-// leads the stock unknown-language message.
-// pig additive (D92): a language the active Piglet strips reports the strip, not an unknown language.
+// leads the stock unknown-language message. A language this tree carries no SDK
+// for reports that instead, because no Piglet entry can bring it back.
 func unknownLanguage(prefix, lang string) error {
 	if err := runtimecell.StrippedSDKError(lang); err != nil {
 		return err
@@ -724,7 +725,7 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "  --all             also drop builds with no SDK fingerprint")
 	_, _ = fmt.Fprintln(w, "  --dry-run         report what would be dropped, stage nothing")
-	_, _ = fmt.Fprintln(w, "  --sdk-path [lang]     print this binary's staged SDK directory (go|python|lisp|rust, default go)")
+	_, _ = fmt.Fprintln(w, "  --sdk-path [lang]     print this binary's staged SDK directory (go)")
 	_, _ = fmt.Fprintln(w, "  --sdk-version [lang]  print an embedded SDK content hash")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Staged-versus-embedded status is reported by `pig diagnose`.")

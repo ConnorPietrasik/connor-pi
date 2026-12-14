@@ -52,8 +52,7 @@ Read the one row that matches the task, then follow only its direct links.
 | understand hooks/events | [Events](events.md) | [Extensions](extensions.md) |
 | write reusable prompts | [Prompt templates](prompt-templates.md) | [Skills](skills.md) |
 | write a skill | [Skills](skills.md) | [Packages](packages.md) |
-| connect an MCP server | [MCP servers](mcp.md) | [Codemode](codemode.md) |
-| run scripts that call tools | [Codemode](codemode.md) | [MCP servers](mcp.md) |
+| connect an MCP server | [MCP servers](mcp.md) | [Extensions](extensions.md) |
 | route requests to different models | [Virtual models](virtual-models.md) | [Extensions](extensions.md) |
 | change colors | [Themes](themes.md) | [Settings](settings.md) |
 | build a GUI that an extension shows in the terminal and in a web page (views, intents, alternatives, a dialog, a drawing) | [Extension views](ui-views.md) | [Extensions](extensions.md) |

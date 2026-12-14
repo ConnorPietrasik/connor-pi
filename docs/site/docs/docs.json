@@ -6,7 +6,6 @@
     "cli-integration.md": "adapted-pi",
     "cli-examples.md": "pig-authored",
     "cli.md": "adapted-pi",
-    "codemode.md": "adapted-pi",
     "compaction.md": "adapted-pi",
     "coming-from-pi.md": "pig-authored",
     "concepts.md": "pig-authored",
@@ -154,10 +153,6 @@
             {
               "title": "Use MCP Servers",
               "path": "mcp.md"
-            },
-            {
-              "title": "Run Scripts with Codemode",
-              "path": "codemode.md"
             },
             {
               "title": "Manage Sessions and Context",

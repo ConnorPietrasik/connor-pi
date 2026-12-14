@@ -47,10 +47,6 @@
       "bundle": "publishing.md"
     },
     {
-      "site": "codemode.md",
-      "bundle": "codemode.md"
-    },
-    {
       "site": "mcp.md",
       "bundle": "mcp.md"
     },

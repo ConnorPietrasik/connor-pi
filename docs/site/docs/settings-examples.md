@@ -258,7 +258,6 @@ Each row gives a value to try, what it does and the line in Pi 1.9.0's `packages
 | `externalEditor` | `"code --wait"` | `Ctrl+G` opens your message in that editor. | `:245` |
 | `npmCommand` | `["pnpm"]` | Package lookup and installs run `pnpm`. | `:268` |
 | `retry.provider` | `{"maxRetries": 2, "timeoutMs": 120000}` | Retries inside one provider request, and that request's timeout. Keep `maxRetries` at `0` unless you need it. See [Settings](/docs/latest/settings#provider-retries). | |
-| `codemode` | `{"mode": "only", "inlineBudget": 2000}` | See [Codemode](/docs/latest/codemode). | `:381` |
 | `warnings` | `{"anthropicExtraUsage": false}` | Hides the paid-extra-usage warning. | `:380` |
 | `notices` | `{"cacheMisses": true, "cacheWarming": true}` | Enables individual transcript notices (`cacheMisses`, `cacheWarming`, `compactionCosts`, `reasoningDrops`). | `:421` |
 | `enableAnalytics`, `trackingId` | written by the first-time setup | `false` after you choose `Don't share` (see [Your first ten minutes](/docs/latest/first-run)). | `:286,292` |

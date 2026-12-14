@@ -499,7 +499,6 @@ type settingsWire struct {
 	// FullscreenWheelScrollLines keeps the authored JSON value, including null.
 	FullscreenWheelScrollLines  json.RawMessage         `json:"fullscreenWheelScrollLines,omitempty"`
 	DeviceID                    string                  `json:"deviceId,omitempty"`
-	Codemode                    *CodemodeSettings       `json:"codemode,omitempty"`
 	MaskSecretInput             *bool                   `json:"maskSecretInput,omitempty"`
 	ExtensionsAutoUpgrade       *bool                   `json:"extensionsAutoUpgrade,omitempty"`
 	ExtensionsTypescriptRuntime *string                 `json:"extensionsTypescriptRuntime,omitempty"`
@@ -555,24 +554,6 @@ const defaultHTTPIdleTimeoutMs = 300_000
 type WheelScrollLines struct {
 	Auto  bool
 	Lines float64
-}
-
-// CodemodeMode is how the codemode tool presents tools while it is active. Mirrors upstream CodemodeMode (settings-manager.ts:101).
-type CodemodeMode string
-
-const (
-	// CodemodeModeOn appends the codemode declaration to each callable tool's description and lists only tools without direct exposure in the codemode description.
-	CodemodeModeOn CodemodeMode = "on"
-	// CodemodeModeOnly lists every callable tool in the codemode description and does not declare active direct tools to the model.
-	CodemodeModeOnly CodemodeMode = "only"
-)
-
-// CodemodeSettings mirrors upstream CodemodeSettings (settings-manager.ts:103).
-type CodemodeSettings struct {
-	// Mode defaults to on.
-	Mode CodemodeMode `json:"mode,omitempty"`
-	// InlineBudget is the estimated tokens (characters / 4) the codemode prompt section may spend on tool declarations. Default 0.
-	InlineBudget *int `json:"inlineBudget,omitempty"`
 }
 
 // CacheWarmingMode selects when prompt caches are kept warm. Mirrors upstream
@@ -793,9 +774,6 @@ type Settings struct {
 	// DeviceID is the stable UUID of this installation. Only the global layer is read for it: GetOrCreateDeviceID ignores project settings.
 	// Mirrors upstream settings.deviceId (settings-manager.ts:156).
 	DeviceID string `json:"deviceId,omitempty"`
-
-	// Codemode configures how the codemode tool presents tools. Mirrors upstream settings.codemode (settings-manager.ts:176).
-	Codemode *CodemodeSettings `json:"codemode,omitempty"`
 
 	// MaskSecretInput controls configurable login-input privacy. Nil means true; false restores Pi's plain-text prompts.
 	MaskSecretInput *bool `json:"maskSecretInput,omitempty"`
@@ -1083,31 +1061,6 @@ func cloneWarningSettings(v *WarningSettings) *WarningSettings {
 	return &WarningSettings{AnthropicExtraUsage: v.AnthropicExtraUsage, anthropicExtraUsageSet: v.anthropicExtraUsageSet}
 }
 
-func cloneCodemodeSettings(v *CodemodeSettings) *CodemodeSettings {
-	if v == nil {
-		return nil
-	}
-	return &CodemodeSettings{Mode: v.Mode, InlineBudget: cloneIntPtr(v.InlineBudget)}
-}
-
-// mergeCodemodeSettings merges the nested codemode object field by field, project over global (upstream deepMergeObjects).
-func mergeCodemodeSettings(global, project *CodemodeSettings) *CodemodeSettings {
-	if project == nil {
-		return global
-	}
-	merged := cloneCodemodeSettings(global)
-	if merged == nil {
-		merged = &CodemodeSettings{}
-	}
-	if project.Mode != "" {
-		merged.Mode = project.Mode
-	}
-	if project.InlineBudget != nil {
-		merged.InlineBudget = cloneIntPtr(project.InlineBudget)
-	}
-	return merged
-}
-
 func clonePackageSources(src []PackageSource) []PackageSource {
 	if src == nil {
 		return nil
@@ -1195,7 +1148,6 @@ func cloneSettings(s Settings) Settings {
 		FullscreenCopyOnSelect:         cloneBoolPtr(s.FullscreenCopyOnSelect),
 		FullscreenWheelScrollLines:     slices.Clone(s.FullscreenWheelScrollLines),
 		DeviceID:                       s.DeviceID,
-		Codemode:                       cloneCodemodeSettings(s.Codemode),
 		MaskSecretInput:                cloneBoolPtr(s.MaskSecretInput),
 		ExtensionsAutoUpgrade:          cloneBoolPtr(s.ExtensionsAutoUpgrade),
 		ExtensionsTypescriptRuntime:    cloneStringPtr(s.ExtensionsTypescriptRuntime),
@@ -1260,7 +1212,6 @@ func (s Settings) MarshalJSON() ([]byte, error) {
 		FullscreenCopyOnSelect:      s.FullscreenCopyOnSelect,
 		FullscreenWheelScrollLines:  s.FullscreenWheelScrollLines,
 		DeviceID:                    s.DeviceID,
-		Codemode:                    s.Codemode,
 		MaskSecretInput:             s.MaskSecretInput,
 		ExtensionsAutoUpgrade:       s.ExtensionsAutoUpgrade,
 		ExtensionsTypescriptRuntime: s.ExtensionsTypescriptRuntime,
@@ -1437,7 +1388,6 @@ func (s *Settings) UnmarshalJSON(data []byte) error {
 	s.FullscreenCopyOnSelect = w.FullscreenCopyOnSelect
 	s.FullscreenWheelScrollLines = w.FullscreenWheelScrollLines
 	s.DeviceID = w.DeviceID
-	s.Codemode = w.Codemode
 	s.MaskSecretInput = w.MaskSecretInput
 	s.ExtensionsAutoUpgrade = w.ExtensionsAutoUpgrade
 	s.ExtensionsTypescriptRuntime = w.ExtensionsTypescriptRuntime
@@ -4528,7 +4478,6 @@ func mergeSettings(global, project Settings) Settings {
 	if project.DeviceID != "" {
 		m.DeviceID = project.DeviceID
 	}
-	m.Codemode = mergeCodemodeSettings(m.Codemode, project.Codemode)
 	if project.FullscreenCopyOnSelect != nil {
 		m.FullscreenCopyOnSelect = cloneBoolPtr(project.FullscreenCopyOnSelect)
 	}

@@ -1,10 +1,15 @@
 package mcpext
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Pi-in-Go/PiG/internal/nodeurl"
+)
 
 // runtime.ts sends the session cwd to servers as roots/list's
 // pathToFileURL(cwd).href. Expected values are Node 24.19.0's
-// url.pathToFileURL(path, { windows }).href for each case.
+// url.pathToFileURL(path, { windows }).href for each case, and the table covers
+// both the POSIX and the drive-letter form because nodeurl keeps that handling.
 func TestPathToFileURLMatchesNode(t *testing.T) {
 	for _, tc := range []struct {
 		path    string
@@ -24,8 +29,8 @@ func TestPathToFileURLMatchesNode(t *testing.T) {
 		{`D:\é[1]`, true, "file:///D:/%C3%A9%5B1%5D"},
 		{`\\?\UNC\srv\sh\f`, true, "file://srv/sh/f"},
 	} {
-		if got := pathToFileURLFor(tc.path, tc.windows); got != tc.want {
-			t.Errorf("pathToFileURL(%q, windows=%v) = %q, want %q", tc.path, tc.windows, got, tc.want)
+		if got := nodeurl.PathToFileURL(tc.path, tc.windows); got != tc.want {
+			t.Errorf("PathToFileURL(%q, windows=%v) = %q, want %q", tc.path, tc.windows, got, tc.want)
 		}
 	}
 }

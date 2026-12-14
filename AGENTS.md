@@ -15,7 +15,7 @@ Go style:
 ## Hard-won rules
 
 - **Never run `go mod tidy` or `go work sync`**: `go.mod` carries a comment explaining why. The pin is for a dependency nothing links but the build still needs.
-- `go vet ./...` does not compile tagged tests. Loop through these as well: `go vet -tags live ./ai/ ./coding/` and `go vet -tags integration ./test/integration/`
+- `go vet ./...` does not compile tagged tests. `make vet` loops every build tag the tree declares, read from `automation/ci/vet-tags.txt` by `automation/ci/vet-tags.sh`. That file is a gate, not a note: `vet-tags.sh check` fails on a tag a `//go:build` line names with no row, and on a row no Go file names, so deleting the last file of a tag means deleting its row in the same commit.
 - Work compiler-driven, then run the tests. Compiler-driven editing is what lost the Mistral case in `coding/model.go` and `Compat:` in `google_prefixed_ids_test.go`: both compiled.
 - Bulk regex line-deletion corrupts Go. Multi-line composite literals, `case` bodies and `if/else` branches break when a line holding a dead symbol is deleted on its own. Recover with `git checkout HEAD -- <file>` and redo the edit with **brace matching** from the enclosing `{`, `case` or `t.Run(` — never by line.
 - `ai/zz_upstream_helpers_test.go` is `package ai` and can't import `github.com/Pi-in-Go/PiG/ai` or it causes an import cycle.

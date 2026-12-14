@@ -11,6 +11,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/extension/pigsdk"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
+	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
 type extensionInitOptions struct {
@@ -629,17 +630,47 @@ func printExtensionInitReport(report extensionInitReport, jsonOut bool) int {
 	return 0
 }
 
+// scaffoldLang is one language `pig extension init --lang` accepts in this
+// process, with what building an extension in it needs.
+type scaffoldLang struct{ name, needs string }
+
+// scaffoldLanguages lists those languages in help order: go first, node last. A
+// language whose SDK or runtime the process runs without is left out, so the
+// help never offers a --lang that can only fail.
+func scaffoldLanguages() []scaffoldLang {
+	var out []scaffoldLang
+	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.ExtensionSDKGo) {
+		out = append(out, scaffoldLang{"go", "builds fully offline"})
+	}
+	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.NodeExtensions) {
+		out = append(out, scaffoldLang{"node", "needs only Node (its Pi API module is supplied by PiG)"})
+	}
+	return out
+}
+
 func printExtensionInitHelp() {
-	fmt.Print("Usage:\n  pig extension init <path> [--name <name>] [--lang go|python|rust|lisp|node] [--login] [--isolated] [--force] [--json]\n\n" +
+	langs := scaffoldLanguages()
+	names := make([]string, 0, len(langs))
+	needs := make([]string, 0, len(langs))
+	for i, l := range langs {
+		names = append(names, l.name)
+		// The first clause opens a sentence, so its language reads as a name.
+		if i == 0 {
+			l.name = strings.ToUpper(l.name[:1]) + l.name[1:]
+		}
+		needs = append(needs, l.name+" "+l.needs)
+	}
+	fmt.Print("Usage:\n  pig extension init <path> [--name <name>] [--lang " + strings.Join(names, "|") + "] [--login] [--isolated] [--force] [--json]\n\n" +
 		"Scaffold a new extension whose versioned SDK dependency PiG resolves to its\n" +
 		"staged copy, so it builds with no PiG source checkout or committed SDK path.\n" +
-		"Go builds fully offline; Python needs python3; Lisp needs SBCL 2.6.9; Node needs only Node (its Pi API module is supplied by PiG); Rust needs cargo (and crates.io\n" +
-		"on a cold cache for transitive dependencies).\n\n" +
+		strings.Join(needs, "; ") + ".\n\n" +
 		"Options:\n" +
 		"  --name <name>   Extension name; it must match the sanitized directory base name.\n" +
-		"  --lang <lang>   Language to scaffold: go (default), python, rust, lisp, or node (a TypeScript factory).\n" +
-		"  --login         Scaffold a conventional Go login factory with standard PiG art.\n" +
-		"  --isolated      Generate an exact standalone instead of a factory (not available for node).\n" +
+		"  --lang <lang>   Language to scaffold: " + strings.Join(names, ", ") + ".\n")
+	if slices.Contains(names, "go") {
+		fmt.Print("  --login         Scaffold a conventional Go login factory with standard PiG art.\n")
+	}
+	fmt.Print("  --isolated      Generate an exact standalone instead of a factory (not available for node).\n" +
 		"  --force, -f     Overwrite existing files.\n" +
 		"  --json          Machine-readable output.\n")
 }

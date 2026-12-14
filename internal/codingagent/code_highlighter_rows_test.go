@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
-	"github.com/Pi-in-Go/PiG/internal/jsstring"
 )
 
 // sameLines reports whether a and b are the one slice a CodeHighlighter returned, not two equal results.
@@ -38,8 +37,8 @@ func requireRowKeepsItsHighlighting(t *testing.T, context extension.ToolRenderCo
 	}
 }
 
-// Ports the "write highlights unchanged first lines and a complete file only once" and "codemode highlights the script
-// once" tests of packages/coding-agent/test/code-highlighter.test.ts. A Go row cannot count highlight.js calls, because
+// Ports the "write highlights unchanged first lines and a complete file only once" test of
+// packages/coding-agent/test/code-highlighter.test.ts. A Go row cannot count highlight.js calls, because
 // the memo of tui.HighlightCode answers a repeated call, so the tests read the row's CodeHighlighter directly.
 func TestCompleteWriteRowReusesItsHighlightingAcrossRedraws(t *testing.T) {
 	content := writeSource(1500)
@@ -60,31 +59,6 @@ func TestCompleteWriteRowReusesItsHighlightingAcrossRedraws(t *testing.T) {
 		}
 	}
 	requireRowKeepsItsHighlighting(t, context, normalizeWriteText(content), "go", draw)
-}
-
-func TestCodemodeRowReusesItsScriptHighlightingAcrossRedraws(t *testing.T) {
-	var script strings.Builder
-	for i := range 1500 {
-		fmt.Fprintf(&script, "const v%d = await tools.read({ path: \"file%d.ts\" }); // note\n", i, i)
-	}
-	args, err := json.Marshal(map[string]string{"code": script.String()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	context := extension.ToolRenderContext{State: map[string]any{}, Cwd: "/work", ArgsComplete: true, ExecutionStarted: true}
-	first := map[bool]string{}
-	draw := func(expanded bool) {
-		context.Expanded = expanded
-		rows := strings.Join(codemodeRenderCall(args, nil, context).Render(120), "\n")
-		if first[expanded] == "" {
-			first[expanded] = rows
-		}
-		if rows != first[expanded] {
-			t.Fatalf("a redraw changed the row\n got %q\nwant %q", rows, first[expanded])
-		}
-	}
-	code := replaceTabs(jsstring.TrimEnd(strings.ReplaceAll(script.String(), "\r", "")))
-	requireRowKeepsItsHighlighting(t, context, code, "javascript", draw)
 }
 
 // Ports the streaming half of "write highlights unchanged first lines and a complete file only once": a 60-line file

@@ -30,9 +30,8 @@ func TestTextOutputOfCleanTextIsNotCopied(t *testing.T) {
 	clean := strings.Repeat("clean output line\n", (256<<10)/18)
 	content := []ai.ToolResultMessageContent{ai.TextContent{Text: clean}}
 	for name, read := range map[string]func() string{
-		"shellTextOutput":    func() string { return shellTextOutput(clean) },
-		"GetTextOutput":      func() string { return tools.GetTextOutput(content, true) },
-		"codemodeTextOutput": func() string { return codemodeTextOutput(content, true) },
+		"shellTextOutput": func() string { return shellTextOutput(clean) },
+		"GetTextOutput":   func() string { return tools.GetTextOutput(content, true) },
 	} {
 		if got := read(); got != clean {
 			t.Fatalf("%s changed clean text", name)

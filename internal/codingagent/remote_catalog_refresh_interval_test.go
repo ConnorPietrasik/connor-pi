@@ -48,20 +48,3 @@ func TestRemoteCatalogStaysFreshForTheFourHourRefreshInterval(t *testing.T) {
 		t.Fatalf("RemoteCatalogRefreshInterval = %v, want 4h", RemoteCatalogRefreshInterval)
 	}
 }
-
-// renderer.ts:30 (codemodeDuration): under a second is whole milliseconds rounded as Math.round does, from one second
-// seconds with one decimal.
-func TestCodemodeDurationSwitchesToSecondsAtOneThousandMilliseconds(t *testing.T) {
-	for _, c := range []struct {
-		ms   float64
-		want string
-	}{{0, "0ms"}, {999, "999ms"}, {999.4, "999ms"}, {1000, "1.0s"}, {1500, "1.5s"}, {12345, "12.3s"}} {
-		ms := c.ms
-		if got := codemodeDuration(&ms); got != c.want {
-			t.Errorf("codemodeDuration(%v) = %q, want %q", c.ms, got, c.want)
-		}
-	}
-	if got := codemodeDuration(nil); got != "" {
-		t.Errorf("codemodeDuration(nil) = %q, want empty", got)
-	}
-}

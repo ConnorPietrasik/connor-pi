@@ -100,11 +100,10 @@ type builtInRenderState struct {
 	writeWarmHeld     string
 	writeWarmHeldLang string
 	writeWarmFailure  any
-	// highlighter is the row's highlighting of a complete write call's file, or of a codemode call's script (upstream
-	// WriteCallRenderComponent.highlighter and CodemodeRenderState.scriptHighlighter). A complete write call redraws on
-	// every update and expand toggle with the same file, and a codemode call on every progress update and timer tick with
-	// the same script, so the row keeps the last highlighting until the code, the theme or the loaded grammars change. It
-	// holds the only copy of a complete call's displayed source.
+	// highlighter is the row's highlighting of a complete write call's file (upstream
+	// WriteCallRenderComponent.highlighter). A complete write call redraws on
+	// every update and expand toggle with the same file, so the row keeps the last highlighting until the
+	// code, the theme or the loaded grammars change. It holds the only copy of a complete call's displayed source.
 	highlighter tui.CodeHighlighter
 
 	// editArgs is the decoded edit arguments the renderers last read; editArgsFor is the arguments the preview belongs to.

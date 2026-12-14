@@ -10,8 +10,8 @@ import (
 // reports the strip instead of "cannot locate ... SDK", and does not fall back
 // to a staged copy or a source checkout. Go is the one SDK this checkout still
 // carries, so only its row also asserts the unstripped lookup finds it; the
-// Python and Rust SDKs are in no build, so their lookup can only report the
-// strip.
+// Python and Rust SDKs are in no build, so their lookup always reports that and
+// names no strip entry.
 func TestStripExtensionSDKRuntimeReportsStrip(t *testing.T) {
 	t.Setenv("PIG_HOME", t.TempDir())
 	t.Setenv("PIG_SDK_PY_ROOT", "")
@@ -23,8 +23,8 @@ func TestStripExtensionSDKRuntimeReportsStrip(t *testing.T) {
 		stock    bool
 		find     func() (string, error)
 	}{
-		{pigstrip.ExtensionSDKPython, "The Python extension SDK is stripped from this Piglet (strip.features: extension-sdk-python)", false, findPythonSDKRoot},
-		{pigstrip.ExtensionSDKRust, "The Rust extension SDK is stripped from this Piglet (strip.features: extension-sdk-rust)", false, func() (string, error) { return findRustSDKRoot(nil) }},
+		{pigstrip.ExtensionSDKPython, "The Python extension SDK is not part of this build", false, findPythonSDKRoot},
+		{pigstrip.ExtensionSDKRust, "The Rust extension SDK is not part of this build", false, func() (string, error) { return findRustSDKRoot(nil) }},
 		{pigstrip.ExtensionSDKGo, "The Go extension SDK is stripped from this Piglet (strip.features: extension-sdk-go)", true, func() (string, error) { return findSDKRoot(nil) }},
 	} {
 		t.Run(tc.id, func(t *testing.T) {

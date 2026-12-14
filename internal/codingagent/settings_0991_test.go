@@ -177,27 +177,6 @@ func TestFullscreenWheelScrollLinesLayers(t *testing.T) {
 	}
 }
 
-// codemode nests: project fields merge over global fields one by one (deepMergeObjects).
-func TestCodemodeSettingsRoundTripAndMerge(t *testing.T) {
-	f := newUpstreamSettingsFixture(t)
-	f.write(f.global(), map[string]any{"codemode": map[string]any{"mode": "only", "inlineBudget": 500}})
-	f.write(f.project(), map[string]any{"codemode": map[string]any{"inlineBudget": 900}})
-	got := f.create().GetSettings().Codemode
-	if got == nil || got.Mode != CodemodeModeOnly || got.InlineBudget == nil || *got.InlineBudget != 900 {
-		t.Fatalf("merged codemode = %#v", got)
-	}
-	f.write(f.project(), map[string]any{"codemode": map[string]any{"mode": "on"}})
-	got = f.create().GetSettings().Codemode
-	if got == nil || got.Mode != CodemodeModeOn || got.InlineBudget == nil || *got.InlineBudget != 500 {
-		t.Fatalf("project mode over global budget = %#v", got)
-	}
-	mustNoError(t, f.create().UpdateGlobal(func(s *Settings) { s.Theme = "light" }))
-	saved, _ := f.readJSON(f.global())["codemode"].(map[string]any)
-	if saved["mode"] != "only" || saved["inlineBudget"] != float64(500) {
-		t.Fatalf("an unrelated save changed codemode: %#v", saved)
-	}
-}
-
 // Upstream bug-report.ts:62 drops both trackingId and deviceId from the reported settings.
 func TestBugReportOmitsDeviceID(t *testing.T) {
 	metadata, err := CollectBugReportMetadata(BugReportInputs{GlobalSettings: Settings{DeviceID: "device-secret", TrackingID: "tracking-secret"}}, BugReportOptions{}, false, fixedBugReportTime())

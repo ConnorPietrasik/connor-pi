@@ -25,8 +25,6 @@ var settingsDefaults = struct {
 	markdownCodeBlockIndent, markdownMermaid                                               string
 	warningsAnthropicExtraUsage                                                            bool
 	noticesCacheMisses, noticesCacheWarming, noticesCompactionCosts, noticesReasoningDrops bool
-	codemodeMode                                                                           string
-	codemodeInlineBudget                                                                   int
 	cacheWarming, tuiMode, fullscreenExitOutput, fullscreenScrollbar                       string
 	fullscreenCopyOnSelect                                                                 bool
 	fullscreenWheelScrollLines                                                             string
@@ -42,8 +40,7 @@ var settingsDefaults = struct {
 	outputPad: 1, autocompleteMaxVisible: 5,
 	markdownCodeBlockIndent: "  ", markdownMermaid: "streaming",
 	warningsAnthropicExtraUsage: true,
-	codemodeMode:                "on", codemodeInlineBudget: 0,
-	cacheWarming: "idle", tuiMode: "fullscreen", fullscreenExitOutput: "transcript", fullscreenScrollbar: "auto",
+	cacheWarming:                "idle", tuiMode: "fullscreen", fullscreenExitOutput: "transcript", fullscreenScrollbar: "auto",
 	fullscreenCopyOnSelect: true, fullscreenWheelScrollLines: "auto",
 }
 
@@ -59,8 +56,6 @@ func timeoutSetting(opts ...Opt) *Schema {
 func thinkingBudgetsSettings(opts ...Opt) *Schema {
 	return Object([]Prop{Optional("minimal", Number()), Optional("low", Number()), Optional("medium", Number()), Optional("high", Number())}, opts...)
 }
-
-func codemodeMode(opts ...Opt) *Schema { return Union(literals("on", "only"), opts...) }
 
 func stringArray(opts ...Opt) *Schema { return Array(String(), opts...) }
 
@@ -113,10 +108,6 @@ func settingsSchema() *Schema {
 		Optional("cacheWarming", Boolean(D("Show the cost of cache warming requests."), Default(d.noticesCacheWarming))),
 		Optional("compactionCosts", Boolean(D("Show the cost of compactions and branch summaries."), Default(d.noticesCompactionCosts))),
 		Optional("reasoningDrops", Boolean(D("Show a notice when a provider drops reasoning items from a request."), Default(d.noticesReasoningDrops))),
-	})
-	codemode := Object([]Prop{
-		Optional("mode", codemodeMode(D(`How codemode presents tools. "on" keeps direct tools declared and annotates tools callable from scripts; codemode lists only tools without direct exposure. "only" lists every script-callable tool in codemode and does not declare active direct tools.`), Default(d.codemodeMode))),
-		Optional("inlineBudget", Number(Opt{"minimum", 0}, D("Estimated tokens available for inline codemode tool declarations."), Default(d.codemodeInlineBudget))),
 	})
 	packageSource := Union([]*Schema{
 		String(D("Load all resources from the package.")),
@@ -181,7 +172,6 @@ func settingsSchema() *Schema {
 		Optional("markdown", markdown),
 		Optional("warnings", warnings),
 		Optional("notices", notices),
-		Optional("codemode", codemode),
 		Optional("sessionDir", String(D("Custom session storage directory, in the same format as the --session-dir CLI flag."))),
 		Optional("httpProxy", String(D("Proxy URL applied as HTTP_PROXY and HTTPS_PROXY for Pi-managed HTTP clients."))),
 		Optional("httpIdleTimeoutMs", timeoutSetting(D(`HTTP header or body idle timeout in milliseconds; 0 or "disabled" disables it.`))),

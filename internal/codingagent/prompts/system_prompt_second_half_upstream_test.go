@@ -25,7 +25,7 @@ func TestUpstreamSystemPromptSecondHalfExactSections(t *testing.T) {
 		"- Additional docs: " + docsRoot + "\n" +
 		"- Examples: https://github.com/Pi-in-Go/PiG/tree/main/examples (extensions, custom tools, SDK)\n" +
 		"- When reading pig docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n" +
-		"- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n" +
+		"- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)\n" +
 		"- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.\n</docs>"
 	const toolsTail = "\n\nAdditional tools may be available.\n</tools>"
 	const rulesTail = "\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>"

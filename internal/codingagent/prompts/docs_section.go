@@ -58,7 +58,6 @@ var docsTopics = []docsTopic{
 	{text: "packages (docs/packages.md)"},
 	{text: "environment variables (docs/environment-variables.md)"},
 	{text: "MCP servers (docs/mcp.md)", list: pigstrip.ListExtensions, id: "mcp"},
-	{text: "codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)", list: pigstrip.ListExtensions, id: "codemode"},
 }
 
 // pigletTopic is the topic a Piglet adds. Like every topic it goes with the docs section: the `docs` feature owns it, so

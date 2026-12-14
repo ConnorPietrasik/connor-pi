@@ -179,13 +179,12 @@ in the 256-color palette, as Pi does. See [terminal setup](terminal-setup.md).
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `defaultTools` | string[] | `read`, `bash`, `edit`, `write` | Tools active at startup. Plain names replace the defaults; `+name` adds a tool and `-name` removes one. An empty array turns off every built-in tool but keeps extension and SDK tools. |
-| `codemode` | object | see meaning | How the `codemode` tool presents tools while it is active. `mode` is `on` (default) or `only`. `inlineBudget` is the estimated number of tokens (characters divided by 4) its description may spend on tool declarations, default `3000`. |
 
-A list of only `+name` and `-name` entries changes the inherited selection instead of replacing it, so a project can adjust the tools a user chose. For example, this enables `codemode` next to the default tools:
+A list of only `+name` and `-name` entries changes the inherited selection instead of replacing it, so a project can adjust the tools a user chose. For example, this enables `tool_search` next to the default tools:
 
 ```json
 {
-  "defaultTools": ["+codemode"]
+  "defaultTools": ["+tool_search"]
 }
 ```
 

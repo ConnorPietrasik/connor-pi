@@ -148,7 +148,7 @@ To turn cache warming off, choose `off` for **Cache warming** in `/settings`, or
 
 Resource paths in the global file resolve from the agent directory. Paths in the project file resolve from the project's `.pig` directory. Absolute paths and a leading `~` work. Resource lists accept glob exclusions with `!pattern`, exact inclusion with `+path`, and exact exclusion with `-path`. A leading `~` in these patterns expands to your home directory, for example `!~/claude-backup/skills/pdf`, as in Pi 1.9.0. Pi 1.1.0 matched the `~` literally, so such a pattern matched nothing ([Pi #10765](https://github.com/earendil-works/pi/issues/10765)).
 
-The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:codemode`, and `builtin:tool-search` in `extensions`. They load by default; `-builtin:mcp` turns one off. A `+builtin:<name>` or `-builtin:<name>` entry in the project file overrides the global file. `pig config` lists them under Built-in. `--no-extensions` turns them off too, and `-e builtin:<name>` loads one explicitly.
+The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:pig-login`, and `builtin:tool-search` in `extensions`. They load by default; `-builtin:mcp` turns one off. A `+builtin:<name>` or `-builtin:<name>` entry in the project file overrides the global file. `pig config` lists them under Built-in. `--no-extensions` turns them off too, and `-e builtin:<name>` loads one explicitly.
 
 ## Terminal capability overrides
 
@@ -175,15 +175,14 @@ A setting wins over the matching `PI_HYPERLINKS`, `PI_IMAGE_PROTOCOL` or `PI_TRU
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `defaultTools` | string[] | `read`, `bash`, `edit`, `write` | Tools active at startup. Plain names replace the defaults; `+name` adds a tool and `-name` removes one. An empty array turns off every built-in tool but keeps extension and SDK tools. |
-| `codemode` | object | see meaning | How the `codemode` tool presents tools while it is active. `mode` is `on` (default) or `only`. `inlineBudget` is the estimated number of tokens (characters divided by 4) its description may spend on tool declarations, default `3000`. |
 
-See [Codemode and tool search](codemode.md) for `codemode` and [MCP servers](mcp.md) for the servers that turn it on.
+See [MCP servers](mcp.md) for the servers that turn `tool_search` on.
 
-A list of only `+name` and `-name` entries changes the inherited selection instead of replacing it, so a project can adjust the tools a user chose. For example, this enables `codemode` next to the default tools:
+A list of only `+name` and `-name` entries changes the inherited selection instead of replacing it, so a project can adjust the tools a user chose. For example, this enables `tool_search` next to the default tools:
 
 ```json
 {
-  "defaultTools": ["+codemode"]
+  "defaultTools": ["+tool_search"]
 }
 ```
 
@@ -191,7 +190,7 @@ This list disables `bash` and enables `grep`: `["-bash", "+grep"]`. In one list,
 
 `/reload` enables tools newly added to `defaultTools`. It does not turn off tools removed from it or turn on unchanged tools you turned off. `--tools` with plain names, `--no-tools` and `--no-builtin-tools` override `defaultTools`, also on reload. `--tools` with only `+name` and `-name` entries changes the `defaultTools` selection instead, and a tool removed with `-name` stays removed after `/reload`.
 
-The built-in tools are `read`, `bash`, `edit`, `write`, `grep`, `find`, and `ls`. `defaultTools` can also name `codemode` and `tool_search`, which built-in extensions register inactive. The CLI tool options override this setting for one run. See [Tools](/docs/latest/cli#tools).
+The built-in tools are `read`, `bash`, `edit`, `write`, `grep`, `find`, and `ls`. `defaultTools` can also name `tool_search`, which a built-in extension registers inactive. The CLI tool options override this setting for one run. See [Tools](/docs/latest/cli#tools).
 
 ## Updates and warnings
 

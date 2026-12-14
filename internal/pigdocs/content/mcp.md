@@ -70,7 +70,7 @@ Both server types support:
 - `timeout`: per-request timeout in seconds (default 60). Progress notifications reset it.
 - `enabled: false`: keep the entry without connecting to it.
 - `exposure` and `toolExposure`: control how tools reach the model (see [Control tool exposure](#control-tool-exposure)).
-- `description`: what the server offers, in a sentence. It lists the server in the system prompt (see [Control tool exposure](#control-tool-exposure)), tool search ranks the server's tools by it, and codemode's `describeNamespace()` returns it. Without it, the first line of the server instructions is used once the server connects.
+- `description`: what the server offers, in a sentence. It lists the server in the system prompt (see [Control tool exposure](#control-tool-exposure)), tool search ranks the server's tools by it, and `describeNamespace()` returns it. Without it, the first line of the server instructions is used once the server connects.
 
 Keep personal servers and servers with credentials in the user-level file. Use the project file only for servers the project requires, and only in trusted projects.
 
@@ -114,7 +114,7 @@ Options for `add`:
 | `--oauth-callback-port <port>` | Fixed OAuth callback port |
 | `--oauth-client-name <name>` | Client name sent when registering with the OAuth server |
 | `--oauth-client-registration <mode>` | How PiG identifies itself without `--oauth-client-id`: `auto` (default), `cimd`, or `dcr` |
-| `--exposure <mode>` | `codemode` (default), `deferred`, `direct`, or `hidden` |
+| `--exposure <mode>` | `deferred` (default), `direct`, or `hidden` |
 | `--description <text>` | What the server offers, shown in the system prompt |
 
 ### Inspect or change a server
@@ -131,7 +131,7 @@ Run `pig mcp list` to connect to every enabled server and print its state, tools
 
 PiG reports configuration errors, failed connections, and required sign-ins once after startup. Server logging notifications are appended to `~/.pig/agent/mcp.log` as `<time> [<server>] <level> <logger>: <message>`. The file moves to `mcp.log.1` after it grows past 5 MB.
 
-PiG connects every enabled server in the background when a session starts. A server's tools appear once it connects; the `codemode` description does not list them, so it does not change when servers connect. The first prompt waits up to 10 seconds only for servers with `direct` tools, which must be declared in its request. Other servers are waited for when they are needed: a codemode script waits for the servers it names (`mcp__<server>`) and, when it calls `searchTools()` or reads `ALL_TOOLS`, for all of them; `tool_search` and the resource tools also wait for all of them. HTTP network errors and transient statuses (408, 429, and 5xx) are retried twice. A dropped connection is shown as disconnected and reconnects on the next call. When a server announces a changed tool list, new tools are added and withdrawn tools become unreachable.
+PiG connects every enabled server in the background when a session starts. A server's tools appear once it connects; the system prompt's MCP section does not list them, so it does not change when servers connect. The first prompt waits up to 10 seconds only for servers with `direct` tools, which must be declared in its request. Other servers are waited for when they are needed: `tool_search` and the resource tools wait for all of them. HTTP network errors and transient statuses (408, 429, and 5xx) are retried twice. A dropped connection is shown as disconnected and reconnects on the next call. When a server announces a changed tool list, new tools are added and withdrawn tools become unreachable.
 
 On Linux and macOS, stopping a stdio server closes its stdin, sends SIGTERM, then sends SIGKILL to its process group. This also stops servers launched through wrappers such as `npx` or `uvx`. PiG also stops its stdio servers when it exits because its terminal closed, it crashed, or it received a termination signal, as Pi does from its exit hook.
 
@@ -184,7 +184,7 @@ Check it with: pig mcp list
 ```
 
 ```text
-wordcount: connected, 1 tool (codemode, global)
+wordcount: connected, 1 tool (deferred, global)
   python3 /home/you/mcp/wordcount.py
   tools: word_count
 ```
@@ -208,19 +208,11 @@ In a session, `/mcp` shows the connection:
 
 ```text
  MCP servers
-→ wordcount                       connected · 1 tool · codemode · global
+→ wordcount                       connected · 1 tool · deferred · global
  enter manage • escape/ctrl+c close
 ```
 
-The word `codemode` in both outputs is how the server's tools reach the model. By default PiG does not give the model each MCP tool as a separate tool. It lists the server in the system prompt (`- mcp__wordcount (codemode)`) and gives the model one `codemode` tool, which runs a short JavaScript script that calls `tools.mcp__wordcount__word_count(...)`. Ask `How many words are in: the quick brown fox` and the model writes the script. PiG shows it, the call with its time, and the server's reply (the test model here wrote the script):
-
-```text
- codemode
- return await tools.mcp__wordcount__word_count({ text: "the quick brown fox" });
- ✓ mcp__wordcount__word_count {"text":"the quick brown fox"} 1ms
- {"content":[{"type":"text","text":"4"}]}
- The text has 4 words.
-```
+The word `deferred` in both outputs is how the server's tools reach the model. By default PiG does not give the model each MCP tool as a separate tool. It lists the server in the system prompt (`- mcp__wordcount (deferred)`) and keeps `word_count` behind `tool_search`, which loads it when the model asks for a tool that counts words. Ask `How many words are in: the quick brown fox` and the model searches, gets `mcp__wordcount__word_count` declared, and calls it.
 
 To change how the tools are shown to the model, see [Control tool exposure](#control-tool-exposure). `pig mcp remove wordcount` removes the entry.
 
@@ -334,20 +326,19 @@ Each server tool is registered as `mcp__<server>__<tool>`. The server's `exposur
 
 | Exposure | Behavior | Typical use |
 |---|---|---|
-| `codemode` (default) | Callable from [`codemode`](codemode.md) scripts, but neither declared to the model nor listed in the codemode description. Scripts find tools with `searchTools()`, `describeTool()`, or `ALL_TOOLS`. | General MCP servers, especially when scripts should combine or filter calls. |
-| `deferred` | Not declared until [`tool_search`](codemode.md#tool-search) loads a match for the next model call. | Large servers whose tools should be called directly after discovery. |
-| `direct` | Declared to the model like a built-in tool and also callable from codemode. | Small, frequently used tool sets. |
+| `deferred` (default) | Not declared to the model until `tool_search` loads a match for the next model call, which then calls them directly. | General MCP servers, especially large ones whose tools should be called directly after discovery. |
+| `direct` | Declared to the model like a built-in tool. | Small, frequently used tool sets. |
 | `hidden` | Registered but unreachable. | Servers or tools that should remain unavailable. |
 
-`codemode-deferred` is accepted as an alias for `codemode`.
+`codemode` and `codemode-deferred` are accepted as aliases of `deferred`.
 
-Servers with `codemode` or `deferred` tools are listed in the `mcp_servers` section of the system prompt, with how their tools are reached and one line from the configured `description` or, once connected, from the server instructions. PiG updates the section when a prompt starts, after waiting for servers with `direct` tools. When it changed, for example because a server connected and its summary became available, PiG appends the new section to the conversation instead of changing tool declarations, so earlier messages stay cached. `describeNamespace()` and the `namespace` option of `searchTools()` accept `mcp__dev-radius`, `mcp__dev_radius`, `dev-radius`, or `dev_radius`.
+Servers with `deferred` tools are listed in the `mcp_servers` section of the system prompt, with how their tools are reached and one line from the configured `description` or, once connected, from the server instructions. PiG updates the section when a prompt starts, after waiting for servers with `direct` tools. When it changed, for example because a server connected and its summary became available, PiG appends the new section to the conversation instead of changing tool declarations, so earlier messages stay cached. `describeNamespace()` and the `namespace` option of `searchTools()` accept `mcp__dev-radius`, `mcp__dev_radius`, `dev-radius`, or `dev_radius`.
 
-PiG activates `codemode` when a server with `codemode` exposure connects. It activates `tool_search` for a server with `deferred` exposure. To make the model see a tool without searching, give it `direct` exposure with `toolExposure`.
+PiG activates `tool_search` when a server with `deferred` exposure connects. To make the model see a tool without searching, give it `direct` exposure with `toolExposure`.
 
-`--tools` does not remove MCP tools unless one of its entries starts with `mcp__`; `pig --tools read,codemode,'mcp__radius__*'` keeps only the tools of `radius`. `--exclude-tools` accepts the same patterns, and `--no-mcp` disables MCP for one run (see [Tools](commands.md#mcp-tools)).
+`--tools` does not remove MCP tools unless one of its entries starts with `mcp__`; `pig --tools read,'mcp__radius__*'` keeps only the tools of `radius`. `--exclude-tools` accepts the same patterns, and `--no-mcp` disables MCP for one run (see [Tools](commands.md#mcp-tools)).
 
-A [Piglet](piglets.md#tool-scope) scope removes tools from the same registry. A tool that the Piglet removes is not reachable through `codemode` or `tool_search`. The code computes this table. A test keeps it equal to the code.
+A [Piglet](piglets.md#tool-scope) scope removes tools from the same registry. A tool that the Piglet removes is not reachable through `tool_search`. The code computes this table. A test keeps it equal to the code.
 
 <!-- tool-scope-table:start (generated by coding/piglet/scope_table.go; do not edit) -->
 
@@ -377,7 +368,7 @@ Columns 2 and 3 are the tools in the registry, where `tool_search` can reach the
       "exposure": "deferred",
       "toolExposure": {
         "search_code": "direct",
-        "get_*": "codemode",
+        "get_*": "deferred",
         "delete_*": "hidden"
       }
     }
@@ -387,9 +378,9 @@ Columns 2 and 3 are the tools in the registry, where `tool_search` can reach the
 
 `pig mcp list` marks tools whose exposure differs from their server. The Tools view in `/mcp` also shows the effective exposure.
 
-Tools with `codemode` or `deferred` exposure can be reached through either indirect mechanism: codemode scripts can call them, and `tool_search` can load them. Codemode calls do not depend on the active tool set, so they remain available after `/tree`, resume, and fork. Tools loaded by `tool_search` are recorded in the transcript and remain declared on that branch.
+Tools with `deferred` exposure are reached through `tool_search`. Tools loaded by `tool_search` are recorded in the transcript and remain declared on that branch.
 
-To keep `codemode` active without MCP servers, add `"defaultTools": ["+codemode"]` to [settings](settings.md#tools). To prevent automatic codemode activation, set `"autoEnableCodemode": false` beside `mcpServers`. A project value overrides the user-level value. PiG warns once when neither `codemode` nor `tool_search` is active and non-direct tools cannot be called.
+To keep `tool_search` active without MCP servers, add `"defaultTools": ["+tool_search"]` to [settings](settings.md#tools). To prevent its automatic activation, set `"autoEnableCodemode": false` beside `mcpServers`. A project value overrides the user-level value. PiG warns once when `tool_search` is not active and non-direct tools cannot be called.
 
 Text results over 20 KB reach the model with their middle removed around a `…N chars truncated…` marker. The full text is saved to a temporary file named in the result. Codemode scripts receive the complete result and can reduce it before returning output to the model.
 
@@ -403,7 +394,7 @@ When a connected server offers [resources](https://modelcontextprotocol.io/speci
 - `list_mcp_resource_templates` lists URI templates for resources the servers do not list directly.
 - `read_mcp_resource` reads a resource by `server` and `uri`. Text reaches the model as text and images as images. Other binary resources are saved to temporary files, and the model receives the path. Scripts receive `{ server, uri, contents }`.
 
-These tools reach every enabled, non-hidden server with resources. Their exposure is the widest exposure among those servers: `direct`, then `codemode` or `deferred`. Resource links in tool results identify `read_mcp_resource` and the server. PiG does not list resources when it connects, so a server's tools do not wait for a slow listing. `/mcp` and `pig mcp list` show only that a server offers resources; the resource tools list and read them when asked.
+These tools reach every enabled, non-hidden server with resources. Their exposure is the widest exposure among those servers: `direct`, then `deferred`. Resource links in tool results identify `read_mcp_resource` and the server. PiG does not list resources when it connects, so a server's tools do not wait for a slow listing. `/mcp` and `pig mcp list` show only that a server offers resources; the resource tools list and read them when asked.
 
 Resources for MCP Apps, identified by `ui://` URIs or `text/html;profile=mcp-app`, are omitted because PiG does not render them. Resource icons are also omitted.
 
@@ -411,7 +402,7 @@ Reading and listing resources is retried once after a transient HTTP error (408,
 
 ## Permissions
 
-Every MCP call passes through PiG's tool pipeline. Extension `tool_call` and `tool_result` handlers, including permission gates, therefore apply to MCP tools. Calls made from codemode scripts carry the codemode call ID as `parentToolCallId`.
+Every MCP call passes through PiG's tool pipeline. Extension `tool_call` and `tool_result` handlers, including permission gates, therefore apply to MCP tools. A call that reaches another tool carries the reaching call's ID as `parentToolCallId`.
 
 `getAllTools()` reports the annotations declared by each server: `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`. Permission extensions can use these hints to decide which calls require confirmation (see [Tool exposure](extensions.md)). Resource tools are marked read-only.
 
@@ -427,6 +418,6 @@ Changes to enabled state or exposure apply only to the current session. A file-c
 
 An installed extension that registers `/mcp`, such as `pi-mcp-adapter`, replaces the built-in MCP support for sessions. PiG then does not read `mcp.json` or connect its servers in a session, and `/mcp` belongs to the extension. Remove the extension to restore the built-in behavior. To disable built-in MCP support without a replacement, disable `mcp` under Built-in in `pig config`, or set `"extensions": ["-builtin:mcp"]` in [settings](settings.md). `--no-mcp` disables it for one run.
 
-An extension that registers `codemode` or `tool_search` similarly replaces the built-in tool with that name. Shell-level `pig mcp` commands always use the built-in implementation.
+An extension that registers `tool_search` similarly replaces the built-in tool with that name. Shell-level `pig mcp` commands always use the built-in implementation.
 
 See [upstream Pi's MCP documentation](https://pi.dev/docs/latest/mcp) for the reference implementation.

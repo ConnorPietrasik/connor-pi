@@ -4,20 +4,16 @@
 #   prefix <prefix> <gate>     every tag that starts with the prefix is compiled by the named gate.
 # `vet-tags.sh check` fails on a tag that a //go:build line of a Go file names and this file does not list (a new tag needs a row here), and on a row whose tag no Go file names.
 # Tags of the Go toolchain (GOOS, GOARCH, cgo, race, ignore, goexperiment.*, go1.N ...) need no row.
-vet integration
-vet live
-vet parity
 vet pigfault
 vet termengines
 vet durablescaling
-vet codemodeworker
 vet requestvalidity
 vet pigjson_verify
-vet codegen
 vet sqlite.dmesg
 vet pigborrowcheck
 prefix pig_strip_ make piglet-strip-build and make piglet-strip-guard (vet of every package with every strip tag)
 other appengine no gate: Google App Engine only (third_party/goldmark/util); nothing sets it
+other tinygo no gate: nothing builds a TinyGo core; the tag only picks growWrites in durable/core/session
 # Platforms, last: `make vet` runs go vet natively (the host, linux), then once for each `platform` row, then once more natively with all `vet` tags together.
 #   native <os>                    the host's own pass.
 #   platform <os> <arch> [VAR=v]   a `make vet` pass with GOOS and GOARCH (and VAR=v).
@@ -34,5 +30,4 @@ os-other solaris no gate: no shipped binary; files of vendored packages and fall
 os-other illumos no gate: no shipped binary; files of vendored packages and fallbacks
 os-other aix no gate: no shipped binary; files of vendored packages and fallbacks
 os-other zos no gate: no shipped binary; files of vendored packages and fallbacks
-os-other js no gate: no shipped binary; the durable core's wasm and TinyGo files
-os-other wasip1 no gate: no shipped binary; the durable core's wasm files
+os-other js no gate: no shipped binary; vendored goldmark's unsafe util variants
