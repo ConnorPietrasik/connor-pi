@@ -1,10 +1,8 @@
 package chord
 
-// Ports packages/chord/test/boundary.test.ts: Chord does not depend on Pi packages other than pi-telemetry and pi-schema,
-// or on files outside Chord. The Go form: every module package that chord/... links is Chord itself, telemetry
-// (pi-telemetry: a leaf without dependencies, needed for Context.telemetry), schema (pi-schema, for schemas: decision "A
-// schema package beneath pi-ai and Chord") or a product-neutral helper (JSON, numbers, strings, paths and the JSON Schema
-// validator), or a vendored third-party library under third_party/, never another Pi port.
+// Ports packages/chord/test/boundary.test.ts: Chord depends on no Pi package outside chord/ but product-neutral helpers
+// (JSON, numbers, strings, sort and watch plumbing) or a vendored third-party library under third_party/, never another
+// Pi port.
 
 import (
 	"os"
@@ -18,34 +16,21 @@ import (
 
 const module = "github.com/Pi-in-Go/PiG/"
 
-// chordHelpers are the module packages outside chord/ that Chord may link.
+// chordHelpers are the module packages outside chord/ that Chord may link. The list is exactly what chord/... links on
+// every shipped platform, so a new dependency fails here until it is named.
 var chordHelpers = []string{
-	"durable/core/jv", // JavaScript number and JSON string primitives, reached through internal/jsparity
 	"extensions/sdk/json",
 	"internal/chord/chordjson",
-	"internal/chord/winpipe", // the Windows named-pipe listener of the plugins' Node subprocess and of a worker's channel and lock; it has code only on Windows
-	"internal/entered",       // the shared parked-goroutine check behind goEntered
 	"internal/goroutineid",
-	"internal/jsclock", // Date.now() and performance.now() with a replaceable source, read by the telemetry recorders
 	"internal/jsnumber",
-	"internal/jsonopts",  // the one encoding/json/v2 option set that reads JSON as JSON.parse does, read by the telemetry store (chord/telemetrysqlite); stdlib-only
-	"internal/jsonparse", // JSON.parse's SyntaxError text, read by the store's outbox (chord/next/store)
+	"internal/jv", // JavaScript number and JSON string primitives, reached through internal/jsparity
 	"internal/jsparity",
 	"internal/jsstring",
-	"internal/lazyregexp",
-	"internal/tlsdistrust", // the TLS hardening the terminal launcher's websocket dialer applies (repo-wide, set on pi-main)
-	"internal/linkerexec",  // starts Node for the plugins worker and checks its version (chord/nextnode/plugins)
-	"internal/nodepath",
-	"internal/nodeurl",
-	"internal/sortx",            // sorts short slices with one shared copy of the sort algorithm: a stdlib-only leaf, read by internal/jsstring, schema/internal/ecmaregex and chord/delta
-	"internal/watchentered",     // tells a watch delivery that its listener went on to a wait of the host (chord/watch_impl.go)
-	"schema",                    // pi-schema, the schema builders and validators of contracts and frames
-	"schema/internal/ecmaregex", // pi-schema's ECMAScript regular expressions
-	"telemetry",                 // pi-telemetry, the dependency of Context.telemetry (chord/context)
-	"third_party/sqlite",        // the vendored modernc.org/sqlite driver layer (multi-thread mode), opened by chord/sqlite/node
+	"internal/sortx",        // sorts short slices with one shared copy of the sort algorithm: a stdlib-only leaf, read by internal/jsstring and chord/delta
+	"internal/watchentered", // tells a watch delivery that its listener went on to a wait of the host (chord/watch_impl.go)
 }
 
-// The dependencies differ by platform (the Windows channels link internal/chord/winpipe), so each shipped platform is listed, not only the host's.
+// Every shipped platform is checked, not only the host's, so a platform-only dependency cannot slip in.
 func TestPackageBoundaryDoesNotDependOnPiPackagesOrFilesOutsideChord(t *testing.T) {
 	for _, goos := range []string{"linux", "darwin", "windows"} {
 		t.Run(goos, func(t *testing.T) {

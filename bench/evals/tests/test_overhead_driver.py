@@ -96,46 +96,6 @@ class IsolationReportTest(unittest.TestCase):
         self.assertEqual(report.isolation_block({}), "")
 
 
-class DurableVerdictTest(unittest.TestCase):
-    RULES = {"loss_if_slower_than": 1.03, "win_if_faster_by": 1.3, "slightly_better_below": 0.97}
-
-    def test_verdict_boundaries(self):
-        from pigbench import durable_report as d
-        self.assertEqual(d.verdict(1.04, self.RULES), "loss")
-        self.assertEqual(d.verdict(1.03, self.RULES), "tie")  # exactly 3% slower is not more than 3%
-        self.assertEqual(d.verdict(1.0, self.RULES), "tie")
-        self.assertEqual(d.verdict(0.96, self.RULES), "slightly better")
-        self.assertEqual(d.verdict(0.8, self.RULES), "slightly better")
-        self.assertEqual(d.verdict(1 / 1.3, self.RULES), "win")
-        self.assertEqual(d.verdict(0.5, self.RULES), "win")
-
-    def test_seed_fingerprints_are_checked_and_missing_metadata_fails(self):
-        import json
-        import os
-        import tempfile
-        from pigbench import durable
-        work = {"published_fingerprints": {"50": "b017b487524e44a4", "250": "dcea9f30b0917245", "1000": "ac520308146f2a8f"}}
-        with tempfile.TemporaryDirectory() as cache:
-            with open(os.path.join(cache, "pi-50.sqlite.json"), "w") as f:
-                json.dump({"fingerprint": "b017b487524e44a4"}, f)
-            with open(os.path.join(cache, "pi-250.sqlite.json"), "w") as f:
-                json.dump({"fingerprint": "0000000000000000"}, f)
-            result = {"failures": {}}
-            durable.check_seed_fingerprints(result, work, cache, [50, 250, 1000, 7])  # 7 has no published fingerprint
-        self.assertEqual(result["seed_fingerprints"], {"50": "b017b487524e44a4", "250": "0000000000000000"})
-        self.assertNotIn("50", result["failures"])
-        self.assertIn("differs from the published dcea9f30b0917245", result["failures"]["250"]["seed"][0])
-        self.assertIn("no readable seed metadata pi-1000.sqlite.json", result["failures"]["1000"]["seed"][0])  # a fixture that cannot be checked fails the run
-        self.assertNotIn("7", result["failures"])
-
-    def test_warm_turns_are_pooled_not_medians_of_medians(self):
-        from pigbench import durable_report as d
-        samples = [{"turns": [900, 1, 1, 1, 1, 1, 1, 1, 1, 1]}, {"turns": [900, 10, 10, 10, 10, 10, 10, 10, 10, 10]}]
-        pooled = d.pooled_warm(samples)
-        self.assertEqual(len(pooled), 18)  # the cold turn of each sample is excluded
-        self.assertEqual(sorted(pooled)[8:10], [1, 10])
-
-
 class RatioTest(unittest.TestCase):
     def test_ratio_of_medians_and_aa_equivalence(self):
         from pigbench import stats
@@ -433,7 +393,7 @@ class SoakSummaryTest(unittest.TestCase):
 
 class StartupReportTest(unittest.TestCase):
     def test_hyperfine_is_pinned_and_the_report_says_when_counters_are_missing(self):
-        from pigbench import durable_report, lock
+        from pigbench import lock, report
         spec = lock.read()["tools"]["hyperfine"]
         self.assertEqual(spec["version"], "2.0.0")
         self.assertEqual(len(spec["assets"]["linux-amd64"]["sha256"]), 64)
@@ -441,7 +401,7 @@ class StartupReportTest(unittest.TestCase):
                "env": {"arms": {}, "seed": 1, "arms_lock_sha256": "x", "tools": {"hyperfine": {"version_line": "hyperfine 2.0.0", "sha256": "ab" * 32, "source_url": "u"}}},
                "samples": {"pi-1.1.0": [{"wall_ms": 300.0, "cpu_ms": 400.0, "peak_rss_mib": 90.0}] * 3, "pig-0.5": [{"wall_ms": 15.0, "cpu_ms": 16.0, "peak_rss_mib": 24.0}] * 3},
                "failures": {}, "limitations": {}, "skipped": {}}
-        text = durable_report.startup(raw, "/tmp", 1, [])
+        text = report.startup(raw, "/tmp", 1, [])
         self.assertIn("Instruction counters were not available", text)
         self.assertIn("0.05", text)  # 15 / 300
 

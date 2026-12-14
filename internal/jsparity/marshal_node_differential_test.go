@@ -8,9 +8,9 @@ import (
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/durable/core/jv"
 	"github.com/Pi-in-Go/PiG/internal/jsparity"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+	"github.com/Pi-in-Go/PiG/internal/jv"
 	"github.com/Pi-in-Go/PiG/internal/sessionentry"
 )
 

@@ -3108,158 +3108,6 @@ count = 1
 class = "cold: once per /tree navigation"
 
 [[hit]]
-file = "durable/core/driver/session.go"
-func = "parametersJSON"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/core/driver/session_registry.go"
-func = "toolParameters"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/core/driver/watch.go"
-func = "typed"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/core/jv/value.go"
-func = "Object.orderedKeys"
-pattern = "sort-instance"
-detail = "slices.SortFunc"
-count = 1
-class = "hot-kept:string or pointer element: the shape is already linked by the SDK copies, so package slices adds no code"
-
-[[hit]]
-file = "durable/durabletest/durabletest.go"
-func = "Normalize"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/harness/compaction.go"
-func = "sameAssistant"
-pattern = "marshal-compare"
-detail = "bytes.Equal"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "durable/harness/context.go"
-func = "extendRange"
-pattern = "history-clone"
-detail = "slices.Clone"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/harness/drafts.go"
-func = "decodeJSON"
-pattern = "decode-own-encode"
-detail = "jsstring.MarshalKeepingSurrogates->jsstring.UnmarshalKeepingSurrogates"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/harness/task_graph.go"
-func = "TaskGraphState.MarshalJSON"
-pattern = "nested-marshal"
-detail = "json.Marshal"
-count = 1
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
-
-[[hit]]
-file = "durable/harness/task_graph.go"
-func = "sameNode"
-pattern = "marshal-compare"
-detail = "bytes.Equal"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "durable/harness/tool.go"
-func = "ToolTaskCheckpoint.MarshalJSON"
-pattern = "nested-marshal"
-detail = "json.Marshal"
-count = 2
-class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
-
-[[hit]]
-file = "durable/harness/tool.go"
-func = "prepareArguments"
-pattern = "decode-own-encode"
-detail = "jsstring.MarshalKeepingSurrogates->jsstring.UnmarshalKeepingSurrogates"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/json.go"
-func = "FromJsonValue"
-pattern = "decode-own-encode"
-detail = "strictjson.Marshal->durable.decodeJsonText"
-count = 2
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/json.go"
-func = "FromJsonValue"
-pattern = "decode-own-encode"
-detail = "strictjson.Marshal->jsstring.UnmarshalKeepingSurrogates"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/json.go"
-func = "ToJsonValue"
-pattern = "decode-own-encode"
-detail = "strictjson.Marshal->durable.decodeJsonText"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/session/transaction.go"
-func = "copyEntryRecord"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/storage/jsonl/storage.go"
-func = "decodeAs"
-pattern = "decode-own-encode"
-detail = "json.Marshal->chordjson.DecodeUnquoting"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/storage/jsonl/storage.go"
-func = "decodeAs"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
-file = "durable/tools/schema.go"
-func = "toolSchema"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: durable store per record; needs its own byte oracle, not attempted"
-
-[[hit]]
 file = "internal/childwait/wait.go"
 func = "Pipes.read"
 pattern = "chan-hop"
@@ -4540,22 +4388,6 @@ count = 1
 class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
 
 [[hit]]
-file = "internal/codingagent/tool_codemode_renderer.go"
-func = "codemodeRenderResult"
-pattern = "json-roundtrip"
-detail = "marshal+unmarshal"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "internal/codingagent/tool_codemode_renderer.go"
-func = "codemodeRenderResult"
-pattern = "loop-format"
-detail = "string+="
-count = 4
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
 file = "internal/codingagent/tool_render.go"
 func = "toolBodyRendererForCall"
 pattern = "json-roundtrip"
@@ -4700,30 +4532,6 @@ count = 1
 class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
 
 [[hit]]
-file = "internal/codingagent/windows_self_update.go"
-func = "GetPackageDir"
-pattern = "env-stat"
-detail = "os.Getenv"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "internal/codingagent/windows_self_update.go"
-func = "copyQuarantinedImage"
-pattern = "env-stat"
-detail = "os.Stat"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "internal/codingagent/windows_self_update.go"
-func = "quarantineNativeDependencies"
-pattern = "env-stat"
-detail = "os.Stat"
-count = 1
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
 file = "internal/compactiontypes/types.go"
 func = "FileOperations.MarshalJSON"
 pattern = "nested-marshal"
@@ -4776,22 +4584,6 @@ file = "internal/lazyregexp/lazyregexp.go"
 func = "compileJSIgnoreCase"
 pattern = "compile-in-func"
 detail = "regexp.MustCompile"
-count = 2
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "internal/noderealpath/win32.go"
-func = "nodeRealpathWin32"
-pattern = "loop-format"
-detail = "string+="
-count = 2
-class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
-
-[[hit]]
-file = "internal/noderealpath/win32.go"
-func = "win32NormalizeString"
-pattern = "loop-format"
-detail = "string+="
 count = 2
 class = "hot-kept: unfixed at integrate-042 tip, fix pending on a port lane; shrink-only"
 
@@ -5043,3 +4835,10 @@ detail = "json.Marshal"
 count = 2
 class = "hot-kept: a MarshalJSON re-encodes a nested value the outer encoder compacts again; lw-json (S5) and lw-request (S11) move hot encoders to append-style, shrink-only"
 
+[[hit]]
+file = "internal/jv/value.go"
+func = "Object.orderedKeys"
+pattern = "sort-instance"
+detail = "slices.SortFunc"
+count = 1
+class = "hot-kept:string or pointer element: the shape is already linked by the SDK copies, so package slices adds no code"

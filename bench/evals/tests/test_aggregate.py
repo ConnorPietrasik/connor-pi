@@ -110,10 +110,10 @@ class AggregateTest(unittest.TestCase):
 
     def test_other_run_kinds_are_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = run_file(tmp, "d", "Linux 6", "x86_64", 50, 100, kind="durable")
+            path = run_file(tmp, "d", "Linux 6", "x86_64", 50, 100, kind="soak")
             with self.assertRaises(SystemExit) as caught:
                 aggregate.aggregate([path], os.path.join(tmp, "o"))
-        self.assertIn("'durable' run", str(caught.exception))
+        self.assertIn("'soak' run", str(caught.exception))
 
     def test_ratio_rows_leave_the_percentile_columns_empty(self):
         rows = []

@@ -197,8 +197,8 @@ func TestEncodeJPEGWritesPhotonsBytes(t *testing.T) {
 	t.Logf("%d images: %d JPEGs identical to Photon's, %d panics in Photon reproduced as errors, %d differences", images, same, panics, failures)
 }
 
-// testdata/scene-photon-300x200-q80.jpg is Photon's own `get_bytes_jpeg(80)` of the pixels of testdata/scene-photon-300x200.png (see
-// durable/images/photon_differential_test.go): those pixels encode to it byte for byte.
+// testdata/scene-photon-300x200-q80.jpg is Photon's own `get_bytes_jpeg(80)` of the pixels of testdata/scene-photon-300x200.png:
+// those pixels encode to it byte for byte.
 func TestEncodeJPEGWritesPhotonsBytesForTheScene(t *testing.T) {
 	t.Parallel()
 	pngBytes, err := os.ReadFile("testdata/scene-photon-300x200.png")

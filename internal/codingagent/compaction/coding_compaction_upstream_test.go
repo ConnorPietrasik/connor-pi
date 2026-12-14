@@ -5,8 +5,6 @@ package compaction
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -58,20 +56,4 @@ func (b *upstreamCompactionBuilder) assistant(text string, usage *ai.Usage) codi
 }
 func (b *upstreamCompactionBuilder) compact(summary, kept string) codingagent.SessionEntry {
 	return b.add("compaction", map[string]any{"summary": summary, "firstKeptEntryId": kept, "tokensBefore": 10000})
-}
-func largeUpstreamSession(t *testing.T) []codingagent.SessionEntry {
-	t.Helper()
-	data, err := os.ReadFile("../../../.upstream/current/packages/coding-agent/test/fixtures/large-session.jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "large.jsonl")
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s, err := codingagent.NewSessionManagerWithDir(t.TempDir(), t.TempDir()).Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s.GetEntries()
 }

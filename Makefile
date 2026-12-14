@@ -125,10 +125,6 @@ generate: ## Regenerate the committed generated files: the Piglet strip ID table
 zone-names: ## Regenerate the long time-zone names Node's ICU prints for date mapping keys (needs Node; output depends on Node's ICU, so it is not part of `make generate`)
 	@node automation/gen/generate-zone-names.mjs > internal/yaml12/zonenames_gen.go
 
-intl-tables: ## Regenerate the number and time tables FormatNumber/FormatTime read from the pinned Node's Intl (needs the pinned Node; output depends on its ICU, so it is not part of `make generate`; `go test ./chord/next/surfaces` is the drift check)
-	@node automation/gen/generate-intl-tables.mjs > chord/next/surfaces/intl_gen.go.tmp && mv chord/next/surfaces/intl_gen.go.tmp chord/next/surfaces/intl_gen.go || { rm -f chord/next/surfaces/intl_gen.go.tmp; exit 1; }
-	@gofmt -w chord/next/surfaces/intl_gen.go
-
 piglet-strip-ids: ## Regenerate the Piglet strip ID table and the strip ID enums of the Piglet JSON Schema from the tool, command, extension and feature registrations
 	@go run ./coding/piglet/internal/genstripids
 
@@ -140,7 +136,7 @@ piglet-strip-build: ## Vet every package and build cmd/pig with every Piglet str
 
 # piglet-strip-matrix took 2610 s (43.5 minutes) at 8 CPUs in its default mode, so it is a release gate (release-check) and a nightly job
 # (.github/workflows/nightly.yml), not a part of ci-contracts; piglet-strip-guard is the part of it a pull request runs.
-piglet-strip-matrix: ## Check cmd/pig under each Piglet strip build tag that strips a model API alone, and under all tags (slow; release-check and nightly): vet every package, test ./ai/ against the set's red list (automation/ci/stripmatrix/red) with ./ai/providers/... and ./durable/harness/..., and run the stripped binary (--list-models, provider-bridge, an extension's complete()). STRIP_MATRIX_SETS=all takes every tag alone, with vet and the binary; STRIP_MATRIX_TESTS=all also runs the tests for every set
+piglet-strip-matrix: ## Check cmd/pig under each Piglet strip build tag that strips a model API alone, and under all tags (slow; release-check and nightly): vet every package, test ./ai/ against the set's red list (automation/ci/stripmatrix/red), and run the stripped binary (--list-models, provider-bridge, an extension's complete()). STRIP_MATRIX_SETS=all takes every tag alone, with vet and the binary; STRIP_MATRIX_TESTS=all also runs the tests for every set
 	@go run ./automation/ci/stripmatrix -sets $(or $(STRIP_MATRIX_SETS),api) -tests $(or $(STRIP_MATRIX_TESTS),api)
 
 piglet-strip-guard: ## Vet ./ai/... and its tests, live files included, under each Piglet strip build tag that strips a model API alone and under all tags: the fast part of piglet-strip-matrix (ci-contracts)
@@ -159,7 +155,7 @@ sdk-bundles: ## Regenerate the packed SDK bundles (sdk.zst, bundle_pack.go) of t
 sdk-bundles-drift: ## Fail when a packed SDK bundle differs from its sources (regenerate with make sdk-bundles)
 	@./automation/ci/sdk-bundles-drift.sh
 
-.PHONY: sdk-bundles sdk-bundles-drift generate zone-names intl-tables piglet-strip-ids piglet-strip-ids-drift piglet-strip-build piglet-strip-matrix piglet-strip-guard piglet-strip-tests
+.PHONY: sdk-bundles sdk-bundles-drift generate zone-names piglet-strip-ids piglet-strip-ids-drift piglet-strip-build piglet-strip-matrix piglet-strip-guard piglet-strip-tests
 
 ##@ Test and lint
 
@@ -522,7 +518,7 @@ bench-compare: ## Compare the last benchmark run with the base by median; fails 
 ##@ Benchmarks (bench/evals: pinned arms, no live key outside task-completion benches)
 
 # Every arm is installed at the version and checksum in bench/evals/arms.lock into a throwaway directory and deleted afterwards.
-# No-spend benches (overhead, reliability, longhistory, durable) run against a local mock endpoint with a dummy key and fail on any egress.
+# No-spend benches (overhead, reliability, longhistory) run against a local mock endpoint with a dummy key and fail on any egress.
 BENCH_PY := cd bench/evals && python3 -m pigbench
 BENCH_ARMS ?= all
 BENCH_SEED ?= 20261009
@@ -588,16 +584,6 @@ generate-schemas: ## Regenerate docs/schemas/*.schema.json, the JSON Schemas of 
 # rebuilds the oracle Pi over it and regenerates the catalogs. Review the diff of the catalog source and the generated files, then run `make generate`.
 
 ##@ Dependencies
-
-# The Go files of durable/harness that mirror the harness test files of Pi's packages/durable/vitest.store.config.ts include list
-# (the files that take a SQLite storage), which Pi re-runs over StoreStorage. See durable/harness/store_variant_support_test.go.
-DURABLE_STORE_FILES = harness_after_run_test.go harness_blocked_test.go harness_compaction_test.go harness_continue_test.go \
-	harness_conversations_test.go harness_generation_recovery_test.go harness_inbox_test.go harness_input_entries_test.go \
-	harness_lifecycle_test.go tool_nested_restart_test.go tool_nested_test.go tool_nested_records_test.go \
-	tool_nested_calls_doc_test.go harness_ownership*_test.go harness_read_only_test.go harness_restart_failure_test.go \
-	scheduler_indexes_test.go scheduler_retention_test.go scheduler_retention_chains_test.go harness_structured_test.go \
-	harness_submissions_test.go harness_task_graph_test.go harness_tasks_recovery_test.go harness_tool_hooks_test.go \
-	harness_tools_recovery_test.go harness_tools_recovery_group_commit_test.go harness_turn_limit_test.go harness_view_test.go
 
 .PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-compare bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build clean dev doctor evals evals-live evals-mutate evals-requests evals-test examples-check go-fix-clean help install lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-check perf-lint pgo pig profile setup slop slop-check standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-stress vet
 

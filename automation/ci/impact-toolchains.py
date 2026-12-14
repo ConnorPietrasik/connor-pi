@@ -25,7 +25,7 @@ TOOLCHAIN_PATTERNS: dict[str, re.Pattern[str]] = {
     "sbcl": re.compile(r"\b(sbcl|PIG_SBCL|SBCL_HOME|sdk-lisp|SBCLExecutable)\b"),
     "oracle": re.compile(
         r"(internal/pioracle|PIG_REQUIRE_PI_ORACLE|\.upstream/current|"
-        r"durable/interop|interface-extractor|runtime-node|extensions/sdk-ts|"
+        r"interface-extractor|runtime-node|extensions/sdk-ts|"
         r"\bnpm\b|\bnpx\b|node_modules)"
     ),
     "native": re.compile(

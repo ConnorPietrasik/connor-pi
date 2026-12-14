@@ -187,7 +187,7 @@ class GuiProvenanceTests(unittest.TestCase):
         self.assertEqual(self.found('extensions/pig-ui/a.ts', header), [])
 
     def test_carrier_reference_client_adapter_docs_and_fragments_are_gui_paths(self):
-        for path in ('internal/viewcarrier/carrier.go', 'internal/viewcarrier/testdata/transcripts/ui_view.txt', 'internal/chordview/chordview.go',
+        for path in ('internal/viewcarrier/carrier.go', 'internal/viewcarrier/testdata/transcripts/ui_view.txt',
                      'coding/cli/rpc_ui_view_test.go', 'coding/cli/testdata/rpc-ui-view.mjs', 'examples/ui-view-web/client.js',
                      'docs/ui-view-carrier.md', 'changelog.d/guicarrier-0123456789.md', 'changelog.d/guiext-0123456789.md'):
             self.assertTrue(self.found(path, 'from Main' + 'stAI'), path)

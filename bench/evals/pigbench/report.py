@@ -355,7 +355,55 @@ def longhistory(raw, out, seed, csv_rows):
     return "\n".join(md)
 
 
-KINDS = {"overhead": overhead, "reliability": reliability, "long-history": longhistory}
+def soak(raw, out, seed, csv_rows):
+    o = raw["options"]
+    md = ["# Soak bench", "", "No model was called and no live key was used.", "", env_block(raw["env"]), "", egress_block(raw["egress"]), ""]
+    md += [f"Every arm ran the same scripted turns at the same time for {o['hours']:g} h, one RPC process each, with compaction on a 32k-token window so the transcript stays bounded: growth is a leak, not the work. "
+           f"The process tree's processes, threads, descriptors and memory were sampled every {o['interval_s']:g} s. A series is flat when its second half stays within a band: processes, threads and descriptors within max({o['bands']['count'][0]}, "
+           f"{o['bands']['count'][1] * 100:g}% of the median), resident memory within {o['bands']['rss'] * 100:g}% of the median. Goroutines are not sampled live (PiG exposes no count); see `PIG_PROFILE=goroutine`.", "",
+           "| arm | turns | samples | verdict | processes | threads | fds | rss MiB | pss MiB |", "|---|---|---|---|---|---|---|---|---|"]
+    for aid in arm_order(raw["arms"]):
+        a = raw["arms"][aid]
+        cells = []
+        for m in ("processes", "threads", "fds", "rss_mib", "pss_mib"):
+            v = a["verdict"][m]
+            cells.append("n/a" if v["flat"] is None else f"{fmt(v['median'])} (spread {fmt(v['spread'])}, {fmt(v['slope_per_h'])}/h) {'flat' if v['flat'] else '**growing**'}")
+            for r in a["series"]:
+                if r.get(m) is not None:
+                    csv_rows.append(["soak", m, aid, "t=%s" % r["t_s"], 1, r[m], r[m], r[m], r[m], None, None])
+        state = ("failed: " + a["failure"][:80]) if a["failure"] else {True: "flat", False: "**not flat**", None: "undecided (too few samples)"}[a["flat"]]
+        md.append(f"| {aid} | {a['turns']} | {a['samples']} | {state} | " + " | ".join(cells) + " |")
+    md += [""]
+    return "\n".join(md)
+
+
+def startup(raw, out, seed, csv_rows):
+    o = raw["options"]
+    tool = raw["env"]["tools"]["hyperfine"]
+    groups = raw["samples"]
+    memory = any("peak_rss_mib" in s for rows in groups.values() for s in rows)
+    metrics = ["wall_ms", "cpu_ms"] + (["peak_rss_mib"] if memory else []) + (["instructions"] if raw.get("counters") else [])
+    md = ["# Startup bench (hyperfine)", "", "No model was called and no live key was used.", "", env_block(raw["env"]), "",
+          f"Measured with {tool['version_line']} (`{tool['sha256'][:16]}`, from {tool['source_url']}): `<arm> --version` with `--shell=none`, {o['rounds']} rounds of {o['runs_per_round']} runs per arm after a warm-up, the arm order rotating every round, all runs pooled. "
+          "`wall_ms` is exec to exit, `cpu_ms` user plus system" + (", `peak_rss_mib` the kernel's peak resident set of the process." if memory else "."), ""]
+    if not memory:
+        md += [f"Peak memory is not reported: {raw.get('memory_reason', 'hyperfine recorded no memory metric')}. The overhead bench's `version` scenario meters the same command's peak memory.", ""]
+    note = cpu_tick_note(groups, raw["env"].get("cpu_tick_ms"))
+    if note:
+        md += [note, ""]
+    if raw.get("counters"):
+        md.append("Instruction counters were available and are listed; they rank an implementation against itself only, never across languages.")
+    else:
+        md.append(f"Instruction counters were not available on this host and are not reported: {raw.get('counters_reason', 'not requested')}")
+    md += ["", table(groups, metrics, seed, csv_rows, "startup", "version"), ""]
+    ratios = ratio_table(groups, ranked(groups, metrics, raw["env"].get("cpu_tick_ms")), seed)
+    if ratios:
+        md += ["Ratio of medians against Pi 1.1.0 (arm / Pi) with a 95% bootstrap interval; below 1 is lower than Pi. Every metric is listed, including those PiG loses:", "", ratios, ""]
+    md += limitations(dict(raw, failures={"startup": raw["failures"]} if raw.get("failures") else {}))  # startup keeps {arm: [errors]} for its one scenario
+    return "\n".join(md)
+
+
+KINDS = {"overhead": overhead, "reliability": reliability, "long-history": longhistory, "soak": soak, "startup": startup}
 
 
 def render(directory):
@@ -363,11 +411,7 @@ def render(directory):
         raw = json.load(f)
     seed = raw["env"].get("seed")
     rows = []
-    kind = KINDS.get(raw["kind"])
-    if kind is None:
-        from . import durable_report
-        kind = durable_report.KINDS[raw["kind"]]
-    text = kind(raw, directory, seed, rows)
+    text = KINDS[raw["kind"]](raw, directory, seed, rows)
     text += f"\n\n---\nRegenerate: `make bench-{raw['kind'].replace('long-history', 'longhistory')}` with seed {seed}; arms.lock sha256 `{raw['env'].get('arms_lock_sha256')}`; commit `{raw['env'].get('commit')}`.\n"
     with open(os.path.join(directory, "report.md"), "w") as f:
         f.write(text)

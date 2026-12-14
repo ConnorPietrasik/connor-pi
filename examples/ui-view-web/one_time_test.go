@@ -414,7 +414,7 @@ func TestBridgeCodeGivesOneSecretToTwoRacingRequests(t *testing.T) {
 }
 
 // A code lasts ten minutes (Date.now is moved here), and one that was used up when it expired is refused whatever the
-// clock says later: it is used up either way, as the owner link of chord-todo is. The refusal gives nothing and the
+// clock says later: it is used up either way, as the owner link is. The refusal gives nothing and the
 // file holds the next code.
 func TestBridgeExpiredCodeIsRefused(t *testing.T) {
 	for _, c := range []struct {

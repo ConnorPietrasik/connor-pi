@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 modpath=$(awk '$1 == "module" {print $2; exit}' go.mod)
-gui=${GUI_PACKAGES:-"coding/uiview coding/presentation extensions/sdk/ui internal/viewcarrier internal/chordview"}
+gui=${GUI_PACKAGES:-"coding/uiview coding/presentation extensions/sdk/ui internal/viewcarrier"}
 status=0
 # A listing that fails (an import cycle through a UI package, a package that does not load) is a failure of the guard, not a pass.
 if ! listing=$(go list -test -f '{{.ImportPath}} {{join .Imports " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./chord/... 2>&1); then

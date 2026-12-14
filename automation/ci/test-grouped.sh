@@ -661,25 +661,6 @@ run_sharded() {
   return "$status"
 }
 
-# run_fault_group: the Pi tests that need ControlledStorage run in the pigfault build (durable/core/driver/fault_on.go): the owner goroutine is held
-# between a step's commits. The production build has no such entry point; the normal run of the package skips these files. The filter names exactly the tests the tagged files declare, so every one runs and the package's untagged tests, which the normal run covers, do not run twice.
-run_fault_group() {
-  local tests
-  tests=$(grep -l '^//go:build pigfault' "$ROOT"/durable/core/driver/*_test.go | xargs sed -n 's/^func \(Test[A-Za-z0-9_]*\)(t \*testing\.T).*/\1/p' | paste -sd'|' -)
-  if [[ -z "$tests" ]]; then
-    echo "[test-grouped] core-fault: no test in the pigfault-tagged files of ./durable/core/driver" >&2
-    return 1
-  fi
-  TAG_FLAG=(-tags pigfault)
-  RUN_FLAG=(-run "^($tests)\$")
-  local status=0
-  run_group core-fault "$1" ./durable/core/driver || status=$?
-  # The flags belong to this group alone, failed or not: a group that runs after it must not inherit them.
-  TAG_FLAG=()
-  RUN_FLAG=()
-  return "$status"
-}
-
 # The other heavy packages run as one group; cmd/pig runs in its shards.
 OTHER_HEAVY_PKGS=()
 for pkg in "${HEAVY_PKGS_WHOLE[@]}"; do
@@ -690,7 +671,6 @@ case "$MODE" in
   default)
     run_group fast-parallel "$FAST_PARALLEL" ${FAST_PKGS[@]+"${FAST_PKGS[@]}"}
     run_sharded "$SUBPROCESS_PARALLEL"
-    run_fault_group "$SERIAL_PARALLEL"
     run_group subprocess-bounded "$SUBPROCESS_PARALLEL" ${OTHER_HEAVY_PKGS[@]+"${OTHER_HEAVY_PKGS[@]}"}
     run_cli_shards "$SUBPROCESS_PARALLEL"
     run_group serial-exclusive "$SERIAL_PARALLEL" ${SERIAL_PKGS[@]+"${SERIAL_PKGS[@]}"}
@@ -733,7 +713,6 @@ case "$MODE" in
       [[ ${#fast_sharded[@]} -eq 0 ]] || run_sharded "$SUBPROCESS_PARALLEL" "${fast_sharded[@]}" || status=$?
     fi
     if [[ "$MODE" != fast-sharded ]]; then
-      run_fault_group "$SERIAL_PARALLEL" || status=$?
       run_group serial-exclusive "$SERIAL_PARALLEL" ${SERIAL_PKGS[@]+"${SERIAL_PKGS[@]}"} || status=$?
     fi
     exit "$status"
@@ -770,7 +749,6 @@ case "$MODE" in
     echo "[test-grouped] stress: -count=$STRESS_COUNT"
     COUNT_FLAG=(-count="$STRESS_COUNT")
     run_group fast-parallel 8 ${FAST_PKGS[@]+"${FAST_PKGS[@]}"}
-    run_fault_group 1
     run_sharded 4
     run_group subprocess-bounded 4 ${OTHER_HEAVY_PKGS[@]+"${OTHER_HEAVY_PKGS[@]}"}
     run_cli_shards 4
@@ -814,14 +792,8 @@ case "$MODE" in
       run_cli_shards "$SUBPROCESS_PARALLEL" || status=$?
       RACE_FLAG=()
     fi
-    # The full run's fast-parallel mode also runs the pigfault-tagged tests of the durable driver; the untagged run above skips them.
-    fault=
-    if [[ -n "${TEST_CHANGED_FOR:-}" ]] && in_list "$(go list ./durable/core/driver)" "${AFFECTED[@]}"; then
-      fault=1
-      run_fault_group "$SERIAL_PARALLEL" || status=$?
-    fi
     run_group "changed serial-exclusive" "$SERIAL_PARALLEL" ${SERIAL_PKGS[@]+"${SERIAL_PKGS[@]}"} || status=$?
-    if [[ ${#FAST_PKGS[@]} -eq 0 && ${#HEAVY_PKGS[@]} -eq 0 && ${#SERIAL_PKGS[@]} -eq 0 && $sharded_run -eq 0 && -z "$fault" ]]; then echo "[test-grouped] changed: no Go package is affected"; fi
+    if [[ ${#FAST_PKGS[@]} -eq 0 && ${#HEAVY_PKGS[@]} -eq 0 && ${#SERIAL_PKGS[@]} -eq 0 && $sharded_run -eq 0 ]]; then echo "[test-grouped] changed: no Go package is affected"; fi
     exit "$status"
     ;;
   report)

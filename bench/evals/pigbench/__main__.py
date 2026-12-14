@@ -89,13 +89,6 @@ def main(argv=None):
     p.add_argument("--faults", nargs="*")
     p.add_argument("--reps", type=int, default=3)
 
-    p = sub.add_parser("durable", help="the durable-bench workload on PiG Durable and pi-durable")
-    common(p)
-    p.add_argument("--sizes", nargs="*")
-    p.add_argument("--rounds", "--samples", dest="rounds", type=int, help="rounds per size (default 3, durable-bench's own; 12 gives the 100 warm turns per cell durable-report requires)")
-    p.add_argument("--cpus", help="pin each sample with taskset -c, and gate on those CPUs")
-    p.add_argument("--no-gate", action="store_true")
-
     p = sub.add_parser("harbor-plan", help="write and validate Harbor job configs (prepared, never run)")
     p.add_argument("--claude-model", default="<claude-snapshot>")
     p.add_argument("--gpt-model", default="<gpt-snapshot>")
@@ -190,12 +183,6 @@ def main(argv=None):
         from . import reliability, report
         args.out = args.out or os.path.join(armlib.REPO, "tmp", "bench", "reliability")
         result = reliability.run(args)
-        report.render(args.out)
-        return 0 if result["ok"] else 1
-    if args.cmd == "durable":
-        from . import durable, report
-        args.out = args.out or os.path.join(armlib.REPO, "tmp", "bench", "durable")
-        result = durable.run(args)
         report.render(args.out)
         return 0 if result["ok"] else 1
     if args.cmd == "harbor-plan":

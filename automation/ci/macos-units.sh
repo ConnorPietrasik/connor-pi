@@ -44,8 +44,6 @@ for unit in "${units[@]}"; do
       ;;
     packages)
       go test -timeout 30m -json ./env ./coding/piglet | python3 automation/ci/test-json-report.py || failed=1
-      # The plugins watcher's identity (lstat birthtimespec) and its watches on kqueue, which end with a renamed directory.
-      go test -timeout 30m -json -run 'TestTheBaseMark|TestTheWatcher|TestIdentityOf' ./chord/nextnode/plugins | python3 automation/ci/test-json-report.py || failed=1
       ;;
   esac
   echo "::endgroup::"

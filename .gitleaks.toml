@@ -16,7 +16,7 @@ regexes = [
   '''^SSE-and-UTF-8-chunk-splitting$''',
   # Fake Bedrock bearer token in bedrock_oracle_env_test.go: "ABSK" + base64("BedrockAPIKey-example-token").
   '''^ABSKQmVkcm9ja0FQSUtleS1leGFtcGxlLXRva2Vu$''',
-  # WebSocket handshake nonces in chord/nextnode/http/upgrades_test.go: sixteen zero bytes, and the RFC 6455 sample nonce.
+  # WebSocket handshake nonces in the TUI, width and provider-history tests: sixteen zero bytes, and the RFC 6455 sample nonce.
   '''^(?:AAAAAAAAAAAAAAAAAAAAAA|dGhlIHNhbXBsZSBub25jZQ)==$''',
   # Fake ed25519 key blobs ("...One", "...Two") in env's known_hosts tests.
   '''^AAAAC3NzaC1lZDI1NTE5AAAAI(?:One|Two)$''',
@@ -47,8 +47,6 @@ regexes = [
   '''^tgt_1234567890abcdef$''',
 ]
 paths = [
-  # Stored archive fixture: "key" fields are UUIDv7 document keys, not credentials.
-  '''^chord/next/host/testdata/schema-switch/stored/archive\.jsonl$''',
   # Upstream test-file SHA-256 digests. The tables lived at parity/upstream-sync/ before they moved under test/;
   # a full-history scan (the push-event run) still reads them there, e.g. the digest of the upstream test
   # 6324-branch-summary-ambient-auth, which generic-api-key reads as a key.

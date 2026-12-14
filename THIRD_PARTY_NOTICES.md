@@ -21,7 +21,6 @@ Distributed files: `internal/wordsegmenter/cjk.go` and `internal/wordsegmenter/c
 
 PiG translates ICU's weighted CJK word-boundary algorithm to Go. The embedded index is generated from the exact ICU 78.3 `cjdict.txt` data used by the pinned Node oracle. Its source SHA256 is `e73fd72048981d0cc13e9dc436a7eaba07ffb6eff58c8a59dc75c1df746663a0`.
 
-
 ## ICU 78.3 Southeast Asian word segmentation
 
 Source: <https://github.com/unicode-org/icu/tree/release-78.3/icu4c/source>
@@ -367,8 +366,6 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 The Node extension runtime serves TypeBox for the `typebox`, `typebox/value`, `typebox/compile`, and `@sinclair/typebox*` specifiers, as Pi does. `coding/extension/host/subprocess/runtime-node/shims/typebox*.mjs` are an esbuild bundle of the npm package `typebox@1.3.27` (integrity `sha512-zu+jc1pcy4UiNThxikUr36f0Rybk9PEeCg/NE6adeWr/SKsdNO4EzZHYRDlv2YCVAfj3Odq3dESSo/jNyoBXzA==`), produced by `automation/gen/vendor-typebox.sh`. The format checks of `schema/formats` (`schema/formats/typebox_*.go` and `schema/formats/internal/idna`) are Go translations of the format checks Pi's `packages/schema` adapted from TypeBox 1.3.27.
 
-The plugins component's Node subprocess carries no TypeBox: Pi's chord depends on `@earendil-works/pi-schema` (`packages/schema` of the Pi tree, whose validators are adapted from TypeBox 1.3.27), vendored byte for byte under `chord/nextnode/plugins/node/pi/schema` with its `package.json` and `LICENSES/typebox-LICENSE` (the TypeBox license above), by `automation/gen/vendor-chord-plugins-node.sh`.
-
 ```text
 The MIT License (MIT)
 
@@ -395,7 +392,7 @@ THE SOFTWARE.
 
 ## Pi's durable closure (`third_party/pi-packs`)
 
-`third_party/pi-packs/*.tgz` are the `npm pack` outputs of the pinned Pi source build's `@earendil-works/pi-durable` closure (`chord`, `pi-ai`, `pi-codemode`, `pi-durable`, `pi-schema`, `pi-telemetry`), unmodified, which `durable/core/host/cf`, `durable/interop` and `bench/k8s/image/pi-durable` install through `file:` dependencies (`automation/pin/vendor.py`, `make vendor-pi-packs`). `manifest.json` lists each pack's name, version, sha512 integrity and licence field.
+`third_party/pi-packs/*.tgz` are the `npm pack` outputs of the pinned Pi source build's `@earendil-works/pi-durable` closure (`chord`, `pi-ai`, `pi-codemode`, `pi-durable`, `pi-schema`, `pi-telemetry`), unmodified (`automation/pin/vendor.py`, `make vendor-pi-packs`). `manifest.json` lists each pack's name, version, sha512 integrity and licence field.
 
 Each package declares `"license": "MIT"` (author Mario Zechner, repository `earendil-works/pi`) and ships no license file; `@earendil-works/pi-schema` also carries `THIRD_PARTY_NOTICES/typebox-LICENSE` (TypeBox 1.3.27, MIT) inside its pack. No pack bundles a dependency. `third_party/pi-packs/LICENSE` is the `LICENSE` of `earendil-works/pi` at the pinned commit, verbatim:
 
@@ -426,36 +423,6 @@ SOFTWARE.
 ## Pi's declarations in the TypeScript extension types (`extensions/sdk-ts/pi-pin.d.ts`)
 
 `extensions/sdk-ts/pi-pin.d.ts` is generated from the declaration files (`dist/**/*.d.ts`) and the model catalog JSON of the pinned Pi source build's `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-tui` and `@earendil-works/pi-agent-core` (`extensions/sdk-ts/scripts/pin-bundle.mjs`, `make vendor-sdk-ts-pin-declarations`): each file's declarations with their comments inside one ambient module block, module specifiers rewritten, and each catalog as the type of its data. It ships in the `@michaelkinsy/pig-extension-types` package. Each of the four packages declares `"license": "MIT"` (author Mario Zechner, repository `earendil-works/pi`); the file's header carries Pi's copyright and permission notice, the text of `third_party/pi-packs/LICENSE`.
-
-## @earendil-works/pi-telemetry (the pinned build)
-
-The plugins component's Node subprocess runs Pi's chord host, which imports Pi's telemetry contracts. `chord/nextnode/plugins/node/pi/node_modules/@earendil-works/pi-telemetry` is the pinned build's `@earendil-works/pi-telemetry` (the version Pi's `packages/chord/package.json` depends on, checked by `automation/gen/vendor-chord-plugins-node.sh`): its `package.json` and its compiled `dist/*.js` modules except `dist/testing/`, unmodified and byte for byte the files of the pack in `third_party/pi-packs` (`pin.py check-vendored` compares them).
-
-The package declares `"license": "MIT"` (author Mario Zechner, repository `earendil-works/pi`, directory `packages/telemetry`) and its README's License section says `MIT`; the npm tarball ships no license file. The license text is the `LICENSE` of the repository it is published from, `earendil-works/pi`:
-
-```text
-MIT License
-
-Copyright (c) 2025 Mario Zechner
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
 
 ## JSON-Schema-Test-Suite
 
@@ -912,15 +879,6 @@ Source: <https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.29.0/src
 
 `mcp/oauth` translates, through upstream's `packages/mcp/src/oauth`, the SDK's OAuth client subset (discovery, PKCE authorization code flow, dynamic client registration, token refresh) into Go. It retains the notice Copyright (c) 2024 Anthropic, PBC, under the MIT license reproduced in `LICENSES/MIT.txt`.
 
-## modernc.org/sqlite v1.62.0 (SQLite driver layer, PiG fork)
-
-Source: <https://gitlab.com/cznic/sqlite/-/tree/v1.62.0>
-
-Distributed files: `third_party/sqlite/`, a package of the root module. The directory is the non-test Go files of the v1.62.0 root package (the `database/sql/driver` layer; the transpiled SQLite library `modernc.org/sqlite/lib` stays the module dependency) with the changes listed in `third_party/sqlite/FORK.md` (a `_threading_mode` DSN parameter, and no `database/sql` registration).
-
-- Copyright (c) 2017 The Sqlite Authors.
-- License: BSD-3-Clause, in `third_party/sqlite/LICENSE` and `LICENSES/BSD-3-Clause.txt`.
-
 ## santhosh-tekuri/jsonschema v6.0.2 (JSON Schema validator, PiG fork)
 
 Source: <https://github.com/santhosh-tekuri/jsonschema/tree/v6.0.2>
@@ -961,7 +919,7 @@ Distributed files: `third_party/collate/`, a package of the root module. It hold
 
 Source: <https://github.com/evanw/esbuild/tree/v0.28.2>
 
-Linked as the Go module `github.com/evanw/esbuild` (its `pkg/api`) by `chord/nextnode/plugins`, which builds a plugin facet as Pi's `build.ts` does with esbuild 0.28.2.
+Linked as the Go module `github.com/evanw/esbuild` (its `pkg/api`); no package of this tree links it.
 
 - Copyright (c) 2020 Evan Wallace.
 - License: MIT, in `LICENSES/MIT.txt`.

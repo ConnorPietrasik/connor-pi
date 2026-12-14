@@ -12,7 +12,6 @@ Every number we publish about PiG, its stripped Piglets and its optimisations co
 | `make bench-reliability` | HTTP 429/500, mid-stream and pre-response disconnects, kill mid-tool-call and resume, SIGTERM mid-stream; pass or fail per fault per arm | no |
 | `make bench-soak` | scripted RPC turns for `BENCH_SOAK_HOURS` (default 24) on PiG and Pi at once; processes, threads, descriptors, RSS and PSS sampled each interval; a run whose second half is too short to judge is `undecided`, never flat | no |
 | `make bench-longhistory` | sessions of ~1M tokens, and ~3M tokens across 3 compactions: open, `/resume`, RSS, keystroke and frame time, resize redraw, append cost | no |
-| `make bench-durable` | the durable-bench workload (50/250/1000/3500 turns) on PiG Durable and pi-durable | no |
 | `make bench-harbor` | writes and validates Harbor job configs; checks Harbor's Pi converter against PiG; **runs no job** | no |
 | `harbor-analyze` | paired analysis of finished Harbor jobs: SWE-bench Pro, Terminal-Bench 2.1 | the jobs it reads did |
 
@@ -99,13 +98,6 @@ The overhead bench reports the endpoints of the Go-versus-Rust protocol: `--vers
 * The bench runs both modes. It records whether each resize cleared the scrollback and how many bytes it wrote, for every arm.
 
 The synthetic sessions (`pigbench/longhistory.py`) are generated from the seed (the digest is in the report): per turn a question, a `read` call, a 2.5-5.5 KB result and an answer, until the case's token budget (characters / 4), with a compaction entry that keeps the last 20k tokens when the case has one. `1m` is one 1M-token segment with no compaction; `3m` is three 1M-token segments, each followed by a compaction, then a 60k-token tail.
-
-
-## Durable
-
-`workloads/durable-bench.json` states the workload of durable-bench (github.com/clavia-labs/durable-bench: no licence found, so the method is re-implemented and no code is copied), as durable-report (`bench/durable/report`) measured and reproduced it: a scripted model that calls `lookup` for the number of tools planned in the user message; histories of 50/250/1000/3500 turns planning `[1, 1, 0]` tools in turn; ten measured turns of eight tool calls on a fresh copy of the seeded store; cold = open plus the first measured turn; warm = the nine following turns of every sample, **pooled** (the median of the pooled turns, not a median of per-sample medians); and the CPU-idle gate (busy fraction at most 8% over one second before each sample, reading recorded). The seeded histories must reproduce the four published fingerprints (`b017b487524e44a4`, `dcea9f30b0917245`, `ac520308146f2a8f`, `0a8c8e4b0d9a0794`), and the transcripts after the measured turns must agree between the runtimes, or the run fails.
-
-Reporting follows durable-report's rules: rounds are the outer loop and sizes the inner one (rotated), the two runtimes alternate in order every round, the report gives p50, p95 and max of the pooled warm turns with a bootstrap interval, marks a cell with fewer than 100 warm turns as below the rule (`--rounds 12` gives 108), and gives a verdict on the same-session ratio: loss above 1.03, win at 1.3x or better, slightly better below 0.97, otherwise a tie. The runners are `bench/durableperf` (PiG, Go) and `durable/interop/bench.mjs` (pi-durable on Node); each sample is a fresh process, pinned with `taskset -c` when `--cpus` is given. A bench tool that returns `content` where Pi main expects `output` (pi-mono eba84973) gets empty tool results; the pinned pi-durable predates that rename, and the fingerprint checks catch a drift. Only PiG and pi-durable are arms here: the CLIs have no Durable layer.
 
 ## Harbor (prepared, not run)
 

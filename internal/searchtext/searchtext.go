@@ -1,6 +1,6 @@
 // Package searchtext is the tokenizer of tool search, the one `tokenize` of packages/coding-agent/src/extensions/tool-search/tool.ts and packages/durable/src/search.ts, which Pi keeps as two copies:
-// Unicode word segmentation with identifier boundaries and English stop words and singular forms. The coding agent's ranker (coding/extension/builtin/toolsearch) and durable's
-// (durable/internal/search) both call it.
+// Unicode word segmentation with identifier boundaries and English stop words and singular forms. The coding agent's ranker (coding/extension/builtin/toolsearch)
+// calls it.
 package searchtext
 
 import (

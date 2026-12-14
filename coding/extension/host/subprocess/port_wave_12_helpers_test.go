@@ -33,15 +33,6 @@ func isolateExampleHost(t *testing.T) {
 	shortSockDir(t)
 }
 
-func upstreamExamplePath(t *testing.T, name string) string {
-	t.Helper()
-	path, err := filepath.Abs(filepath.Join("../../../..", ".upstream/current/packages/coding-agent/examples/extensions", name+".ts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
 func loadExampleWithActions(t *testing.T, source string, actions *HostCallbacks) *extension.Extension {
 	t.Helper()
 	host := NewHostWithConfigRoot(t.TempDir(), t.TempDir())

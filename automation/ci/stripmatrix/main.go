@@ -5,7 +5,7 @@
 //
 //	vet    automation/ci/go-vet.sh over every package and its tests, which fails on a file that names something the set compiles out;
 //	       the live tag is added, so the live test files are vetted with the set as well
-//	test   go test of package ai, where every test passes but the ones the set's red list names, which fail (redDir), and of wholePackages
+//	test   go test of package ai, where every test passes but the ones the set's red list names, which fail (redDir)
 //	smoke  cmd/pig built with the set: --list-models exits 0 and lists models, none of a provider the set strips and some of every other
 //	       strippable provider; provider-bridge and an extension's pi-ai complete() answer a request for a model the set keeps and
 //	       end a request for a model on a stripped API with the strip message
@@ -55,9 +55,6 @@ import (
 // whole; the tests known to fail under a set are listed in redDir.
 const aiPackage = "./ai/"
 
-// wholePackages have no test known to fail under a strip tag: the optional provider packages and the consumer of ai.BuiltinModels.
-var wholePackages = []string{"./durable/harness/..."}
-
 // guardPackages are what -guard vets in place of every package: package ai, the provider packages and the rest of its tree.
 const guardPackages = "./ai/..."
 
@@ -70,7 +67,7 @@ var codingPackages = []string{"./coding/...", "./internal/codingagent/..."}
 // about twenty minutes at eight CPUs.
 const codingTestTimeout = "90m"
 
-// wholeTestTimeout bounds go test of aiPackage and wholePackages under one set.
+// wholeTestTimeout bounds go test of aiPackage under one set.
 // Plain ./ai/ in this step measures 428.898 to 592.346 s across eight runs at eight CPUs on xd670 (load up to 94, plus 600.047 s
 // killed by go test's ten-minute default at the gate's opening burst) and 438.196 to 534.135 s across all four sets on a 4-CPU
 // GitHub ubuntu runner (nightly job 137304936373: 438.196, 468.893, 500.160, 534.135 s) — 73 to 99 percent of the ten-minute
@@ -126,11 +123,6 @@ func aiTestArgs(set tagSet, red []string) []string {
 		args = append(args, "-skip", "^("+strings.Join(red, "|")+")$")
 	}
 	return append(args, aiPackage)
-}
-
-// wholeTestArgs returns the go arguments that test wholePackages under set.
-func wholeTestArgs(set tagSet) []string {
-	return append([]string{"test", "-tags", set.String(), "-count=1", "-timeout", wholeTestTimeout}, wholePackages...)
 }
 
 // testAI runs aiPackage under the set. Every test outside the set's red list must pass in one run of the package, and every listed
@@ -528,10 +520,7 @@ func main() {
 		steps := []step{{"vet", func() error { return run(nil, "./automation/ci/go-vet.sh", "-tags", set.String()+",live") }}}
 		if *tests == "all" || len(set.apis) > 0 {
 			steps = append(steps, step{"test", func() error {
-				if err := testAI(set, filepath.Join(scratch, fmt.Sprint(i)+"-test")); err != nil {
-					return err
-				}
-				return run(nil, "go", wholeTestArgs(set)...)
+				return testAI(set, filepath.Join(scratch, fmt.Sprint(i)+"-test"))
 			}})
 		}
 		steps = append(steps, step{"smoke", func() error {

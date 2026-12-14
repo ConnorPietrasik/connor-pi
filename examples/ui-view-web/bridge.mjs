@@ -75,8 +75,7 @@ if (argv.includes("--theme") && (option("--theme") === undefined || !statSync(jo
 // --print-token, or UI_VIEW_WEB_PRINT_TOKEN=1 (exactly 1), prints the address with its code. Without either the address
 // is written to a private file and the printed line names the file.
 const printToken = argv.includes("--print-token") || process.env.UI_VIEW_WEB_PRINT_TOKEN === "1";
-// A code lasts ten minutes and one use, as the owner link of examples/chord-todo does (chord/nextnode/app/owner.go,
-// ownerLinkMs): the same one-time secret in a fragment, posted by the page.
+// A code lasts ten minutes (CODE_MS) and is used once: the same one-time secret in a fragment, posted by the page.
 const CODE_MS = 10 * 60_000;
 // A body of /exchange is {"code": "<32 hex digits>"}.
 const MAX_EXCHANGE_BYTES = 4096;

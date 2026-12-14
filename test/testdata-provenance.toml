@@ -112,12 +112,6 @@ owner = "pi"
 generator = "test/parity/testdata/markdown-marked-pi.mjs"
 
 [[golden]]
-paths = ["durable/core/probe/testdata/*.steps"]
-owner = "pig"
-invariant = "TestScripts"
-why = "The durable ABI step bytes are PiG's own wire format (ABI section 12). The shim's Wasm conformance test replays the same scripts and compares the same bytes, so the golden is the byte contract between the native and Wasm hosts."
-
-[[golden]]
 paths = ["coding/piglet/testdata/lineage/lineage_source.golden"]
 owner = "pig"
 invariant = "TestLineageOfASourceChainsRootFirstWithEachLinksChanges"
@@ -129,12 +123,6 @@ owner = "pig"
 invariant = "TestTreeDepthLimitAndJSON"
 why = "Pi has no Piglets, so the text of `pig piglet tree` (D170) is PiG's own format. The invariant test asserts the depth limit and the JSON nodes as values; the snapshots add the exact box-drawing layout and markers (`*`, `[installed]`) a user reads."
 
-[[input]]
-paths = ["durable/core/probe/testdata/*.events", "durable/core/contracttest/counts/testdata/*.events"]
-
-# session-replaced-2860.lisp is the Lisp SDK realization of the fixture program that session-replaced-2860.{mjs,py} and the -go and -rs
-# directories realize: a test program (the bodies of Pi's 2860-replaced-session-context.test.ts cases), not expected output. Those
-# other realizations are exempt by extension; .lisp is a source language too, and it is listed here because it is not in the skip list.
 [[input]]
 paths = ["coding/cli/testdata/session-replaced-2860.lisp"]
 
@@ -166,11 +154,6 @@ owner = "pi"
 generator = "coding/cli/testdata/d82-w7/rpc-usage-probe.mjs"
 
 [[golden]]
-paths = ["durable/codemode/testdata/output-golden.json"]
-owner = "pi"
-generator = "durable/codemode/testdata/output-oracle.mjs"
-
-[[golden]]
 paths = ["coding/cli/testdata/piglet-inventory/*.txt"]
 owner = "pig"
 invariant = "TestStripLeakGate"
@@ -187,16 +170,6 @@ owner = "pi"
 generator = "codemode/cloudflare/testdata/oracle.mjs"
 
 [[golden]]
-paths = ["chord/next/link/testdata/link_wire_golden.json"]
-owner = "pi"
-generator = "chord/next/link/testdata/link_wire.mjs"
-
-[[golden]]
-paths = ["chord/output/testdata/sanitize_escape_golden.json"]
-owner = "pi"
-generator = "chord/output/testdata/sanitize_escape_golden.mjs"
-
-[[golden]]
 paths = ["cmd/gen-models/testdata/catalog-generation/golden.sha256"]
 owner = "pi"
 generator = "test/parity/testdata/catalog-generation/equivalence.sh"
@@ -207,19 +180,9 @@ owner = "pi"
 generator = "coding/extension/builtin/toolsearch/testdata/gen_ranker_goldens.mjs"
 
 [[golden]]
-paths = ["coding/extension/builtin/toolsearch/testdata/tokenize_goldens.json", "durable/internal/search/testdata/tokenize_goldens.json"]
+paths = ["coding/extension/builtin/toolsearch/testdata/tokenize_goldens.json"]
 owner = "pi"
 generator = "coding/extension/builtin/toolsearch/testdata/gen_tokenize_goldens.mjs"
-
-[[golden]]
-paths = ["durable/internal/search/testdata/ranker_goldens.json"]
-owner = "pi"
-generator = "durable/internal/search/testdata/gen_ranker_goldens.mjs"
-
-[[golden]]
-paths = ["durable/toolsearch/testdata/tool_search_goldens.json"]
-owner = "pi"
-generator = "durable/toolsearch/testdata/gen_tool_search_goldens.mjs"
 
 [[golden]]
 paths = ["schema/internal/ecmaregex/testdata/golden_case.json", "schema/internal/ecmaregex/testdata/golden_property.json", "schema/internal/ecmaregex/testdata/golden_regex.json"]

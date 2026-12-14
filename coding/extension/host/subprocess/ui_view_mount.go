@@ -127,7 +127,7 @@ func isViewCall(method string) bool {
 	return false
 }
 
-// reservedViewPlugin is the plugin name of the host's own mounts of chord surfaces (internal/chordview).
+// reservedViewPlugin is the plugin name the host reserves for its own mounts: an extension may not claim it.
 const reservedViewPlugin = "chord"
 
 // answeringTicket returns the ticket of the intent whose handler made call: the one whose ui.view.intent request, still

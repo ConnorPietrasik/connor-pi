@@ -105,7 +105,6 @@ func TestWholePackageTestArgsNameTimeout(t *testing.T) {
 	}{
 		{"ai without red", aiTestArgs(set, nil)},
 		{"ai with red", aiTestArgs(set, []string{"TestOne", "TestTwo"})},
-		{"whole packages", wholeTestArgs(set)},
 	} {
 		i := slices.Index(tc.args, "-timeout")
 		if i < 0 || i+1 >= len(tc.args) || tc.args[i+1] == "" {

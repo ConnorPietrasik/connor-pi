@@ -15,7 +15,7 @@ Go style:
 
 ## Hard-won rules
 
-- **Never run `go mod tidy` or `go work sync`**: `go.mod` carries a comment explaining why. The pin is for a dependency nothing links but the build still needs.
+- `go mod tidy` and `go work sync` are safe on this tree. The old "never run them" rule protected a `cloud.google.com/go/compute` pin that `go mod tidy` dropped, which left `golang.org/x/oauth2/google`'s import ambiguous against the version viper selects; that pin went with the cloud cut, and the comment in `go.mod` explaining it went too. Both commands now exit 0 and leave the build, vet and tests passing.
 - `go vet ./...` does not compile tagged tests. `make vet` loops every build tag the tree declares, read from `automation/ci/vet-tags.txt` by `automation/ci/vet-tags.sh`. That file is a gate, not a note: `vet-tags.sh check` fails on a tag a `//go:build` line names with no row, and on a row no Go file names, so deleting the last file of a tag means deleting its row in the same commit.
 - Work compiler-driven, then run the tests. Compiler-driven editing is what lost the Mistral case in `coding/model.go` and `Compat:` in `google_prefixed_ids_test.go`: both compiled.
 - Bulk regex line-deletion corrupts Go. Multi-line composite literals, `case` bodies and `if/else` branches break when a line holding a dead symbol is deleted on its own. Recover with `git checkout HEAD -- <file>` and redo the edit with **brace matching** from the enclosing `{`, `case` or `t.Run(` — never by line.
@@ -23,9 +23,11 @@ Go style:
 
 ## Environmental failures
 
-`.upstream/` was deleted so every oracle test will fail when run. (`Pi oracle: exit status 1` / `node: exit status 1` / `no such file or directory <path to .upstream/...>`)
+`.upstream/` is deleted, but most `*_upstream_test.go` files still pass: their oracle is a vendored `testdata/*.mjs`, not the upstream tree, and `internal/pioracle`, the machinery that printed `Pi oracle: <err>`, is gone. Exactly one test fails on the missing tree, `TestDynamicToolsModeBindingReachesProvider` in `coding/cli/dynamic_tools_test.go`; `examples/extensions/plan-mode`'s upstream test reads it too and is a nested module.
 
-Also missing or wrong, depending on the container: `extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent`, `sbcl`, `tmux`, `Xvfb`, a `zstd` binary, and Node v26.13.1 against the pinned v24.22.2.
+Also missing or wrong, depending on the container: `extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent`, `sbcl`, `tmux`, `Xvfb`, and Node v26.13.1 against the pinned v24.22.2.
+
+Two gates cannot run here. `make perf-lint` fails to load `internal/atomicfile` under `GOOS=windows`, which perflint loads as well: `links_other.go` carries no build constraint, so `syscall.Stat_t` is undefined there. The `sort-instance` ratchet above is therefore not enforced on this host. `automation/ci/race-coverage.sh` reads `.github/workflows/nightly.yml`, which is deleted.
 
 `internal/testenv`, `test/perfgate` (263 s), `coding/cli` (1036 s), and `coding` (205 s) are slow.
 

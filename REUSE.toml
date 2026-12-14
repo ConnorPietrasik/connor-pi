@@ -157,21 +157,6 @@ precedence = "override"
 SPDX-FileCopyrightText = "Copyright (c) 2025 Mario Zechner"
 SPDX-License-Identifier = "MIT"
 
-# Verbatim copies of Pi's chord sources and the two packages they run on (pi-schema, pi-telemetry), run by the Node subprocess of the plugins
-# component (automation/gen/vendor-chord-plugins-node.sh).
-[[annotations]]
-path = "chord/nextnode/plugins/node/pi/chord/**"
-precedence = "override"
-SPDX-FileCopyrightText = "Copyright (c) 2025 Mario Zechner"
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
-path = "chord/nextnode/plugins/node/pi/node_modules/@earendil-works/pi-telemetry/**"
-precedence = "override"
-SPDX-FileCopyrightText = "Copyright (c) 2025 Mario Zechner"
-SPDX-License-Identifier = "MIT"
-
-# The vendored `npm pack` outputs of the pinned Pi build's durable closure and Pi's LICENSE (automation/pin/vendor.py).
 [[annotations]]
 path = "third_party/pi-packs/**"
 precedence = "override"
@@ -192,19 +177,6 @@ precedence = "override"
 SPDX-FileCopyrightText = "Copyright (c) 2025 Mario Zechner"
 SPDX-License-Identifier = "MIT"
 
-[[annotations]]
-path = "chord/nextnode/plugins/node/pi/schema/**"
-precedence = "override"
-SPDX-FileCopyrightText = "Copyright (c) 2025 Mario Zechner"
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
-path = "chord/nextnode/plugins/node/pi/schema/THIRD_PARTY_NOTICES/typebox-LICENSE"
-precedence = "override"
-SPDX-FileCopyrightText = "Copyright (c) 2017-2026 Haydn Paterson"
-SPDX-License-Identifier = "MIT"
-
-# The unmodified ES module build of yaml 2.9.0, the YAML library Pi uses.
 [[annotations]]
 path = "coding/extension/host/subprocess/runtime-node/shims/yaml/**"
 precedence = "override"
@@ -562,25 +534,6 @@ precedence = "closest"
 SPDX-FileCopyrightText = "Copyright the JSON Schema organization"
 SPDX-License-Identifier = "BSD-3-Clause"
 
-# The schema-switch fixtures of Chord v2 (chord/next/host/testdata/schema-switch) are Pi's test files, byte for byte
-# (packages/chord/test/schema at b556cfe5): the recorded fingerprints and the stored SQLite store and archive.
-[[annotations]]
-path = "chord/next/host/testdata/schema-switch/**"
-precedence = "closest"
-SPDX-FileCopyrightText = [
-  "Copyright Michael Kinsy",
-  "Copyright (c) 2025 Mario Zechner",
-]
-SPDX-License-Identifier = "MIT"
-
-# PiG fork of the modernc.org/sqlite v1.62.0 driver layer (third_party/sqlite/FORK.md).
-[[annotations]]
-path = "third_party/sqlite/**"
-precedence = "closest"
-SPDX-FileCopyrightText = "Copyright (c) 2017 The Sqlite Authors"
-SPDX-License-Identifier = "BSD-3-Clause"
-
-# PiG fork of santhosh-tekuri/jsonschema v6.0.2 (third_party/jsonschema/FORK.md).
 [[annotations]]
 path = "third_party/jsonschema/**"
 precedence = "closest"
@@ -610,7 +563,6 @@ SPDX-FileCopyrightText = [
   "Copyright 2009 The Go Authors",
 ]
 SPDX-License-Identifier = "MIT AND BSD-3-Clause"
-
 
 # Test bitmaps of the image-rs repository (tests/images/bmp, v0.24.9), several of them files of Jason Summers' BMP Suite (public domain),
 # which the Photon BMP decoder corpus reads (internal/photonimage/testdata/bmp-real).

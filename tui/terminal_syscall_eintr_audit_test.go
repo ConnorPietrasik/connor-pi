@@ -98,8 +98,8 @@ func TestEINTRAuditCoversTheWholeRepository(t *testing.T) {
 	}{
 		{"mutant: unguarded Poll on stdin far from the old directories", "extensions/host/deep/poll.go", unguarded, nil, 1, 1},
 		{"the same call with a retry", "extensions/host/deep/poll.go", guarded, nil, 1, 0},
-		{"mutant: a termios ioctl on a descriptor argument without the retry", "chord/nextnode/tui/raw.go", termiosUnguarded, nil, 1, 1},
-		{"the same termios ioctl with the retry", "chord/nextnode/tui/raw.go", termiosGuarded, nil, 1, 0},
+		{"mutant: a termios ioctl on a descriptor argument without the retry", "fake/tree/raw.go", termiosUnguarded, nil, 1, 1},
+		{"the same termios ioctl with the retry", "fake/tree/raw.go", termiosGuarded, nil, 1, 0},
 		{"a file that names no stream or descriptor", "extensions/host/deep/poll.go", unrelated, nil, 0, 0},
 		{"mutant excluded by a stated path", "env/daemon/pty_unix.go", unguarded, map[string]string{"env/daemon/pty_unix.go": "a pty PiG owns"}, 0, 0},
 	} {

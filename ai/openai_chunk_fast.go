@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Pi-in-Go/PiG/durable/core/jv"
+	"github.com/Pi-in-Go/PiG/internal/jv"
 )
 
 // parseOpenAIChunkFast decodes the common streamed chat-completion chunk without reflection: an object whose members

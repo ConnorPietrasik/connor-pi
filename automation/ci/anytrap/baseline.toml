@@ -298,13 +298,6 @@ dest = "*map[string]any"
 count = 1
 
 [[hit]]
-file = "codemode/jsvalue.go"
-func = "decodeJSON"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
 file = "coding/cli/provider_bridge.go"
 func = "decodeBridgeRequest"
 call = "json.Unmarshal"
@@ -580,153 +573,6 @@ count = 1
 [[hit]]
 file = "coding/virtual_models.go"
 func = "jsMemberString"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
-file = "durable/codemode/call.go"
-func = "call.callTool"
-call = "json.Unmarshal"
-dest = "*map[string]any"
-count = 1
-
-[[hit]]
-file = "durable/codemode/call.go"
-func = "call.formatAndStore"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
-file = "durable/codemode/call.go"
-func = "sameJSON"
-call = "json.Unmarshal"
-dest = "*any"
-count = 2
-
-[[hit]]
-file = "durable/codemode/models.go"
-func = "modelResult"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
-file = "durable/codemode/tool.go"
-func = "outcomeOf"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
-file = "durable/core/contracttest/oracle.go"
-func = "rows"
-call = "json.Unmarshal"
-dest = "*R"
-count = 1
-
-[[hit]]
-file = "durable/core/contracttest/trace.go"
-func = "DecodeParams"
-call = "json.Decode"
-dest = "*[]any"
-count = 1
-
-[[hit]]
-file = "durable/core/driver/hook.go"
-func = "decodeToolResult"
-call = "json.Unmarshal"
-dest = "*durable.JsonValue"
-count = 2
-
-[[hit]]
-file = "durable/core/driver/session.go"
-func = "coreSession.argumentsHook"
-call = "json.Unmarshal"
-dest = "*map[string]any"
-count = 1
-
-[[hit]]
-file = "durable/core/driver/session_api.go"
-func = "invocation.MemoCandidate"
-call = "json.Unmarshal"
-dest = "*durable.JsonValue"
-count = 1
-
-[[hit]]
-file = "durable/core/driver/session_api.go"
-func = "invocation.Memo"
-call = "json.Unmarshal"
-dest = "*durable.JsonValue"
-count = 1
-
-[[hit]]
-file = "durable/core/driver/session_tx.go"
-func = "decodeOptional"
-call = "json.Unmarshal"
-dest = "*T"
-count = 1
-
-[[hit]]
-file = "durable/core/driver/session_tx.go"
-func = "decode"
-call = "json.Unmarshal"
-dest = "*T"
-count = 1
-
-[[hit]]
-file = "durable/core/driver/tool.go"
-func = "Tools.run"
-call = "json.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
-file = "durable/core/driver/watch.go"
-func = "typed"
-call = "json.Unmarshal"
-dest = "*T"
-count = 1
-
-[[hit]]
-file = "durable/durabletest/durabletest.go"
-func = "Normalize"
-call = "sdkjson.Unmarshal"
-dest = "*any"
-count = 1
-
-[[hit]]
-file = "durable/durabletest/storage_conformance.go"
-func = "CreateStorageConformance"
-call = "sdkjson.Unmarshal"
-dest = "*durable.Cursor"
-count = 1
-
-[[hit]]
-file = "durable/durabletest/storage_conformance.go"
-func = "CreateStorageConformance"
-call = "sdkjson.Unmarshal"
-dest = "*map[string]any"
-count = 1
-
-[[hit]]
-file = "durable/durabletest/storage_conformance.go"
-func = "roundTripCursor"
-call = "sdkjson.Unmarshal"
-dest = "*durable.Cursor"
-count = 1
-
-[[hit]]
-file = "durable/storage/jsonl/storage.go"
-func = "decodeAs"
-call = "sdkjson.Unmarshal"
-dest = "*T"
-count = 1
-
-[[hit]]
-file = "durable/tools/edit.go"
-func = "prepareEditArguments"
 call = "json.Unmarshal"
 dest = "*any"
 count = 1
@@ -1022,27 +868,6 @@ count = 1
 file = "internal/orderedjson/value.go"
 func = "unmarshalFieldsThreePass"
 call = "sdkjson.Unmarshal"
-dest = "any"
-count = 1
-
-[[hit]]
-file = "internal/pioracle/golden.go"
-func = "decodeGolden"
-call = "json.Unmarshal"
-dest = "any"
-count = 1
-
-[[hit]]
-file = "internal/pioracle/pioracle.go"
-func = "Run"
-call = "json.Unmarshal"
-dest = "any"
-count = 1
-
-[[hit]]
-file = "internal/upstreammirror/upstreammirror.go"
-func = "readJSON"
-call = "json.Unmarshal"
 dest = "any"
 count = 1
 

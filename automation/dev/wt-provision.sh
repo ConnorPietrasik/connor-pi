@@ -4,7 +4,7 @@
 #   - extensions/sdk-ts/node_modules -> the source-built Pi oracle `make parity-deps` links (automation/pin/pin.py install-oracle): the
 #     shared build store's build for the pinned commit (~/.cache/pig-dev/pi-builds/<commit>), built there first when it is missing. Its
 #     src/ install carries the build tools the bundle-regeneration tests use (esbuild). --oracle-build <dir> links a given build instead.
-#   - other tracked lockfiles (durable/interop, testdata trees) -> host-shared locked npm trees (PIG_NODE_MODULES_STORE, via npm-locked.py)
+#   - other tracked lockfiles (testdata trees) -> host-shared locked npm trees (PIG_NODE_MODULES_STORE, via npm-locked.py)
 # Only adds symlinks/files (a real extensions/sdk-ts/node_modules, e.g. one an APFS clone copied, is replaced by the link); idempotent;
 # exits non-zero if the pinned oracle is missing or mismatched.
 # Env: PIG_UPSTREAM_MIRRORS (default ~/.cache/pig-dev/upstream), PIG_NODE_MODULES_STORE (default ~/.cache/pig-node-modules), PIG_PI_BUILD_STORE
@@ -87,9 +87,9 @@ stamp=$(dirname "$oracle_node_modules")/.pig-pi-oracle.json
 if ! grep -qs "\"commit\": *\"$commit\"" "$stamp" || ! grep -qs '"source": *"build"' "$stamp"; then
   die "$oracle_node_modules is not the source-built Pi oracle of $commit (stamp $stamp)"
 fi
-# Every tracked lockfile an oracle test installs from: sdk-ts, durable/interop, and testdata trees (ai/testdata/sdk, protocol typebox...).
+# Every tracked lockfile an oracle test installs from: sdk-ts and the testdata trees (ai/testdata/sdk, protocol typebox...).
 dirs=("$sdk")
-while IFS= read -r lock; do dirs+=("$wt/$(dirname "$lock")"); done < <(git -C "$wt" ls-files | grep -E '(^durable/interop|/testdata/([^/]+/)*[^/]+)/package-lock\.json$|^durable/interop/package-lock\.json$' | sort -u)
+while IFS= read -r lock; do dirs+=("$wt/$(dirname "$lock")"); done < <(git -C "$wt" ls-files | grep -E '/testdata/([^/]+/)*[^/]+/package-lock\.json$' | sort -u)
 for dir in "${dirs[@]}"; do
   [ -f "$dir/package-lock.json" ] || continue
   if [ -d "$dir/node_modules" ] && [ ! -L "$dir/node_modules" ] && [ ! -f "$dir/node_modules/.pig-deps-ready" ]; then die "$dir/node_modules is a real unstamped dir; refusing to touch it"; fi

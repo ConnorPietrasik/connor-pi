@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Nightly race and goroutine-leak gate for the packages that own concurrency: the agent loop and its state lock (agent), the provider streams (ai), the terminal
-# loop (tui, internal/codingagent), the durable harness, the durable core's driver and its SQLite host (the driver's tests run the reference Harness and the
-# core, whose owner goroutine steps the core while host callbacks run), the extension hosts and SDK (coding/extension/..., extensions/sdk), the session core
+# loop (tui, internal/codingagent), the extension hosts and SDK (coding/extension/..., extensions/sdk), the session core
 # (coding), the RPC/print/JSON modes (coding/cli) and the libraries that run goroutines of their own. automation/ci/race-packages.txt names every package and
 # its group; race-coverage.sh fails when a concurrency owner is missing from it. A package whose TestMain calls testenv.RunWithoutGoroutineLeaks also fails here
 # when its tests leak a blocked goroutine.
