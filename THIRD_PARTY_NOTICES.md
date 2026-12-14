@@ -42,11 +42,11 @@ PiG translates ICU's `DictionaryBreakEngine`, `PossibleWord`, `ThaiBreakEngine`,
 
 Source: <https://go.dev/brand>
 
-The project banner contains an adaptation of the Go gopher, which was designed by Renee French.
+The release-herd Skill's gopher sprite is an adaptation of the Go gopher, which was designed by Renee French.
 
 - License: CC-BY-4.0
 - License text: `LICENSES/CC-BY-4.0.txt`
-- Distributed files: `docs/assets/pig-project-banner.png`
+- Distributed files: `.agents/skills/release-herd/assets/gopher.png`
 
 The remaining PiG artwork and composition are licensed under MIT.
 

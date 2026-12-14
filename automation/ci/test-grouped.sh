@@ -81,7 +81,6 @@ SERIAL_PKGS=(
 # Tree-wide invariant guard packages that the light PR run (TEST_CHANGED_FOR=fast-parallel) always runs, even when the diff did not touch them directly.
 GUARD_PKGS=(
   ./internal/testenv
-  ./test/docs-drift
 )
 # Core packages exercised by the pure-Go fast-unit tier (go test -short).
 FAST_UNIT_PKGS=(

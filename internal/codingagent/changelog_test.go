@@ -3,12 +3,9 @@ package codingagent
 // pi: packages/coding-agent/src/utils/changelog.ts
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
 // /changelog parser + handler.
@@ -131,39 +128,6 @@ func TestParseChangelog_Empty(t *testing.T) {
 	if got := ParseChangelog("# Just a title\n\nNo version headers here.\n"); len(got) != 0 {
 		t.Errorf("no version headers should return empty slice, got %d", len(got))
 	}
-}
-
-func TestParseChangelog_RealFile(t *testing.T) {
-	pigChangelog := readBundledChangelog(t)
-	if !strings.Contains(pigChangelog, "## [Unreleased]") {
-		t.Fatal("bundled CHANGELOG.md must keep an [Unreleased] section")
-	}
-	got := ParseChangelog(pigChangelog)
-	if len(got) < 2 {
-		t.Fatalf("bundled CHANGELOG.md needs the current release and the 0.0.0 baseline: %#v", got)
-	}
-	newest := got[0] // file order: newest first
-	if v := fmt.Sprintf("%d.%d.%d", newest.Major, newest.Minor, newest.Patch); v != pigversion.PigVersion {
-		t.Fatalf("newest CHANGELOG.md entry is %s, want the current PigVersion %s", v, pigversion.PigVersion)
-	}
-	baseline := got[len(got)-1]
-	if baseline.Major != 0 || baseline.Minor != 0 || baseline.Patch != 0 {
-		t.Fatalf("bundled CHANGELOG.md has no 0.0.0 development baseline: %#v", baseline)
-	}
-	for _, entry := range got {
-		if strings.Contains(entry.Content, "\n## [Unreleased]") || strings.HasPrefix(entry.Content, "## [Unreleased]") {
-			t.Fatalf("unreleased content bled into a versioned entry: %q", entry.Content)
-		}
-	}
-}
-
-func readBundledChangelog(t *testing.T) string {
-	t.Helper()
-	// Indirection so the test file doesn't import the root package
-	// directly (which would create a tight coupling and break the
-	// file's portability for future refactors). The handler does
-	// the import; here we read via a minimal helper.
-	return getBundledChangelogForTest()
 }
 
 func TestCompareChangelogEntries(t *testing.T) {

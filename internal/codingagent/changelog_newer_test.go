@@ -55,21 +55,6 @@ func TestParseChangelogNewerThanMatchesTheFilteredParse(t *testing.T) {
 	}
 }
 
-// The startup What's New reads the bundled changelog only as far as the entries newer than the recorded version, which is what makes it a prefix read:
-// the releases are listed newest first. A release listed out of order below an older one would be missed.
-func TestBundledChangelogIsNewestFirst(t *testing.T) {
-	entries := ParseChangelog(bundledChangelog())
-	if len(entries) == 0 {
-		t.Fatal("the bundled changelog has no release entries")
-	}
-	for i := 1; i < len(entries); i++ {
-		if CompareChangelogEntries(entries[i-1], entries[i]) < 0 {
-			t.Fatalf("CHANGELOG.md lists %d.%d.%d above the older %d.%d.%d: the releases must be newest first (startupChangelog reads only the newer prefix)",
-				entries[i].Major, entries[i].Minor, entries[i].Patch, entries[i-1].Major, entries[i-1].Minor, entries[i-1].Patch)
-		}
-	}
-}
-
 // A recorded version at or ahead of the newest release has no newer entries, and the read stops at the first release heading.
 func TestParseChangelogNewerThanStopsAtTheFirstOlderRelease(t *testing.T) {
 	counter := &changelogByteCounter{r: bundledChangelogReader()}

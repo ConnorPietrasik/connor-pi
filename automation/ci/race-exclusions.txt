@@ -4,14 +4,12 @@ ceiling 168
 . the root package only embeds files (embed.go) and starts nothing
 ./automation/ci/allocbase no shared state: no sync, atomic, channel or cancellation in non-test code
 ./automation/ci/anytrap no shared state: no sync, atomic, channel or cancellation in non-test code
-./automation/ci/divsplit no shared state: no sync, atomic, channel or cancellation in non-test code
 ./automation/ci/fixtureguard no shared state: no sync, atomic, channel or cancellation in non-test code
 ./automation/ci/kittydiacritics no shared state: no sync, atomic, channel or cancellation in non-test code
 ./automation/ci/modulepins no shared state: no sync, atomic, channel or cancellation in non-test code
 ./automation/ci/sdkapidiff no shared state: no sync, atomic, channel or cancellation in non-test code
 ./automation/release/modulehash no shared state: no sync, atomic, channel or cancellation in non-test code
 ./automation/release/modulesize no shared state: no sync, atomic, channel or cancellation in non-test code
-./automation/release/set-version no shared state: no sync, atomic, channel or cancellation in non-test code
 ./bench/sessionscale no shared state: no sync, atomic, channel or cancellation in non-test code
 ./chord/next/internal/hostdata no shared state: no sync, atomic, channel or cancellation in non-test code
 ./chord/nextnode no shared state: no sync, atomic, channel or cancellation in non-test code
@@ -124,7 +122,6 @@ ceiling 168
 ./schema/formats no shared state: no sync, atomic, channel or cancellation in non-test code
 ./schema/formats/internal/idna no shared state: no sync, atomic, channel or cancellation in non-test code
 ./test/ci-images no shared state: no sync, atomic, channel or cancellation in non-test code
-./test/docs-drift no shared state: no sync, atomic, channel or cancellation in non-test code
 ./test/generate no shared state: no sync, atomic, channel or cancellation in non-test code
 ./test/gomodule no shared state: no sync, atomic, channel or cancellation in non-test code
 ./test/integration build-tagged integration: a plain go test -race builds none of its tests; they run under make test-integration, which drives a pig binary built without -race through tmux

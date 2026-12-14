@@ -75,11 +75,7 @@ help: ## List targets by group
 
 ##@ Release maintenance
 
-.PHONY: set-version module-publication module-size
-set-version: ## Update the release identity, then regenerate the SDK bundles that carry the version (not on a dry run); preserve dependencies unless SET_VERSION_ARGS=--release-modules
-	@PIG_CACHE_HOME="$(PIG_CACHE_HOME)" ./automation/ci/with-isolated-pig-home.sh go run ./automation/release/set-version -version "$(VERSION)" $(SET_VERSION_ARGS)
-	@$(if $(findstring --dry-run,$(SET_VERSION_ARGS)),:,$(MAKE) sdk-bundles)
-
+.PHONY: module-publication module-size
 module-publication: ## Verify nested Go dependency tags and checksums against their public source
 	@./automation/ci/with-isolated-pig-home.sh python3 -B -m unittest automation/ci/test_module_publication.py
 	@python3 automation/ci/check-module-publication.py
@@ -119,12 +115,10 @@ install: node-runtime ## Install a stripped pig to PIG_BIN (default ~/.local/bin
 
 ##@ Generated files
 
-generate: ## Regenerate the committed generated files: the Piglet strip ID table, the SDK bundles, the Node runtime archive, the docs mirrors and the knowledge graph
+generate: ## Regenerate the committed generated files: the Piglet strip ID table, the SDK bundles, the Node runtime archive and the embedded docs bundle
 	@$(MAKE) piglet-strip-ids
 	@$(MAKE) sdk-bundles
 	@$(MAKE) node-runtime
-	@$(MAKE) knowledge-graph
-	@$(MAKE) additive-list
 	@$(MAKE) docs-bundle
 	@echo "Generated files refreshed. Review and commit the diff."
 
@@ -134,16 +128,6 @@ zone-names: ## Regenerate the long time-zone names Node's ICU prints for date ma
 intl-tables: ## Regenerate the number and time tables FormatNumber/FormatTime read from the pinned Node's Intl (needs the pinned Node; output depends on its ICU, so it is not part of `make generate`; `go test ./chord/next/surfaces` is the drift check)
 	@node automation/gen/generate-intl-tables.mjs > chord/next/surfaces/intl_gen.go.tmp && mv chord/next/surfaces/intl_gen.go.tmp chord/next/surfaces/intl_gen.go || { rm -f chord/next/surfaces/intl_gen.go.tmp; exit 1; }
 	@gofmt -w chord/next/surfaces/intl_gen.go
-
-changelog-unreleased: ## Print the Unreleased changelog assembled from the fragments in changelog.d (nothing is written)
-	@go run ./automation/ci/changelogfrag
-
-changelog-check: ## Fail on a changelog fragment that is not named <lane>-<sha>.md after a commit reachable from HEAD, is not sections of bullets, or has a "### Fixed" bullet without a reachable <!-- fix: <sha> --> marker; needs the full history (fragments listed in automation/ci/changelogfrag/legacy.txt are exempt from the name and reachability rules, not from the marker rule)
-	@go run ./automation/ci/changelogfrag -check
-
-changelog-fold: ## Fold the changelog.d fragments into the VERSION section of CHANGELOG.md and delete them (integrator; rerun at release for later fragments); stops while the Unreleased section holds entries (set-version --move-unreleased moves them) and does not fold into Unreleased
-	@test -n "$(VERSION)" || { echo "usage: make changelog-fold VERSION=x.y.z" >&2; exit 2; }
-	@go run ./automation/ci/changelogfrag -fold=$(VERSION)
 
 piglet-strip-ids: ## Regenerate the Piglet strip ID table and the strip ID enums of the Piglet JSON Schema from the tool, command, extension and feature registrations
 	@go run ./coding/piglet/internal/genstripids
@@ -175,7 +159,7 @@ sdk-bundles: ## Regenerate the packed SDK bundles (sdk.zst, bundle_pack.go) of t
 sdk-bundles-drift: ## Fail when a packed SDK bundle differs from its sources (regenerate with make sdk-bundles)
 	@./automation/ci/sdk-bundles-drift.sh
 
-.PHONY: sdk-bundles sdk-bundles-drift generate zone-names intl-tables piglet-strip-ids piglet-strip-ids-drift piglet-strip-build piglet-strip-matrix piglet-strip-guard piglet-strip-tests changelog-unreleased changelog-check changelog-fold
+.PHONY: sdk-bundles sdk-bundles-drift generate zone-names intl-tables piglet-strip-ids piglet-strip-ids-drift piglet-strip-build piglet-strip-matrix piglet-strip-guard piglet-strip-tests
 
 ##@ Test and lint
 
@@ -226,7 +210,7 @@ test: test-prereqs ## Grouped Go tests with locked fixtures and safe concurrency
 	@./automation/ci/test-grouped.sh
 
 # Warms the caches make test reads, so a later run starts warm.
-test-warm: ## Build the Go, Rust SDK and Pi daemon fixture caches once so later test runs are warm (docs/testing/warm-caches.md)
+test-warm: ## Build the Go, Rust SDK and Pi daemon fixture caches once so later test runs are warm
 	@./automation/ci/test-warm.sh
 
 .PHONY: test-warm
@@ -312,7 +296,7 @@ lint-sdk-py: ## ruff check over the Python extension SDK and the drift check of 
 
 # ShellCheck over the tracked shell scripts, the one the Security workflow's Source assurance job runs. It fails when the installed ShellCheck is not the
 # version pinned in automation/ci/install-shellcheck.sh (the one place the version lives).
-lint-shell: ## ShellCheck (CI's pinned version) over the tracked shell scripts under automation and docs/site/public (the Security workflow runs this target)
+lint-shell: ## ShellCheck (CI's pinned version) over the tracked shell scripts under automation (the Security workflow runs this target)
 	@./automation/ci/lint-shell.sh
 
 # The Lisp SDK's own tests (JSON vectors, the wire against an in-process fake host), run by the pinned SBCL that
@@ -324,7 +308,7 @@ test-sdk-lisp: ## Run the Lisp extension SDK's own tests with the pinned SBCL
 
 # D205's terminal-engine A/B test: the scroll-region frames and Pi's bytes (PIG_TUI_SCROLL_ROWS=0) of a corpus the tui package generates,
 # replayed through xterm.js, alacritty_terminal, wezterm-term, libvterm and pyte, which must show the same screen after every frame.
-# Builds the pinned engines from their locks (docs/testing/term-engines.md); a missing toolchain fails, never skips.
+# Builds the pinned engines from their locks; a missing toolchain fails, never skips.
 test-term-engines: ## Replay D205's scroll-region and Pi-byte frames through five terminal emulators and require equal screens
 	@./automation/ci/test-term-engines.sh
 
@@ -455,16 +439,6 @@ any-trap: ## Fail on JSON decodes into interface values the baseline does not li
 perf-lint: ## Fail on performance antipatterns the baseline does not list (ratchet)
 	@./automation/ci/cached-gate.sh perf-lint -- go run ./automation/ci/perflint
 
-# docs-drift gates the shipped docs bundle against the code it describes: every
-# documented command must exist, every listable command must be documented, and
-# every page must be reachable from the index.
-docs-drift: ## Fail when generated documentation no longer matches its source
-	@python3 automation/gen/gen-knowledge-graph.py --check
-	@python3 automation/gen/gen-additive-list.py --check
-	@python3 automation/gen/gen-docs-bundle.py --check
-	@# -count=1: public_claims_test.go runs check-public-claims.py, whose file reads the go test cache cannot see.
-	@go test ./test/docs-drift/ -count=1
-
 npm-dist-test: ## Unit-test the npm package generator and launcher
 	@python3 -m unittest automation/release/npm/test_pack_npm.py
 	@node --test automation/release/npm/launcher.test.js
@@ -511,31 +485,17 @@ evals-live: pig ## Run test/evals/tasks with a real model: make evals-live MODEL
 evals-mutate: ## Generate seeded bug-fix tasks from real Go files (MUTATIONS=30 SEED=1) into tmp/evals/mutation-tasks
 	@$(PIGEVAL) mutate --count $(MUTATIONS) --seed $(SEED) --out tmp/evals/mutation-tasks
 
-evals-publish: ## Copy a reviewed EVAL_RESULTS run to test/evals/results/latest.json and regenerate docs/site/docs/evals.md
-	@test -f "$(EVAL_RESULTS)" || { echo "evals-publish: $(EVAL_RESULTS) not found; run make evals first" >&2; exit 2; }
-	@cp "$(EVAL_RESULTS)" test/evals/results/latest.json
-	@$(PIGEVAL) report test/evals/results/latest.json --out docs/site/docs/evals.md
-
 evals-test: ## Unit-test pigeval, the eval harness
 	@PYTHONPATH=$(CURDIR)/test/evals python3 -m unittest discover -s test/evals/tests -q
 
 perf-check: ## Apply test/evals/budgets.toml (latency, memory, and request-size ceilings) to EVAL_RESULTS
 	@$(PIGEVAL) check $(EVAL_RESULTS)
 
-perf-scoreboard: ## Render docs/performance/scoreboard.md from automation/perf/scoreboard.toml, ratchet.toml and the last measurement
-	@python3 automation/perf/scoreboard.py render
-
-perf-scoreboard-check: ## Fail when the scoreboard registry names a missing test or ceiling, or docs/performance/scoreboard.md is stale
-	@python3 automation/perf/scoreboard.py render --check
-
-perf-scoreboard-measure: ## Run every count gate, record the counts in automation/perf/scoreboard-measured.json and render the scoreboard
-	@automation/ci/with-isolated-pig-home.sh python3 automation/perf/scoreboard.py measure
-
 PERF_RATCHET_BASE ?= @{upstream}
 perf-ratchet-check: ## Fail when a ceiling in automation/perf/ratchet.toml rose or vanished since PERF_RATCHET_BASE without a Perf-Ratchet-Raise/Retire trailer
 	@python3 automation/perf/scoreboard.py ratchet --base "$(PERF_RATCHET_BASE)"
 
-.PHONY: perf-scoreboard perf-scoreboard-check perf-scoreboard-measure perf-ratchet-check
+.PHONY: perf-ratchet-check
 
 profile: pig ## Profile one prompt round trip (PROFILE=cpu,heap,allocs,block,mutex,trace) into tmp/profile
 	@$(PIGEVAL) profile --pig bin/pig --kinds $(PROFILE) --out tmp/profile
@@ -616,15 +576,8 @@ bench-report: ## Re-render report.md and summary.csv from a raw.json: make bench
 
 ##@ Docs
 
-additive-list: ## Regenerate the agent docs page additive-features.md from docs/additive-features.md
-	@python3 automation/gen/gen-additive-list.py
-
-docs-bundle: ## Regenerate the shared pages of the agent docs bundle, the glossary and the customize chooser from the site pages (internal/pigdocs/bundle-manifest.json), then the compressed pages the binary embeds (go generate)
-	@python3 automation/gen/gen-docs-bundle.py
+docs-bundle: ## Pack internal/pigdocs/content into the compressed pages the binary embeds
 	@cd internal/pigdocs && go generate .
-
-knowledge-graph: ## Regenerate the knowledge graph page, JSON-LD, and Mermaid from docs/knowledge-graph/pig.graph.json
-	@python3 automation/gen/gen-knowledge-graph.py
 
 ##@ Upstream and catalogs
 
@@ -646,5 +599,5 @@ DURABLE_STORE_FILES = harness_after_run_test.go harness_blocked_test.go harness_
 	harness_submissions_test.go harness_task_graph_test.go harness_tasks_recovery_test.go harness_tool_hooks_test.go \
 	harness_tools_recovery_test.go harness_tools_recovery_group_commit_test.go harness_turn_limit_test.go harness_view_test.go
 
-.PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-compare bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build clean dev docs-drift doctor evals evals-live evals-mutate evals-publish evals-requests evals-test examples-check go-fix-clean help install knowledge-graph lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-check perf-lint pgo pig profile setup slop slop-check standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-stress vet
+.PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-compare bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build clean dev doctor evals evals-live evals-mutate evals-requests evals-test examples-check go-fix-clean help install lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-check perf-lint pgo pig profile setup slop slop-check standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-stress vet
 

@@ -1,6 +1,7 @@
 # Connor Pi
 
 This is my own fork of PiG, meant to cut out all the stuff I don't care about + maybe add some stuff.
+Main things to keep: Base functionality with a local OpenAI-style server. RPC support.
 
 ## Code and lint policy
 

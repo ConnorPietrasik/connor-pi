@@ -55,7 +55,7 @@ class ImpactToolchainsTests(unittest.TestCase):
         repo = Path(__file__).resolve().parents[2]
         mod_path, pkgs = MOD.load_go_packages(repo)
         self.assertEqual(
-            MOD.compute_requirements(repo, ["./automation/ci/divsplit"], mod_path, pkgs),
+            MOD.compute_requirements(repo, ["./internal/sortx"], mod_path, pkgs),
             {"rust": False, "sbcl": False, "oracle": False, "native": False},
         )
         conf = MOD.compute_requirements(repo, ["./test/extension-conformance"], mod_path, pkgs)

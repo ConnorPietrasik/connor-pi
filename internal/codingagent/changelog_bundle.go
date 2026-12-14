@@ -2,36 +2,19 @@
 
 package codingagent
 
-// changelog_bundle.go and its import of the root package (the embedded
-// CHANGELOG.md) are the boundary a Piglet Binary compiles out with the
-// pig_strip_changelog tag; changelog_bundle_stripped.go replaces them.
-
 import (
 	"io"
 	"strings"
-
-	pig "github.com/Pi-in-Go/PiG"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
-// bundledChangelog is the CHANGELOG.md embedded at build time, behind
-// /changelog and the startup What's New. A Piglet that strips the changelog
-// gets "", as its Binary does.
-func bundledChangelog() string {
-	if pigstrip.Has(pigstrip.ListFeatures, pigstrip.Changelog) {
-		return ""
-	}
-	return bundledChangelogText()
-}
+// This build bundles no changelog: the root package's CHANGELOG.md embed is gone, so /changelog lists nothing and
+// the startup What's New never fires. bundledChangelogText is the seam tests replace to drive the parser and the
+// update notice.
+var bundledChangelogText = func() string { return "" }
 
-// bundledChangelogText reads the embedded changelog; tests replace it.
-var bundledChangelogText = pig.Changelog
+// bundledChangelog is the changelog text behind /changelog and the startup What's New.
+func bundledChangelog() string { return bundledChangelogText() }
 
-// bundledChangelogReader streams the embedded changelog for the startup What's New, which reads only the entries newer than the recorded version
-// (parseChangelogNewerThan). A Piglet that strips the changelog gets an empty one.
-func bundledChangelogReader() io.Reader {
-	if pigstrip.Has(pigstrip.ListFeatures, pigstrip.Changelog) {
-		return strings.NewReader("")
-	}
-	return pig.ChangelogReader()
-}
+// bundledChangelogReader streams the same text for the startup What's New, which reads only the entries newer than
+// the recorded version (parseChangelogNewerThan).
+func bundledChangelogReader() io.Reader { return strings.NewReader(bundledChangelogText()) }
