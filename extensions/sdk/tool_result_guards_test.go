@@ -5,7 +5,7 @@ import "testing"
 // Pi core/extensions/types.ts:1315-1338: each guard is `e.toolName === "<tool>"`.
 func TestToolResultGuardsTestToolName(t *testing.T) {
 	guards := map[string]func(map[string]any) bool{
-		"bash": IsBashToolResult, "powershell": IsPowerShellToolResult, "read": IsReadToolResult, "edit": IsEditToolResult,
+		"bash": IsBashToolResult, "read": IsReadToolResult, "edit": IsEditToolResult,
 		"write": IsWriteToolResult, "grep": IsGrepToolResult, "find": IsFindToolResult, "ls": IsLsToolResult,
 	}
 	for tool := range guards {

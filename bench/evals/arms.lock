@@ -320,11 +320,6 @@
           "name": "hyperfine-v2.0.0-aarch64-unknown-linux-musl.tar.gz",
           "sha256": "f0591c2cb8f66f2d2624d23979cf96dc99a67cb935f9925c82b9a4e3ffe5b2e1",
           "size": 679032
-        },
-        "windows-amd64": {
-          "name": "hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip",
-          "sha256": "3dec51acee1060908e67948838d6bc0a7aacde0774acebfa4afb220dcf0bc078",
-          "size": 632670
         }
       },
       "license": "MIT OR Apache-2.0",

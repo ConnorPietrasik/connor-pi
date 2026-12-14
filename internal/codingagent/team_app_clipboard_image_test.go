@@ -4,25 +4,23 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// Fake every clipboard operation, including WSL detection: neither the host
-// clipboard nor /proc/version participates. Package hooks are fully restored.
+// Fake every clipboard operation: neither the host clipboard nor the
+// environment participates. Package hooks are fully restored.
 func clipboardImageEvidenceBackend(t *testing.T, run clipboardRunner) {
 	t.Helper()
-	oldRun, oldEnv, oldRead, oldOS := clipboardRun, clipboardEnv, clipboardReadFile, clipboardGOOS
+	oldRun, oldEnv, oldOS := clipboardRun, clipboardEnv, clipboardGOOS
 	t.Cleanup(func() {
-		clipboardRun, clipboardEnv, clipboardReadFile, clipboardGOOS = oldRun, oldEnv, oldRead, oldOS
+		clipboardRun, clipboardEnv, clipboardGOOS = oldRun, oldEnv, oldOS
 	})
 	clipboardRun = run
 	clipboardEnv = func(key string) string {
 		return map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}[key]
 	}
-	clipboardReadFile = func(string) ([]byte, error) { return nil, os.ErrNotExist }
 	clipboardGOOS = "linux"
 }
 

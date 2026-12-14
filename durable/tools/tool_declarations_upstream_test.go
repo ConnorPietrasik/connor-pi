@@ -42,8 +42,8 @@ func declaredParametersText(t *testing.T, tool *durable.ToolRegistration, want s
 }
 
 // upstream: packages/durable/src/tools/write.ts:9-12 (writeSchema) and :17-21 (createWriteTool), edit.ts:19-35 (replaceEditSchema, editSchema) and :90-96 (createEditTool),
-// bash.ts:10-17 (bashSchema, powershellSchema) and :124-133, :148-155 (createBashTool, createPowerShellTool): each tool is declared to the model with Pi's name, description
-// and parameter schema (descriptions included; DEFAULT_MAX_LINES 2000 and DEFAULT_MAX_BYTES / 1024 = 50 fill the shell tools' template), and the shell tools retain the tail of
+// bash.ts:10-17 (bashSchema) and :124-133 (createBashTool): each tool is declared to the model with Pi's name, description
+// and parameter schema (descriptions included; DEFAULT_MAX_LINES 2000 and DEFAULT_MAX_BYTES / 1024 = 50 fill the shell tool's template), and it retains the tail of
 // their output (`outputLimits: { retain: "tail" }`).
 // mutation-checked: a changed word in every description, a moved schema member (pi-schema's obj() order: type, properties, then required; no additionalProperties because the tools' objects are open), a dropped `required` member, a changed property type or description, a renamed tool and the retain mode each fail it.
 func TestWriteEditAndShellToolDeclarationsMatchUpstream(t *testing.T) {
@@ -61,8 +61,6 @@ func TestWriteEditAndShellToolDeclarationsMatchUpstream(t *testing.T) {
 			`{"type":"object","properties":{"path":{"type":"string","description":"Path to the file to edit (relative or absolute)"},"edits":{"type":"array","items":{"type":"object","properties":{"oldText":{"type":"string","description":"Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."},"newText":{"type":"string","description":"Replacement text for this targeted edit."}},"required":["oldText","newText"]},"description":"One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."}},"required":["path","edits"]}`, false},
 		{CreateBashTool(nil), "bash", "Execute a bash command in the current working directory. " + shellTail,
 			`{"type":"object","properties":{"command":{"type":"string","description":"Bash command to execute"},"timeout":{"type":"number","description":"Timeout in seconds (optional, no default timeout)"}},"required":["command"]}`, true},
-		{CreatePowerShellTool(nil), "powershell", "Execute a PowerShell command in the current working directory. " + shellTail,
-			`{"type":"object","properties":{"command":{"type":"string","description":"PowerShell command to execute"},"timeout":{"type":"number","description":"Timeout in seconds (optional, no default timeout)"}},"required":["command"]}`, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if test.tool.Name != test.name {

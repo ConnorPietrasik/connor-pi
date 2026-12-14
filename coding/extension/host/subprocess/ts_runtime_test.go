@@ -1,4 +1,4 @@
-//go:build !pig_strip_node_extensions && !windows
+//go:build !pig_strip_node_extensions
 
 package subprocess
 

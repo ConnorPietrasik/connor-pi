@@ -73,7 +73,7 @@ func retirementNodeConfig(t *testing.T, isolation string) ExtConfig {
 
 func retirementLispConfig(t *testing.T, isolation string) ExtConfig {
 	t.Helper()
-	requireTool(t, toolchain.SBCLExecutable(runtime.GOOS, exec.LookPath))
+	requireTool(t, toolchain.SBCLExecutable(exec.LookPath))
 	withLispHooks(t, true)
 	dir := t.TempDir()
 	writeRetirementFile(t, dir, "retire-probe.lisp", retirementFixtureSource(t, "lisp", "retire-probe.lisp"))

@@ -37,7 +37,7 @@ func TestChalkColorLevel(t *testing.T) {
 	for _, c := range cases {
 		getenv := func(key string) string { return c.env[key] }
 		lookup := func(key string) (string, bool) { value, ok := c.env[key]; return value, ok }
-		if got := chalkColorLevel(c.args, getenv, lookup, c.tty, "linux", [3]int{}); got != c.level {
+		if got := chalkColorLevel(c.args, getenv, lookup, c.tty); got != c.level {
 			t.Errorf("%s: level %d, want %d", c.name, got, c.level)
 		}
 	}

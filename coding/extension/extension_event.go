@@ -45,7 +45,6 @@ func (UserBashEvent) extensionEvent()              {}
 func (InputEvent) extensionEvent()                 {}
 func (CustomToolCallEvent) extensionEvent()        {}
 func (BashToolResultEvent) extensionEvent()        {}
-func (PowerShellToolResultEvent) extensionEvent()  {}
 func (ReadToolResultEvent) extensionEvent()        {}
 func (EditToolResultEvent) extensionEvent()        {}
 func (WriteToolResultEvent) extensionEvent()       {}

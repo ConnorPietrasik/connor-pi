@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -462,8 +461,7 @@ func isBusyError(err error) bool {
 			return true
 		}
 		if errno, ok := err.(syscall.Errno); ok { //nolint:errorlint // one wrap level per step; errors.As descends into joins.
-			// ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION: another process holds the file open.
-			return errno == syscall.EBUSY || errno == syscall.ETXTBSY || runtime.GOOS == "windows" && (errno == 32 || errno == 33)
+			return errno == syscall.EBUSY || errno == syscall.ETXTBSY
 		}
 		err = errors.Unwrap(err)
 	}

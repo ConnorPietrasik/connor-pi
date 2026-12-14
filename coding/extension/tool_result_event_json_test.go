@@ -22,15 +22,14 @@ func TestToolResultEventsAreWrittenInPiMemberOrder(t *testing.T) {
 		event ToolResultEvent
 		want  string
 	}{
-		"custom":     {CustomToolResultEvent{ToolResultEventBase: base, ToolName: "probe", Details: json.RawMessage(`{"zeta":1,"alpha":2}`)}, `{"type":"tool_result","toolName":"probe",` + common + `,"details":{"zeta":1,"alpha":2},` + tail},
-		"bash":       {BashToolResultEvent{ToolResultEventBase: base, ToolName: "bash", Details: &BashToolDetails{FullOutputPath: "/tmp/o"}}, `{"type":"tool_result","toolName":"bash",` + common + `,"details":{"fullOutputPath":"/tmp/o"},` + tail},
-		"read":       {ReadToolResultEvent{ToolResultEventBase: base, ToolName: "read"}, `{"type":"tool_result","toolName":"read",` + common + `,` + tail},
-		"write":      {WriteToolResultEvent{ToolResultEventBase: base, ToolName: "write"}, `{"type":"tool_result","toolName":"write",` + common + `,` + tail},
-		"edit":       {EditToolResultEvent{ToolResultEventBase: base, ToolName: "edit", Details: &EditToolDetails{Diff: "d"}}, `{"type":"tool_result","toolName":"edit",` + common + `,"details":{"diff":"d","patch":""},` + tail},
-		"grep":       {GrepToolResultEvent{ToolResultEventBase: base, ToolName: "grep"}, `{"type":"tool_result","toolName":"grep",` + common + `,` + tail},
-		"find":       {FindToolResultEvent{ToolResultEventBase: base, ToolName: "find"}, `{"type":"tool_result","toolName":"find",` + common + `,` + tail},
-		"ls":         {LsToolResultEvent{ToolResultEventBase: base, ToolName: "ls"}, `{"type":"tool_result","toolName":"ls",` + common + `,` + tail},
-		"powershell": {PowerShellToolResultEvent{ToolResultEventBase: base, ToolName: "powershell"}, `{"type":"tool_result","toolName":"powershell",` + common + `,` + tail},
+		"custom": {CustomToolResultEvent{ToolResultEventBase: base, ToolName: "probe", Details: json.RawMessage(`{"zeta":1,"alpha":2}`)}, `{"type":"tool_result","toolName":"probe",` + common + `,"details":{"zeta":1,"alpha":2},` + tail},
+		"bash":   {BashToolResultEvent{ToolResultEventBase: base, ToolName: "bash", Details: &BashToolDetails{FullOutputPath: "/tmp/o"}}, `{"type":"tool_result","toolName":"bash",` + common + `,"details":{"fullOutputPath":"/tmp/o"},` + tail},
+		"read":   {ReadToolResultEvent{ToolResultEventBase: base, ToolName: "read"}, `{"type":"tool_result","toolName":"read",` + common + `,` + tail},
+		"write":  {WriteToolResultEvent{ToolResultEventBase: base, ToolName: "write"}, `{"type":"tool_result","toolName":"write",` + common + `,` + tail},
+		"edit":   {EditToolResultEvent{ToolResultEventBase: base, ToolName: "edit", Details: &EditToolDetails{Diff: "d"}}, `{"type":"tool_result","toolName":"edit",` + common + `,"details":{"diff":"d","patch":""},` + tail},
+		"grep":   {GrepToolResultEvent{ToolResultEventBase: base, ToolName: "grep"}, `{"type":"tool_result","toolName":"grep",` + common + `,` + tail},
+		"find":   {FindToolResultEvent{ToolResultEventBase: base, ToolName: "find"}, `{"type":"tool_result","toolName":"find",` + common + `,` + tail},
+		"ls":     {LsToolResultEvent{ToolResultEventBase: base, ToolName: "ls"}, `{"type":"tool_result","toolName":"ls",` + common + `,` + tail},
 	} {
 		t.Run(name, func(t *testing.T) {
 			encoded, err := json.Marshal(tc.event)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/childwait"
@@ -57,9 +56,6 @@ func isGitPromptFailure(output string) bool {
 func nonInteractiveGitEnv(env []string) []string {
 	sameName := func(entry, name string) bool {
 		key, _, _ := strings.Cut(entry, "=")
-		if runtime.GOOS == "windows" {
-			return strings.EqualFold(key, name)
-		}
 		return key == name
 	}
 	sshCommand, userSSH := "", false

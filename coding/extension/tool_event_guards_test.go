@@ -28,11 +28,11 @@ func TestIsToolCallEventType(t *testing.T) {
 // emits for every tool, and false for any other tool, a custom tool and a nil event.
 func TestToolResultGuardsTestToolName(t *testing.T) {
 	guards := map[string]func(ToolResultEvent) bool{
-		"bash": IsBashToolResult, "powershell": IsPowerShellToolResult, "read": IsReadToolResult, "edit": IsEditToolResult,
+		"bash": IsBashToolResult, "read": IsReadToolResult, "edit": IsEditToolResult,
 		"write": IsWriteToolResult, "grep": IsGrepToolResult, "find": IsFindToolResult, "ls": IsLsToolResult,
 	}
 	typed := map[string]ToolResultEvent{
-		"bash": BashToolResultEvent{ToolName: "bash"}, "powershell": PowerShellToolResultEvent{ToolName: "powershell"}, "read": ReadToolResultEvent{ToolName: "read"},
+		"bash": BashToolResultEvent{ToolName: "bash"}, "read": ReadToolResultEvent{ToolName: "read"},
 		"edit": EditToolResultEvent{ToolName: "edit"}, "write": WriteToolResultEvent{ToolName: "write"}, "grep": GrepToolResultEvent{ToolName: "grep"},
 		"find": FindToolResultEvent{ToolName: "find"}, "ls": LsToolResultEvent{ToolName: "ls"},
 	}

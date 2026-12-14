@@ -98,19 +98,9 @@ func goRemedy(goos string) string {
 	return "pig setup go"
 }
 
-func sbclName() string {
-	if runtime.GOOS == "windows" {
-		return "sbcl.exe"
-	}
-	return "sbcl"
-}
+func sbclName() string { return "sbcl" }
 
-func python3Name() string {
-	if runtime.GOOS == "windows" {
-		return "python"
-	}
-	return "python3"
-}
+func python3Name() string { return "python3" }
 
 func setupStatus(stdout io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "PiG toolchains (%s/%s)\n\n", runtime.GOOS, runtime.GOARCH)

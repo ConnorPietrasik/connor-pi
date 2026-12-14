@@ -9,7 +9,6 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -729,12 +728,8 @@ func executableScript(path string) bool {
 	return err == nil && strings.HasPrefix(string(data), "#!")
 }
 
-// executableMode reports whether info grants execute permission. Windows file
-// modes carry no execute bits, so there a standalone is identified by its
-// shebang (scripts) or its selection (binaries) alone.
-func executableMode(info os.FileInfo) bool {
-	return runtime.GOOS == "windows" || info.Mode()&0o111 != 0
-}
+// executableMode reports whether info grants execute permission.
+func executableMode(info os.FileInfo) bool { return info.Mode()&0o111 != 0 }
 
 func exists(path string) bool {
 	_, err := os.Stat(path)

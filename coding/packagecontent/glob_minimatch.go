@@ -14,8 +14,8 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 )
 
-// globIgnoresCase is the nocase option of Node's globSync: createMatcher (lib/internal/fs/glob.js) passes minimatch nocase on Windows and macOS, with nocaseMagicOnly, so only a segment with magic ignores case.
-var globIgnoresCase = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+// globIgnoresCase is the nocase option of Node's globSync: createMatcher (lib/internal/fs/glob.js) passes minimatch nocase on macOS, with nocaseMagicOnly, so only a segment with magic ignores case.
+var globIgnoresCase = runtime.GOOS == "darwin"
 
 // globMaxPatternLength is minimatch's MAX_PATTERN_LENGTH, in UTF-16 code units.
 // upstream: node_modules/minimatch/dist/esm/assert-valid-pattern.js:MAX_PATTERN_LENGTH
@@ -51,29 +51,10 @@ func globPatternParts(pattern string) ([][]string, error) {
 // globMagic is minimatch's globMagic.
 var globMagic = lazyregexp.New(`[?*]|[+@!]\([^\n\r\x{2028}\x{2029}]*?\)|\[|\]`)
 
-var globDriveRoot = lazyregexp.New(`^[a-zA-Z]:`)
-
-// globPatternSegments is minimatch's set for the parts of a pattern: each segment parsed, except, on Windows, where nocase sets windowsNoMagicRoot, the root of a UNC path (its first four segments) or the drive of a drive path, which stay strings.
+// globPatternSegments is minimatch's set for the parts of a pattern: each segment parsed.
 func globPatternSegments(parts []string, nocase bool) ([]packageGlobSegment, error) {
-	raw := 0
-	if runtime.GOOS == "windows" && nocase {
-		at := func(i int) string {
-			part, _ := partAt(parts, i)
-			return part
-		}
-		switch {
-		case len(parts) >= 2 && parts[0] == "" && parts[1] == "" && (at(2) == "?" || !globMagic.MatchString(at(2))) && !globMagic.MatchString(at(3)):
-			raw = min(4, len(parts))
-		case len(parts) > 0 && globDriveRoot.MatchString(parts[0]):
-			raw = 1
-		}
-	}
 	segments := make([]packageGlobSegment, 0, len(parts))
-	for i, part := range parts {
-		if i < raw {
-			segments = append(segments, packageGlobSegment{isLiteral: true, literal: part})
-			continue
-		}
+	for _, part := range parts {
 		segment, err := newPackageGlobSegment(part, nocase)
 		if err != nil {
 			return nil, err
@@ -83,9 +64,7 @@ func globPatternSegments(parts []string, nocase bool) ([]packageGlobSegment, err
 	return segments, nil
 }
 
-var windowsUNCPattern = lazyregexp.New(`^//[^/]+`)
-
-// slashSplit splits at runs of slashes, as p.split(/\/+/) does, and keeps a leading empty segment for a UNC path on Windows.
+// slashSplit splits at runs of slashes, as p.split(/\/+/) does.
 func slashSplit(pattern string) []string {
 	var parts []string
 	start := 0
@@ -101,9 +80,6 @@ func slashSplit(pattern string) []string {
 		start = i
 	}
 	parts = append(parts, pattern[start:])
-	if runtime.GOOS == "windows" && windowsUNCPattern.MatchString(pattern) {
-		parts = append([]string{""}, parts...)
-	}
 	return parts
 }
 

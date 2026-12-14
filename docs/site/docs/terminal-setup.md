@@ -171,7 +171,7 @@ Add these bindings to Zed's `keymap.json`. They send `Shift+Enter` (new line), `
 
 ### Windows Terminal
 
-On Windows and in WSL, PiG uses Windows defaults for some keys. For example, `Ctrl+Q` queues a follow-up, because Windows Terminal uses `Alt+Enter` for fullscreen. See [keybindings](/docs/latest/keybindings).
+On Windows, PiG uses Windows defaults for some keys. For example, `Ctrl+Q` queues a follow-up, because Windows Terminal uses `Alt+Enter` for fullscreen. See [keybindings](/docs/latest/keybindings).
 
 To send `Shift+Enter`, open Windows Terminal's `settings.json` (**Settings > Open JSON file**) and add this object to the `actions` array:
 
@@ -217,7 +217,7 @@ pi
 
 ### IME candidate window
 
-PiG draws its own cursor. Some input methods, for example CJK input in the IntelliJ terminal or in WezTerm under WSL, then place their candidate window in the wrong position. Show the terminal's cursor so the input method can follow it:
+PiG draws its own cursor. Some input methods, for example CJK input in the IntelliJ terminal or in WezTerm, then place their candidate window in the wrong position. Show the terminal's cursor so the input method can follow it:
 
 ```bash
 PI_HARDWARE_CURSOR=1 pig

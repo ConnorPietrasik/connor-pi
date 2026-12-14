@@ -1,7 +1,6 @@
 package yaml12
 
 import (
-	"cmp"
 	"math"
 	"os"
 	"os/exec"
@@ -174,113 +173,6 @@ func TestWinterNamesIgnoreGoZoneData(t *testing.T) {
 			got := zoneNameOf(dateStringIn(float64(c.at.UnixMilli()), l, c.zone))
 			if got != c.want+")" {
 				t.Errorf("%s %s in %s: %q, want %q", c.zone, c.at.Format("2006-01-02"), l, got, c.want+")")
-			}
-		}
-	}
-}
-
-// TestWindowsZones checks the CLDR mapping Node's ICU uses to name the host zone on Windows: the table is sorted for lookup, every target is a zone whose names are generated, and the mapping of well-known Windows names is the one CLDR gives.
-func TestWindowsZones(t *testing.T) {
-	for i, z := range windowsZones {
-		if i > 0 && cmp.Or(strings.Compare(windowsZones[i-1].windows, z.windows), strings.Compare(windowsZones[i-1].territory, z.territory)) >= 0 {
-			t.Errorf("windowsZones not strictly sorted at %q %q", z.windows, z.territory)
-		}
-		if _, ok := icuZoneName(z.iana, 0); !ok {
-			t.Errorf("%q maps to %q, which has no generated names", z.windows, z.iana)
-		}
-	}
-	for windows, want := range map[string]string{
-		"Pacific Standard Time":          "America/Los_Angeles",
-		"W. Europe Standard Time":        "Europe/Berlin",
-		"GMT Standard Time":              "Europe/London",
-		"India Standard Time":            "Asia/Calcutta",
-		"Nepal Standard Time":            "Asia/Katmandu",
-		"Chatham Islands Standard Time":  "Pacific/Chatham",
-		"Lord Howe Standard Time":        "Australia/Lord_Howe",
-		"Newfoundland Standard Time":     "America/St_Johns",
-		"Morocco Standard Time":          "Africa/Casablanca",
-		"UTC":                            "Etc/UTC",
-		"Pacific Standard Time (Mexico)": "America/Tijuana",
-		"No Such Standard Time":          "",
-		"":                               "",
-	} {
-		if got := windowsZoneID(windows, ""); got != want {
-			t.Errorf("windowsZoneID(%q) = %q, want %q", windows, got, want)
-		}
-	}
-	// ICU asks with the user's region: a territory's first listed zone, else the territory-001 zone.
-	for _, c := range []struct{ windows, region, want string }{
-		{"Pacific Standard Time", "CA", "America/Vancouver"},
-		{"Pacific Standard Time", "US", "America/Los_Angeles"},
-		{"Pacific Standard Time", "DE", "America/Los_Angeles"},
-		{"Pacific Standard Time", "", "America/Los_Angeles"},
-		{"SA Pacific Standard Time", "BR", "America/Rio_Branco"},
-		{"SA Pacific Standard Time", "CA", "America/Coral_Harbour"},
-		{"Central Pacific Standard Time", "FM", "Pacific/Ponape"},
-		{"W. Europe Standard Time", "AT", "Europe/Vienna"},
-		{"W. Europe Standard Time", "CH", "Europe/Zurich"},
-		{"W. Europe Standard Time", "SE", "Europe/Stockholm"},
-		{"India Standard Time", "IN", "Asia/Calcutta"},
-		{"China Standard Time", "HK", "Asia/Hong_Kong"},
-		{"China Standard Time", "CN", "Asia/Shanghai"},
-		{"Eastern Standard Time", "CA", "America/Toronto"},
-		{"No Such Standard Time", "CA", ""},
-	} {
-		if got := windowsZoneID(c.windows, c.region); got != c.want {
-			t.Errorf("windowsZoneID(%q, %q) = %q, want %q", c.windows, c.region, got, c.want)
-		}
-	}
-}
-
-// TestWindowsZoneIDFrom covers the order Node resolves a Windows host zone in: a TZ value that is set and not empty, then the registry key name with the user's region.
-func TestWindowsZoneIDFrom(t *testing.T) {
-	for _, c := range []struct {
-		tz     string
-		set    bool
-		key    string
-		region string
-		want   string
-	}{
-		{"Pacific/Chatham", true, "Pacific Standard Time", "US", "Pacific/Chatham"},
-		{":Asia/Kolkata", true, "UTC", "", "Asia/Kolkata"},
-		{"", true, "Pacific Standard Time", "CA", "America/Vancouver"},
-		{"", false, "Pacific Standard Time", "CA", "America/Vancouver"},
-		{"", false, "Pacific Standard Time", "US", "America/Los_Angeles"},
-		{"", false, "Unknown Standard Time", "US", ""},
-	} {
-		if got := windowsZoneIDFrom(c.tz, c.set, c.key, c.region); got != c.want {
-			t.Errorf("windowsZoneIDFrom(%q, %v, %q, %q) = %q, want %q", c.tz, c.set, c.key, c.region, got, c.want)
-		}
-	}
-	if loc, ok := locationForTZ("Pacific/Chatham"); !ok || loc.String() != "Pacific/Chatham" {
-		t.Errorf("locationForTZ(Chatham) = %v, %v", loc, ok)
-	}
-	for _, tz := range []string{"", "No/Such_Zone"} {
-		if _, ok := locationForTZ(tz); ok {
-			t.Errorf("locationForTZ(%q) loaded a location", tz)
-		}
-	}
-}
-
-// TestWindowsZoneNamesMatchNode reads the date of a host whose Windows zone is a given key name: the IANA zone CLDR picks must print what Node prints for that zone.
-func TestWindowsZoneNamesMatchNode(t *testing.T) {
-	keys := []string{"Pacific Standard Time", "W. Europe Standard Time", "GMT Standard Time", "India Standard Time", "Nepal Standard Time", "Chatham Islands Standard Time", "Lord Howe Standard Time", "Newfoundland Standard Time", "Morocco Standard Time", "AUS Eastern Standard Time", "Russian Standard Time", "Singapore Standard Time"}
-	type probe struct {
-		Zone string  `json:"zone"`
-		Ms   []int64 `json:"ms"`
-	}
-	ms := []int64{time.Date(2001, 12, 14, 21, 59, 43, 0, time.UTC).UnixMilli(), time.Date(2015, 7, 4, 3, 0, 0, 0, time.UTC).UnixMilli(), time.Date(1850, 1, 15, 0, 0, 0, 0, time.UTC).UnixMilli(), time.Date(2090, 6, 1, 0, 0, 0, 0, time.UTC).UnixMilli()}
-	var probes []probe
-	for _, k := range keys {
-		probes = append(probes, probe{windowsZoneID(k, ""), ms})
-	}
-	var want [][]string
-	runEnUSOracle(t, `
-emit(input.map(({ zone, ms }) => { process.env.TZ = zone; return ms.map((m) => new Date(m).toString()); }));`, probes, &want)
-	for i, p := range probes {
-		for j, at := range p.Ms {
-			if got := zoneNameOf(dateStringIn(float64(at), time.UTC, p.Zone)); got != zoneNameOf(want[i][j]) {
-				t.Errorf("%s (%s) at %d: %q, want %q", keys[i], p.Zone, at, got, zoneNameOf(want[i][j]))
 			}
 		}
 	}

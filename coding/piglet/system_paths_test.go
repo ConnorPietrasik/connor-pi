@@ -5,23 +5,6 @@ import (
 	"testing"
 )
 
-// On Windows a rooted path without a volume ("/etc/pig/piglets") names a directory on the current drive, which any local user can create. The
-// machine-wide Piglet directory and the image-baked Piglet file are therefore not searched there, so one user cannot plant a Piglet that every
-// other user's pig loads without a flag.
-func TestSystemPigletLocationsAreUnixOnly(t *testing.T) {
-	if got := systemPigletsDirFor("windows"); got != "" {
-		t.Fatalf("Windows system Piglet dir = %q, want none", got)
-	}
-	if got := ambientPigletPathFor("windows"); got != "" {
-		t.Fatalf("Windows ambient Piglet path = %q, want none", got)
-	}
-	for _, goos := range []string{"linux", "darwin"} {
-		if got := systemPigletsDirFor(goos); got != "/etc/pig/piglets" {
-			t.Fatalf("%s system Piglet dir = %q", goos, got)
-		}
-	}
-}
-
 func TestClassifyLocationNamesTheSystemPigletDirectory(t *testing.T) {
 	if dir := SystemPigletsDir(); dir != "" {
 		if got := classifyLocation(dir); got != "system" {

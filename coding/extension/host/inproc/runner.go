@@ -2882,8 +2882,6 @@ func extractToolResultFields(event extension.ToolResultEvent) (content []any, de
 	switch e := event.(type) {
 	case extension.BashToolResultEvent:
 		return e.Content, e.Details, e.IsError, e.Usage, e.StructuredContent
-	case extension.PowerShellToolResultEvent:
-		return e.Content, e.Details, e.IsError, e.Usage, e.StructuredContent
 	case extension.ReadToolResultEvent:
 		return e.Content, e.Details, e.IsError, e.Usage, e.StructuredContent
 	case extension.EditToolResultEvent:
@@ -2918,12 +2916,6 @@ func withToolResultFields(event extension.ToolResultEvent, content []any, detail
 	switch e := event.(type) {
 	case extension.BashToolResultEvent:
 		if typed, ok := typedDetails[extension.BashToolDetails](details); ok {
-			e.ToolResultEventBase, e.Details = base(e.ToolResultEventBase), typed
-			return e
-		}
-		return generic(e.ToolResultEventBase, e.ToolName)
-	case extension.PowerShellToolResultEvent:
-		if typed, ok := typedDetails[extension.PowerShellToolDetails](details); ok {
 			e.ToolResultEventBase, e.Details = base(e.ToolResultEventBase), typed
 			return e
 		}

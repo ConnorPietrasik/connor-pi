@@ -251,10 +251,8 @@ func openFileWatcher(targets []durableenv.WatchTarget, resolve func(string) stri
 	}
 	mode := options.Mode
 	if mode == "" {
-		// Windows refuses to rename a directory while another directory below it is open, and a native watcher keeps
-		// every watched directory open: watching would break renames of their parents, so Windows polls.
 		mode = durableenv.WatchNative
-		if runtime.GOOS == "windows" || anyUnreliable(paths) {
+		if anyUnreliable(paths) {
 			mode = durableenv.WatchPolling
 		}
 	}

@@ -78,8 +78,8 @@ func TestCreateReadOnlyToolsPassesEachToolItsOptionsAndTheBinDir(t *testing.T) {
 	}
 }
 
-// upstream createBashTool and createPowerShellTool run commands in the cwd they were created with; createBashTool resolves its shell from the settings it was given.
-// Pi: packages/coding-agent/src/core/tools/bash.ts:434 createBashTool; powershell.ts:59 createPowerShellTool.
+// upstream createBashTool runs commands in the cwd it was created with and resolves its shell from the settings it was given.
+// Pi: packages/coding-agent/src/core/tools/bash.ts:434 createBashTool.
 func TestCreateShellToolsBindTheirCwdAndSettings(t *testing.T) {
 	settings := fixedShellPath("/bin/sh")
 	bash := CreateBashTool("/b", &BashToolOptions{Settings: settings})
@@ -88,13 +88,5 @@ func TestCreateShellToolsBindTheirCwdAndSettings(t *testing.T) {
 	}
 	if shell, err := CreateBashTool("/b", &BashToolOptions{Settings: settings, ShellPath: "/bin/bash"}).Settings.GetShellPath(); err != nil || shell != "/bin/bash" {
 		t.Errorf("an explicit ShellPath must win over the settings: %q, %v", shell, err)
-	}
-	powershell := CreatePowerShellTool("/p", nil)
-	if powershell.CWD != "/p" || powershell.HideSessionEnvironment || powershell.SpawnHook != nil {
-		t.Errorf("CreatePowerShellTool = %+v", powershell)
-	}
-	hooked := CreatePowerShellTool("/p", &PowerShellToolOptions{ExposeSessionEnvironment: new(false), SpawnHook: func(c BashSpawnContext) BashSpawnContext { return c }})
-	if !hooked.HideSessionEnvironment || hooked.SpawnHook == nil {
-		t.Errorf("CreatePowerShellTool with options = %+v", hooked)
 	}
 }

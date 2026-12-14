@@ -57,7 +57,7 @@ func TestFileToolErrorsUseResultNotSuccessDetails(t *testing.T) {
 // Pi's shell renderer shows Took only when executionStarted recorded startedAt.
 // Rebuilding a retained shell call must not fabricate a measured zero duration.
 func TestInteractiveMode_ResumeShellToolsHaveNoDuration(t *testing.T) {
-	for _, name := range []string{"bash", "powershell"} {
+	for _, name := range []string{"bash"} {
 		t.Run(name, func(t *testing.T) {
 			call := ai.ToolCall{ID: "shell-call", Name: name, Arguments: ai.JsonObject{"command": "echo done"}}
 			m := resumeThinkingMode(t, false, userMsg("question"), assistantMsg("", call), agent.AgentMessage{ToolResult: &agent.ToolResultMessage{
@@ -77,7 +77,7 @@ func TestInteractiveMode_ResumeShellToolsHaveNoDuration(t *testing.T) {
 
 // Pi 1.1.0 (#10549): a shell result stored with its recorded duration shows the Took footer after a reload, in both states.
 func TestInteractiveMode_ResumeShellToolsShowRecordedDuration(t *testing.T) {
-	for _, name := range []string{"bash", "powershell"} {
+	for _, name := range []string{"bash"} {
 		t.Run(name, func(t *testing.T) {
 			call := ai.ToolCall{ID: "shell-call", Name: name, Arguments: ai.JsonObject{"command": "echo done"}}
 			m := resumeThinkingMode(t, false, userMsg("question"), assistantMsg("", call), agent.AgentMessage{ToolResult: &agent.ToolResultMessage{

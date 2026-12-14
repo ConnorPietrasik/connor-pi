@@ -1,5 +1,3 @@
-//go:build !windows
-
 package codingagent
 
 import (

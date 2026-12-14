@@ -162,9 +162,6 @@ func validateReceiptPath(path string, index Index, manifest signature.Manifest, 
 		return fmt.Errorf("Piglet release receipt %s is stored at the wrong path; expected %s", path, expectedReceipt)
 	}
 	name := "pig-" + index.Piglet
-	if goos == "windows" {
-		name += ".exe"
-	}
 	expectedArtifact := filepath.Join(codingagent.PigletArtifactsDir(), index.Piglet, index.Version, goos, goarch, name)
 	if artifactPath != expectedArtifact {
 		return fmt.Errorf("Piglet release receipt %s names artifact %s, expected %s", path, artifactPath, expectedArtifact)

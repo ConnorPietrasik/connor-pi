@@ -8,8 +8,7 @@ package tools
 // packages/agent/test/harness/tools.test.ts and adapted to ToolRegistration:
 // tools take the environment from api.Env(), stream through api.Output(), and
 // report notices as diagnostics instead of content text). Each test name is the
-// upstream case title; the powershell cases and "reads a log that grows while it
-// is read" are in powershell_upstream_test.go.
+// upstream case title.
 
 import (
 	"context"
@@ -848,12 +847,11 @@ func TestBashAnswersAZeroExitWithAPlainResult(t *testing.T) {
 	}
 }
 
-func TestBashAndPowerShellDeclareTheShellStructuredOutputSchema(t *testing.T) {
-	for _, tool := range []*durable.ToolRegistration{CreateBashTool(nil), CreatePowerShellTool(nil)} {
-		schema := tool.StructuredOutputSchema
-		if schema == nil || !reflect.DeepEqual(schema["required"], []any{"output", "truncated", "exitCode"}) {
-			t.Errorf("%s structuredOutputSchema = %v", tool.Name, schema)
-		}
+func TestBashDeclaresTheShellStructuredOutputSchema(t *testing.T) {
+	tool := CreateBashTool(nil)
+	schema := tool.StructuredOutputSchema
+	if schema == nil || !reflect.DeepEqual(schema["required"], []any{"output", "truncated", "exitCode"}) {
+		t.Errorf("%s structuredOutputSchema = %v", tool.Name, schema)
 	}
 }
 

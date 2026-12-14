@@ -171,7 +171,6 @@ gates = [
   { ratchet = "binary.pig.linux_amd64.bytes" },
   { ratchet = "binary.pig.linux_arm64.bytes" },
   { ratchet = "binary.pig.darwin_arm64.bytes" },
-  { ratchet = "binary.pig.windows_amd64.bytes" },
   { test = "coding/extension/host/subprocess:TestNodeRuntimeArchiveSizeBudget" },
 ]
 
@@ -187,11 +186,9 @@ gates = [
   { ratchet = "binary.headless.default.linux_amd64.bytes" },
   { ratchet = "binary.headless.default.linux_arm64.bytes" },
   { ratchet = "binary.headless.default.darwin_arm64.bytes" },
-  { ratchet = "binary.headless.default.windows_amd64.bytes" },
   { ratchet = "binary.headless.stripped.linux_amd64.bytes" },
   { ratchet = "binary.headless.stripped.linux_arm64.bytes" },
   { ratchet = "binary.headless.stripped.darwin_arm64.bytes" },
-  { ratchet = "binary.headless.stripped.windows_amd64.bytes" },
   { test = "test/perfgate:TestHeadlessEmbedBinarySizeGate" },
 ]
 

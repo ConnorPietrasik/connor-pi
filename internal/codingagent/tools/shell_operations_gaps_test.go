@@ -10,8 +10,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/agent"
 )
 
 type recordingShellOperations struct {
@@ -80,25 +78,8 @@ func TestCreateLocalBashOperationsRunsCommandsThroughTheResolvedShell(t *testing
 	}
 }
 
-// createLocalPowerShellOperations resolves PowerShell through getPowerShellConfig, so a platform without it fails the command with that error before anything runs.
-// Pi: packages/coding-agent/src/core/tools/powershell.ts createLocalPowerShellOperations, getPowerShellConfig.
-func TestLocalPowerShellOperationsResolvePowerShellWhenRun(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("PowerShell resolves on Windows")
-	}
-	ops := NewLocalPowerShellOperations()
-	_, _, err := execCollect(t, ops, "Get-Date", t.TempDir(), BashOperationsExecOptions{})
-	if err == nil || err.Error() != "The powershell tool is only available on Windows." {
-		t.Fatalf("Exec = %v, want the Windows-only error", err)
-	}
-	cfg, cfgErr := GetPowerShellConfig()
-	if cfgErr == nil || cfgErr.Error() != err.Error() || cfg.Path != "" || len(cfg.Args) != 0 {
-		t.Fatalf("GetPowerShellConfig = %+v, %v", cfg, cfgErr)
-	}
-}
-
-// bash.ts spawnHook / powershell.ts PowerShellSpawnHook: the hook receives the command, working directory and environment the tool is about to run, and what it returns is what runs; a PowerShell hook is the same function type.
-// Pi: packages/coding-agent/src/core/tools/bash.ts BashSpawnHook (:68), powershell.ts PowerShellSpawnHook (:25).
+// bash.ts spawnHook: the hook receives the command, working directory and environment the tool is about to run, and what it returns is what runs.
+// Pi: packages/coding-agent/src/core/tools/bash.ts BashSpawnHook (:68).
 func TestSpawnHooksRewriteWhatRuns(t *testing.T) {
 	cwd, other := t.TempDir(), t.TempDir()
 	var seen BashSpawnContext
@@ -109,24 +90,20 @@ func TestSpawnHooksRewriteWhatRuns(t *testing.T) {
 
 	ops := &recordingShellOperations{}
 	params, _ := json.Marshal(map[string]any{"command": "original"})
-	for name, tool := range map[string]agent.AgentTool{
-		"bash":       &BashTool{CWD: cwd, Operations: ops, SpawnHook: hook},
-		"powershell": &PowerShellTool{CWD: cwd, Operations: ops, SpawnHook: hook},
-	} {
-		*ops = recordingShellOperations{}
-		seen = BashSpawnContext{}
-		if _, err := tool.Execute(t.Context(), "call", params, nil); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if seen.Command != "original" || seen.CWD != cwd {
-			t.Errorf("%s: the hook saw %+v, want the tool's own command and directory", name, seen)
-		}
-		if ops.command != "rewritten original" || ops.cwd != other {
-			t.Errorf("%s: ran %q in %q, want the hook's command and directory", name, ops.command, ops.cwd)
-		}
-		if v, ok := lookup(ops.env, "HOOK"); !ok || v != "1" {
-			t.Errorf("%s: the hook's environment did not reach the operations: %v", name, ops.env)
-		}
+	*ops = recordingShellOperations{}
+	seen = BashSpawnContext{}
+	tool := &BashTool{CWD: cwd, Operations: ops, SpawnHook: hook}
+	if _, err := tool.Execute(t.Context(), "call", params, nil); err != nil {
+		t.Fatalf("bash: %v", err)
+	}
+	if seen.Command != "original" || seen.CWD != cwd {
+		t.Errorf("bash: the hook saw %+v, want the tool's own command and directory", seen)
+	}
+	if ops.command != "rewritten original" || ops.cwd != other {
+		t.Errorf("bash: ran %q in %q, want the hook's command and directory", ops.command, ops.cwd)
+	}
+	if v, ok := lookup(ops.env, "HOOK"); !ok || v != "1" {
+		t.Errorf("bash: the hook's environment did not reach the operations: %v", ops.env)
 	}
 }
 
@@ -149,7 +126,6 @@ func TestBashToolCommandPrefixReachesTheSpawnHookAndOperations(t *testing.T) {
 }
 
 // createLocalShellOperations(shellName, resolveShellConfig) with a command wrapper: the wrapper rewrites the command before the shell runs it.
-// Pi: packages/coding-agent/src/core/tools/powershell.ts createLocalPowerShellOperations (command prefix).
 func TestLocalShellOperationsWrapCommandBeforeTheShellRuns(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("uses a POSIX shell")

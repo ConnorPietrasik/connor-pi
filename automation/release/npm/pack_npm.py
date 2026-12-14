@@ -53,8 +53,6 @@ TARGETS = {
     ("darwin", "arm64"): ("darwin", "arm64"),
     ("linux", "amd64"): ("linux", "x64"),
     ("linux", "arm64"): ("linux", "arm64"),
-    ("windows", "amd64"): ("win32", "x64"),
-    ("windows", "arm64"): ("win32", "arm64"),
 }
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
@@ -69,12 +67,11 @@ def package_name(npm_os: str, npm_cpu: str) -> str:
 
 
 def archive_name(version: str, goos: str, goarch: str) -> str:
-    suffix = "zip" if goos == "windows" else "tar.gz"
-    return f"pig-{version}-{goos}-{goarch}.{suffix}"
+    return f"pig-{version}-{goos}-{goarch}.tar.gz"
 
 
 def binary_name(goos: str) -> str:
-    return "pig.exe" if goos == "windows" else "pig"
+    return "pig"
 
 
 def upstream_version(path: pathlib.Path = PIGVERSION_GO) -> str | None:
@@ -217,8 +214,8 @@ npm uninstall -g {LAUNCHER}   # uninstall
 
 `pig` is a native binary. npm installs the one matching your platform
 (`@pi-in-go/pig-<os>-<cpu>`, as an optional dependency) and this package's small
-Node.js (>= 18) launcher runs it. Supported: macOS, Linux and Windows on x64
-and arm64, and Android on arm64 through Termux. Installing with `--no-optional`/`--omit=optional` leaves the binary
+Node.js (>= 18) launcher runs it. Supported: macOS and Linux on x64 and arm64,
+and Android on arm64 through Termux. Installing with `--no-optional`/`--omit=optional` leaves the binary
 out; reinstall without that flag.
 
 Other install methods, documentation and source: {HOMEPAGE} and
@@ -275,8 +272,6 @@ def generate(archives: pathlib.Path, release_version: str, out: pathlib.Path, pi
 
 
 def npm_pack(pkg_dir: pathlib.Path, out: pathlib.Path) -> pathlib.Path:
-    # npm.cmd needs a shell on Windows. Keep that command constant; npm reads
-    # the destination as environment data, never as cmd.exe source.
     env = os.environ.copy()
     env["npm_config_pack_destination"] = str(out.resolve())
     result = subprocess.run(
@@ -286,7 +281,6 @@ def npm_pack(pkg_dir: pathlib.Path, out: pathlib.Path) -> pathlib.Path:
         check=True,
         capture_output=True,
         text=True,
-        shell=sys.platform == "win32",
     )
     name = json.loads((pkg_dir / "package.json").read_text())["name"]
     return out / packed_filename(json.loads(result.stdout), name)

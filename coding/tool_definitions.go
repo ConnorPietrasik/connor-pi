@@ -1,6 +1,6 @@
 package coding
 
-// Ports packages/coding-agent/src/core/tools/{edit,find,grep,ls,powershell,read,write}.ts create<Tool>ToolDefinition for the tools whose definition has no extra shape; createBashToolDefinition is tools.CreateBashToolDefinition.
+// Ports packages/coding-agent/src/core/tools/{edit,find,grep,ls,read,write}.ts create<Tool>ToolDefinition for the tools whose definition has no extra shape; createBashToolDefinition is tools.CreateBashToolDefinition.
 
 import (
 	"fmt"
@@ -38,11 +38,6 @@ func CreateGrepToolDefinition(cwd string, options *tools.GrepToolOptions) extens
 // CreateLsToolDefinition is upstream's createLsToolDefinition (ls.ts:54).
 func CreateLsToolDefinition(cwd string, options *tools.LsToolOptions) extension.ToolDefinition {
 	return builtinToolDefinition(tools.CreateLsTool(cwd, options))
-}
-
-// CreatePowerShellToolDefinition is upstream's createPowerShellToolDefinition (powershell.ts:49).
-func CreatePowerShellToolDefinition(cwd string, options *tools.PowerShellToolOptions) extension.ToolDefinition {
-	return builtinToolDefinition(tools.CreatePowerShellTool(cwd, options))
 }
 
 // CreateReadToolDefinition is upstream's createReadToolDefinition (read.ts:86).

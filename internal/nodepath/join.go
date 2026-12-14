@@ -1,7 +1,6 @@
 package nodepath
 
 import (
-	"runtime"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -99,20 +98,10 @@ func Win32Basename(path string) string {
 }
 
 // Basename is path.basename without a suffix for the host platform.
-func Basename(path string) string {
-	if runtime.GOOS == "windows" {
-		return Win32Basename(path)
-	}
-	return PosixBasename(path)
-}
+func Basename(path string) string { return PosixBasename(path) }
 
 // Dirname is path.dirname for the host platform.
-func Dirname(path string) string {
-	if runtime.GOOS == "windows" {
-		return Win32Dirname(path)
-	}
-	return PosixDirname(path)
-}
+func Dirname(path string) string { return PosixDirname(path) }
 
 // Win32Dirname is path.win32.dirname: a UNC root (\\server\share) or a drive root (C: or C:\) is kept, and the search for the last separator stops at it.
 func Win32Dirname(path string) string {

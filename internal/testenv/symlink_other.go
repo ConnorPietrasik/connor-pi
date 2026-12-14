@@ -1,5 +1,3 @@
-//go:build !windows
-
 package testenv
 
 // symlinkPrivilegeMissing reports false: creating a symbolic link needs no

@@ -4,8 +4,7 @@ import "github.com/Pi-in-Go/PiG/tui"
 
 // hostFollowUpInput is the legacy terminal input for the host platform's first
 // default app.message.followUp key: alt+enter (ESC CR) except with Windows
-// keybindings (native Windows and WSL), where it is ctrl+q, as upstream
-// keybindings.ts.
+// keybindings, where it is ctrl+q, as upstream keybindings.ts.
 func hostFollowUpInput() string {
 	key := keybindingDefinitionsFor(tui.HostKeybindingPlatform())["app.message.followUp"].DefaultKeys[0]
 	if key == "alt+enter" {
@@ -15,7 +14,7 @@ func hostFollowUpInput() string {
 }
 
 // hostKittyFollowUpInput is the Kitty-protocol input for the host platform's first default app.message.followUp key: Alt+Enter, or Ctrl+Q with Windows
-// keybindings (native Windows and WSL).
+// keybindings.
 func hostKittyFollowUpInput() string {
 	if keybindingDefinitionsFor(tui.HostKeybindingPlatform())["app.message.followUp"].DefaultKeys[0] == "alt+enter" {
 		return "\x1b[13;3u"

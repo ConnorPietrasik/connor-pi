@@ -81,7 +81,7 @@ func TestShellBodyRendererTruncationWarnings(t *testing.T) {
 		"truncation":     map[string]any{"truncated": true, "truncatedBy": "lines", "outputLines": float64(2), "totalLines": float64(5)},
 		"fullOutputPath": "/tmp/pig-bash-1.log",
 	}
-	assertRows(t, toolBodyRenderer("powershell", agent.AgentToolResult{Content: []ai.ToolResultMessageContent{ai.TextContent{Text: content}}, Details: persisted}, nil)(90, true),
+	assertRows(t, toolBodyRenderer("bash", agent.AgentToolResult{Content: []ai.ToolResultMessageContent{ai.TextContent{Text: content}}, Details: persisted}, nil)(90, true),
 		shellRows(90, out("a"), out("b"), "", warn("[Full output: /tmp/pig-bash-1.log. Truncated: showing 2 of 5 lines]")))
 
 	// A partial update keeps the footer text and shows no Took footer.
@@ -115,24 +115,24 @@ func TestInteractiveMode_ShellToolUpdateUsesShellRenderer(t *testing.T) {
 		toolByID:      make(map[string]*tui.ToolExecutionComponent),
 		toolStarts:    make(map[string]time.Time),
 	}
-	args := json.RawMessage(`{"command":"Get-Content log.txt"}`)
-	m.handleAgentEvent(agent.ToolExecutionStartEvent{ToolCallID: "ps-1", ToolName: "powershell", Args: args})
-	m.handleAgentEvent(agent.ToolExecutionUpdateEvent{ToolCallID: "ps-1", ToolName: "powershell", Args: args, PartialResult: agent.AgentToolResult{Content: []ai.ToolResultMessageContent{ai.TextContent{Text: "1\n2\n3\n4\n5\n6"}}}})
-	comp := m.toolByID["ps-1"]
+	args := json.RawMessage(`{"command":"tail -n 5 log.txt"}`)
+	m.handleAgentEvent(agent.ToolExecutionStartEvent{ToolCallID: "sh-1", ToolName: "bash", Args: args})
+	m.handleAgentEvent(agent.ToolExecutionUpdateEvent{ToolCallID: "sh-1", ToolName: "bash", Args: args, PartialResult: agent.AgentToolResult{Content: []ai.ToolResultMessageContent{ai.TextContent{Text: "1\n2\n3\n4\n5\n6"}}}})
+	comp := m.toolByID["sh-1"]
 	if comp == nil || comp.BodyRenderer == nil {
-		t.Fatal("powershell update did not install the shell body renderer")
+		t.Fatal("bash update did not install the shell body renderer")
 	}
 	rendered := stripANSITest(strings.Join(comp.Render(80), "\n"))
-	for _, want := range []string{"PS> Get-Content log.txt", "... (1 earlier lines, ctrl+o to expand)", "Elapsed "} {
+	for _, want := range []string{"$ tail -n 5 log.txt", "... (1 earlier lines, ctrl+o to expand)", "Elapsed "} {
 		if !strings.Contains(rendered, want) {
-			t.Fatalf("partial powershell card missing %q:\n%s", want, rendered)
+			t.Fatalf("partial bash card missing %q:\n%s", want, rendered)
 		}
 	}
 
-	m.handleAgentEvent(agent.ToolExecutionEndEvent{ToolCallID: "ps-1", ToolName: "powershell", Result: agent.AgentToolResult{Content: []ai.ToolResultMessageContent{ai.TextContent{Text: "1\n2\n3\n4\n5\n6"}}}})
+	m.handleAgentEvent(agent.ToolExecutionEndEvent{ToolCallID: "sh-1", ToolName: "bash", Result: agent.AgentToolResult{Content: []ai.ToolResultMessageContent{ai.TextContent{Text: "1\n2\n3\n4\n5\n6"}}}})
 	rendered = stripANSITest(strings.Join(comp.Render(80), "\n"))
 	if !strings.Contains(rendered, "Took ") || strings.Contains(rendered, "Elapsed ") {
-		t.Fatalf("finished powershell card must show Took, not Elapsed:\n%s", rendered)
+		t.Fatalf("finished bash card must show Took, not Elapsed:\n%s", rendered)
 	}
 }
 
@@ -140,7 +140,7 @@ func TestInteractiveMode_ShellToolUpdateUsesShellRenderer(t *testing.T) {
 // keeps the built-in renderer (upstream withBuiltInRenderers) instead of the
 // generic extension card.
 func TestInteractiveMode_BuiltinOverrideWithoutRendererKeepsBuiltinCard(t *testing.T) {
-	override := extension.ToolDefinition{Name: "powershell"}
+	override := extension.ToolDefinition{Name: "bash"}
 	runner := inproc.NewRunner([]extension.Extension{{
 		Name:  "override",
 		Tools: map[string]extension.RegisteredTool{override.Name: {Definition: override}},
@@ -152,12 +152,12 @@ func TestInteractiveMode_BuiltinOverrideWithoutRendererKeepsBuiltinCard(t *testi
 		toolByID:      make(map[string]*tui.ToolExecutionComponent),
 		toolStarts:    make(map[string]time.Time),
 	}
-	args := json.RawMessage(`{"command":"Get-Date"}`)
-	m.handleAgentEvent(agent.ToolExecutionStartEvent{ToolCallID: "ov-1", ToolName: "powershell", Args: args})
+	args := json.RawMessage(`{"command":"date"}`)
+	m.handleAgentEvent(agent.ToolExecutionStartEvent{ToolCallID: "ov-1", ToolName: "bash", Args: args})
 	comp := m.toolByID["ov-1"]
 	comp.SetExpanded(true)
 	rendered := stripANSITest(strings.Join(comp.Render(80), "\n"))
-	if !strings.Contains(rendered, "PS> Get-Date") || strings.Contains(rendered, "Arguments:") {
+	if !strings.Contains(rendered, "$ date") || strings.Contains(rendered, "Arguments:") {
 		t.Fatalf("override without renderCall lost the built-in shell card:\n%s", rendered)
 	}
 }

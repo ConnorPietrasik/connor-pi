@@ -229,18 +229,18 @@ func TestPublishGitHubUploadsSignedAssetsChecksumsAndIndex(t *testing.T) {
 	builder := newSigningFakeBuilder(t)
 
 	code, stdout, stderr := runPublishForTest(t, builder.builders, source, "--to", "github", "--repo", "acme/porter", "--sign-key", keyPath,
-		"--targets", "linux/amd64,darwin/arm64,windows/amd64", "--commit", publishTestCommit, "--yes")
+		"--targets", "linux/amd64,darwin/arm64", "--commit", publishTestCommit, "--yes")
 	if code != 0 {
 		t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout, stderr)
 	}
 	if !strings.Contains(stdout, "Published porter 1.2.3 to https://github.com/acme/porter/releases/tag/v1.2.3\n") {
 		t.Fatalf("stdout = %s", stdout)
 	}
-	names := []string{"pig-porter-darwin-arm64", "pig-porter-linux-amd64", "pig-porter-windows-amd64.exe"}
-	targets := map[string]string{names[0]: "darwin/arm64", names[1]: "linux/amd64", names[2]: "windows/amd64"}
+	names := []string{"pig-porter-darwin-arm64", "pig-porter-linux-amd64"}
+	targets := map[string]string{names[0]: "darwin/arm64", names[1]: "linux/amd64"}
 	sourceRef := "git:github.com/acme/porter@" + publishTestCommit
 	notes := "Signed Piglet Binary release for porter 1.2.3.\n\nInstall it with PiG:\n\n    pig piglet pull github:acme/porter@1.2.3\n\n" +
-		"Signer: " + keyID + "\nTargets: darwin/arm64, linux/amd64, windows/amd64\nSource: " + sourceRef + "\n\n" +
+		"Signer: " + keyID + "\nTargets: darwin/arm64, linux/amd64\nSource: " + sourceRef + "\n\n" +
 		"Each Binary carries an Ed25519 signature trailer. piglet-release.json is the DSSE-signed release index, and SHA256SUMS lists the SHA-256 of each Binary.\n"
 	create := append(append([]string{"release", "create", "v1.2.3"}, names...),
 		"SHA256SUMS", "piglet-release.json", "--repo", "acme/porter", "--title", "porter v1.2.3", "--notes", notes, "--target", publishTestCommit)
@@ -301,12 +301,12 @@ func TestPublishGitHubUploadsSignedAssetsChecksumsAndIndex(t *testing.T) {
 	t.Setenv("PIG_HOME", t.TempDir())
 	t.Setenv("PIG_PIGLET_PULL_ALLOW_LOOPBACK_HTTP", "1")
 	server := serveReleaseAssets(t, "/acme/porter/releases/download/v1.2.3/", assets)
-	result, err := pigletrelease.Pull(context.Background(), server.URL+"/acme/porter/releases/download/v1.2.3/piglet-release.json", pigletrelease.Options{Target: "windows/amd64"})
+	result, err := pigletrelease.Pull(context.Background(), server.URL+"/acme/porter/releases/download/v1.2.3/piglet-release.json", pigletrelease.Options{Target: "linux/amd64"})
 	if err != nil {
 		t.Fatalf("pull published release: %v", err)
 	}
 	pulled, err := os.ReadFile(result.Artifact)
-	if err != nil || !reflect.DeepEqual(pulled, builder.built["windows/amd64"]) || result.SignerKeyID != keyID {
+	if err != nil || !reflect.DeepEqual(pulled, builder.built["linux/amd64"]) || result.SignerKeyID != keyID {
 		t.Fatalf("pulled %+v (err=%v)", result, err)
 	}
 }
@@ -468,22 +468,22 @@ func TestPublishGitHubCollectsPrebuiltArtifactsByManifest(t *testing.T) {
 	keyPath, key, _ := writePublishKey(t)
 	dist := t.TempDir()
 	linux := writeSignedArtifact(t, dist, "piglet-linux-amd64", key, releaseManifest(t, source, "linux/amd64"))
-	windows := writeSignedArtifact(t, dist, "anything.exe", key, releaseManifest(t, source, "windows/amd64"))
+	darwin := writeSignedArtifact(t, dist, "anything", key, releaseManifest(t, source, "darwin/arm64"))
 
 	code, stdout, stderr := runPublishForTest(t, unexpectedBuilders(t), source, "--to", "github", "--repo", "acme/porter", "--sign-key", keyPath, "--artifacts", dist, "--yes")
 	if code != 0 {
 		t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout, stderr)
 	}
 	for _, want := range []string{
-		"  pig-porter-linux-amd64        linux/amd64    from " + linux + "\n",
-		"  pig-porter-windows-amd64.exe  windows/amd64  from " + windows + "\n",
+		"  pig-porter-darwin-arm64  darwin/arm64  from " + darwin + "\n",
+		"  pig-porter-linux-amd64   linux/amd64   from " + linux + "\n",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("stdout missing %q:\n%s", want, stdout)
 		}
 	}
 	assets := gh.assets()
-	for name, source := range map[string]string{"pig-porter-linux-amd64": linux, "pig-porter-windows-amd64.exe": windows} {
+	for name, source := range map[string]string{"pig-porter-linux-amd64": linux, "pig-porter-darwin-arm64": darwin} {
 		data, err := os.ReadFile(source)
 		if err != nil || !reflect.DeepEqual(assets[name], data) {
 			t.Fatalf("asset %s does not match %s (err=%v)", name, source, err)
@@ -499,7 +499,7 @@ func TestPublishGitHubCollectsPrebuiltArtifactsByManifest(t *testing.T) {
 				return
 			}
 		}
-	}); !reflect.DeepEqual(got, []string{"linux/amd64", "windows/amd64"}) {
+	}); !reflect.DeepEqual(got, []string{"darwin/arm64", "linux/amd64"}) {
 		t.Fatalf("index targets = %v", got)
 	}
 	assertNoStagedRelease(t, tmp)

@@ -18,9 +18,6 @@ def _cmd(argv, cwd=None):
 
 
 def cpu_model():
-    if os.name == "nt":
-        from . import winplat
-        return winplat.cpu_name() or platform.processor() or None
     try:
         with open("/proc/cpuinfo") as f:
             for line in f:
@@ -32,9 +29,6 @@ def cpu_model():
 
 
 def mem_gib():
-    if os.name == "nt":
-        from . import winplat
-        return winplat.mem_gib()
     try:
         with open("/proc/meminfo") as f:
             return round(int(f.readline().split()[1]) / 1048576, 1)
@@ -44,10 +38,7 @@ def mem_gib():
 
 
 def governor():
-    """The CPU frequency governor; on Windows the active power plan and power source."""
-    if os.name == "nt":
-        from . import winplat
-        return winplat.power_plan()
+    """The CPU frequency governor."""
     try:
         with open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor") as f:
             return f.read().strip()
@@ -78,9 +69,6 @@ def collect(arm_list=(), seed=None, extra=None):
         "arms_lock_sha256": lock.lock_hash(),
         "arms": {},
     }
-    if os.name == "nt":
-        from . import winplat
-        block["cpu_tick_ms"] = winplat.clock_tick_ms()  # Windows charges process CPU time in whole ticks; the reports say so
     for a in arm_list:
         info = {"name": a.name, "family": a.family, "source": a.source, "pinned_version": a.version, "license": a.pin.get("license"), "license_note": a.pin.get("license_note")}
         if a.pin.get("package_lock_sha256"):

@@ -4,7 +4,6 @@ package tools
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -97,22 +96,10 @@ func TestBashSpawnHookAdjustsCommandCwdAndEnv(t *testing.T) {
 	}
 }
 
-// powershell.ts:24-25: PowerShellSpawnContext and PowerShellSpawnHook are the bash types, and PowerShellToolOptions picks spawnHook from BashToolOptions.
-func TestPowerShellSpawnHookUsesTheBashTypes(t *testing.T) {
-	spawn := PowerShellSpawnContext(BashSpawnContext{Command: "Get-Location", CWD: os.TempDir()})
-	hook := PowerShellSpawnHook(func(context BashSpawnContext) BashSpawnContext { return context })
-	tool := &PowerShellTool{CWD: spawn.CWD, SpawnHook: hook}
-	if got := tool.shellConfig().spawnHook; got == nil {
-		t.Fatal("the PowerShell tool dropped its spawn hook")
-	}
-
-}
-
-// Pi core/tools/bash.ts BashSpawnHook: a named hook value is what BashTool.SpawnHook and the PowerShell alias accept.
-func TestBashSpawnHookTypeIsSharedByPowerShell(t *testing.T) {
+// Pi core/tools/bash.ts BashSpawnHook: a named hook value is what BashTool.SpawnHook accepts.
+func TestBashSpawnHookRuns(t *testing.T) {
 	var hook BashSpawnHook = func(spawn BashSpawnContext) BashSpawnContext { spawn.Command += " # hooked"; return spawn }
-	powershell := PowerShellSpawnHook(hook)
-	got := powershell(BashSpawnContext{Command: "echo"})
+	got := hook(BashSpawnContext{Command: "echo"})
 	if got.Command != "echo # hooked" {
 		t.Fatalf("hook result %+v", got)
 	}

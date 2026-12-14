@@ -7,7 +7,7 @@ package tools
 import "github.com/Pi-in-Go/PiG/durable"
 
 // CreateCodingTools is the coding-tools extension: read, write, edit, and bash; nothing installs it automatically.
-// CreatePowerShellTool adds powershell. options.Images prepares the images read returns (see ReadToolOptions).
+// options.Images prepares the images read returns (see ReadToolOptions).
 func CreateCodingTools(options *ReadToolOptions) *durable.Extension {
 	return &durable.Extension{
 		Name:  "coding-tools",

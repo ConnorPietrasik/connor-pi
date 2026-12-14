@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -57,9 +56,6 @@ func NewGitGate(t testing.TB, hold func(GitOp) <-chan struct{}, exited func(GitO
 		t.Fatal(err)
 	}
 	stub, content := "git", "#!/bin/sh\nexec \"$PIG_TEST_GIT_GATE_NODE\" \"$PIG_TEST_GIT_GATE_SCRIPT\" \"$@\"\n"
-	if runtime.GOOS == "windows" {
-		stub, content = "git.cmd", "@echo off\r\n\"%PIG_TEST_GIT_GATE_NODE%\" \"%PIG_TEST_GIT_GATE_SCRIPT%\" %*\r\n"
-	}
 	if err := os.WriteFile(filepath.Join(bin, stub), []byte(content), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -227,11 +223,6 @@ func (o SubdirectoryOrigin) CloneAt(t testing.TB, dest, commit string) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	repo := o.URL
-	if runtime.GOOS == "windows" {
-		// Git for Windows reads file://localhost/C:/... as the UNC path //localhost/C:/...; the Package manager clones the same repository as file:///C:/... (packagemanager.GitCloneRepo).
-		repo = strings.Replace(repo, "file://localhost/", "file:///", 1)
-	}
-	RunGit(t, filepath.Dir(dest), "clone", "-q", repo, dest)
+	RunGit(t, filepath.Dir(dest), "clone", "-q", o.URL, dest)
 	RunGit(t, dest, "checkout", "-q", "--detach", commit)
 }

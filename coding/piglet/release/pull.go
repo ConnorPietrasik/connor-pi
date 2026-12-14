@@ -458,9 +458,6 @@ func commitPull(stage, indexURL string, verified VerifiedIndex, manifest signatu
 	index := verified.Index
 	goos, goarch, _ := strings.Cut(target, "/")
 	name := "pig-" + index.Piglet
-	if goos == "windows" {
-		name += ".exe"
-	}
 	artifactRelative := filepath.Join(index.Piglet, index.Version, goos, goarch, name)
 	receiptRelative := filepath.Join(index.Piglet, index.Version, goos, goarch+".pull")
 	artifactPath := filepath.Join(codingagent.PigletArtifactsDir(), artifactRelative)

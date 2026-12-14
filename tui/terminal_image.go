@@ -832,7 +832,7 @@ func ImageFallback(mimeType string, dimensions *ImageDimensions, filename string
 			display = "~" + filename[len(home):]
 		}
 		if GetCapabilities().Hyperlinks && nodepath.IsAbsolute(filename) {
-			display = Hyperlink(display, nodeurl.PathToFileURL(filename, runtime.GOOS == "windows"))
+			display = Hyperlink(display, nodeurl.PathToFileURL(filename, false))
 		}
 		parts = append(parts, display)
 	}

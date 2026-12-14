@@ -16,6 +16,28 @@ import (
 	"github.com/Pi-in-Go/PiG/agent"
 )
 
+// posixShellConfig runs the shared shell execution through /bin/sh so the shell
+// wiring can be exercised with a shell on every platform.
+func posixShellConfig(t *testing.T, name, shellName string) shellToolConfig {
+	t.Helper()
+	return shellToolConfig{
+		name:           name,
+		shellName:      shellName,
+		tempFilePrefix: "pi-" + name,
+		operations:     &LocalShellOperations{ShellName: shellName, ResolveShell: defaultShellConfig},
+	}
+}
+
+func runShell(t *testing.T, ctx context.Context, cwd string, cfg shellToolConfig, p bashParams) agent.AgentToolResult {
+	t.Helper()
+	args, _ := json.Marshal(p)
+	res, err := executeShellTool(ctx, cwd, cfg, args, nil)
+	if err != nil {
+		t.Fatalf("executeShellTool: %v", err)
+	}
+	return res
+}
+
 func shellPort(t *testing.T, name string, ops BashOperations) agent.AgentToolResult {
 	t.Helper()
 	cfg := shellToolConfig{name: name, shellName: name, tempFilePrefix: "pi-" + name, operations: ops}
@@ -31,30 +53,25 @@ func exitWith(code int, output string) BashOperations {
 	})
 }
 
-// bash.ts:389-411 (v0.99.1): bash and powershell share createShellToolDefinition, so a
-// non-zero exit is a returned error result carrying structuredContent.
-func TestShellToolStructuredResultForBothShells(t *testing.T) {
-	for _, name := range []string{"bash", "powershell"} {
-		t.Run(name, func(t *testing.T) {
-			failed := shellPort(t, name, exitWith(2, "boom\n"))
-			if !failed.IsError || failed.Text() != "boom\n\n\nCommand exited with code 2" {
-				t.Fatalf("failed = %+v", failed)
-			}
-			if failed.Details != nil {
-				t.Fatalf("details = %#v, want none (upstream returns details undefined)", failed.Details)
-			}
-			fields := structuredFields(t, failed)
-			if fields["output"] != "boom\n" || fields["exit_code"] != float64(2) || fields["truncated"] != false || len(fields) != 4 {
-				t.Fatalf("structuredContent = %v", fields)
-			}
-			ok := shellPort(t, name, exitWith(0, ""))
-			if ok.IsError || ok.Text() != "(no output)" {
-				t.Fatalf("ok = %+v", ok)
-			}
-			if fields := structuredFields(t, ok); fields["output"] != "" || fields["exit_code"] != float64(0) {
-				t.Fatalf("ok structuredContent = %v", fields)
-			}
-		})
+// bash.ts:389-411 (v0.99.1): a non-zero exit is a returned error result carrying structuredContent.
+func TestShellToolStructuredResult(t *testing.T) {
+	failed := shellPort(t, "bash", exitWith(2, "boom\n"))
+	if !failed.IsError || failed.Text() != "boom\n\n\nCommand exited with code 2" {
+		t.Fatalf("failed = %+v", failed)
+	}
+	if failed.Details != nil {
+		t.Fatalf("details = %#v, want none (upstream returns details undefined)", failed.Details)
+	}
+	fields := structuredFields(t, failed)
+	if fields["output"] != "boom\n" || fields["exit_code"] != float64(2) || fields["truncated"] != false || len(fields) != 4 {
+		t.Fatalf("structuredContent = %v", fields)
+	}
+	ok := shellPort(t, "bash", exitWith(0, ""))
+	if ok.IsError || ok.Text() != "(no output)" {
+		t.Fatalf("ok = %+v", ok)
+	}
+	if fields := structuredFields(t, ok); fields["output"] != "" || fields["exit_code"] != float64(0) {
+		t.Fatalf("ok structuredContent = %v", fields)
 	}
 }
 
@@ -119,13 +136,14 @@ func TestShellToolWallTimeRoundsToTenthsOfASecond(t *testing.T) {
 	}
 }
 
-// bash.ts:23-66 (v0.99.1) bashOutputSchema, also used by powershell. The expected bytes are
-// JSON.stringify(createBashTool(cwd).outputSchema) and the same for createPowerShellTool, recorded from
-// the real npm @earendil-works/pi-coding-agent@1.0.0 (TypeBox 1.3.27 puts required before properties). Pi 1.0.0 shortened
-// the descriptions (.upstream/v1.0.0/packages/coding-agent/src/core/tools/bash.ts:56-62); PowerShell shares the schema.
+// bash.ts:23-66 (v0.99.1) bashOutputSchema. The expected bytes are
+// JSON.stringify(createBashTool(cwd).outputSchema), recorded from the real npm
+// @earendil-works/pi-coding-agent@1.0.0 (TypeBox 1.3.27 puts required before
+// properties). Pi 1.0.0 shortened the descriptions
+// (.upstream/v1.0.0/packages/coding-agent/src/core/tools/bash.ts:56-62).
 func TestShellToolOutputSchema(t *testing.T) {
 	const upstream = `{"type":"object","required":["output","truncated","exit_code","wall_time_seconds"],"properties":{"output":{"type":"string","description":"Combined stdout and stderr, possibly truncated"},"truncated":{"type":"boolean"},"full_output_path":{"type":"string","description":"Full output, when truncated"},"full_output_error":{"type":"string","description":"Why the full output could not be saved, when truncated and saving failed"},"exit_code":{"type":"number"},"wall_time_seconds":{"type":"number"}}}`
-	for name, provider := range map[string]interface{ OutputSchema() json.RawMessage }{"bash": &BashTool{}, "powershell": &PowerShellTool{}} {
+	for name, provider := range map[string]interface{ OutputSchema() json.RawMessage }{"bash": &BashTool{}} {
 		t.Run(name, func(t *testing.T) {
 			var compact bytes.Buffer
 			if err := json.Compact(&compact, provider.OutputSchema()); err != nil {

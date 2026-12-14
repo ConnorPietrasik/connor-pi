@@ -8,14 +8,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/google/uuid"
 
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 	"github.com/Pi-in-Go/PiG/internal/nodespawn"
@@ -150,12 +146,10 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 type clipboardCopier struct {
 	platform string // runtime.GOOS
 	getenv   func(string) string
-	isWSL    func() bool
 	run      func(name string, args []string, options clipboardCommandOptions) ([]byte, bool)
 	stdout   io.Writer
 	// ordered runs a terminal write so that it is before the bytes of a frame or after them (orderClipboardWrites); nil runs it where it is made.
 	ordered func(write func())
-	tempDir func() string
 	native  func() *tui.NativeClipboard
 }
 
@@ -163,11 +157,9 @@ func hostClipboardCopier() clipboardCopier {
 	return clipboardCopier{
 		platform: runtime.GOOS,
 		getenv:   os.Getenv,
-		isWSL:    isHostWSL,
 		run:      runClipboardCommand,
 		stdout:   os.Stdout,
 		ordered:  orderedTerminalWrite,
-		tempDir:  os.TempDir,
 		native:   func() *tui.NativeClipboard { return getNativeClipboard() },
 	}
 }
@@ -255,25 +247,6 @@ func (c clipboardCopier) writerCommands() [][]string {
 	return commands
 }
 
-// copyViaWindowsClipboard writes the Windows clipboard from WSL without WSLg.
-// PowerShell reads the text from a file because clip.exe and PowerShell stdin
-// decode piped bytes with the console code page, which mangles UTF-8. The file uses Node's UTF-8 encoding, replacing lone UTF-16 units.
-func (c clipboardCopier) copyViaWindowsClipboard(text string) bool {
-	tmpFile := filepath.Join(c.tempDir(), "pi-wsl-clip-"+uuid.NewString()+".txt")
-	if err := os.WriteFile(tmpFile, jsstring.ToUTF8(text), 0o600); err != nil {
-		return false
-	}
-	defer func() { _ = os.Remove(tmpFile) }()
-	output, ok := c.run("wslpath", []string{"-w", tmpFile}, clipboardCommandOptions{timeout: time.Second})
-	winPath := strings.TrimSpace(string(output))
-	if !ok || winPath == "" {
-		return false
-	}
-	script := "Set-Clipboard -Value ([System.IO.File]::ReadAllText('" + strings.ReplaceAll(winPath, "'", "''") + "', [System.Text.Encoding]::UTF8))"
-	_, ok = c.run("powershell.exe", []string{"-NoProfile", "-Command", script}, clipboardCommandOptions{timeout: 5 * time.Second})
-	return ok
-}
-
 func (c clipboardCopier) copy(text string) error {
 	copied := false
 	// Direct writes precede OSC 52 so the terminal cannot race the native writer. Linux tools retain clipboard selection ownership after this call returns.
@@ -292,13 +265,6 @@ func (c clipboardCopier) copy(text string) error {
 		}
 	}
 	osc52Emitted := false
-	if !copied && c.platform == "linux" && c.isWSL() {
-		// Windows Terminal supports OSC 52; prefer it over the slower PowerShell round trip.
-		if c.getenv("WT_SESSION") != "" {
-			osc52Emitted = c.emitOSC52(text)
-		}
-		copied = osc52Emitted || c.copyViaWindowsClipboard(text)
-	}
 	// OSC 52 cannot be verified, so a desktop session with a display reports
 	// the failure instead. Without a display the terminal is the only route,
 	// and remote sessions always emit it to reach the client clipboard.

@@ -123,34 +123,5 @@ class AggregateTest(unittest.TestCase):
         self.assertLess(rows[0][9], rows[0][5])
         self.assertGreater(rows[0][10], rows[0][5])
 
-    def test_a_windows_machine_ranks_no_cpu_median_of_a_few_ticks_and_says_what_its_cells_mean(self):
-        # Windows charges CPU time in 15.625 ms ticks: a turn's median CPU is 0 or one tick, so its ratio (0 / 15.625 = 0.00) ranks the tick.
-        def rpc(cpu, mean):
-            return [{"turn_cpu_ms": cpu, "turn_cpu_mean_ms": mean + d, "ready_pss_mib": 60.0} for d in (-0.2, -0.1, 0, 0.1, 0.2)]
-        with tempfile.TemporaryDirectory() as tmp:
-            paths = []
-            for name, os_name, extra, pig, pi in (("w", "Windows 10", {"meter": "windows-job", "cpu_tick_ms": 15.625}, rpc(0.0, 4.0), rpc(15.625, 8.0)),
-                                                  ("l", "Linux 6", {}, rpc(3.0, 3.0), rpc(6.0, 6.0))):
-                path = run_file(tmp, name, os_name, "x86_64", 50, 100)
-                with open(os.path.join(path, "raw.json")) as f:
-                    raw = json.load(f)
-                raw["env"].update(extra)
-                raw["samples"]["rpc"] = {"pig-0.5": pig, "pi-1.1.0": pi}
-                with open(os.path.join(path, "raw.json"), "w") as f:
-                    json.dump(raw, f)
-                paths.append(path)
-            with open(aggregate.aggregate(paths, os.path.join(tmp, "o"))) as f:
-                text = f.read()
-        summary = text.split("## Summary")[1].split("## Absolute")[0]
-        self.assertIn("| rpc | turn_cpu_ms | 0.50 [0.50, 0.50] | n/a (CPU in 15.625 ms ticks) |", summary)  # linux-x64, then windows-x64
-        self.assertIn("| rpc | turn_cpu_mean_ms | 0.50 [", summary)  # 3 / 6 on Linux, 4 / 8 on Windows
-        self.assertIn("**windows-x64**: The meter is a Windows Job Object", text)
-        self.assertIn("`ready_pss_mib` is the tree's private bytes", text)
-        self.assertNotIn("**linux-x64**:", text)
-        windows = text.split("## windows-x64")[1]
-        self.assertIn("clock ticks of 15.625 ms", windows)
-        self.assertNotIn("| turn_cpu_ms |", windows.split("Ratio of medians")[1])
-
-
 if __name__ == "__main__":
     unittest.main()

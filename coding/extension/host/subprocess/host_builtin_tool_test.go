@@ -28,7 +28,7 @@ func TestBuiltinToolDefinitionJSONIsPisDefinition(t *testing.T) {
 	for _, tool := range []struct{ name, snippet string }{
 		{"read", "Read file contents"}, {"bash", "Execute bash commands (ls, grep, find, etc.)"}, {"edit", "Make precise file edits with exact text replacement, including multiple disjoint edits in one call"},
 		{"write", "Create or overwrite files"}, {"grep", "Search file contents for patterns (respects .gitignore)"}, {"find", "Find files by glob pattern (respects .gitignore)"},
-		{"ls", "List directory contents"}, {"powershell", "Execute PowerShell commands"},
+		{"ls", "List directory contents"},
 	} {
 		def := builtinDefinition(t, `{"name":"`+tool.name+`","cwd":"/unused"}`)
 		if def.Name != tool.name || def.Label != tool.name || def.PromptSnippet != tool.snippet || len(def.Parameters) == 0 || def.Description == "" || def.ExecutionMode != "" {
@@ -78,7 +78,7 @@ func TestBuiltinToolContextCarriesTheSession(t *testing.T) {
 
 // BuiltinToolDefinitionResult drops an empty promptGuidelines: Pi's built-in definitions carry none or a non-empty list, so nothing is lost.
 func TestBuiltinToolDefinitionsHaveNoEmptyPromptGuidelines(t *testing.T) {
-	for _, name := range []string{"read", "write", "edit", "grep", "find", "ls", "bash", "powershell"} {
+	for _, name := range []string{"read", "write", "edit", "grep", "find", "ls", "bash"} {
 		for _, exposeEnvironment := range []bool{false, true} {
 			args, err := stdjson.Marshal(BuiltinToolDefinitionArgs{Name: name, Cwd: t.TempDir(), Options: &BuiltinToolOptions{ExposeSessionEnvironment: &exposeEnvironment}})
 			if err != nil {

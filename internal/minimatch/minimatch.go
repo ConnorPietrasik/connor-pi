@@ -5,7 +5,6 @@ package minimatch
 
 import (
 	"errors"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -96,7 +95,7 @@ func New(pattern string, options Options) (*Minimatch, error) {
 		return nil, ErrPatternTooLong
 	}
 	m := &Minimatch{options: options, pattern: pattern, nocase: options.NoCase, matchers: map[string]*matcher{}}
-	m.isWindows = options.Platform == "win32" || options.Platform == "" && runtime.GOOS == "windows"
+	m.isWindows = options.Platform == "win32"
 	m.windowsNoMagicRoot = m.isWindows && m.nocase
 	m.make()
 	return m, nil

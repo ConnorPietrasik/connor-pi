@@ -1,7 +1,6 @@
 package nodepath
 
 import (
-	"runtime"
 	"strings"
 	"unicode/utf16"
 
@@ -9,12 +8,7 @@ import (
 )
 
 // Relative is path.relative(from, to) for the host platform.
-func Relative(from, to string) (string, error) {
-	if runtime.GOOS == "windows" {
-		return Win32Relative(Process(), from, to)
-	}
-	return PosixRelative(Process(), from, to)
-}
+func Relative(from, to string) (string, error) { return PosixRelative(Process(), from, to) }
 
 func units(s string) []uint16 { return utf16.Encode([]rune(s)) }
 

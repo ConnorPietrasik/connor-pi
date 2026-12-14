@@ -2,7 +2,6 @@ package cli
 
 import (
 	"os/exec"
-	"runtime"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/toolchain"
@@ -15,7 +14,7 @@ func requireSDKFixtureToolchain(t *testing.T, sdk string) {
 	if sdk != "lisp" {
 		return
 	}
-	if _, err := exec.LookPath(toolchain.SBCLExecutable(runtime.GOOS, exec.LookPath)); err != nil {
+	if _, err := exec.LookPath(toolchain.SBCLExecutable(exec.LookPath)); err != nil {
 		t.Fatalf("sbcl is required for the Lisp SDK fixture: %v", err)
 	}
 }

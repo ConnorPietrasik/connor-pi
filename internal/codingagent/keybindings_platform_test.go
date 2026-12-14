@@ -38,7 +38,7 @@ func TestWindowsAltVPasteImageReachable(t *testing.T) {
 // TestPlatformDivergentControlKeys asserts the platform-correct classification
 // of the keys whose bindings differ on Windows, so the Windows column is
 // covered rather than assumed. Mirrors keybindings.ts: paste-image is alt+v
-// with Windows keybindings (win32 and WSL, where ctrl+v also pastes, Pi 37b38e9f6), and suspend is
+// with Windows keybindings (win32, where ctrl+v also pastes, Pi 37b38e9f6), and suspend is
 // unbound only on native win32 (no SIGTSTP).
 func TestPlatformDivergentControlKeys(t *testing.T) {
 	ctrlV, ctrlZ, altV := actionPasteImage, actionSuspend, actionInsert
@@ -117,11 +117,8 @@ func TestKeybindingDefinitionsApplyPlatformDefaults(t *testing.T) {
 			pickPaste = []string{"alt+v", "ctrl+v"}
 		}
 		undo := []string{"ctrl+-"}
-		switch platform {
-		case tui.KeybindingPlatformWin32:
+		if platform == tui.KeybindingPlatformWin32 {
 			undo = []string{"ctrl+z"}
-		case tui.KeybindingPlatformLinuxWSL:
-			undo = []string{"alt+z"}
 		}
 		for id, want := range map[string][]string{
 			"app.clipboard.pasteImage": pickPaste,

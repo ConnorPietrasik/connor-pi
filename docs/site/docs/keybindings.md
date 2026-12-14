@@ -224,21 +224,21 @@ These actions apply when `tuiMode` is `fullscreen`. They take precedence over ed
 
 ## Platform differences
 
-Some actions use a different key on each platform, because the terminal or the operating system reserves the macOS key. WSL uses the Windows keys, except that `ctrl+z` still suspends and `alt+z` undoes. PiG detects WSL from `WSL_DISTRO_NAME` or `WSL_INTEROP`.
+Some actions use a different key on each platform, because the terminal or the operating system reserves the macOS key.
 
-| Action | macOS | Linux | WSL | Windows |
-|---|---|---|---|---|
-| `app.clipboard.pasteImage` | `ctrl+v` | `ctrl+v` | `alt+v, ctrl+v` | `alt+v, ctrl+v` |
-| `app.suspend` | `ctrl+z` | `ctrl+z` | `ctrl+z` | none |
-| `app.message.dequeue` | `alt+up` | `alt+up` | `alt+q` | `alt+q` |
-| `app.message.followUp` | `alt+enter` | `alt+enter` | `ctrl+q` | `ctrl+q` |
-| `app.model.cycleBackward` | `shift+ctrl+p` | `shift+ctrl+p` | `alt+p` | `alt+p` |
-| `app.tree.foldOrUp` | `alt+left, ctrl+left` | `ctrl+left, alt+left` | `ctrl+left, alt+left` | `ctrl+left, alt+left` |
-| `app.tree.unfoldOrDown` | `alt+right, ctrl+right` | `ctrl+right, alt+right` | `ctrl+right, alt+right` | `ctrl+right, alt+right` |
-| `tui.editor.undo` | `ctrl+-` | `ctrl+-` | `alt+z` | `ctrl+z` |
-| `tui.altScreen.previousPrompt` | `ctrl+shift+up, ctrl+up` | `ctrl+shift+up, ctrl+up` | `ctrl+up` | `ctrl+up` |
-| `tui.altScreen.nextPrompt` | `ctrl+shift+down, ctrl+down` | `ctrl+shift+down, ctrl+down` | `ctrl+down` | `ctrl+down` |
-| `tui.altScreen.search` | `ctrl+shift+f` | `ctrl+shift+f` | `ctrl+f` | `ctrl+f` |
+| Action | macOS | Linux | Windows |
+|---|---|---|---|
+| `app.clipboard.pasteImage` | `ctrl+v` | `ctrl+v` | `alt+v, ctrl+v` |
+| `app.suspend` | `ctrl+z` | `ctrl+z` | none |
+| `app.message.dequeue` | `alt+up` | `alt+up` | `alt+q` |
+| `app.message.followUp` | `alt+enter` | `alt+enter` | `ctrl+q` |
+| `app.model.cycleBackward` | `shift+ctrl+p` | `shift+ctrl+p` | `alt+p` |
+| `app.tree.foldOrUp` | `alt+left, ctrl+left` | `ctrl+left, alt+left` | `ctrl+left, alt+left` |
+| `app.tree.unfoldOrDown` | `alt+right, ctrl+right` | `ctrl+right, alt+right` | `ctrl+right, alt+right` |
+| `tui.editor.undo` | `ctrl+-` | `ctrl+-` | `ctrl+z` |
+| `tui.altScreen.previousPrompt` | `ctrl+shift+up, ctrl+up` | `ctrl+shift+up, ctrl+up` | `ctrl+up` |
+| `tui.altScreen.nextPrompt` | `ctrl+shift+down, ctrl+down` | `ctrl+shift+down, ctrl+down` | `ctrl+down` |
+| `tui.altScreen.search` | `ctrl+shift+f` | `ctrl+shift+f` | `ctrl+f` |
 
 On native Windows, `app.suspend` has no default because Windows terminals do not support Unix job control. If you assign it, PiG shows a status message instead of suspending.
 

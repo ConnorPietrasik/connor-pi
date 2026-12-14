@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -308,12 +307,7 @@ func pathRevisions(paths []string) []string {
 	return revisions
 }
 
-func exeNameForRuntime(name string) string {
-	if runtime.GOOS == "windows" {
-		return name + ".exe"
-	}
-	return name
-}
+func exeNameForRuntime(name string) string { return name }
 
 func readToolchainVersion(path, fingerprint string) (string, bool) {
 	data, err := os.ReadFile(path)

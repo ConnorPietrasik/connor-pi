@@ -106,11 +106,6 @@ func (e BashToolResultEvent) MarshalJSON() ([]byte, error) {
 }
 
 // MarshalJSON writes the event in Pi's member order; see [marshalToolResultEvent].
-func (e PowerShellToolResultEvent) MarshalJSON() ([]byte, error) {
-	return marshalToolResultEvent(e.ToolResultEventBase, e.ToolName, e.Details)
-}
-
-// MarshalJSON writes the event in Pi's member order; see [marshalToolResultEvent].
 func (e ReadToolResultEvent) MarshalJSON() ([]byte, error) {
 	return marshalToolResultEvent(e.ToolResultEventBase, e.ToolName, e.Details)
 }

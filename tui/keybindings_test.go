@@ -186,7 +186,7 @@ func TestTUIKeybindingsGlobalAliases(t *testing.T) {
 
 func TestTUIKeybindingsUpstream(t *testing.T) {
 	newManager := func(bindings map[string][]string) *TUIKeybindingsManager {
-		// Pi's test supplies the unmodified TUI_KEYBINDINGS table, not the coding-agent's Windows/WSL overrides. The Linux column preserves that table on every test host.
+		// Pi's test supplies the unmodified TUI_KEYBINDINGS table, not the coding-agent's Windows overrides. The Linux column preserves that table on every test host.
 		return NewKeybindingsManager(TUIKeybindingDefinitionsFor(KeybindingPlatformLinux), bindings)
 	}
 	assertKeys := func(t *testing.T, manager *TUIKeybindingsManager, action string, want []string) {
@@ -286,8 +286,7 @@ func TestTUIKeybindingsUpstream(t *testing.T) {
 }
 
 // upstream: packages/tui/src/keybindings.ts getKeybindings() falls back to TUI_KEYBINDINGS, which has no platform
-// column; only coding-agent KEYBINDINGS changes undo and the alt-screen keys on Windows and WSL. Probed: Pi's
-// getKeybindings() returns the same keys with and without WSL_DISTRO_NAME.
+// column; only coding-agent KEYBINDINGS changes undo and the alt-screen keys on Windows.
 func TestTUIDefaultKeybindingsIgnoreThePlatform(t *testing.T) {
 	want := map[TUIKeybinding][]string{
 		KBEditorUndo:              {"ctrl+-"},
@@ -301,7 +300,7 @@ func TestTUIDefaultKeybindingsIgnoreThePlatform(t *testing.T) {
 			t.Errorf("default %s = %v, want %v", action, got, keys)
 		}
 	}
-	for _, platform := range []KeybindingPlatform{KeybindingPlatformWin32, KeybindingPlatformLinuxWSL} {
+	for _, platform := range []KeybindingPlatform{KeybindingPlatformWin32} {
 		if got := TUIKeybindingDefinitionsFor(platform)[KBEditorUndo].DefaultKeys; slices.Equal(got, want[KBEditorUndo]) {
 			t.Errorf("%v undo = %v; the coding agent's platform table must keep its own key", platform, got)
 		}

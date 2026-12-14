@@ -599,9 +599,6 @@ func SelfReplaceAtWithCommit(
 }
 
 func selfReplaceAt(ctx context.Context, client *http.Client, bin UpdateBinary, exePath string, commit func() error) (resultErr error) {
-	if runtime.GOOS == "windows" {
-		return fmt.Errorf("in-place self-update is not supported on Windows; reinstall from the update source")
-	}
 	if strings.TrimSpace(bin.URL) == "" {
 		return fmt.Errorf("update manifest has no binary for %s", platformKey())
 	}

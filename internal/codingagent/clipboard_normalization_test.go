@@ -24,8 +24,8 @@ func BenchmarkClipboardBMPNormalization(b *testing.B) {
 	if err := bmp.Encode(&encoded, img); err != nil {
 		b.Fatal(err)
 	}
-	oldRun, oldOS, oldEnv, oldRead := clipboardRun, clipboardGOOS, clipboardEnv, clipboardReadFile
-	b.Cleanup(func() { clipboardRun, clipboardGOOS, clipboardEnv, clipboardReadFile = oldRun, oldOS, oldEnv, oldRead })
+	oldRun, oldOS, oldEnv := clipboardRun, clipboardGOOS, clipboardEnv
+	b.Cleanup(func() { clipboardRun, clipboardGOOS, clipboardEnv = oldRun, oldOS, oldEnv })
 	clipboardGOOS = "linux"
 	clipboardEnv = func(key string) string {
 		if key == "WAYLAND_DISPLAY" {
@@ -33,7 +33,6 @@ func BenchmarkClipboardBMPNormalization(b *testing.B) {
 		}
 		return ""
 	}
-	clipboardReadFile = func(string) ([]byte, error) { return nil, os.ErrNotExist }
 	clipboardRun = func(_ context.Context, _ string, args ...string) ([]byte, error) {
 		if slices.Contains(args, "--list-types") {
 			return []byte("image/bmp\n"), nil
@@ -90,10 +89,9 @@ func TestClipboardImageNormalization(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			withEnv(t, map[string]string{"WAYLAND_DISPLAY": "wayland-0"})
-			oldRun, oldOS, oldRead := clipboardRun, clipboardGOOS, clipboardReadFile
-			t.Cleanup(func() { clipboardRun, clipboardGOOS, clipboardReadFile = oldRun, oldOS, oldRead })
+			oldRun, oldOS := clipboardRun, clipboardGOOS
+			t.Cleanup(func() { clipboardRun, clipboardGOOS = oldRun, oldOS })
 			clipboardGOOS = "linux"
-			clipboardReadFile = func(string) ([]byte, error) { return nil, os.ErrNotExist }
 			clipboardRun = func(_ context.Context, name string, args ...string) ([]byte, error) {
 				if name != "wl-paste" {
 					t.Errorf("unexpected backend %s after conversion", name)

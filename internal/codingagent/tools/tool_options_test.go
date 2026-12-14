@@ -25,7 +25,7 @@ func TestToolsOptionsReachEachTool(t *testing.T) {
 	for _, tool := range all {
 		names = append(names, tool.Name())
 	}
-	if want := []string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls"}; !slices.Equal(names, want) {
+	if want := []string{"read", "bash", "edit", "write", "grep", "find", "ls"}; !slices.Equal(names, want) {
 		t.Fatalf("order = %v, want %v", names, want)
 	}
 	read := all[0].(*ReadTool)
@@ -35,7 +35,7 @@ func TestToolsOptionsReachEachTool(t *testing.T) {
 	if bash := all[1].(*BashTool); bash.CommandPrefix != "PREFIX=1" {
 		t.Fatalf("bash options not applied: %+v", bash)
 	}
-	if all[7].(*LsTool).Operations != options.Ls.Operations {
+	if all[6].(*LsTool).Operations != options.Ls.Operations {
 		t.Fatal("ls options not applied")
 	}
 	result, err := all[0].Execute(t.Context(), "id", json.RawMessage(`{"path":"x.txt"}`), nil)
@@ -43,7 +43,7 @@ func TestToolsOptionsReachEachTool(t *testing.T) {
 		t.Fatalf("read through options = %+v, %v", result, err)
 	}
 	// edit and write share one mutation queue, as in createAllTools' shared queue.
-	if all[3].(*EditTool).Queue != all[4].(*WriteTool).Queue || all[3].(*EditTool).Queue == nil {
+	if all[2].(*EditTool).Queue != all[3].(*WriteTool).Queue || all[2].(*EditTool).Queue == nil {
 		t.Fatal("edit and write must share a file mutation queue")
 	}
 

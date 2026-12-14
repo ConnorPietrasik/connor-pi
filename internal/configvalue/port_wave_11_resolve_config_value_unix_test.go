@@ -1,5 +1,3 @@
-//go:build !windows
-
 package configvalue
 
 // pi: packages/coding-agent/src/core/resolve-config-value.ts

@@ -121,7 +121,7 @@ func (m *InteractiveMode) activeBuiltinToolNames(extTools ...extension.Registere
 	}
 	active := make([]string, 0, len(all))
 	for _, name := range all {
-		if !overridden[name] && tools.BuiltinToolActive(name, m.opts.ActiveBuiltinTools, m.opts.AllowedTools) {
+		if !overridden[name] && tools.BuiltinToolActive(name, m.opts.ActiveBuiltinTools) {
 			active = append(active, name)
 		}
 	}

@@ -169,7 +169,7 @@ Each entry is a stable ID. The IDs come from a generated table (`internal/pigstr
 
 | List | IDs | Effect |
 |---|---|---|
-| `tools` | built-in tool names: `bash`, `edit`, `find`, `grep`, `ls`, `powershell`, `read`, `write` | The tool joins the `--exclude-tools` denylist. It leaves the tool registry, the active tools, and the system prompt. The effective built-in set is root `tools` minus `strip.tools`. An extension tool with the same name is excluded too. |
+| `tools` | built-in tool names: `bash`, `edit`, `find`, `grep`, `ls`, `read`, `write` | The tool joins the `--exclude-tools` denylist. It leaves the tool registry, the active tools, and the system prompt. The effective built-in set is root `tools` minus `strip.tools`. An extension tool with the same name is excluded too. |
 | `commands` | built-in slash commands with the leading slash, for example `/share`, and the active Piglet's `/piglet` | The command leaves the command registry and autocomplete; a stripped `/piglet` also leaves RPC `get_commands` and an extension's `getCommands`. Typed text such as `/share` goes to the model like any unknown slash command, so an extension can register the name. |
 | `extensions` | built-in extensions: `llama.cpp`, `mcp`, `pig-login`, `tool-search` | The extension does not load: a settings entry or `-e builtin:<name>` is dropped silently, as Pi's `--no-mcp` drops MCP. A stripped `llama.cpp` starts no llama host. A stripped `mcp` makes no Radius MCP offer after a Radius `/login`. A Binary compiles each one out; `pig mcp` in a Binary without MCP reports the strip. |
 | `apis` | `mistral-conversations` | The API's models are offered nowhere: not by `--list-models`, `/model` and the model selector, model cycling, the `--models` scope, the startup default model, RPC `get_available_models`, or an extension's model registry. `--model` or `--provider` naming one, and building one, fail with the strip message: `Provider mistral: API mistral-conversations is stripped from this Piglet (strip.apis: mistral-conversations)`. A Binary compiles the implementation out. |
@@ -178,7 +178,7 @@ Each entry is a stable ID. The IDs come from a generated table (`internal/pigstr
 A Piglet can't strip every tool and `/quit`. Stripping `/quit` alone is allowed, since Ctrl+D and a double Ctrl+C still exit, and so is stripping every built-in tool alone, which makes a chat-only Piglet. A strip list that names every built-in tool and `/quit` together, on its own or through its `extends` chain, fails when the Piglet resolves, so `pig piglet validate`, `pig piglet build` and `pig --piglet` refuse it:
 
 ```text
-strip.tools and strip.commands: a Piglet can't strip every tool and /quit (strip.tools: bash, edit, find, grep, ls, powershell, read, write; strip.commands: /quit); keep at least one tool or /quit
+strip.tools and strip.commands: a Piglet can't strip every tool and /quit (strip.tools: bash, edit, find, grep, ls, read, write; strip.commands: /quit); keep at least one tool or /quit
 ```
 
 ### Keep mode
@@ -626,7 +626,7 @@ FAIL: Piglet /home/you/project/agents/reviewer.yaml: parse piglet YAML: yaml: un
   line 3: field system not found in type piglet.Piglet
 ```
 
-`systemPrompt` takes `text` or `file`. A skill needs an origin: `FAIL: skill "commit": no origin specified`. `pig piglet schema` prints every accepted field. It lists the same values the parser accepts for the built-in tools (including `powershell`), the strip IDs, the discovery scopes, the `agentEnv` runtime modes and policy presets, and `build.extensionRealization`, and a test fails when the two differ.
+`systemPrompt` takes `text` or `file`. A skill needs an origin: `FAIL: skill "commit": no origin specified`. `pig piglet schema` prints every accepted field. It lists the same values the parser accepts for the built-in tools, the strip IDs, the discovery scopes, the `agentEnv` runtime modes and policy presets, and `build.extensionRealization`, and a test fails when the two differ.
 
 ## Related documentation
 

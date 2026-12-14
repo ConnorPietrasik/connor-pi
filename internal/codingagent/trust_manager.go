@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"sync"
@@ -164,15 +163,10 @@ func HasTrustRequiringProjectResources(cwd string) bool {
 	}
 }
 
-// osHomedir is Node's os.homedir(): libuv's uv_os_homedir reads HOME (USERPROFILE on Windows), and the user database when the
-// variable is unset or empty.
+// osHomedir is Node's os.homedir(): libuv's uv_os_homedir reads HOME, and the user database when the variable is unset or empty.
 func osHomedir() string {
-	key := "HOME"
-	if runtime.GOOS == "windows" {
-		key = "USERPROFILE"
-	}
 	//perf:ok reached only when HOME is empty (cmp.Or fallback), once per trust check
-	if home := os.Getenv(key); home != "" {
+	if home := os.Getenv("HOME"); home != "" {
 		return home
 	}
 	if current, err := user.Current(); err == nil {

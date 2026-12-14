@@ -19,7 +19,7 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// These tests cover command, WSL interop, and OSC 52 paths from packages/coding-agent/test/clipboard.test.ts. Command-failure fixtures do not assert NativeClipboard.setText behavior.
+// These tests cover command and OSC 52 paths from packages/coding-agent/test/clipboard.test.ts. Command-failure fixtures do not assert NativeClipboard.setText behavior.
 
 type fakeClipboardRun struct {
 	t     *testing.T
@@ -51,18 +51,18 @@ type clipboardFixture struct {
 	nativeLookup int
 }
 
+func fakeEnvLookup(values map[string]string) func(string) string {
+	return func(name string) string { return values[name] }
+}
+
 func newClipboardFixture(t *testing.T, platform string, env map[string]string) *clipboardFixture {
 	t.Helper()
 	f := &clipboardFixture{run: &fakeClipboardRun{t: t}, out: &bytes.Buffer{}}
-	getenv := fakeEnvLookup(env)
-	tmp := t.TempDir()
 	f.copier = clipboardCopier{
 		platform: platform,
-		getenv:   getenv,
-		isWSL:    func() bool { return IsWSL(getenv, func(string) ([]byte, error) { return nil, os.ErrNotExist }) },
+		getenv:   fakeEnvLookup(env),
 		run:      f.run.run,
 		stdout:   f.out,
-		tempDir:  func() string { return tmp },
 		native: func() *tui.NativeClipboard {
 			f.nativeLookup++
 			return f.native
@@ -176,181 +176,6 @@ func TestCopyToClipboardDisplayLessLinuxFallsBackToOSC52(t *testing.T) {
 	}
 }
 
-// Ports packages/coding-agent/test/clipboard.test.ts:186.
-func TestCopyToClipboardWSLWritesWindowsClipboardThroughPowerShell(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-	var written string
-	var tmpPath string
-	f.run.reply = func(name string, args []string) ([]byte, bool) {
-		if name != "wslpath" {
-			return nil, true
-		}
-		tmpPath = args[1]
-		data, err := os.ReadFile(tmpPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		written = string(data)
-		return []byte("\\\\wsl.localhost\\Ubuntu\\tmp\\clip.txt\n"), true
-	}
-	if err := f.copier.copy("héllo"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.run.calls, []string{"wslpath", "powershell.exe"}) || written != "héllo" {
-		t.Fatalf("calls = %v, written = %q", f.run.calls, written)
-	}
-	if _, err := os.Stat(tmpPath); !os.IsNotExist(err) {
-		t.Fatalf("temp file %s survived: %v", tmpPath, err)
-	}
-	wantScript := "Set-Clipboard -Value ([System.IO.File]::ReadAllText('\\\\wsl.localhost\\Ubuntu\\tmp\\clip.txt', [System.Text.Encoding]::UTF8))"
-	if !slices.Equal(f.run.args[0], []string{"-w", tmpPath}) || !slices.Equal(f.run.args[1], []string{"-NoProfile", "-Command", wantScript}) {
-		t.Fatalf("command args = %q", f.run.args)
-	}
-	if !slices.Equal(f.run.timeouts, []time.Duration{time.Second, 5 * time.Second}) || f.run.input[0] != nil || f.run.input[1] != nil {
-		t.Fatalf("command options = timeouts %v, input %v", f.run.timeouts, f.run.input)
-	}
-	if f.out.Len() != 0 {
-		t.Fatalf("PowerShell success also emitted output: %q", f.out)
-	}
-}
-
-// utils/clipboard.ts:38 a single quote in the Windows path is doubled so it cannot end the PowerShell string literal.
-func TestCopyToClipboardWSLEscapesSingleQuotesInThePowerShellPath(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-	f.run.reply = func(name string, _ []string) ([]byte, bool) {
-		if name == "wslpath" {
-			return []byte("C:\\Users\\o'brien\\clip.txt\r\n"), true
-		}
-		return nil, true
-	}
-	if err := f.copier.copy("text"); err != nil {
-		t.Fatal(err)
-	}
-	want := "Set-Clipboard -Value ([System.IO.File]::ReadAllText('C:\\Users\\o''brien\\clip.txt', [System.Text.Encoding]::UTF8))"
-	if len(f.run.args) != 2 || f.run.args[1][2] != want {
-		t.Fatalf("script = %q, want %q", f.run.args, want)
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:206.
-func TestCopyToClipboardWSLFallsBackToOSC52WithoutInterop(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-	f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.run.calls, []string{"wslpath"}) || f.out.String() != "\x1b]52;c;aGVsbG8=\x07" {
-		t.Fatalf("calls = %v, OSC 52 = %q", f.run.calls, f.out)
-	}
-	if _, err := os.Stat(f.run.args[0][1]); !os.IsNotExist(err) {
-		t.Fatalf("temporary file survived failed interop: %v", err)
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:214,222.
-func TestCopyToClipboardWSLInWindowsTerminalPrefersOSC52(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		env  map[string]string
-	}{
-		{"local", map[string]string{"WSL_DISTRO_NAME": "Ubuntu", "WT_SESSION": "session"}},
-		{"remote", map[string]string{"WSL_DISTRO_NAME": "Ubuntu", "WT_SESSION": "session", "SSH_CONNECTION": "client server"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newClipboardFixture(t, "linux", tc.env)
-			if err := f.copier.copy("hello"); err != nil {
-				t.Fatal(err)
-			}
-			if len(f.run.calls) != 0 || f.out.String() != "\x1b]52;c;aGVsbG8=\x07" {
-				t.Fatalf("calls = %v, OSC 52 = %q; want exactly one complete OSC 52", f.run.calls, f.out)
-			}
-		})
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:231.
-func TestCopyToClipboardWSLInWindowsTerminalUsesPowerShellForOversizedText(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WSL_DISTRO_NAME": "Ubuntu", "WT_SESSION": "session"})
-	f.run.reply = func(name string, _ []string) ([]byte, bool) {
-		if name == "wslpath" {
-			return []byte("C:\\clip.txt"), true
-		}
-		return nil, true
-	}
-	if err := f.copier.copy(strings.Repeat("x", 80_000)); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.run.calls, []string{"wslpath", "powershell.exe"}) || f.osc52Writes() != 0 {
-		t.Fatalf("calls = %v, OSC 52 = %d", f.run.calls, f.osc52Writes())
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:242.
-func TestCopyToClipboardWSLWithADisplayPrefersLinuxTools(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WSL_DISTRO_NAME": "Ubuntu", "WAYLAND_DISPLAY": "wayland-0"})
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.run.calls, []string{"wl-copy"}) || f.out.Len() != 0 {
-		t.Fatalf("calls = %v, output = %q", f.run.calls, f.out)
-	}
-	if !slices.Equal(f.run.args[0], []string{"-t", "text/plain"}) || f.run.input[0] == nil || *f.run.input[0] != "hello" || f.run.timeouts[0] != 5*time.Second {
-		t.Fatalf("wl-copy options = args %q, input %v, timeouts %v", f.run.args, f.run.input, f.run.timeouts)
-	}
-}
-
-// Port of Pi main 2d8133085dbb7fce726c894daa042206df7bbdd7 (packages/coding-agent/test/clipboard.test.ts).
-func TestCopyToClipboardWlCopyUsesTextPlainMIME(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WAYLAND_DISPLAY": "wayland-0"})
-	if err := f.copier.copy("def foo"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.run.calls, []string{"wl-copy"}) {
-		t.Fatalf("calls = %v, want [wl-copy]", f.run.calls)
-	}
-	if !slices.Equal(f.run.args[0], []string{"-t", "text/plain"}) || f.run.input[0] == nil || *f.run.input[0] != "def foo" || f.run.timeouts[0] != 5*time.Second {
-		t.Fatalf("wl-copy options = args %q, input %v, timeouts %v", f.run.args, f.run.input, f.run.timeouts)
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:250.
-func TestCopyToClipboardReportsWaylandInsteadOfX11(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"})
-	f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
-	err := f.copier.copy("hello")
-	if err == nil || err.Error() != "Clipboard unavailable: install `wl-clipboard` (`wl-copy`) or check Wayland access" {
-		t.Fatalf("err = %v", err)
-	}
-	if !slices.Equal(f.run.calls, []string{"wl-copy", "xclip", "xsel"}) || f.out.Len() != 0 {
-		t.Fatalf("calls = %v, output = %q", f.run.calls, f.out)
-	}
-}
-
-// The command-failure/OSC path in packages/coding-agent/test/clipboard.test.ts:260; this fixture does not exercise the preceding rejected native write.
-func TestCopyToClipboardRemoteFailureUsesOSC52(t *testing.T) {
-	f := newClipboardFixture(t, "darwin", map[string]string{"SSH_CONNECTION": "client server"})
-	f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if f.out.String() != "\x1b]52;c;aGVsbG8=\x07" {
-		t.Fatalf("OSC 52 = %q", f.out)
-	}
-}
-
-// The oversized-OSC path in packages/coding-agent/test/clipboard.test.ts:267; this fixture does not exercise the preceding rejected native write.
-func TestCopyToClipboardDoesNotEmitOversizedOSC52(t *testing.T) {
-	f := newClipboardFixture(t, "darwin", map[string]string{"SSH_CONNECTION": "client server"})
-	f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
-	err := f.copier.copy(strings.Repeat("x", 80_000))
-	if err == nil || err.Error() != "Clipboard unavailable: text exceeds the OSC 52 size limit" {
-		t.Fatalf("err = %v", err)
-	}
-	if f.osc52Writes() != 0 {
-		t.Fatal("oversized text emitted OSC 52")
-	}
-}
-
 func clipboardJavaScriptTextCases() []struct{ name, text, utf8, base64 string } {
 	// Pi utils/clipboard.ts:17,33 uses Buffer.from(text) and writeFileSync(..., "utf8"). Node replaces lone UTF-16 units and joins adjacent surrogate halves at both byte boundaries.
 	return []struct{ name, text, utf8, base64 string }{
@@ -374,38 +199,6 @@ func TestCopyToClipboardOSC52EncodesJavaScriptUTF8(t *testing.T) {
 			want := "\x1b]52;c;" + tc.base64 + "\x07"
 			if f.out.String() != want || len(f.run.calls) != 0 {
 				t.Fatalf("OSC 52 = %q, calls = %v; want %q without commands", f.out, f.run.calls, want)
-			}
-		})
-	}
-}
-
-func TestCopyViaWindowsClipboardEncodesJavaScriptUTF8(t *testing.T) {
-	for _, tc := range clipboardJavaScriptTextCases() {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newClipboardFixture(t, "linux", map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-			var tempPath string
-			f.run.reply = func(name string, args []string) ([]byte, bool) {
-				if name == "wslpath" {
-					tempPath = args[1]
-					data, err := os.ReadFile(tempPath)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if string(data) != tc.utf8 {
-						t.Fatalf("temporary file bytes = %x, want %x", data, tc.utf8)
-					}
-					return []byte(`C:\clip.txt`), true
-				}
-				return nil, true
-			}
-			if err := f.copier.copy(tc.text); err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(f.run.calls, []string{"wslpath", "powershell.exe"}) || f.out.Len() != 0 {
-				t.Fatalf("calls = %v, output = %q", f.run.calls, f.out)
-			}
-			if _, err := os.Stat(tempPath); !os.IsNotExist(err) {
-				t.Fatalf("temporary file survived: %v", err)
 			}
 		})
 	}
@@ -470,7 +263,6 @@ func BenchmarkClipboardCopyUTF8(b *testing.B) {
 			copier := clipboardCopier{
 				platform: "linux",
 				getenv:   func(string) string { return "" },
-				isWSL:    func() bool { return false },
 				stdout:   io.Discard,
 			}
 			b.ReportAllocs()

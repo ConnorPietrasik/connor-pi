@@ -1,5 +1,3 @@
-//go:build !windows
-
 package fsretry
 
 // TransientRename reports whether a rename failure is a transient lock worth

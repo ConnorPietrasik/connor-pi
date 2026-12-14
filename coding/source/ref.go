@@ -11,7 +11,6 @@ import (
 	"net/url"
 	pathpkg "path"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
@@ -157,10 +156,6 @@ func (r Ref) Identity(baseDir string) (string, error) {
 		return r.Scheme + ":" + r.Locator, nil
 	case KindLocal:
 		path := resolvepath.Trim(r.Locator)
-		// Explicit foreign Windows paths retain their spelling on POSIX hosts.
-		if runtime.GOOS != "windows" && windowsPath.MatchString(path) {
-			return "local:" + filepath.Clean(path), nil
-		}
 		_, homePath := homeRelative(path)
 		if baseDir == "" && !filepath.IsAbs(path) && !windowsPath.MatchString(path) && path != "~" && !homePath && !strings.HasPrefix(path, "file://") {
 			return "", fmt.Errorf("base directory is required for relative source %q", path)

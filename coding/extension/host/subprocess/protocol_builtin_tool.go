@@ -8,10 +8,10 @@ import (
 
 // ── Built-in tool delegation ─────────────────────────────────────────────────
 //
-// Pi's `create<Tool>ToolDefinition(cwd, options)` factories (core/tools/{read,write,edit,bash,grep,find,ls,powershell}.ts, exported from index.ts) return the
-// built-in tool's ToolDefinition, which an extension spreads into pi.registerTool to override the built-in and whose `execute` it calls to delegate. The native
-// SDKs reach the same implementation through the host: CallBuiltinToolDefinition is the definition's metadata, CallBuiltinToolExecute runs `execute`, and
-// CallBuiltinToolLocalExec is `createLocalBashOperations().exec` / `createLocalPowerShellOperations().exec`. Pi's own callbacks (`operations`, `spawnHook`)
+// Pi's `create<Tool>ToolDefinition(cwd, options)` factories (core/tools/{read,write,edit,bash,grep,find,ls}.ts, exported from index.ts) return the
+// built-in tool's ToolDefinition, which an extension spreads into pi.registerTool to override the built-in and whose `execute` it calls to delegate. The
+// native SDKs reach the same implementation through the host: CallBuiltinToolDefinition is the definition's metadata, CallBuiltinToolExecute runs `execute`,
+// and CallBuiltinToolLocalExec is `createLocalBashOperations().exec`. Pi's own callbacks (`operations`, `spawnHook`)
 // stay in the extension and are called back with RequestBuiltinToolCallback while the call runs.
 
 // CallBuiltinToolDefinition (ext→host) is the ToolDefinition that create<Tool>ToolDefinition(cwd, options) returns, without its `execute` and renderers. Args
@@ -33,7 +33,7 @@ const CallBuiltinToolPrepareArguments = "builtinTool.prepareArguments"
 // and empty when the extension passes another signal or none: the call is then detached and only CallExecuteToolCancel, naming ExecuteID, aborts it.
 const CallBuiltinToolExecute = "builtinTool.execute"
 
-// CallBuiltinToolLocalExec (ext→host) is `exec` of the BashOperations createLocalBashOperations(options) or createLocalPowerShellOperations() returns: the
+// CallBuiltinToolLocalExec (ext→host) is `exec` of the BashOperations createLocalBashOperations(options) returns: the
 // command runs through the host's shell tool implementation, its output reaches the extension in order as RequestBuiltinToolExecData requests before the
 // reply, and the reply is Pi's `{ exitCode }`. Args is a BuiltinToolLocalExecArgs. A command Pi's exec rejects is an error reply with Pi's message
 // ("aborted", "timeout:<seconds>", a missing working directory). A timeout after the shell had already exited (background processes held the output pipes,
@@ -61,7 +61,7 @@ type BuiltinToolOptions struct {
 	CommandPrefix string `json:"commandPrefix,omitempty"`
 	// ShellPath is BashToolOptions.shellPath.
 	ShellPath string `json:"shellPath,omitempty"`
-	// ExposeSessionEnvironment is BashToolOptions.exposeSessionEnvironment and PowerShellToolOptions.exposeSessionEnvironment.
+	// ExposeSessionEnvironment is BashToolOptions.exposeSessionEnvironment.
 	ExposeSessionEnvironment *bool `json:"exposeSessionEnvironment,omitempty"`
 	// Operations names the members of the tool's `operations` object the extension supplied.
 	// An empty list is an operations object with no member, which the host tells from an absent one (newBuiltinTool).
@@ -70,7 +70,7 @@ type BuiltinToolOptions struct {
 	SpawnHook bool `json:"spawnHook,omitempty"`
 }
 
-// BuiltinToolDefinitionArgs are the arguments of CallBuiltinToolDefinition. Name is a built-in tool name: read, bash, powershell, edit, write, grep, find or ls.
+// BuiltinToolDefinitionArgs are the arguments of CallBuiltinToolDefinition. Name is a built-in tool name: read, bash, edit, write, grep, find or ls.
 type BuiltinToolDefinitionArgs struct {
 	Name    string              `json:"name"`
 	Cwd     string              `json:"cwd"`
@@ -135,8 +135,9 @@ type BuiltinToolCallback struct {
 	Args   json.RawMessage `json:"args,omitempty"`
 }
 
-// BuiltinToolLocalExecArgs are the arguments of CallBuiltinToolLocalExec. Shell is "bash" or "powershell". ShellPath is createLocalBashOperations'
-// `shellPath`. Timeout is seconds; Env, when present even if empty, replaces the inherited environment.
+// BuiltinToolLocalExecArgs are the arguments of CallBuiltinToolLocalExec. Shell is "bash". ShellPath is
+// createLocalBashOperations' `shellPath`. Timeout is seconds; Env, when present even if empty, replaces the
+// inherited environment.
 type BuiltinToolLocalExecArgs struct {
 	Shell     string             `json:"shell"`
 	ShellPath string             `json:"shellPath,omitempty"`

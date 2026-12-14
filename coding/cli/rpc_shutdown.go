@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -186,12 +185,7 @@ func (s *rpcShutdown) startDispose() bool {
 }
 
 // terminationSignals are the signals rpc-mode.ts handles.
-func terminationSignals() []os.Signal {
-	if runtime.GOOS == "windows" {
-		return []os.Signal{syscall.SIGTERM}
-	}
-	return []os.Signal{syscall.SIGTERM, syscall.SIGHUP}
-}
+func terminationSignals() []os.Signal { return []os.Signal{syscall.SIGTERM, syscall.SIGHUP} }
 
 // repeatedTermination counts the termination signals that arrive while RPC mode runs. Main's handler takes the first one and runs the shutdown hook; every later one is a repeated signal that exits at once (rpc-mode.ts signalCount > 1).
 type repeatedTermination struct {

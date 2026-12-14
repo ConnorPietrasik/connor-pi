@@ -75,10 +75,8 @@ func TestUpstreamSystemPrompt(t *testing.T) {
 		{"maps appended instructions and project context to stable sections", Options{CustomPrompt: "You are Exact.", AppendMode: "replace", AppendSystemPrompt: "Additional instructions.", ContextFiles: []struct{ Path, Content string }{{"/tmp/AGENTS.md", "Project instructions."}}, Tools: []string{}, Cwd: "/tmp"}, []string{"<addendum>\nAdditional instructions.\n</addendum>", "<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/tmp/AGENTS.md\">", "<cwd>\n/tmp\n</cwd>"}, nil, ""},
 		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:78
 		{"includes all default tools when snippets are provided", Options{Cwd: cwd, ToolHints: map[string]string{"read": "Read file contents", "bash": "Execute bash commands", "edit": "Make surgical edits", "write": "Create or overwrite files"}}, []string{"- read:", "- bash:", "- edit:", "- write:"}, nil, ""},
-		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:97 — powershell row.
-		{"uses shell-specific guidance for powershell", Options{Cwd: cwd, Tools: []string{"powershell"}}, []string{"Use PowerShell for file operations"}, nil, ""},
-		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:97 — bash and powershell row.
-		{"uses shell-specific guidance for bash and powershell", Options{Cwd: cwd, Tools: []string{"bash", "powershell"}}, []string{"Use bash or PowerShell for file operations"}, nil, ""},
+		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:97 — bash row.
+		{"uses shell-specific guidance for bash", Options{Cwd: cwd, Tools: []string{"bash"}}, []string{"Use bash for file operations"}, nil, ""},
 		// .upstream/v0.99.1/packages/coding-agent/test/system-prompt.test.ts:111-121 — D22 owns only the product/docs literals; 0.99.1 adds the MCP servers (docs/mcp.md) destination.
 		{"instructs models to resolve pi docs and examples under absolute base paths", Options{Cwd: cwd}, []string{"- When reading pig docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory", "environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)"}, nil, ""},
 		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:126

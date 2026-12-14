@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -829,7 +830,7 @@ func (l *Launcher) reply(id int, request BridgeRequest) (LauncherMessage, error)
 		var file *AttachedFile
 		err := l.confirm(func() error {
 			var err error
-			file, err = Attach(request.Path, l.prompter(), runtimePlatform())
+			file, err = Attach(request.Path, l.prompter(), runtime.GOOS)
 			return err
 		})
 		if err != nil {

@@ -26,7 +26,7 @@ Start PiG inside the new tmux session and check these keys:
 
 1. `Shift+Enter` inserts a new line in the editor.
 2. `Enter` submits the prompt.
-3. `Alt+Enter` queues a follow-up on macOS and Linux. Windows and WSL use `Ctrl+Q`.
+3. `Alt+Enter` queues a follow-up on macOS and Linux. Windows uses `Ctrl+Q`.
 
 If these keys still act like plain `Enter`, check that the terminal outside tmux reports modified keys. See [Terminal setup](/docs/latest/terminal-setup).
 

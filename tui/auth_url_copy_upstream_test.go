@@ -21,7 +21,7 @@ func authCopyKeybindings(t *testing.T) {
 	t.Helper()
 	prev := GetTUIKeybindings()
 	t.Cleanup(func() { SetKeybindings(prev) })
-	defs := TUIKeybindingDefinitionsFor(KeybindingPlatformFor("linux", func(string) string { return "" }))
+	defs := TUIKeybindingDefinitionsFor(KeybindingPlatformFor("linux"))
 	defs["app.message.copy"] = TUIKeybindingDef{DefaultKeys: []string{"ctrl+x"}}
 	SetKeybindings(NewKeybindingsManager(defs, nil))
 }

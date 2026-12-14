@@ -260,7 +260,7 @@ func TestReloadResourceSnapshotProvider_RecomputesSettingsBackedPaths(t *testing
 // Reload preserves the exact active tool list and associated prompt rules from startup.
 func TestSystemPromptRebuilderPreservesStartupTools(t *testing.T) {
 	cwd, agentDir := t.TempDir(), t.TempDir()
-	for _, selected := range [][]string{{"powershell"}, {"bash", "powershell"}, {"read", "edit"}, nil, {}} {
+	for _, selected := range [][]string{{"grep"}, {"bash", "grep"}, {"read", "edit"}, nil, {}} {
 		prompt, opts := systemPromptRebuilder(cwd, agentDir, true, Args{}, selected)(nil, nil)
 		if !slices.Equal(opts.SelectedTools, selected) {
 			t.Errorf("startup tools %v: SelectedTools = %v", selected, opts.SelectedTools)

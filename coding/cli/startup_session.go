@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"golang.org/x/term"
@@ -249,13 +248,8 @@ func (s *startupSessionSelection) checkNewSessionCWD(flags Args, manager *coding
 
 // canonicalProcessCWD is canonicalStartupDir of process.cwd(). On Unix, getcwd(3) (nodepath.Cwd) already returns the physical
 // path, with no symbolic link left to resolve, so it is used as it is: Pi uses process.cwd() as it is, and the startup's other
-// realpaths of the working directory are the two of the project trust check. Windows resolves junctions and links.
-func canonicalProcessCWD(cwd string) string {
-	if runtime.GOOS == "windows" {
-		return canonicalStartupDir(cwd)
-	}
-	return cwd
-}
+// realpaths of the working directory are the two of the project trust check.
+func canonicalProcessCWD(cwd string) string { return cwd }
 
 type resolvedSessionArgument struct {
 	path   string

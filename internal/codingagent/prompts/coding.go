@@ -180,16 +180,8 @@ func guidelinesFor(tools []string, toolGuidelines map[string][]string, promptGui
 			out = append(out, rule)
 		}
 	}
-	bash, powershell := has("bash"), has("powershell")
-	if (bash || powershell) && !has("grep") && !has("find") && !has("ls") {
-		switch {
-		case bash && powershell:
-			add("Use bash or PowerShell for file operations like listing, searching, and finding files")
-		case powershell:
-			add("Use PowerShell for file operations like listing, searching, and finding files")
-		default:
-			add("Use bash for file operations like ls, rg, find")
-		}
+	if has("bash") && !has("grep") && !has("find") && !has("ls") {
+		add("Use bash for file operations like ls, rg, find")
 	}
 	for _, name := range tools {
 		// pig divergence (D645): toolGuidelines is a Go map with no inherited members, so a selected tool named like an Object.prototype member (constructor, toString, __proto__) has no guideline and the prompt is built; Pi's `toolGuidelines[name] ?? []` on a plain object iterates the inherited member and throws "TypeError: function is not iterable".

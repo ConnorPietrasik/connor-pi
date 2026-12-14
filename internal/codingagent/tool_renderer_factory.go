@@ -20,7 +20,7 @@ type ToolRenderers = extension.ToolRenderers
 // CreateAllToolRenderers returns the shared built-in render functions, keyed by tool name. Each card supplies its own state and owns its background work.
 func CreateAllToolRenderers() map[string]ToolRenderers {
 	renderers := make(map[string]ToolRenderers)
-	for _, name := range []string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls"} {
+	for _, name := range []string{"read", "bash", "edit", "write", "grep", "find", "ls"} {
 		call, result := builtInToolRenderers(name)
 		renderers[name] = ToolRenderers{RenderShell: builtInRenderShell(name), RenderCall: call, RenderResult: result}
 	}

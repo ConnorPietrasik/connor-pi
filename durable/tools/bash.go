@@ -199,67 +199,7 @@ func bashFailure(ctx context.Context, execErr error, executionErr *env.Execution
 	return execErr
 }
 
-const powershellParameters = `{"type":"object","properties":{"command":{"type":"string","description":"PowerShell command to execute"},"timeout":{"type":"number","description":"Timeout in seconds (optional, no default timeout)"}},"required":["command"]}`
-
-// PowerShellToolInput is the arguments of the powershell tool.
-type PowerShellToolInput = BashToolInput
-
-// PowerShellToolOptions configure the powershell tool.
-type PowerShellToolOptions struct {
-	// CommandPrefix is prepended, with a newline, to every command.
-	CommandPrefix string
-	Prepare       BashPrepare
-	// Programs are the PowerShell programs to try in order; the default is pwsh, then powershell. A program that cannot
-	// start is skipped.
-	Programs []string
-}
-
-// utf8Output makes the output UTF-8 whatever the console's code page, as the coding agent's powershell tool does.
-const utf8Output = "try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}"
-
-var powershellArgs = []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"}
-
-// CreatePowerShellTool creates the powershell tool. It runs a PowerShell command like the bash tool, but through
-// PowerShell instead of the environment's shell: pwsh (PowerShell 7), else Windows PowerShell, started directly with the
-// command as an argument, so no other shell parses it.
-//
-// Ports packages/durable/src/tools/bash.ts (createPowerShellTool).
-func CreatePowerShellTool(options *PowerShellToolOptions) *durable.ToolRegistration {
-	if options == nil {
-		options = &PowerShellToolOptions{}
-	}
-	programs := options.Programs
-	if programs == nil {
-		programs = []string{"pwsh", "powershell"}
-	}
-	description := fmt.Sprintf("Execute a PowerShell command in the current working directory. Returns combined stdout and stderr. Output is truncated to last %d lines or %dKB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.", durable.DEFAULT_MAX_LINES, durable.DEFAULT_MAX_BYTES/1024)
-	return &durable.ToolRegistration{
-		ToolSchema:             toolSchema("powershell", description, powershellParameters),
-		StructuredOutputSchema: shellStructuredOutputSchema(),
-		OutputLimits:           &durable.ToolOutputLimits{Retain: durable.RetainTail},
-		Execute: func(ctx context.Context, args any, api durable.ToolExecutionApi) (durable.ToolExecutionResult, error) {
-			input, err := durable.FromJsonValue[PowerShellToolInput](args)
-			if err != nil {
-				return durable.ToolExecutionResult{}, err
-			}
-			if err := validateTimeout(input.Timeout); err != nil {
-				return durable.ToolExecutionResult{}, err
-			}
-			execution, err := prepareExecution(ctx, input.Command, options.CommandPrefix, options.Prepare, api)
-			if err != nil {
-				return durable.ToolExecutionResult{}, err
-			}
-			script := utf8Output + "\n" + execution.Command
-			commands := make([]any, len(programs))
-			for i, program := range programs {
-				commands[i] = append(append([]string{program}, powershellArgs...), script)
-			}
-			return runCommand(ctx, commands, execution, input.Timeout, api)
-		},
-	}
-}
-
-// shellStructuredOutputSchema is what a program that calls bash or powershell receives (bash.ts shellStructuredOutputSchema).
+// shellStructuredOutputSchema is what a program that calls bash receives (bash.ts shellStructuredOutputSchema).
 func shellStructuredOutputSchema() map[string]any {
 	return map[string]any{
 		"type": "object",

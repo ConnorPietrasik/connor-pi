@@ -143,9 +143,7 @@ func withEnv(t *testing.T, kv map[string]string) {
 		}
 		return ""
 	}
-	prevRead := clipboardReadFile
-	clipboardReadFile = func(string) ([]byte, error) { return nil, os.ErrNotExist }
-	t.Cleanup(func() { clipboardEnv, clipboardReadFile = prev, prevRead })
+	t.Cleanup(func() { clipboardEnv = prev })
 }
 
 func withRunner(t *testing.T, fr *fakeRunner) *fakeRunner {

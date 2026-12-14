@@ -433,38 +433,6 @@ func TestNewSessionInitialActiveToolNamesLimitsBuiltinsKeepsExtras(t *testing.T)
 	}
 }
 
-// Upstream registers powershell on every platform (createAllTools) but no
-// default active set includes it: the default session and the CLI default
-// active set leave it out, while an allowlist or explicit active set that
-// names it activates it, in upstream registry order.
-func TestNewSessionPowerShellIsOptIn(t *testing.T) {
-	svcs := newTestServices(t)
-	for _, tc := range []struct {
-		name string
-		opts SessionOptions
-		want []string
-	}{
-		// .upstream/v0.87.1/packages/coding-agent/src/core/sdk.ts:258 defines the SDK default, not all registered builtins.
-		{"default", SessionOptions{}, []string{"read", "bash", "edit", "write"}},
-		{"cli default active set", SessionOptions{InitialActiveToolNames: []string{"read", "bash", "edit", "write"}},
-			[]string{"read", "bash", "edit", "write"}},
-		{"allowlist", SessionOptions{AllowedTools: map[string]struct{}{"powershell": {}, "bash": {}}}, []string{"bash", "powershell"}},
-		{"active set", SessionOptions{InitialActiveToolNames: []string{"powershell", "read"}}, []string{"powershell", "read"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			tc.opts.Model = fakeModel()
-			sess, err := NewSession(svcs, tc.opts)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = sess.Close() }()
-			if got := toolNames(sess.Tools()); !slices.Equal(got, tc.want) {
-				t.Errorf("tools = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
 func TestNewSessionAllowedToolsEmptyBlocksAll(t *testing.T) {
 	svcs := newTestServices(t)
 	sess, err := NewSession(svcs, SessionOptions{

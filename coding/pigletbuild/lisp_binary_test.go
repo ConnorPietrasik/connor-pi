@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -49,7 +48,7 @@ func writeLispPiglet(t *testing.T, root string, fused bool) string {
 // warned [not-embedded]; a Piglet with nothing else to fuse failed with "nothing to embed or fuse", and one with a fused member built a
 // Binary that exited at startup with "baked Piglet Binary binary-packed extensions do not match its plan: missing [lispbin]".
 func TestPigletBinaryRunsItsLispExtension(t *testing.T) {
-	if _, err := exec.LookPath(toolchain.SBCLExecutable(runtime.GOOS, exec.LookPath)); err != nil {
+	if _, err := exec.LookPath(toolchain.SBCLExecutable(exec.LookPath)); err != nil {
 		t.Skipf("sbcl is required to build a Lisp cell: %v", err)
 	}
 	for _, tc := range []struct {

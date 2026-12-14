@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -238,10 +237,7 @@ func runPrintModeIn(ctx context.Context, rt *coding.Runtime, opts printModeOptio
 		}
 	}
 	intCh := make(chan os.Signal, 2)
-	termSignals := []os.Signal{syscall.SIGTERM}
-	if runtime.GOOS != "windows" {
-		termSignals = append(termSignals, syscall.SIGHUP)
-	}
+	termSignals := []os.Signal{syscall.SIGTERM, syscall.SIGHUP}
 	// disposeFromSignal is print-mode.ts:58-61 disposeRuntime on a termination signal: the JSON writer unsubscribes first,
 	// then runtimeHost.dispose emits session_shutdown and disposes the Session, which disconnects from the Agent before the
 	// aborted run settles (agent-session.ts:1393-1414). Main's signal handler runs it before it cancels the root context

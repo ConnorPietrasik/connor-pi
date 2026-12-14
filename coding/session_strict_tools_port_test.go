@@ -18,7 +18,7 @@ import (
 func TestBuiltinStrictOptOutPort(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/builtin-tool-strict-mode.test.ts:34
 	t.Run("preserves explicit opt-outs when wrapping definitions for execution", func(t *testing.T) {
-		strict := []string{"read", "bash", "powershell", "edit", "write"}
+		strict := []string{"read", "bash", "edit", "write"}
 		for _, tool := range tools.CreateAllTools(t.TempDir(), nil) {
 			if !slices.Contains(strict, tool.Name()) {
 				continue
@@ -59,9 +59,9 @@ func TestBuiltinStrictOptOutPort(t *testing.T) {
 		}
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/builtin-tool-strict-mode.test.ts:49 (all three activeTools rows).
-	for _, active := range [][]string{{}, {"read"}, {"read", "bash", "powershell", "edit", "write"}} {
+	for _, active := range [][]string{{}, {"read"}, {"read", "bash", "edit", "write"}} {
 		t.Run("allows extensions to re-register tools without strict sampling: "+string(mustToolNamesJSON(t, active)), func(t *testing.T) {
-			strict := []string{"read", "bash", "powershell", "edit", "write"}
+			strict := []string{"read", "bash", "edit", "write"}
 			session := newRegistryPortSession(t, active, SessionOptions{}, nil, func(session *Session, registered map[string]extension.RegisteredTool) {
 				for _, name := range strict {
 					definition, ok := session.GetToolDefinition(name)

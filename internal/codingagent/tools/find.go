@@ -9,7 +9,6 @@ import (
 	"math"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/agent"
@@ -121,8 +120,8 @@ func (t *FindTool) Execute(ctx context.Context, _ string, rawParams json.RawMess
 		return findError("fd is not available and could not be downloaded"), nil
 	}
 
-	// Pi 1.5.1 (#9262, #11972): see newFindFdInvocation for the arguments and the Windows path matcher.
-	invocation, err := newFindFdInvocation(p.Pattern, searchPath, effectiveLimit, runtime.GOOS == "windows", t.insideGitRepo(searchPath))
+	// Pi 1.5.1 (#9262, #11972): see newFindFdInvocation for the arguments.
+	invocation, err := newFindFdInvocation(p.Pattern, searchPath, effectiveLimit, false, t.insideGitRepo(searchPath))
 	if err != nil {
 		return findError(err.Error()), nil
 	}
@@ -301,7 +300,7 @@ func readlineLines(output string) []string {
 // relativizeFindResultPath mirrors upstream relativizeFindResultPath on the host's path module: an absolute result
 // becomes relative to the search root, separators become "/", and a trailing separator (a directory) is kept.
 func relativizeFindResultPath(resultPath, searchPath string) string {
-	return relativizeFindResultPathFor(resultPath, searchPath, runtime.GOOS == "windows", nodepath.Process())
+	return relativizeFindResultPathFor(resultPath, searchPath, false, nodepath.Process())
 }
 
 // relativizeFindResultPathFor is relativizeFindResultPath with upstream's injectable pathModule: path.win32 when

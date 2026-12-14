@@ -45,17 +45,16 @@ func TestCreateWriteToolDefinitionIsPiToolDefinition(t *testing.T) {
 	}
 }
 
-// create<Tool>ToolDefinition exists for the built-in tools other than bash (tools.CreateBashToolDefinition) (edit.ts:143, find.ts:70, grep.ts:70, ls.ts:54, powershell.ts:49, read.ts:86, write.ts:44): each returns the definition named for its tool, with an execute.
+// create<Tool>ToolDefinition exists for the built-in tools other than bash (tools.CreateBashToolDefinition) (edit.ts:143, find.ts:70, grep.ts:70, ls.ts:54, read.ts:86, write.ts:44): each returns the definition named for its tool, with an execute.
 func TestCreateToolDefinitionsNameTheirTools(t *testing.T) {
 	cwd := t.TempDir()
 	for name, definition := range map[string]string{
-		"edit":       CreateEditToolDefinition(cwd, nil).Name,
-		"find":       CreateFindToolDefinition(cwd, nil).Name,
-		"grep":       CreateGrepToolDefinition(cwd, nil).Name,
-		"ls":         CreateLsToolDefinition(cwd, nil).Name,
-		"powershell": CreatePowerShellToolDefinition(cwd, nil).Name,
-		"read":       CreateReadToolDefinition(cwd, nil).Name,
-		"write":      CreateWriteToolDefinition(cwd, nil).Name,
+		"edit":  CreateEditToolDefinition(cwd, nil).Name,
+		"find":  CreateFindToolDefinition(cwd, nil).Name,
+		"grep":  CreateGrepToolDefinition(cwd, nil).Name,
+		"ls":    CreateLsToolDefinition(cwd, nil).Name,
+		"read":  CreateReadToolDefinition(cwd, nil).Name,
+		"write": CreateWriteToolDefinition(cwd, nil).Name,
 	} {
 		if definition != name {
 			t.Errorf("create%sToolDefinition returned %q", name, definition)

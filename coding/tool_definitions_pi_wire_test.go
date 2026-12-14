@@ -12,7 +12,7 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
 )
 
-// upstream: packages/coding-agent/src/core/tools/{read,bash,edit,write,grep,find,ls,powershell}.ts (create<Tool>ToolDefinition): each built-in tool is declared to the model with
+// upstream: packages/coding-agent/src/core/tools/{read,bash,edit,write,grep,find,ls}.ts (create<Tool>ToolDefinition): each built-in tool is declared to the model with
 // Pi's name, label, description, promptSnippet, promptGuidelines, parameter schema (every property description included), constrainedSampling and renderShell. The expected
 // values are what Pi's own code returns: testdata/pi_tool_definitions.json is the output of testdata/dump_pi_tool_definitions.mjs run against the pinned Pi 1.1.0 package
 // (`node dump_pi_tool_definitions.mjs <pi-coding-agent>/dist/index.js > pi_tool_definitions.json`; create<Tool>ToolDefinition("/work")).
@@ -38,8 +38,9 @@ func TestBuiltInToolDefinitionsMatchPisOwn(t *testing.T) {
 	definitions := map[string]extension.ToolDefinition{
 		"Read": CreateReadToolDefinition("/work", nil), "Bash": bash, "Edit": CreateEditToolDefinition("/work", nil), "Write": CreateWriteToolDefinition("/work", nil),
 		"Grep": CreateGrepToolDefinition("/work", nil), "Find": CreateFindToolDefinition("/work", nil), "Ls": CreateLsToolDefinition("/work", nil),
-		"PowerShell": CreatePowerShellToolDefinition("/work", nil),
 	}
+	// The capture is Pi's own output and still carries PowerShell, which PiG no longer builds.
+	delete(golden, "PowerShell")
 	if len(golden) != len(definitions) {
 		t.Fatalf("golden has %d tools, test builds %d", len(golden), len(definitions))
 	}

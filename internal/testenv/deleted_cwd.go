@@ -3,16 +3,12 @@ package testenv
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 )
 
 // DeletedWorkingDirectory makes the process working directory unreadable, as libuv reports for a removed directory: os.Getwd fails with a not-exist error and Node's process.cwd() throws ENOENT. It restores the previous directory when the test ends. The test must not run in parallel.
 func DeletedWorkingDirectory(t *testing.T) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows refuses to remove a process's working directory")
-	}
 	gone := filepath.Join(t.TempDir(), "gone")
 	if err := os.Mkdir(gone, 0o700); err != nil {
 		t.Fatal(err)

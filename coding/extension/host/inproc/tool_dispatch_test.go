@@ -604,35 +604,3 @@ func TestEmitToolResult_TypedVariantKeptWhenLossless(t *testing.T) {
 		t.Fatalf("later handler saw %#v; want a typed bash event with the details", seen)
 	}
 }
-
-// A PowerShell result chains like its bash counterpart: handlers see the
-// original content, and replacement details that fit PowerShellToolDetails
-// (upstream's alias of BashToolDetails) keep the typed variant.
-func TestEmitToolResult_PowerShellVariantChainsContentAndDetails(t *testing.T) {
-	first := newFakeExtension("/first")
-	first.Handlers["tool_result"] = []extension.HandlerFn{func(...any) (any, error) {
-		return &extension.ToolResultEventResult{Details: map[string]any{"fullOutputPath": `C:\Temp\ps.log`}}, nil
-	}}
-	var seen extension.ToolResultEvent
-	second := newFakeExtension("/second")
-	second.Handlers["tool_result"] = []extension.HandlerFn{func(args ...any) (any, error) {
-		seen = args[0].(extension.ToolResultEvent)
-		return nil, nil
-	}}
-	r := inproc.NewRunner([]extension.Extension{first, second}, t.TempDir())
-	event := extension.PowerShellToolResultEvent{
-		Type: "tool_result", Content: []any{map[string]any{"type": "text", "text": "Get-Date output"}},
-		ToolName: "powershell",
-	}
-	got, err := r.EmitToolResult(context.Background(), event)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ps, ok := seen.(extension.PowerShellToolResultEvent)
-	if !ok || ps.Details == nil || ps.Details.FullOutputPath != `C:\Temp\ps.log` || len(ps.Content) != 1 {
-		t.Fatalf("later handler saw %#v; want a typed powershell event with the original content and replaced details", seen)
-	}
-	if got == nil || len(got.Content) != 1 {
-		t.Fatalf("combined result = %#v; want the original content carried through", got)
-	}
-}

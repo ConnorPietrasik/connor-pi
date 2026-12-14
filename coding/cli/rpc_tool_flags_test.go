@@ -45,10 +45,10 @@ func TestRPCToolFlagsSelectSameToolsAsPi(t *testing.T) {
 		args        []string
 		active, all []string
 	}{
-		{name: "default", active: defaults, all: []string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
-		{name: "exclude builtin and extension", args: []string{"--exclude-tools", "bash,ext_a"}, active: []string{"read", "edit", "write", "ext_b"}, all: []string{"read", "powershell", "edit", "write", "grep", "find", "ls", "ext_b"}},
-		{name: "short exclude flag", args: []string{"-xt", "read"}, active: []string{"bash", "edit", "write", "ext_a", "ext_b"}, all: []string{"bash", "powershell", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
-		{name: "activation cannot revive an excluded tool", command: "enable", args: []string{"--exclude-tools", "bash,ext_a"}, active: []string{"read", "ext_b"}, all: []string{"read", "powershell", "edit", "write", "grep", "find", "ls", "ext_b"}},
+		{name: "default", active: defaults, all: []string{"read", "bash", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
+		{name: "exclude builtin and extension", args: []string{"--exclude-tools", "bash,ext_a"}, active: []string{"read", "edit", "write", "ext_b"}, all: []string{"read", "edit", "write", "grep", "find", "ls", "ext_b"}},
+		{name: "short exclude flag", args: []string{"-xt", "read"}, active: []string{"bash", "edit", "write", "ext_a", "ext_b"}, all: []string{"bash", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
+		{name: "activation cannot revive an excluded tool", command: "enable", args: []string{"--exclude-tools", "bash,ext_a"}, active: []string{"read", "ext_b"}, all: []string{"read", "edit", "write", "grep", "find", "ls", "ext_b"}},
 		{name: "activation stays inside the allowlist", command: "enable", args: []string{"--tools", "read"}, active: []string{"read"}, all: []string{"read"}},
 		{name: "allowlist", args: []string{"--tools", "read,ext_a"}, active: []string{"read", "ext_a"}, all: []string{"read", "ext_a"}},
 		{name: "allowlist minus excluded", args: []string{"--tools", "read,ext_a", "--exclude-tools", "ext_a"}, active: []string{"read"}, all: []string{"read"}},
@@ -56,7 +56,7 @@ func TestRPCToolFlagsSelectSameToolsAsPi(t *testing.T) {
 		{name: "no tools", args: []string{"--no-tools"}, active: []string{}, all: []string{}},
 		{name: "no tools with exclusion", args: []string{"--no-tools", "--exclude-tools", "bash"}, active: []string{}, all: []string{}},
 		{name: "allowlist overrides no tools", args: []string{"--no-tools", "--tools", "bash"}, active: []string{"bash"}, all: []string{"bash"}},
-		{name: "no builtin tools", args: []string{"--no-builtin-tools"}, active: []string{"ext_a", "ext_b"}, all: []string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
+		{name: "no builtin tools", args: []string{"--no-builtin-tools"}, active: []string{"ext_a", "ext_b"}, all: []string{"read", "bash", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
 		{name: "allowlist overrides no builtin tools", args: []string{"--no-builtin-tools", "--tools", "read"}, active: []string{"read"}, all: []string{"read"}},
 		{name: "allowlist extension overrides no builtin tools", args: []string{"--no-builtin-tools", "--tools", "ext_b"}, active: []string{"ext_b"}, all: []string{"ext_b"}},
 		// args.ts:147-156 assigns a new, possibly empty, list on every --tools and --exclude-tools; main.ts:538-543 forwards any parsed list, so an empty --tools is an empty allowlist and the last occurrence wins.
@@ -64,7 +64,7 @@ func TestRPCToolFlagsSelectSameToolsAsPi(t *testing.T) {
 		{name: "allowlist of separators only", args: []string{"--tools", " , "}, active: []string{}, all: []string{}},
 		{name: "empty allowlist overrides no builtin tools", args: []string{"--no-builtin-tools", "--tools", ""}, active: []string{}, all: []string{}},
 		{name: "last allowlist wins", args: []string{"--tools", "read", "--tools", "ext_a"}, active: []string{"ext_a"}, all: []string{"ext_a"}},
-		{name: "last exclusion wins", args: []string{"--exclude-tools", "read", "-xt", "bash"}, active: []string{"read", "edit", "write", "ext_a", "ext_b"}, all: []string{"read", "powershell", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
+		{name: "last exclusion wins", args: []string{"--exclude-tools", "read", "-xt", "bash"}, active: []string{"read", "edit", "write", "ext_a", "ext_b"}, all: []string{"read", "edit", "write", "grep", "find", "ls", "ext_a", "ext_b"}},
 		{name: "empty last exclusion clears exclusion", args: []string{"--tools", "read,bash", "--exclude-tools", "read", "--exclude-tools", ""}, active: []string{"read", "bash"}, all: []string{"read", "bash"}},
 		{name: "allowlist names are ECMAScript-trimmed", args: []string{"--tools", "\ufeffread\ufeff,\u00a0ext_a"}, active: []string{"read", "ext_a"}, all: []string{"read", "ext_a"}},
 	}

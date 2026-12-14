@@ -55,12 +55,6 @@ type BashSpawnContext struct {
 // BashSpawnHook is upstream's BashSpawnHook: it receives the context a shell tool is about to run and returns the context to run.
 type BashSpawnHook func(context BashSpawnContext) BashSpawnContext
 
-// PowerShellSpawnContext is upstream's PowerShellSpawnContext, an alias of BashSpawnContext (powershell.ts:24).
-type PowerShellSpawnContext = BashSpawnContext
-
-// PowerShellSpawnHook is upstream's PowerShellSpawnHook, an alias of BashSpawnHook (powershell.ts:25).
-type PowerShellSpawnHook = BashSpawnHook
-
 // shellToolSchema mirrors createShellToolDefinition's name, description,
 // parameters, guidelines, and constrained sampling request.
 func shellToolSchema(name, shellName string, exposeSessionEnvironment, borrow bool) ai.ToolSchema {
@@ -117,7 +111,7 @@ type shellStructuredContent struct {
 }
 
 // strictToolSampling mirrors the constrainedSampling upstream's read, bash,
-// powershell, edit and write definitions request: { type: "json_schema",
+// edit and write definitions request: { type: "json_schema",
 // strict: "prefer" }.
 func strictToolSampling() *ai.ConstrainedSamplingConfig {
 	return &ai.ConstrainedSamplingConfig{Type: ai.ConstrainedSamplingJSONSchema, Strict: ai.ConstrainedSamplingStrictPrefer}

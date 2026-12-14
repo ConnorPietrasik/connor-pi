@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -62,15 +61,9 @@ func RunPackageCapture(dir, name string, args ...string) (string, error) {
 	return strings.TrimSpace(stdout.String()), nil
 }
 
-// packageCommand starts name as upstream's spawnProcess does. On Windows a git
-// child also gets core.longpaths through its environment (GitLongPathsEnv), so
-// its argv stays Pi's.
+// packageCommand starts name as upstream's spawnProcess does.
 func packageCommand(ctx context.Context, dir, name string, args ...string) *exec.Cmd {
-	cmd := crossspawn.Command(ctx, dir, name, args...)
-	if runtime.GOOS == "windows" && name == "git" {
-		cmd.Env = GitLongPathsEnv(runtime.GOOS, os.Environ())
-	}
-	return cmd
+	return crossspawn.Command(ctx, dir, name, args...)
 }
 
 // GitLongPathsEnv is env with git's core.longpaths enabled for one process on

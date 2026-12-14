@@ -132,7 +132,7 @@ func TestThePlatformTableCellsMatchTheRegistry(t *testing.T) {
 		section = section[:end+1]
 	}
 	columns := []tui.KeybindingPlatform{
-		tui.KeybindingPlatformDarwin, tui.KeybindingPlatformLinux, tui.KeybindingPlatformLinuxWSL, tui.KeybindingPlatformWin32,
+		tui.KeybindingPlatformDarwin, tui.KeybindingPlatformLinux, tui.KeybindingPlatformWin32,
 	}
 	rowRE := regexp.MustCompile("(?m)^\\| `(app\\.[a-zA-Z.]+)` \\|(.*)\\|$")
 	rows := rowRE.FindAllStringSubmatch(section, -1)

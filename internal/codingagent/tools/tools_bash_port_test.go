@@ -70,7 +70,6 @@ func assertFullBashOutput(t *testing.T, path string) {
 	}
 }
 
-// Pi: packages/coding-agent/src/core/tools/powershell.ts:35 (BashOperations.exec).
 func TestToolsBashPort(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/tools.test.ts:486
 	t.Run("should execute simple commands", func(t *testing.T) {

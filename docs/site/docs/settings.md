@@ -187,11 +187,11 @@ A list of only `+name` and `-name` entries changes the inherited selection inste
 }
 ```
 
-This list replaces `bash` with `powershell` and enables `grep`: `["-bash", "+powershell", "+grep"]`. In one list, plain names form the selection, and `+name` and `-name` then apply in order.
+This list disables `bash` and enables `grep`: `["-bash", "+grep"]`. In one list, plain names form the selection, and `+name` and `-name` then apply in order.
 
 `/reload` enables tools newly added to `defaultTools`. It does not turn off tools removed from it or turn on unchanged tools you turned off. `--tools` with plain names, `--no-tools` and `--no-builtin-tools` override `defaultTools`, also on reload. `--tools` with only `+name` and `-name` entries changes the `defaultTools` selection instead, and a tool removed with `-name` stays removed after `/reload`.
 
-The built-in tools are `read`, `bash`, `powershell`, `edit`, `write`, `grep`, `find`, and `ls`. `defaultTools` can also name `codemode` and `tool_search`, which built-in extensions register inactive. The CLI tool options override this setting for one run. See [Tools](/docs/latest/cli#tools).
+The built-in tools are `read`, `bash`, `edit`, `write`, `grep`, `find`, and `ls`. `defaultTools` can also name `codemode` and `tool_search`, which built-in extensions register inactive. The CLI tool options override this setting for one run. See [Tools](/docs/latest/cli#tools).
 
 ## Updates and warnings
 

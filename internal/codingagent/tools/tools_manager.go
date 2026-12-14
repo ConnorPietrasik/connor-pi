@@ -14,7 +14,7 @@
 // The asset table selects platform-specific release archives. On darwin/x64, fd uses a pinned release.
 //
 // Extraction divergence (D14: documented in docs/parity/DIVERGENCES.md): upstream
-// spawns `tar`, `unzip`, and PowerShell. pig uses Go stdlib
+// spawns `tar` and `unzip`. pig uses Go stdlib
 // (archive/tar + compress/gzip + archive/zip) on all platforms. The
 // extracted binary is byte-identical; only the error message text on
 // extraction failure differs.

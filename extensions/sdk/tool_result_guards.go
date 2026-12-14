@@ -12,9 +12,6 @@ func toolResultNamed(data map[string]any, name string) bool {
 // IsBashToolResult reports whether a tool_result event is the result of the bash tool (types.ts:1315).
 func IsBashToolResult(data map[string]any) bool { return toolResultNamed(data, "bash") }
 
-// IsPowerShellToolResult reports whether a tool_result event is the result of the powershell tool (types.ts:1318).
-func IsPowerShellToolResult(data map[string]any) bool { return toolResultNamed(data, "powershell") }
-
 // IsReadToolResult reports whether a tool_result event is the result of the read tool (types.ts:1321).
 func IsReadToolResult(data map[string]any) bool { return toolResultNamed(data, "read") }
 

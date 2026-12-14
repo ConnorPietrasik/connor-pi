@@ -53,7 +53,7 @@ func TestBuiltinByteTruncationWireLimit(t *testing.T) {
 	}
 }
 
-// Pi 0.87.1 bash.ts:270-276 always emits a details object for a nonempty output update; bash.ts:324-338 adds the complete sparse details to truncated results. PowerShell uses this same shell definition.
+// Pi 0.87.1 bash.ts:270-276 always emits a details object for a nonempty output update; bash.ts:324-338 adds the complete sparse details to truncated results.
 func TestShellResultAndUpdateDetailsWire(t *testing.T) {
 	var mu sync.Mutex
 	var updates []any

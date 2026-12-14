@@ -2,7 +2,6 @@ package tui
 
 import (
 	"os"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/nodeurl"
@@ -41,7 +40,7 @@ func linkPath(styledText, rawPath, cwd string) string {
 	if err != nil {
 		return styledText
 	}
-	return Hyperlink(styledText, nodeurl.PathToFileURL(abs, runtime.GOOS == "windows"))
+	return Hyperlink(styledText, nodeurl.PathToFileURL(abs, false))
 }
 
 // ToolPathLinkError is the error upstream renderToolPath throws for a path its hyperlink cannot name: with hyperlink support linkPath resolves

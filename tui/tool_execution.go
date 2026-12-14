@@ -1183,7 +1183,7 @@ func listPathText(v any) string {
 // tool has no custom header format (falls back to FormatToolArgs).
 func FormatBuiltinToolHeader(toolName string, args json.RawMessage, cwd string) string {
 	switch toolName {
-	case "bash", "powershell":
+	case "bash":
 		prompt, _ := ShellToolPrompt(toolName)
 		return FormatShellHeader(args, prompt)
 	case "read":

@@ -1,7 +1,6 @@
 package yaml12
 
 import (
-	"cmp"
 	"encoding/base64"
 	"encoding/binary"
 	"math"
@@ -94,35 +93,6 @@ func zoneIDFrom(tz string, tzSet bool, localtimeTarget string) string {
 	}
 	_, after, _ := strings.Cut(filepath.ToSlash(localtimeTarget), "zoneinfo/")
 	return after
-}
-
-type windowsZone struct{ windows, territory, iana string }
-
-// windowsZoneID is the IANA zone Node's ICU picks for a Windows time zone key name such as "Pacific Standard Time" and the user's region (an ISO 3166 code such as "CA"): CLDR's first zone for that territory, or its territory-001 zone when the region has none. It is empty for a name CLDR does not list.
-func windowsZoneID(keyName, region string) string {
-	find := func(territory string) string {
-		i, ok := slices.BinarySearchFunc(windowsZones, [2]string{keyName, territory}, func(z windowsZone, k [2]string) int {
-			return cmp.Or(strings.Compare(z.windows, k[0]), strings.Compare(z.territory, k[1]))
-		})
-		if !ok {
-			return ""
-		}
-		return windowsZones[i].iana
-	}
-	if region != "" {
-		if id := find(region); id != "" {
-			return id
-		}
-	}
-	return find("001")
-}
-
-// windowsZoneIDFrom names the zone Node resolves on a Windows host: TZ when it is set and not empty, otherwise the registry's TimeZoneKeyName with the user's region.
-func windowsZoneIDFrom(tz string, tzSet bool, keyName, region string) string {
-	if tzSet && tz != "" {
-		return zoneIDFrom(tz, true, "")
-	}
-	return windowsZoneID(keyName, region)
 }
 
 // locationForTZ is the location a TZ value names, or false when it names none this process can load.

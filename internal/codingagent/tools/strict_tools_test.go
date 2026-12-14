@@ -7,10 +7,10 @@ import (
 )
 
 // Ported from upstream test/builtin-tool-strict-mode.test.ts: read, bash,
-// powershell, edit and write prefer strict sampling; grep, find and ls do not,
+// edit and write prefer strict sampling; grep, find and ls do not,
 // and strictness does not change the execution schema.
 func TestBuiltinToolsPreferStrictSampling(t *testing.T) {
-	strict := []string{"read", "bash", "powershell", "edit", "write"}
+	strict := []string{"read", "bash", "edit", "write"}
 	for _, tool := range CreateAllTools(t.TempDir(), nil) {
 		s := tool.Schema()
 		cs := s.ConstrainedSampling

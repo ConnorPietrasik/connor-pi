@@ -11,7 +11,6 @@ Two settings control this. `shellPath` chooses the Bash executable. `shellComman
 | The model calls the built-in `bash` tool | The Bash executable that PiG resolves |
 | You type `!command` or `!!command` in the editor | The same Bash executable |
 | An RPC client sends the `bash` command | The same Bash executable |
-| The model calls the `powershell` tool | PowerShell 7 (`pwsh`), or Windows PowerShell when `pwsh` is not installed |
 | An extension provides or replaces a shell tool | Whatever that extension runs |
 | An extension's `user_bash` handler returns `{ operations }` | The extension's `exec` runs your `!` command, for example on a remote host |
 
@@ -19,7 +18,6 @@ PiG starts Bash as `bash -c "<command>"`. It resolves the executable in this ord
 
 1. `shellPath` from [settings](/docs/latest/settings), if you set it. PiG reports `Custom shell path not found` when the file does not exist.
 2. On Linux and macOS: `/bin/bash`, then `bash` on your `PATH`, then `sh`.
-3. On Windows: Git Bash under `Program Files`, then `bash.exe` on your `PATH`. See [Windows setup](/docs/latest/windows).
 
 PiG does not use your `$SHELL`. The tools send Bash syntax, so a zsh or fish login shell is not a substitute.
 
@@ -103,4 +101,3 @@ Check that `shellCommandPrefix` turns on `expand_aliases` before it loads the al
 ## Related
 
 - [Settings](/docs/latest/settings) lists `shellPath` and `shellCommandPrefix`.
-- [Windows setup](/docs/latest/windows) covers the Windows shell defaults.

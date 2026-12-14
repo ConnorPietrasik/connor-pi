@@ -17,8 +17,7 @@ import (
 
 // The published JSON Schema is a hand-maintained mirror of the Go parser, and ValidateAgainstSchema has no caller on the
 // validation path, so nothing but these tests notices when the two drift. A builder that trusts the schema refuses a
-// Piglet the parser accepts: the schema once listed seven built-in tools while the parser accepted eight, and rejected
-// `powershell`. Each test derives the parser's side from code, never from a copy of the schema.
+// Piglet the parser accepts. Each test derives the parser's side from code, never from a copy of the schema.
 
 func schemaDocument(t *testing.T) map[string]any {
 	t.Helper()
@@ -266,7 +265,7 @@ func accepted(doc string) (parser, schema bool, parserErr, schemaErr error) {
 }
 
 // TestSchemaAgreesWithParserOnEveryValueOfASet feeds each member of every closed set, the members of the other side's
-// set, and values outside both through the parser and the schema. Powershell was the member the schema lacked.
+// set, and values outside both through the parser and the schema.
 func TestSchemaAgreesWithParserOnEveryValueOfASet(t *testing.T) {
 	document := schemaDocument(t)
 	type location struct {

@@ -17,7 +17,7 @@ import (
 // mutation-checked: the mutant "the Session emits the tool_result event without the tool's name" fails it.
 func TestToolResultGuardsHoldForTheEventARealRunEmits(t *testing.T) {
 	guards := map[string]func(extension.ToolResultEvent) bool{
-		"bash": extension.IsBashToolResult, "powershell": extension.IsPowerShellToolResult, "read": extension.IsReadToolResult, "edit": extension.IsEditToolResult,
+		"bash": extension.IsBashToolResult, "read": extension.IsReadToolResult, "edit": extension.IsEditToolResult,
 		"write": extension.IsWriteToolResult, "grep": extension.IsGrepToolResult, "find": extension.IsFindToolResult, "ls": extension.IsLsToolResult,
 	}
 	for name := range guards {

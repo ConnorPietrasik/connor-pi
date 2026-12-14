@@ -14,8 +14,6 @@ const TARGETS = [
   ["darwin", "x64", "@pi-in-go/pig-darwin-x64", "pig"],
   ["linux", "arm64", "@pi-in-go/pig-linux-arm64", "pig"],
   ["linux", "x64", "@pi-in-go/pig-linux-x64", "pig"],
-  ["win32", "arm64", "@pi-in-go/pig-win32-arm64", "pig.exe"],
-  ["win32", "x64", "@pi-in-go/pig-win32-x64", "pig.exe"],
 ];
 
 for (const [platform, arch, pkg, bin] of TARGETS) {
@@ -30,8 +28,8 @@ for (const [platform, arch, pkg, bin] of TARGETS) {
   });
 }
 
-test("exactly seven platform packages", () => {
-  assert.strictEqual(Object.keys(launcher.PLATFORM_PACKAGES).length, 7);
+test("exactly five platform packages", () => {
+  assert.strictEqual(Object.keys(launcher.PLATFORM_PACKAGES).length, 5);
 });
 
 for (const [platform, arch] of [["freebsd", "x64"], ["android", "arm"], ["android", "x64"], ["linux", "ia32"], ["linux", "s390x"], ["aix", "ppc64"]]) {

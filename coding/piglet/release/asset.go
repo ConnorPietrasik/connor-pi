@@ -12,14 +12,10 @@ import (
 )
 
 // AssetName is the release asset file name of one target's Piglet Binary:
-// pig-<piglet>-<goos>-<goarch>, with .exe for Windows targets.
+// pig-<piglet>-<goos>-<goarch>.
 func AssetName(piglet, target string) string {
 	goos, goarch, _ := strings.Cut(target, "/")
-	name := "pig-" + piglet + "-" + goos + "-" + goarch
-	if goos == "windows" {
-		name += ".exe"
-	}
-	return name
+	return "pig-" + piglet + "-" + goos + "-" + goarch
 }
 
 // ValidGitHubRepository reports whether repository is an owner/name pair that

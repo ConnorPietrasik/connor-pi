@@ -142,7 +142,7 @@ func builtInState(context extension.ToolRenderContext) *builtInRenderState {
 
 func builtInToolRenderers(name string) (extension.ToolRenderCallFunc, extension.ToolRenderResultFunc) {
 	switch name {
-	case "bash", "powershell":
+	case "bash":
 		prompt, _ := tui.ShellToolPrompt(name)
 		return shellRenderCall(prompt), shellRenderResult
 	case "read":

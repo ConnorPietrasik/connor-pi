@@ -1,7 +1,5 @@
 // The golden rows are Pi 1.0.4 rendering on a POSIX host: paths and file URLs differ on Windows.
 
-//go:build !windows
-
 package codingagent
 
 import (

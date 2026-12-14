@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Aggregate reports: raw.json files from several machines become one report with per-architecture tables and a cross-architecture summary.
 
-The architecture key is `<os>-<arch>` (linux-x64, linux-arm64, darwin-arm64, windows-x64), taken from each run's environment block. Runs of one
+The architecture key is `<os>-<arch>` (linux-x64, linux-arm64, darwin-arm64), taken from each run's environment block. Runs of one
 machine (same architecture, OS, CPU model, logical CPUs and memory) share a column; a second machine of the same architecture gets its own column
 (`linux-x64 #2`), so ratios are only formed within one machine, against the reference arm run on that same machine. Absolute numbers of different architectures are listed
 side by side and never ranked: they come from different hardware. Runs built from a different arms.lock or commit are refused unless allowed.
@@ -13,7 +13,7 @@ import os
 from . import report as R
 from . import stats
 
-OS_KEYS = {"linux": "linux", "darwin": "darwin", "windows": "windows"}
+OS_KEYS = {"linux": "linux", "darwin": "darwin"}
 ARCH_KEYS = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}
 HEADLINE = ["wall_ms", "first_request_ms", "first_frame_ms", "first_input_accepted_ms", "ready_ms", "ready_pss_mib", "peak_rss_mib", "turn_cpu_ms", "turn_cpu_mean_ms", "turn_harness_added_ms"]
 SUBJECT = "pig-0.5"
@@ -136,8 +136,6 @@ def absolute_table(merged):
 def machine_note(env):
     """What a cell means on a machine whose meter or CPU accounting differs from a cgroup's, or ""."""
     parts = []
-    if env.get("meter") == "windows-job":
-        parts.append(R.WINDOWS_METER + " hyperfine has no memory metric there, so `version (hyperfine)` has no peak memory.")
     if env.get("cpu_tick_ms"):
         parts.append(f"CPU time is charged in whole clock ticks of {env['cpu_tick_ms']:g} ms: a CPU median under {R.MIN_TICKS} ticks is not ranked, and `turn_cpu_mean_ms` is the mean over a run's turns.")
     return " ".join(parts)

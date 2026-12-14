@@ -6,9 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
-	"strings"
 	"testing"
 	"testing/synctest"
 
@@ -28,16 +26,15 @@ var upstreamClipboardPNG = []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
 
 func newClipboardImageFixture(t *testing.T, platform string, env map[string]string) *clipboardImageFixture {
 	t.Helper()
-	oldRun, oldEnv, oldPlatform, oldNative, oldRead := clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard, clipboardReadFile
+	oldRun, oldEnv, oldPlatform, oldNative := clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard
 	t.Cleanup(func() {
-		clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard, clipboardReadFile = oldRun, oldEnv, oldPlatform, oldNative, oldRead
+		clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard = oldRun, oldEnv, oldPlatform, oldNative
 	})
 	clipboardGOOS = platform
 	if platform == "win32" {
 		clipboardGOOS = "windows"
 	}
 	clipboardEnv = func(key string) string { return env[key] }
-	clipboardReadFile = func(string) ([]byte, error) { return nil, os.ErrNotExist }
 	fixture := &clipboardImageFixture{command: func(string, []string) ([]byte, error) { return nil, errors.New("command failed") }, getImage: func() ([]byte, bool, error) { return upstreamClipboardPNG, true, nil }}
 	clipboardRun = func(_ context.Context, name string, args ...string) ([]byte, error) {
 		fixture.commands = append(fixture.commands, name)
@@ -190,46 +187,6 @@ func TestUpstreamClipboardImage(t *testing.T) {
 			}
 		})
 	}
-	// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:97.
-	t.Run("WSL: tries PowerShell before a broken native X11 bridge", func(t *testing.T) {
-		f := newClipboardImageFixture(t, "linux", map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-		f.getImage = func() ([]byte, bool, error) { return nil, false, errors.New("Broken X11 bridge") }
-		var temporary string
-		f.command = func(name string, args []string) ([]byte, error) {
-			switch name {
-			case "wl-paste", "xclip":
-				return nil, errors.New("unavailable")
-			case "wslpath":
-				temporary = args[1]
-				return []byte("C:\\Users\\O'Hare\\clip.png\n"), nil
-			case "powershell.exe":
-				// The Go runner has no environment-override argument (the counterpart of options.env being undefined). The path must be embedded in the quoted script, not read from a PI_* variable.
-				if strings.Contains(args[2], "PI_WSL_CLIPBOARD_IMAGE_PATH") {
-					t.Fatal("clipboard path passed through environment")
-				}
-				if !strings.Contains(args[2], "$path = 'C:\\Users\\O''Hare\\clip.png'") {
-					t.Fatal(args)
-				}
-				if temporary == "" {
-					t.Fatal("wslpath must precede PowerShell")
-				}
-				if err := os.WriteFile(temporary, upstreamClipboardPNG, 0o600); err != nil {
-					t.Fatal(err)
-				}
-				return []byte("ok\n"), nil
-			default:
-				t.Fatalf("unexpected command %s", name)
-				return nil, nil
-			}
-		}
-		assertClipboardImage(t, upstreamClipboardPNG)
-		if f.helperCalls != 0 {
-			t.Fatal("native helper preceded WSL fallback")
-		}
-		if _, err := os.Stat(temporary); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("WSL temporary image retained: %v", err)
-		}
-	})
 	for _, platform := range []string{"darwin", "win32"} {
 		for _, value := range []struct {
 			name      string

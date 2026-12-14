@@ -11,7 +11,7 @@ SPEC.loader.exec_module(impact_plan)
 
 
 class ImpactPlanTest(unittest.TestCase):
-    def test_small_linux_only_pr_skips_windows_macos_and_unrelated_subsystems(self):
+    def test_small_linux_only_pr_skips_macos_and_unrelated_subsystems(self):
         plan = impact_plan.compute_plan(
             event="pull_request",
             branch="feat/ai-tweak",
@@ -20,7 +20,6 @@ class ImpactPlanTest(unittest.TestCase):
         )
         self.assertFalse(plan["full"])
         self.assertEqual(len(plan["linux_shards"]), 1)
-        self.assertEqual(plan["windows_pkgs"], [])
         self.assertEqual(plan["macos_pkgs"], [])
         self.assertTrue(plan["portmap_changed"])
         self.assertFalse(plan["run_durable"])
@@ -28,17 +27,6 @@ class ImpactPlanTest(unittest.TestCase):
         self.assertFalse(plan["run_node_runtime"])
         self.assertFalse(plan["run_android"])
         self.assertFalse(plan["run_toolchains"])
-
-    def test_windows_file_triggers_only_windows_os_target(self):
-        plan = impact_plan.compute_plan(
-            event="pull_request",
-            branch="fix/win-spawn",
-            changed_files=["internal/crossspawn/windows_plan.go"],
-            affected_packages=["github.com/Pi-in-Go/PiG/internal/crossspawn"],
-        )
-        self.assertFalse(plan["full"])
-        self.assertEqual(plan["windows_pkgs"], ["github.com/Pi-in-Go/PiG/internal/crossspawn"])
-        self.assertEqual(plan["macos_pkgs"], [])
 
     def test_darwin_file_triggers_only_macos_os_target(self):
         plan = impact_plan.compute_plan(
@@ -49,20 +37,8 @@ class ImpactPlanTest(unittest.TestCase):
         )
         self.assertFalse(plan["full"])
         self.assertEqual(plan["macos_pkgs"], ["github.com/Pi-in-Go/PiG/internal/nativeplatform"])
-        self.assertEqual(plan["windows_pkgs"], [])
 
-    def test_windows_file_in_shared_package_triggers_only_windows_os_target(self):
-        plan = impact_plan.compute_plan(
-            event="pull_request",
-            branch="fix/win-clip",
-            changed_files=["internal/nativeplatform/clipboard_windows.go"],
-            affected_packages=["github.com/Pi-in-Go/PiG/internal/nativeplatform"],
-        )
-        self.assertFalse(plan["full"])
-        self.assertEqual(plan["windows_pkgs"], ["github.com/Pi-in-Go/PiG/internal/nativeplatform"])
-        self.assertEqual(plan["macos_pkgs"], [])
-
-    def test_neutral_file_in_shared_os_package_triggers_both_os_targets(self):
+    def test_neutral_file_in_shared_os_package_triggers_macos_target(self):
         plan = impact_plan.compute_plan(
             event="pull_request",
             branch="fix/shared-clip",
@@ -70,7 +46,6 @@ class ImpactPlanTest(unittest.TestCase):
             affected_packages=["github.com/Pi-in-Go/PiG/internal/nativeplatform"],
         )
         self.assertFalse(plan["full"])
-        self.assertEqual(plan["windows_pkgs"], ["github.com/Pi-in-Go/PiG/internal/nativeplatform"])
         self.assertEqual(plan["macos_pkgs"], ["github.com/Pi-in-Go/PiG/internal/nativeplatform"])
 
     def test_auto_shards_when_exceeding_30_packages(self):
@@ -109,8 +84,8 @@ class ImpactPlanTest(unittest.TestCase):
         self.assertEqual(kv["run-durable"], "true")
         self.assertEqual(kv["run-chord"], "false")
         self.assertEqual(kv["portmap-changed"], "true")
-        self.assertEqual(kv["windows-impact"], "[]")
         self.assertEqual(len(json.loads(kv["linux-impact"])), 1)
+
     def test_draft_pr_stays_on_light_impact_plan(self):
         # T3: Draft pull requests never launch the full matrix even with ci:full,
         # module-wide, release branch, or global trigger files.

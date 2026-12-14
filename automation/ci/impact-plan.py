@@ -36,18 +36,7 @@ FULL_TRIGGER_PREFIXES = (
     "automation/make/",
 )
 
-WINDOWS_ONLY_RE = re.compile(r"(_windows(_[^/]+)?\.go|\.ps1)$")
 MACOS_ONLY_RE = re.compile(r"(_darwin(_[^/]+)?\.(go|s))$")
-
-WINDOWS_PATTERNS = (
-    WINDOWS_ONLY_RE,
-    re.compile(r"^internal/crossspawn/"),
-    re.compile(r"^internal/nativeplatform/"),
-    re.compile(r"^internal/shellconfig/"),
-    re.compile(r"^cmd/pig/"),
-    re.compile(r"^docs/site/public/install\.ps1$"),
-    re.compile(r"^automation/ci/install-windows-tools\.ps1$"),
-)
 
 MACOS_PATTERNS = (
     MACOS_ONLY_RE,
@@ -137,7 +126,6 @@ def compute_plan(
             "full_reason": full_reason,
             "linux_pkgs": [],
             "linux_shards": [],
-            "windows_pkgs": [],
             "macos_pkgs": [],
             "portmap_changed": True,
             "portmap_shards": [],
@@ -152,16 +140,8 @@ def compute_plan(
     linux_pkgs = sorted(set(affected_packages))
     linux_shards = shard_packages(linux_pkgs, max_per_shard=max_per_shard)
 
-    win_triggered = any(
-        not MACOS_ONLY_RE.search(f) and matches_any(f, WINDOWS_PATTERNS)
-        for f in changed_files
-    )
-    mac_triggered = any(
-        not WINDOWS_ONLY_RE.search(f) and matches_any(f, MACOS_PATTERNS)
-        for f in changed_files
-    )
+    mac_triggered = any(matches_any(f, MACOS_PATTERNS) for f in changed_files)
 
-    windows_pkgs = linux_pkgs if win_triggered else []
     macos_pkgs = linux_pkgs if mac_triggered else []
 
     portmap_file_edited = any(
@@ -189,7 +169,6 @@ def compute_plan(
         "full_reason": "",
         "linux_pkgs": linux_pkgs,
         "linux_shards": linux_shards,
-        "windows_pkgs": windows_pkgs,
         "macos_pkgs": macos_pkgs,
         "portmap_changed": portmap_changed,
         "portmap_shards": portmap_shards,
@@ -202,11 +181,6 @@ def format_github_output(plan: dict, portmap_packages_file: str = "") -> str:
         {"shard": f"impact-{i+1}", "packages": " ".join(shard)}
         for i, shard in enumerate(plan["linux_shards"])
     ]
-    windows_matrix = (
-        [{"shard": "impact-win", "packages": " ".join(plan["windows_pkgs"])}]
-        if plan["windows_pkgs"]
-        else []
-    )
     macos_matrix = (
         [{"shard": "impact-mac", "packages": " ".join(plan["macos_pkgs"])}]
         if plan["macos_pkgs"]
@@ -216,7 +190,6 @@ def format_github_output(plan: dict, portmap_packages_file: str = "") -> str:
         f"full={'true' if plan['full'] else 'false'}",
         f"full-reason={plan['full_reason']}",
         f"linux-impact={json.dumps(linux_matrix, separators=(',', ':'))}",
-        f"windows-impact={json.dumps(windows_matrix, separators=(',', ':'))}",
         f"macos-impact={json.dumps(macos_matrix, separators=(',', ':'))}",
         f"portmap-changed={'true' if plan['portmap_changed'] else 'false'}",
         f"portmap-impact={json.dumps([{'shard': f'portmap-impact-{i+1}', 'packages': ' '.join(shard), 'diff_portmap': (i == 0)} for i, shard in enumerate(plan.get('portmap_shards') or ([] if not plan['portmap_changed'] else [[]]))], separators=(',', ':'))}",

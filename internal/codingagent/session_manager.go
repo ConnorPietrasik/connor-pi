@@ -457,6 +457,15 @@ func (sm *SessionManager) deleteListedSession(path string) sessionDeleteResult {
 	return deleteSessionFile(path)
 }
 
+// pathWithin reports whether path is root or lies beneath it.
+func pathWithin(path, root string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
 // RenameSession updates the session name by appending a session_info entry.
 // Mirrors upstream session-selector.ts rename functionality.
 func (sm *SessionManager) RenameSession(path, newName string) error {

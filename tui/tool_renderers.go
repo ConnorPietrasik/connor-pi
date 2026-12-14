@@ -12,7 +12,7 @@ import "slices"
 // internal/codingagent toolBodyRenderer the renderResult half.
 
 // builtInToolRendererNames lists the keys of upstream createAllToolRenderers.
-var builtInToolRendererNames = [...]string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls"}
+var builtInToolRendererNames = [...]string{"read", "bash", "edit", "write", "grep", "find", "ls"}
 
 // HasBuiltInToolRenderers reports whether upstream createAllToolRenderers has
 // an entry for toolName. withBuiltInRenderers falls back to that entry for a
@@ -23,14 +23,11 @@ func HasBuiltInToolRenderers(toolName string) bool {
 }
 
 // ShellToolPrompt returns the prompt upstream createAllToolRenderers assigns
-// to a built-in shell tool: createShellRenderers("$") for bash and
-// createShellRenderers("PS>") for powershell. ok is false for other tools.
+// to a built-in shell tool: createShellRenderers("$") for bash. ok is false
+// for other tools.
 func ShellToolPrompt(toolName string) (prompt string, ok bool) {
-	switch toolName {
-	case "bash":
+	if toolName == "bash" {
 		return "$", true
-	case "powershell":
-		return "PS>", true
 	}
 	return "", false
 }

@@ -10,7 +10,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 
 	"github.com/Pi-in-Go/PiG/internal/archivepath"
 )
@@ -298,12 +297,8 @@ func (v *nodeVerifier) listings() error {
 }
 
 // fileModeOK reports whether a file has the executable bit the archive gives it and no more than extraction leaves: 0755
-// for an executable and 0644 for the rest, narrowed by the user's umask, with no setuid, setgid or sticky bit. A mode
-// bit means nothing on Windows.
+// for an executable and 0644 for the rest, narrowed by the user's umask, with no setuid, setgid or sticky bit.
 func fileModeOK(mode fs.FileMode, executable bool) bool {
-	if runtime.GOOS == "windows" {
-		return true
-	}
 	allowed := fs.FileMode(0o644)
 	if executable {
 		allowed = 0o755
@@ -312,6 +307,4 @@ func fileModeOK(mode fs.FileMode, executable bool) bool {
 }
 
 // folderModeOK reports whether a folder is no wider than the 0755 extraction creates, narrowed by the umask.
-func folderModeOK(mode fs.FileMode) bool {
-	return runtime.GOOS == "windows" || mode.Perm()&^0o755 == 0
-}
+func folderModeOK(mode fs.FileMode) bool { return mode.Perm()&^0o755 == 0 }

@@ -65,9 +65,8 @@ func toolBodyRenderer(toolName string, result agent.AgentToolResult, took *time.
 		elapsed = *took
 	}
 	switch toolName {
-	case "bash", "powershell":
-		// Both shell tools share upstream createShellRenderers
-		// (renderers/index.ts createAllToolRenderers).
+	case "bash":
+		// Upstream createShellRenderers (renderers/index.ts createAllToolRenderers).
 		return makeShellBodyRenderer(result.Text(), result.Details, false, took)
 	case "edit":
 		if result.IsError {

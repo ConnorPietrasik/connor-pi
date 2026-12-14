@@ -50,7 +50,6 @@
         "enum": [
           "read",
           "bash",
-          "powershell",
           "edit",
           "write",
           "grep",
@@ -318,7 +317,6 @@
         "find",
         "grep",
         "ls",
-        "powershell",
         "read",
         "write"
       ]

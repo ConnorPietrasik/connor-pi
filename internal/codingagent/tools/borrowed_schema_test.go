@@ -16,7 +16,7 @@ type borrowedSchemaTool interface {
 
 func borrowableSchemaTools() map[string]borrowedSchemaTool {
 	return map[string]borrowedSchemaTool{
-		"read": &ReadTool{}, "write": &WriteTool{}, "edit": &EditTool{}, "bash": &BashTool{}, "powershell": &PowerShellTool{},
+		"read": &ReadTool{}, "write": &WriteTool{}, "edit": &EditTool{}, "bash": &BashTool{},
 		"grep": &GrepTool{}, "find": &FindTool{}, "ls": &LsTool{},
 	}
 }

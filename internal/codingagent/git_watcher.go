@@ -7,7 +7,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -101,20 +100,15 @@ func (w *gitBranchWatcher) run(ctx context.Context) {
 	var events <-chan fsnotify.Event
 	var errors <-chan error
 	tables := filepath.Join(w.paths.commonGitDir, "reftable", "tables.list")
-	var tableTicker, headTicker *time.Ticker
-	var tableC, headC <-chan time.Time
-	var tableStamp, headStamp gitStatStamp
+	var tableTicker *time.Ticker
+	var tableC <-chan time.Time
+	var tableStamp gitStatStamp
 	clearPolls := func() {
 		if tableTicker != nil {
 			tableTicker.Stop()
 			tableTicker = nil
 		}
-		if headTicker != nil {
-			headTicker.Stop()
-			headTicker = nil
-		}
 		tableC = nil
-		headC = nil
 	}
 	defer clearPolls()
 	setup := func() {
@@ -128,16 +122,10 @@ func (w *gitBranchWatcher) run(ctx context.Context) {
 		events = source.events
 		errors = source.errors
 		tableStamp = gitPathStamp(tables)
-		headStamp = gitPathStamp(w.paths.headPath)
 		if _, err := os.Stat(tables); err == nil {
 			// upstream: packages/coding-agent/src/core/footer-data-provider.ts:setupGitWatcher
 			tableTicker = time.NewTicker(250 * time.Millisecond)
 			tableC = tableTicker.C
-		}
-		if runtime.GOOS == "linux" && isHostWSL() && isWindowsMountedRepoPath(w.paths.repoDir) {
-			// upstream: packages/coding-agent/src/core/footer-data-provider.ts:setupGitWatcher
-			headTicker = time.NewTicker(1000 * time.Millisecond)
-			headC = headTicker.C
 		}
 	}
 	setup()
@@ -193,11 +181,6 @@ func (w *gitBranchWatcher) run(ctx context.Context) {
 				tableStamp = next
 				schedule()
 			}
-		case <-headC:
-			if next := gitPathStamp(w.paths.headPath); next != headStamp {
-				headStamp = next
-				schedule()
-			}
 		}
 	}
 }
@@ -207,10 +190,6 @@ type gitStatStamp struct {
 	modified int64
 	changed  int64
 	size     int64
-}
-
-func isWindowsMountedRepoPath(path string) bool {
-	return len(path) >= 6 && strings.EqualFold(path[:5], "/mnt/") && ((path[5] >= 'a' && path[5] <= 'z') || (path[5] >= 'A' && path[5] <= 'Z')) && (len(path) == 6 || path[6] == '/')
 }
 
 func newGitBranchWatcher(_ string, sl *FooterComponent) *gitBranchWatcher {

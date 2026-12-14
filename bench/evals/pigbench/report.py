@@ -216,11 +216,6 @@ OVERHEAD_METHOD = """## Method
 
 Each CLI is installed at the version pinned in `bench/evals/arms.lock` into a throwaway directory, with its integrity and version checked, and deleted afterwards. It runs inside its own cgroup v2 (where the host allows; otherwise rusage) against a scripted model endpoint on the loopback that answers instantly, so what is measured is the harness. Arms are interleaved: each repetition rotates the arm order. Warm-up repetitions are discarded. A cell is the median with a 95% percentile-bootstrap interval over the repetitions (seeded). *First request* is spawn to the endpoint receiving the first request. *Turn gap* is the time from the end of one reply to the arrival of the next request (harness work plus the identical read tool). *Turn CPU* is the CPU of the whole process tree between two requests, read from the cgroup. *Peak RSS* sums each process's peak resident set, sampled every 25 ms; *peak mem* is the cgroup's `memory.peak`, which leaves out file pages that another cgroup already holds. *Harness added* is the time from the end of the last reply to the harness reporting the turn finished. The `pty` scenario drives a real pseudo-terminal at 120x40 and answers terminal queries; *first frame* is the first visible text, *ready* is 0.6 s without output. The `long-session` scenario sends the configured number of turns on one RPC process with automatic compaction on a 32k-token window; it fails if no compaction happens."""
 
-WINDOWS_METER = ("The meter is a Windows Job Object (`windows-job`), not a cgroup. *Turn CPU* and `cpu_ms` are the job's user plus kernel time. *Peak mem* is the job's `PeakJobMemoryUsed`, committed memory rather than resident pages. "
-                 "*Peak RSS* sums each process's peak working set: the started process's is read from its handle after it exits, its descendants' are sampled every 25 ms. "
-                 "Windows has no PSS, so `ready_pss_mib` is the tree's private bytes (`PrivateUsage`, the commit charge). A process joins the job right after it starts, so a child it spawns in that first instant is not counted.")
-
-
 def cpu_tick_note(groups, tick):
     """For a host that charges process CPU time in whole clock ticks (Windows): the pooled mean of each CPU metric, which a median of a few ticks hides."""
     if not tick:
@@ -263,8 +258,6 @@ def overhead(raw, out, seed, csv_rows):
     modes = sorted({s["meter"] for by in raw["samples"].values() for samples in by.values() for s in samples if s.get("meter")})
     if len(modes) > 1:
         md.append(f"**Meter modes differ between samples ({', '.join(modes)})**: a cgroup could not be created for some runs, so CPU and memory of those runs come from rusage and RSS sums. Compare cells only within one mode.\n")
-    if "windows-job" in modes:
-        md.append(WINDOWS_METER + "\n")
     tick = raw["env"].get("cpu_tick_ms")
     for scenario in opts["scenarios"]:
         groups = raw["samples"].get(scenario)

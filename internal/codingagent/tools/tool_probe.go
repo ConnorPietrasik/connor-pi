@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -93,15 +92,12 @@ func probeToolVersion(path string, prefixes []string) (ok, completed bool) {
 }
 
 // systemToolPath finds the first name on PATH whose binary passes the identity
-// probe. Windows returns the bare name, as upstream's getToolPath does.
+// probe.
 func systemToolPath(tool string, config systemToolConfig) string {
 	for _, name := range systemBinaryNames(config) {
 		path, err := nodespawn.LookPath(name, "", nil)
 		if err != nil || !systemToolIdentity(path, tool, config.VersionPrefixes) {
 			continue
-		}
-		if runtime.GOOS == "windows" {
-			return name
 		}
 		return path
 	}

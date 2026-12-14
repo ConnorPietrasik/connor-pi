@@ -13,7 +13,6 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
-import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pack_npm  # noqa: E402
@@ -33,28 +32,22 @@ def make_archives(directory: pathlib.Path, version: str = VERSION) -> None:
             "LICENSES/MIT.txt": b"mit\n",
         }
         archive = directory / pack_npm.archive_name(version, goos, goarch)
-        if goos == "windows":
-            with zipfile.ZipFile(archive, "w") as zf:
-                for name, data in files.items():
-                    zf.writestr(f"{prefix}/{name}", data)
-        else:
-            with tarfile.open(archive, "w:gz") as tf:
-                for name, data in files.items():
-                    info = tarfile.TarInfo(f"{prefix}/{name}")
-                    info.size = len(data)
-                    info.mode = 0o755
-                    tf.addfile(info, io.BytesIO(data))
+        with tarfile.open(archive, "w:gz") as tf:
+            for name, data in files.items():
+                info = tarfile.TarInfo(f"{prefix}/{name}")
+                info.size = len(data)
+                info.mode = 0o755
+                tf.addfile(info, io.BytesIO(data))
         lines.append(f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n")
     (directory / "SHA256SUMS").write_text("".join(lines))
 
 
 class ManifestTest(unittest.TestCase):
-    def test_os_cpu_mapping_covers_seven_targets(self):
+    def test_os_cpu_mapping_covers_five_targets(self):
         self.assertEqual(
             sorted(pack_npm.TARGETS.values()),
-            [("android", "arm64"), ("darwin", "arm64"), ("darwin", "x64"), ("linux", "arm64"), ("linux", "x64"), ("win32", "arm64"), ("win32", "x64")],
+            [("android", "arm64"), ("darwin", "arm64"), ("darwin", "x64"), ("linux", "arm64"), ("linux", "x64")],
         )
-        self.assertEqual(pack_npm.TARGETS[("windows", "amd64")], ("win32", "x64"))
         self.assertEqual(pack_npm.TARGETS[("linux", "amd64")], ("linux", "x64"))
 
     def test_npm_version_strips_build_metadata(self):
@@ -65,12 +58,12 @@ class ManifestTest(unittest.TestCase):
             pack_npm.npm_version("0.2")
 
     def test_platform_manifest(self):
-        m = pack_npm.platform_manifest("0.2.0", "win32", "arm64", "windows", "0.87.1")
-        self.assertEqual(m["name"], "@pi-in-go/pig-win32-arm64")
+        m = pack_npm.platform_manifest("0.2.0", "darwin", "arm64", "darwin", "0.87.1")
+        self.assertEqual(m["name"], "@pi-in-go/pig-darwin-arm64")
         self.assertEqual(m["version"], "0.2.0")
-        self.assertEqual(m["os"], ["win32"])
+        self.assertEqual(m["os"], ["darwin"])
         self.assertEqual(m["cpu"], ["arm64"])
-        self.assertIn("pig.exe", m["files"])
+        self.assertIn("pig", m["files"])
         self.assertIn("LICENSE", m["files"])
         self.assertIn("NOTICE", m["files"])
         self.assertIn("Pi 0.87.1", m["description"])
@@ -89,7 +82,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(m["name"], "@pi-in-go/pig")
         self.assertEqual(m["bin"], {"pig": "bin/pig.js"})
         self.assertEqual(m["engines"], {"node": ">=18"})
-        self.assertEqual(len(m["optionalDependencies"]), 7)
+        self.assertEqual(len(m["optionalDependencies"]), 5)
         self.assertEqual(m["optionalDependencies"]["@pi-in-go/pig-android-arm64"], "0.2.0")
         self.assertTrue(all(v == "0.2.0" for v in m["optionalDependencies"].values()))
         self.assertIn("@pi-in-go/pig-linux-x64", m["optionalDependencies"])
@@ -119,16 +112,16 @@ class GenerateTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_generates_eight_packages_in_publish_order(self):
+    def test_generates_six_packages_in_publish_order(self):
         order = pack_npm.generate(self.archives, VERSION, self.out, "0.87.1")
-        self.assertEqual(len(order), 8)
+        self.assertEqual(len(order), 6)
         self.assertEqual(order[-1].name, "pig")
         for pkg_dir in order[:-1]:
             manifest = json.loads((pkg_dir / "package.json").read_text())
             npm_os, npm_cpu = manifest["os"][0], manifest["cpu"][0]
             self.assertEqual(pkg_dir.name, f"pig-{npm_os}-{npm_cpu}")
-            binary = pkg_dir / ("pig.exe" if npm_os == "win32" else "pig")
-            goos = {"win32": "windows"}.get(npm_os, npm_os)
+            binary = pkg_dir / "pig"
+            goos = npm_os
             goarch = {"x64": "amd64"}.get(npm_cpu, npm_cpu)
             self.assertEqual(binary.read_bytes(), f"binary {goos}/{goarch}".encode())
             self.assertTrue(binary.stat().st_mode & 0o111)
@@ -152,7 +145,7 @@ class GenerateTest(unittest.TestCase):
             pack_npm.generate(self.archives, VERSION, self.out, None)
 
     def test_rejects_missing_archive(self):
-        (self.archives / pack_npm.archive_name(VERSION, "windows", "arm64")).unlink()
+        (self.archives / pack_npm.archive_name(VERSION, "darwin", "arm64")).unlink()
         with self.assertRaisesRegex(pack_npm.PackError, "missing release archive"):
             pack_npm.generate(self.archives, VERSION, self.out, None)
 
@@ -163,25 +156,23 @@ class GenerateTest(unittest.TestCase):
 
 
 class PackShellTest(unittest.TestCase):
-    def test_destination_never_becomes_windows_shell_source(self):
+    def test_destination_never_becomes_shell_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            # Neither cmd metacharacters nor environment references are code.
+            # Neither shell metacharacters nor environment references are code.
             out = root / "packages&echo.INJECTED" / "%TOKEN%!bang!"
             package = root / "package"
             package.mkdir()
             (package / "package.json").write_text('{"name":"@pig/pack-test"}')
-            for platform in ("win32", "linux"):
-                with self.subTest(platform=platform):
-                    def run(argv, **kwargs):
-                        self.assertEqual(argv, ["npm", "pack", "--json"])
-                        self.assertEqual(kwargs["cwd"], package)
-                        self.assertEqual(kwargs["env"]["npm_config_pack_destination"], str(out.resolve()))
-                        self.assertEqual(kwargs["shell"], platform == "win32")
-                        return pack_npm.subprocess.CompletedProcess(argv, 0, stdout='[{"name":"@pig/pack-test","filename":"package.tgz"}]')
 
-                    with patch.object(pack_npm.sys, "platform", platform), patch.object(pack_npm.subprocess, "run", side_effect=run):
-                        self.assertEqual(pack_npm.npm_pack(package, out), out / "package.tgz")
+            def run(argv, **kwargs):
+                self.assertEqual(argv, ["npm", "pack", "--json"])
+                self.assertEqual(kwargs["cwd"], package)
+                self.assertEqual(kwargs["env"]["npm_config_pack_destination"], str(out.resolve()))
+                return pack_npm.subprocess.CompletedProcess(argv, 0, stdout='[{"name":"@pig/pack-test","filename":"package.tgz"}]')
+
+            with patch.object(pack_npm.subprocess, "run", side_effect=run):
+                self.assertEqual(pack_npm.npm_pack(package, out), out / "package.tgz")
 
 
 class PackedFilenameTest(unittest.TestCase):

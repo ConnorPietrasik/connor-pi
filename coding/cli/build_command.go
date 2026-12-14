@@ -146,12 +146,7 @@ func pigBuildTarget() (string, error) {
 	if err != nil || home == "" {
 		return "", errors.New("cannot resolve home directory; set PIG_BIN")
 	}
-	// Windows starts a program by name only when it has an executable extension.
-	name := "pig"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	return filepath.Join(home, ".local", "bin", name), nil
+	return filepath.Join(home, ".local", "bin", "pig"), nil
 }
 
 func findPigSourceRoot() (string, error) {

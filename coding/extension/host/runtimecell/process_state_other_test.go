@@ -1,5 +1,3 @@
-//go:build !windows
-
 package runtimecell_test
 
 // describeProcess reports nothing beyond the kill on these hosts, where a

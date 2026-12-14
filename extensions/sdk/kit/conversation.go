@@ -100,7 +100,7 @@ type ToolDefinition string
 
 const (
 	// ToolDefinitionBuiltin is the built-in tool's definition when the tool
-	// name has one (read, bash, powershell, edit, write, grep, find, ls), and
+	// name has one (read, bash, edit, write, grep, find, ls), and
 	// a definition without renderers otherwise: the card the main transcript
 	// draws for a tool without renderers of its own.
 	ToolDefinitionBuiltin ToolDefinition = "builtin"

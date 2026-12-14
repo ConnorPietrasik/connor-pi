@@ -6,7 +6,7 @@ Two subcommands:
   ci      - For .github/workflows/ci.yml on `schedule`:
             Skip only when BOTH:
               1. The newest completed CI run for `head_sha` (or matching exact git tree SHA
-                 via GitHub Commits API) is a full green CI run (Linux + Windows + macOS +
+                 via GitHub Commits API) is a full green CI run (Linux + macOS +
                  CI result). An earlier failure, API error, unparseable value, exhausted
                  lookup budget, unread jobs page, or attempt mismatch always fails open
                  (runs CI).
@@ -18,7 +18,7 @@ Two subcommands:
             Determine whether deterministic jobs (oracle-sweeps, pig-bolt-compiler,
             allocations, strip-matrix, strip-tests, portmap) already succeeded on `head_sha`
             in the newest completed nightly run that executed deterministic jobs. Stochastic
-            jobs (race, fuzz, windows-concurrency-stress) ALWAYS run regardless.
+            jobs (race, fuzz) ALWAYS run regardless.
 
 Non-schedule events (workflow_dispatch, pull_request, push, merge_group) NEVER skip.
 Structurally fail-open: every error, unparseable value, exhausted budget, unread page, or
@@ -166,14 +166,10 @@ def _fetch_all_run_jobs(repo: str, run: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _is_full_ci_run_jobs(jobs: list[dict[str, Any]]) -> bool:
-    """Return True when jobs represent an actual full CI run (Linux + Windows + macOS + CI result)."""
+    """Return True when jobs represent an actual full CI run (Linux + macOS + CI result)."""
     ran_conclusions = {"success", "failure", "timed_out"}
     has_linux = any(
         str(j.get("name", "")).startswith("Linux / ") and j.get("conclusion") in ran_conclusions
-        for j in jobs
-    )
-    has_windows = any(
-        str(j.get("name", "")).startswith("Windows ") and j.get("conclusion") in ran_conclusions
         for j in jobs
     )
     has_macos = any(
@@ -184,17 +180,13 @@ def _is_full_ci_run_jobs(jobs: list[dict[str, Any]]) -> bool:
         j.get("name") == "CI result" and j.get("conclusion") in ran_conclusions
         for j in jobs
     )
-    return has_linux and has_windows and has_macos and has_result
+    return has_linux and has_macos and has_result
 
 
 def _is_green_full_ci_run_jobs(jobs: list[dict[str, Any]]) -> bool:
-    """Return True when jobs prove a full green CI pass (Linux + Windows + macOS + CI result)."""
+    """Return True when jobs prove a full green CI pass (Linux + macOS + CI result)."""
     has_linux = any(
         str(j.get("name", "")).startswith("Linux / ") and j.get("conclusion") == "success"
-        for j in jobs
-    )
-    has_windows = any(
-        str(j.get("name", "")).startswith("Windows ") and j.get("conclusion") == "success"
         for j in jobs
     )
     has_macos = any(
@@ -205,7 +197,7 @@ def _is_green_full_ci_run_jobs(jobs: list[dict[str, Any]]) -> bool:
         j.get("name") == "CI result" and j.get("conclusion") == "success"
         for j in jobs
     )
-    return has_linux and has_windows and has_macos and has_result
+    return has_linux and has_macos and has_result
 
 
 def _prove_ci_skip(

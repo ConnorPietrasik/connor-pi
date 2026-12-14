@@ -43,10 +43,6 @@ func runSelfUpdate(force bool) int {
 	if argv := codingagent.ConfiguredSelfUpdateArgv(settings.GetGlobalSettings().SelfUpdateCommand); argv != nil {
 		return runConfiguredSelfUpdate(argv, force)
 	}
-	if err := codingagent.CheckWindowsManagedInstallFromWSL(""); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
 	if code, done := checkSelfUpdateVersion(force); done {
 		return code
 	}
@@ -151,11 +147,6 @@ func applyPackageManagerUpdate(prov *codingagent.SelfUpdateProvenance, npmComman
 	cmd := prov.GetSelfUpdateCommand(npmCommand, target)
 	if cmd == nil {
 		return fmt.Errorf("no update command for package manager %s", prov.PackageOwner)
-	}
-	if prov.PackageOwner == "npm" {
-		if err := codingagent.PrepareWindowsNpmSelfUpdate(ctx, prov.ExePath); err != nil {
-			return err
-		}
 	}
 	if err := codingagent.RunPackageManagerUpdate(cmd); err != nil {
 		return err

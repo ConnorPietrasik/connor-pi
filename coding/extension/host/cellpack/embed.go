@@ -11,8 +11,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
-	"strings"
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
@@ -198,14 +196,9 @@ func openNodeArchive(fsys fs.FS, name string) (*io.SectionReader, func() error, 
 }
 
 // extractedBinaryPath is where the cell binary embedded at cells/<binary> is
-// written under dest. Windows starts only files with an executable extension,
-// so there the binary is written as <binary>.exe unless it already ends in .exe.
+// written under dest.
 func extractedBinaryPath(dest, binary string) string {
-	out := filepath.Join(dest, filepath.FromSlash(binary))
-	if runtime.GOOS == "windows" && !strings.EqualFold(filepath.Ext(out), ".exe") {
-		out += ".exe"
-	}
-	return out
+	return filepath.Join(dest, filepath.FromSlash(binary))
 }
 
 // renameFile publishes a written temp file; a test replaces it to make the rename fail.
@@ -239,7 +232,7 @@ func holdsExactly(path string, data []byte, mode os.FileMode) bool {
 	if err != nil || !info.Mode().IsRegular() || info.Size() != int64(len(data)) {
 		return false
 	}
-	if runtime.GOOS != "windows" && info.Mode().Perm()&mode&0o111 != mode&0o111 {
+	if info.Mode().Perm()&mode&0o111 != mode&0o111 {
 		return false
 	}
 	var chunk [64 << 10]byte

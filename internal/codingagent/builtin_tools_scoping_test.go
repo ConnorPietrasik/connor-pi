@@ -48,15 +48,10 @@ func TestGetAllTools_IncludesBuiltinTools(t *testing.T) {
 		names[i] = t.Name
 	}
 
-	// Built-in tools must be present; the opt-in powershell tool is not
-	// active by default (upstream registers it but no default selects it).
 	for _, want := range defaultActiveBuiltinNames {
 		if !slices.Contains(names, want) {
 			t.Errorf("GetAllTools() missing built-in tool %q, got: %v", want, names)
 		}
-	}
-	if slices.Contains(names, "powershell") {
-		t.Errorf("GetAllTools() lists the opt-in powershell tool by default: %v", names)
 	}
 
 	// Extension tool must also be present.
@@ -105,43 +100,11 @@ func TestGetActiveTools_IncludesBuiltinTools(t *testing.T) {
 			t.Errorf("GetActiveTools() missing built-in tool %q, got: %v", want, active)
 		}
 	}
-	if slices.Contains(active, "powershell") {
-		t.Errorf("GetActiveTools() lists the opt-in powershell tool by default: %v", active)
-	}
 }
 
 // defaultActiveBuiltinNames is PiG's full default built-in set: every
-// registered built-in except the opt-in powershell tool.
+// registered built-in.
 var defaultActiveBuiltinNames = []string{"read", "bash", "edit", "write", "grep", "find", "ls"}
-
-// An allowlist that names powershell (for example --tools powershell)
-// activates it, and refreshAgentTools then creates it for the agent.
-func TestPowerShellToolActivatedByAllowlist(t *testing.T) {
-	runner := inproc.NewRunner(nil, t.TempDir())
-	m := &InteractiveMode{
-		newRunner: runner,
-		tuiInst:   tui.NewWithOutput(io.Discard, 80, 24),
-		layout:    tui.NewContainer(),
-		agent:     mustNewAgent(agent.AgentOptions{}),
-		opts: InteractiveModeOptions{
-			CWD:          t.TempDir(),
-			AllowedTools: map[string]struct{}{"powershell": {}, "read": {}},
-		},
-	}
-	m.wireInprocContextActions()
-
-	m.refreshAgentTools()
-	var names []string
-	for _, tool := range m.agent.Tools() {
-		names = append(names, tool.Name())
-	}
-	if !slices.Equal(names, []string{"read", "powershell"}) {
-		t.Fatalf("agent tools = %v, want [read powershell]", names)
-	}
-	if active := runner.CreateCommandContext().GetActiveTools(); !slices.Equal(active, names) {
-		t.Fatalf("GetActiveTools() = %v, want the agent's tools %v", active, names)
-	}
-}
 
 // Upstream getActiveTools reports the agent's tools (getActiveToolNames), so
 // a tool an extension deactivated stays off across a getActiveTools and
@@ -229,8 +192,7 @@ func TestGetAllTools_RespectsActiveBuiltinTools(t *testing.T) {
 }
 
 // TestGetAllTools_AllBuiltinToolsWhenActiveBuiltinNil verifies that
-// when ActiveBuiltinTools is nil, all 7 default built-in tools are returned
-// and the opt-in powershell tool is not.
+// when ActiveBuiltinTools is nil, all 7 default built-in tools are returned.
 func TestGetAllTools_AllBuiltinToolsWhenActiveBuiltinNil(t *testing.T) {
 	runner := inproc.NewRunner(nil, t.TempDir())
 
@@ -406,7 +368,7 @@ func TestSubprocessGetAllTools_ExtensionOverrideReplacesBuiltinInPlace(t *testin
 	for _, tool := range tools {
 		names = append(names, tool.Name)
 	}
-	if want := []string{"read", "bash", "powershell", "edit", "write", "grep", "find", "extra"}; !slices.Equal(names, want) {
+	if want := []string{"read", "bash", "edit", "write", "grep", "find", "extra"}; !slices.Equal(names, want) {
 		t.Fatalf("getAllTools names = %v, want %v", names, want)
 	}
 	bash := tools[1]
@@ -414,11 +376,11 @@ func TestSubprocessGetAllTools_ExtensionOverrideReplacesBuiltinInPlace(t *testin
 		bash.SourceInfo != (PiSourceInfo{Path: "/ext/override.ts", Source: "cli", Scope: "temporary", Origin: "top-level"}) {
 		t.Fatalf("bash = %+v, want the extension's definition and sourceInfo", bash)
 	}
-	grep := tools[5]
+	grep := tools[4]
 	if grep.SourceInfo != (PiSourceInfo{Path: "builtin:grep", Source: "builtin", Scope: "temporary", Origin: "top-level"}) || len(grep.Parameters) == 0 {
 		t.Fatalf("grep = %+v, want the built-in definition", grep)
 	}
-	if extra := tools[7]; !slices.Equal(extra.PromptGuidelines, []string{"Use extra."}) {
+	if extra := tools[6]; !slices.Equal(extra.PromptGuidelines, []string{"Use extra."}) {
 		t.Fatalf("extra = %+v", extra)
 	}
 }

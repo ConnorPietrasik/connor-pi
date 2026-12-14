@@ -10,7 +10,6 @@ var knownIDs = map[string][]string{
 		"find",
 		"grep",
 		"ls",
-		"powershell",
 		"read",
 		"write",
 	},

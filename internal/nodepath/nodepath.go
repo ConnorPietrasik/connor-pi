@@ -10,7 +10,6 @@ package nodepath
 import (
 	"bytes"
 	"os"
-	"runtime"
 	"slices"
 	"strings"
 	"unicode/utf16"
@@ -38,18 +37,10 @@ func Process() Env {
 func Cwd() (string, error) { return processCwd() }
 
 // Join is path.join(...paths) for the host platform. Unlike filepath.Join it keeps a trailing separator, as Node's does.
-func Join(paths ...string) string {
-	if runtime.GOOS == "windows" {
-		return Win32Join(paths...)
-	}
-	return PosixJoin(paths...)
-}
+func Join(paths ...string) string { return PosixJoin(paths...) }
 
 // Resolve is path.resolve(...paths) for the host platform. It returns the error process.cwd() throws when a relative path needs a working directory that cannot be read.
 func Resolve(paths ...string) (string, error) {
-	if runtime.GOOS == "windows" {
-		return Win32Resolve(Process(), paths...)
-	}
 	// posix.resolve reads process.cwd() only when no argument is absolute. On Unix os.Getwd stats "." and $PWD, so skip it when the result cannot depend on it.
 	if slices.ContainsFunc(paths, PosixIsAbsolute) {
 		return PosixResolve(Env{}, paths...)
@@ -185,18 +176,8 @@ func buildNormal(path string, allowAboveRoot bool, separator byte, isSep func(in
 
 func isPosixSeparator(c int) bool { return c == slash }
 
-// posixCwd is path.posix's view of process.cwd(). On Windows Node turns the backslashes into slashes and drops the drive:
-// everything before the first "/" (slice(indexOf("/")), so a cwd with no "/" keeps its last character).
-func posixCwd(cwd string) string {
-	if runtime.GOOS != "windows" {
-		return cwd
-	}
-	cwd = strings.ReplaceAll(cwd, `\`, "/")
-	if at := strings.IndexByte(cwd, '/'); at >= 0 {
-		return cwd[at:]
-	}
-	return cwd[max(len(cwd)-1, 0):]
-}
+// posixCwd is path.posix's view of process.cwd().
+func posixCwd(cwd string) string { return cwd }
 
 // PosixResolve is path.posix.resolve(...paths). It returns env.CwdErr when Node would call process.cwd() and that throws.
 func PosixResolve(env Env, paths ...string) (string, error) {
@@ -392,12 +373,7 @@ func Win32Resolve(env Env, paths ...string) (string, error) {
 }
 
 // IsAbsolute is path.isAbsolute for the host platform.
-func IsAbsolute(path string) bool {
-	if runtime.GOOS == "windows" {
-		return Win32IsAbsolute(path)
-	}
-	return PosixIsAbsolute(path)
-}
+func IsAbsolute(path string) bool { return PosixIsAbsolute(path) }
 
 // PosixIsAbsolute is path.posix.isAbsolute.
 func PosixIsAbsolute(path string) bool { return at(path, 0) == slash }
@@ -412,14 +388,8 @@ func Win32IsAbsolute(path string) bool {
 	return isSeparator(code) || isDeviceRoot(code) && len(path) > 2 && at(path, 1) == ':' && isSeparator(at(path, 2))
 }
 
-// ToNamespacedPath is path.toNamespacedPath for the host platform: the identity
-// on Unix, and on Windows the `\\?\` long form of an absolute drive or UNC path.
-func ToNamespacedPath(path string) (string, error) {
-	if runtime.GOOS == "windows" {
-		return Win32ToNamespacedPath(Process(), path)
-	}
-	return path, nil
-}
+// ToNamespacedPath is path.toNamespacedPath for the host platform: the identity.
+func ToNamespacedPath(path string) (string, error) { return path, nil }
 
 // Win32ToNamespacedPath is path.win32.toNamespacedPath. It returns path itself
 // when it is empty or resolves to at most two UTF-16 code units, the `\\?\` long form

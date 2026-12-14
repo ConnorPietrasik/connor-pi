@@ -1,5 +1,3 @@
-//go:build !windows
-
 package piglogin_test
 
 import "io/fs"

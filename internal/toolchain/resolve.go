@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -53,12 +52,8 @@ func (t GoToolchain) Environ(environ []string) []string {
 // inherit this process's PWD, which names another directory. The go command
 // then takes the physical working directory, and a dir reached through a
 // symbolic link (/tmp or /var on macOS) no longer matches the paths it was
-// given, such as GOWORK and the go.work `use .` it names. Windows and Plan 9
-// do not use PWD.
+// given, such as GOWORK and the go.work `use .` it names.
 func WorkDirEnv(dir string, environ []string) []string {
-	if runtime.GOOS == "windows" || runtime.GOOS == "plan9" {
-		return environ
-	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return environ
@@ -66,13 +61,9 @@ func WorkDirEnv(dir string, environ []string) []string {
 	return append(slices.DeleteFunc(slices.Clone(environ), func(kv string) bool { return envKey(kv, "PWD") }), "PWD="+abs)
 }
 
-// envKey reports whether kv assigns key. Windows compares variable names
-// without regard to case.
+// envKey reports whether kv assigns key.
 func envKey(kv, key string) bool {
 	name, _, _ := strings.Cut(kv, "=")
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(name, key)
-	}
 	return name == key
 }
 

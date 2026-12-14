@@ -12,7 +12,7 @@ import (
 )
 
 // upstream: bash.ts createBashTool(cwd, options): the prefix is applied first, then spawnHook rewrites command, cwd and env, and operations.exec receives the rewritten context.
-// Pi: packages/coding-agent/src/core/tools/bash.ts:218 (BashToolOptions.commandPrefix); packages/coding-agent/src/core/tools/powershell.ts:30 (BashToolOptions.operations); packages/coding-agent/src/core/tools/powershell.ts:30 (BashToolOptions.spawnHook).
+// Pi: packages/coding-agent/src/core/tools/bash.ts:218 (BashToolOptions.commandPrefix).
 func TestCreateBashToolAppliesPrefixThenSpawnHookToCustomOperations(t *testing.T) {
 	var gotCommand, gotCwd string
 	var gotEnv []string
@@ -40,7 +40,6 @@ func TestCreateBashToolAppliesPrefixThenSpawnHookToCustomOperations(t *testing.T
 }
 
 // upstream: exposeSessionEnvironment defaults to true; false hides the session variables and the prompt guideline that mentions them.
-// Pi: packages/coding-agent/src/core/tools/powershell.ts:30 (BashToolOptions.exposeSessionEnvironment).
 func TestCreateBashToolExposeSessionEnvironmentDefaultsToTrue(t *testing.T) {
 	if CreateBashTool("/", &BashToolOptions{}).HideSessionEnvironment {
 		t.Fatal("the session environment must be exposed by default")
@@ -67,32 +66,5 @@ func TestCreateBashToolShellPathFailsForAMissingShell(t *testing.T) {
 	}
 	if !strings.Contains(text, "Custom shell path not found: /nonexistent/shell") {
 		t.Fatalf("result = %q (err %v)", text, err)
-	}
-}
-
-// upstream: powershell.ts createPowerShellToolDefinition passes options.operations to the shell tool, which replaces createLocalPowerShellOperations; spawnHook still rewrites the context first.
-// Pi: packages/coding-agent/src/core/tools/powershell.ts:30 (PowerShellToolOptions.operations); packages/coding-agent/src/core/tools/powershell.ts:30 (PowerShellToolOptions.spawnHook).
-func TestCreatePowerShellToolRunsCustomOperationsAfterTheSpawnHook(t *testing.T) {
-	var gotCommand, gotCwd string
-	var ops PowerShellOperations = portBashOperations(func(_ context.Context, command, cwd string, opts BashOperationsExecOptions) (BashOperationsResult, error) {
-		gotCommand, gotCwd = command, cwd
-		opts.OnData([]byte("custom"))
-		return BashOperationsResult{ExitCode: new(0)}, nil
-	})
-	tool := CreatePowerShellTool("/original", &PowerShellToolOptions{
-		Operations: ops,
-		SpawnHook: func(c BashSpawnContext) BashSpawnContext {
-			return BashSpawnContext{Command: c.Command + " # hooked", CWD: "/rewritten", Env: c.Env}
-		},
-	})
-	result, err := tool.Execute(context.Background(), "id", json.RawMessage(`{"command":"Get-Date"}`), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if gotCommand != "Get-Date # hooked" || gotCwd != "/rewritten" {
-		t.Fatalf("operations saw command=%q cwd=%q, want the hooked context without the UTF-8 prefix", gotCommand, gotCwd)
-	}
-	if text, _ := result.Content[0].(ai.TextContent); !strings.Contains(text.Text, "custom") {
-		t.Fatalf("result = %+v, want the custom operations' output", result.Content)
 	}
 }

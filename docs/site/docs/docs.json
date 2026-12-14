@@ -71,8 +71,7 @@
     "usecase-summarise-pdfs.md": "pig-authored",
     "usecase-weekly-report.md": "pig-authored",
     "virtual-models.md": "adapted-pi",
-    "what-is-a-piglet.md": "pig-authored",
-    "windows.md": "adapted-pi"
+    "what-is-a-piglet.md": "pig-authored"
   },
   "navigation": [
     {
@@ -195,10 +194,6 @@
             {
               "title": "Run PiG in tmux",
               "path": "tmux.md"
-            },
-            {
-              "title": "Run PiG on Windows",
-              "path": "windows.md"
             },
             {
               "title": "Run PiG on Android",

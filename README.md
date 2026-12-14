@@ -26,7 +26,7 @@ PiG is [Pi](https://github.com/earendil-works/pi), the minimal and extensible co
 
 PiG is a pre-stable 0.x release. Core paths are ported and checked against Pi 1.9.0 with paired parity scenarios; edge cases are still hardening. See the [port status](test/parity/generated/coverage.md) and [file map](docs/parity/PORT_MAP.md) for current scope and evidence.
 
-If PiG behaves differently from Pi, that is either a bug or a documented divergence. Windows support is a preview.
+If PiG behaves differently from Pi, that is either a bug or a documented divergence.
 
 ## Install
 
@@ -34,12 +34,6 @@ On macOS, Linux, or Android with [Termux](docs/site/docs/termux.md) (arm64):
 
 ```bash
 curl -fsSL https://pi-in-go.dev/install.sh | sh
-```
-
-On Windows, in PowerShell:
-
-```powershell
-irm https://pi-in-go.dev/install.ps1 | iex
 ```
 
 With npm, on any supported platform:
@@ -83,7 +77,6 @@ The [documentation](https://pi-in-go.dev/docs/latest) covers everything else, st
 - The socket has mode 0600 from the moment the path exists and **has no authentication**: any process that runs as your user, and root, can connect and drive a full session with the server's credentials, tools and approvals. Put the socket in a directory only you can reach, such as `$XDG_RUNTIME_DIR`.
 - Every session has its own extension processes, so no extension state is shared between sessions. `--listen-share-extensions` shares the extension processes instead, which costs less per session but shares module-level state between sessions.
 - `--listen` rejects `--continue`, `--resume`, `--session`, `--session-id` and `--fork`. The server runs until a termination signal and then exits with 128 plus the signal number.
-- On Windows the server listens on an `AF_UNIX` socket (Windows 10 version 1803 or later), not a named pipe, and its access follows the permissions of the socket's directory. The Windows tests have not been run yet.
 
 See [serving many sessions](docs/site/docs/rpc.md#serve-many-sessions) for the protocol details.
 
@@ -204,7 +197,7 @@ npx @pi-in-go/pig version
 ```
 
 `pig` itself is the native binary: npm installs the matching platform package
-(`@pi-in-go/pig-<os>-<cpu>`, for macOS, Linux and Windows on x64 and arm64, and Android on arm64 for Termux) as
+(`@pi-in-go/pig-<os>-<cpu>`, for macOS and Linux on x64 and arm64, and Android on arm64 for Termux) as
 an optional dependency, and Node.js runs only a small launcher. Do not install
 with `--omit=optional` or `--no-optional`, which leaves the binary out. Update
 with `npm update -g @pi-in-go/pig` or `pig update` (which runs
@@ -222,7 +215,7 @@ go install github.com/Pi-in-Go/PiG/cmd/pig@latest
 
 Go writes the `pig` executable to `GOBIN`, or to the `bin` directory of the first
 `GOPATH` entry when `GOBIN` is unset: `$(go env GOPATH)/bin`, which is
-`~/go/bin` by default (`%USERPROFILE%\go\bin` on Windows). Add that directory to
+`~/go/bin` by default. Add that directory to
 `PATH`. With an older Go 1.21 or later and the default `GOTOOLCHAIN=auto`, Go
 downloads a new enough toolchain automatically. Release binaries are built with
 Go 1.27.4.
@@ -249,7 +242,7 @@ The package wraps `pig` as Pi's flake does: `fd`, `ripgrep`, and the clipboard c
 
 ## Build from source
 
-PiG currently supports source builds on Linux, macOS, and Windows. Do not treat a platform as release-supported until its native release verification passes.
+PiG currently supports source builds on Linux and macOS. Do not treat a platform as release-supported until its native release verification passes.
 
 Requirements:
 

@@ -14,7 +14,6 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -706,9 +705,6 @@ func runtimeUserIDs() (string, string) {
 				return current.Uid, current.Gid
 			}
 		}
-	}
-	if runtime.GOOS == "windows" {
-		return "65532", "65532"
 	}
 	return "65532", "65532"
 }

@@ -60,7 +60,7 @@ Apple silicon Macs use the `darwin-arm64` archive and Intel Macs use `darwin-amd
 
 Files downloaded with a browser carry the Mark of the Web, and SmartScreen can warn that the app is unrecognized. After you verify the SHA-256, run `Unblock-File .\pig.exe` in PowerShell. Microsoft Defender can flag unsigned Go binaries heuristically; verify the checksum and report a false positive at https://www.microsoft.com/wdsi/filesubmission.
 
-Add the directory that contains `pig.exe` to `PATH`, then open a new terminal. Windows Terminal gives the best keyboard and color support; see [Windows](/docs/latest/windows).
+Add the directory that contains `pig` to `PATH`, then open a new terminal.
 
 ## Linux
 

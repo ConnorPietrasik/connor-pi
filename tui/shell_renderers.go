@@ -3,10 +3,9 @@ package tui
 // shell_renderers.go: call-side presentation for the built-in shell tools.
 //
 // Ports the call half of upstream packages/coding-agent/src/core/tools/
-// renderers/bash.ts (createShellRenderers, formatShellCall, formatDuration):
-// bash and powershell share one renderer and differ only in their prompt
-// (ShellToolPrompt). The result half (preview, truncation warnings, "Took"
-// footer) lives in internal/codingagent/tool_render_shell.go.
+// renderers/bash.ts (createShellRenderers, formatShellCall, formatDuration).
+// The result half (preview, truncation warnings, "Took" footer) lives in
+// internal/codingagent/tool_render_shell.go.
 
 import (
 	"encoding/json"

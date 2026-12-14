@@ -1,5 +1,3 @@
-//go:build !windows
-
 package noderealpath
 
 import "github.com/Pi-in-Go/PiG/internal/realpath"

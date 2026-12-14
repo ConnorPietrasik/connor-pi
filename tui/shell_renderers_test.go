@@ -62,14 +62,14 @@ func TestFormatShellHeader(t *testing.T) {
 		name, prompt, args, want string
 	}{
 		{"bash command", "$", `{"command":"ls -la"}`, title("$ ls -la")},
-		{"powershell command", "PS>", `{"command":"Get-ChildItem"}`, title("PS> Get-ChildItem")},
+		{"a prompt other than $", "%", `{"command":"ls"}`, title("% ls")},
 		{"fractional timeout", "$", `{"command":"sleep 2","timeout":1.5}`, title("$ sleep 2") + muted(" (timeout 1.5s)")},
 		{"zero timeout is falsy", "$", `{"command":"x","timeout":0}`, title("$ x")},
-		{"string timeout", "PS>", `{"command":"x","timeout":"5"}`, title("PS> x") + muted(" (timeout 5s)")},
+		{"string timeout", "%", `{"command":"x","timeout":"5"}`, title("% x") + muted(" (timeout 5s)")},
 		{"missing command", "$", `{}`, title("$ " + th.ToolOutput + "..." + SGRFgReset)},
-		{"null command", "PS>", `{"command":null}`, title("PS> " + th.ToolOutput + "..." + SGRFgReset)},
+		{"null command", "%", `{"command":null}`, title("% " + th.ToolOutput + "..." + SGRFgReset)},
 		{"non-string command", "$", `{"command":42}`, title("$ " + th.Error + "[invalid arg]" + SGRFgReset)},
-		{"partial args", "PS>", ``, title("PS> " + th.ToolOutput + "..." + SGRFgReset)},
+		{"partial args", "%", ``, title("% " + th.ToolOutput + "..." + SGRFgReset)},
 	}
 	for _, tc := range cases {
 		if got := FormatShellHeader(json.RawMessage(tc.args), tc.prompt); got != tc.want {
@@ -78,19 +78,16 @@ func TestFormatShellHeader(t *testing.T) {
 	}
 }
 
-// createAllToolRenderers maps powershell to createShellRenderers("PS>").
+// createAllToolRenderers maps bash to createShellRenderers("$").
 func TestBuiltinToolHeaderUsesShellPrompts(t *testing.T) {
 	args := json.RawMessage(`{"command":"echo hi","timeout":3}`)
-	if got, want := HeaderForTool("powershell", args, ""), FormatShellHeader(args, "PS>"); got != want {
-		t.Errorf("powershell header = %q, want %q", got, want)
-	}
 	if got, want := HeaderForTool("bash", args, ""), FormatShellHeader(args, "$"); got != want {
 		t.Errorf("bash header = %q, want %q", got, want)
 	}
 	if got, want := FormatBashHeader(args), FormatShellHeader(args, "$"); got != want {
 		t.Errorf("FormatBashHeader = %q, want the $ shell header %q", got, want)
 	}
-	for _, name := range []string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls"} {
+	for _, name := range []string{"read", "bash", "edit", "write", "grep", "find", "ls"} {
 		if !HasBuiltInToolRenderers(name) {
 			t.Errorf("HasBuiltInToolRenderers(%q) = false", name)
 		}
@@ -102,7 +99,7 @@ func TestBuiltinToolHeaderUsesShellPrompts(t *testing.T) {
 
 // Upstream renders the running footer as Text("\n" + muted("Elapsed …")):
 // Text owns the leading separator, wrapping, and row padding at the card's
-// inner width. bash and powershell share this path through createShellRenderers.
+// inner width. The shell tool reaches this path through createShellRenderers.
 func TestToolExecutionComponent_ShellElapsedFooterRows(t *testing.T) {
 	const width = 10
 	for _, tool := range []struct {
@@ -110,7 +107,6 @@ func TestToolExecutionComponent_ShellElapsedFooterRows(t *testing.T) {
 		header string
 	}{
 		{name: "bash", header: "$ x"},
-		{name: "powershell", header: "PS> x"},
 	} {
 		for _, branch := range []struct {
 			name string

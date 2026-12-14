@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -142,13 +141,7 @@ func InstallPlugin(source PluginSource, root string, ctx context.Context, option
 		if err := checkPackage(staged, made.target, root, ctx, options); err != nil {
 			return nil, err
 		}
-		// The claimed directory is empty: renaming onto it moves the package into place in one step. Windows renames onto
-		// no existing directory: there the claim is released first (a concurrent install of the name may then win).
-		if runtime.GOOS == "windows" {
-			if err := os.Remove(made.target); err != nil {
-				return nil, err
-			}
-		}
+		// The claimed directory is empty: renaming onto it moves the package into place in one step.
 		// `os.Rename` refuses an existing directory target on every platform; Node's `rename` is rename(2), which replaces an
 		// empty one.
 		if err := syscall.Rename(staged, made.target); err != nil {

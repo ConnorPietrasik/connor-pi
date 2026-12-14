@@ -15,9 +15,9 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// Upstream bounds every clipboard command: DEFAULT_LIST_TIMEOUT_MS (1 s) for type listings and wslpath,
-// DEFAULT_POWERSHELL_TIMEOUT_MS (5 s) for the WSL PowerShell read, and runClipboardCommand's own 3 s for every data read
-// (clipboard-image.ts, clipboard-command.ts). A longer bound would let a hung compositor stall a paste.
+// Upstream bounds every clipboard command: DEFAULT_LIST_TIMEOUT_MS (1 s) for type listings and
+// runClipboardCommand's own 3 s for every data read (clipboard-image.ts, clipboard-command.ts).
+// A longer bound would let a hung compositor stall a paste.
 func TestClipboardImageCommandsKeepUpstreamTimeouts(t *testing.T) {
 	budgets := map[string]time.Duration{}
 	record := func(ctx context.Context, name string, args ...string) ([]byte, error) {
@@ -25,11 +25,7 @@ func TestClipboardImageCommandsKeepUpstreamTimeouts(t *testing.T) {
 		if !ok {
 			t.Errorf("%s %v has no deadline", name, args)
 		}
-		key := name + " " + strings.Join(args, " ")
-		if name == "wslpath" || name == "powershell.exe" {
-			key = name
-		}
-		budgets[key] = time.Until(deadline)
+		budgets[name+" "+strings.Join(args, " ")] = time.Until(deadline)
 		switch name {
 		case "wl-paste":
 			if args[0] == "--list-types" {
@@ -40,19 +36,15 @@ func TestClipboardImageCommandsKeepUpstreamTimeouts(t *testing.T) {
 				return []byte("image/png\n"), nil
 			}
 			return linuxClipboardPNG, nil
-		case "wslpath":
-			return []byte(`C:\clip.png` + "\n"), nil
-		case "powershell.exe":
-			return []byte("empty\n"), nil
 		}
 		return nil, os.ErrNotExist
 	}
-	withEnv(t, map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
+	withEnv(t, map[string]string{"WAYLAND_DISPLAY": "wayland-0"})
 	previous := clipboardRun
 	clipboardRun = record
 	t.Cleanup(func() { clipboardRun = previous })
 
-	// WSL: wl-paste lists no image, so nothing falls through to xclip; PowerShell runs after wslpath.
+	// Wayland that lists no image: nothing falls through to xclip.
 	if _, _, err := readClipboardImageLinux(); err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +74,6 @@ func TestClipboardImageCommandsKeepUpstreamTimeouts(t *testing.T) {
 		"wl-paste --type image/png --no-newline":     3 * time.Second,
 		"xclip -selection clipboard -t image/png -o": 3 * time.Second,
 		"wl-paste --list-types":                      time.Second,
-		"wslpath":                                    time.Second,
-		"powershell.exe":                             5 * time.Second,
 		"xclip -selection clipboard -t TARGETS -o":   time.Second,
 	} {
 		got, ok := budgets[key]
@@ -108,22 +98,6 @@ func TestClipboardImageNativeBytesOfUnknownFormatAreNotReturnedAsAnImage(t *test
 	data, mime, err := ReadClipboardImage()
 	if err != nil || data != nil || mime != "" {
 		t.Fatalf("ReadClipboardImage = %q, %q, %v; want nothing", data, mime, err)
-	}
-}
-
-// Upstream accepts the PowerShell read only when its output is "ok": an "empty" answer leaves a stale temp file that must not
-// be returned as the clipboard image.
-func TestReadClipboardImageWSLIgnoresAFileWhenPowerShellReportsEmpty(t *testing.T) {
-	withEnv(t, map[string]string{"WSL_DISTRO_NAME": "Ubuntu", "WAYLAND_DISPLAY": "wayland-0"})
-	w := withWindowsClipboard(t, &windowsClipboard{
-		responses: map[string]fakeCall{"wl-paste --list-types": {out: []byte("text/plain\n")}},
-		winPath:   `C:\Users\x\clip.png`,
-		image:     linuxClipboardPNG,
-		output:    "empty",
-	})
-	data, mime, err := readClipboardImageLinux()
-	if err != nil || data != nil || mime != "" {
-		t.Fatalf("read = %q, %q, %v; want nothing (calls %v)", data, mime, err, w.log)
 	}
 }
 

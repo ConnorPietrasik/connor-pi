@@ -9,11 +9,11 @@ import (
 	"testing"
 )
 
-func TestAssetNameAddsExeOnlyForWindows(t *testing.T) {
+func TestAssetNameIsPigletGoosGoarch(t *testing.T) {
 	for target, want := range map[string]string{
-		"linux/amd64":   "pig-porter-linux-amd64",
-		"darwin/arm64":  "pig-porter-darwin-arm64",
-		"windows/amd64": "pig-porter-windows-amd64.exe",
+		"linux/amd64":  "pig-porter-linux-amd64",
+		"linux/arm64":  "pig-porter-linux-arm64",
+		"darwin/arm64": "pig-porter-darwin-arm64",
 	} {
 		if got := AssetName("porter", target); got != want {
 			t.Errorf("AssetName(porter, %s) = %q, want %q", target, got, want)

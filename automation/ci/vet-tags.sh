@@ -5,8 +5,7 @@
 #   vet-tags.sh tags       print the `vet` tags, comma-separated, for `go vet -tags` (make vet)
 #   vet-tags.sh platforms  print the environment (GOOS=... GOARCH=... [CGO_ENABLED=0]) of each `platform` pass, one line each (make vet)
 #   vet-tags.sh check      fail on a tag or an operating system in a //go:build line that the file does not list, and on a row no Go file names
-# A tag or platform that no gate compiles is how test/integration (undefined: livePaneProcesses), the durablescaling bench, and the Windows build of
-# tui's tests (swScreen) stopped building on the line without a red.
+# A tag or platform that no gate compiles is how test/integration (undefined: livePaneProcesses) and the durablescaling bench stopped building on the line without a red.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -28,7 +27,7 @@ esac
 
 # GOARCH values and the other tags the go command sets itself (go help buildconstraint).
 toolchain='^(386|amd64|amd64p32|arm|armbe|arm64|arm64be|loong64|mips|mipsle|mips64|mips64le|mips64p32|mips64p32le|ppc|ppc64|ppc64le|riscv|riscv64|s390|s390x|sparc|sparc64|wasm|unix|cgo|race|msan|asan|ignore|gc|gccgo|boringcrypto|purego|compiler_bootstrap|go[0-9.]+|goexperiment\..+)$'
-oses='^(aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos)$'
+oses='^(aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|zos)$'
 
 used="$(mktemp)"
 trap 'rm -f "$used"' EXIT

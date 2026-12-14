@@ -124,18 +124,12 @@ const (
 )
 
 // Upstream clipboard-image.ts timeouts: DEFAULT_LIST_TIMEOUT_MS for type
-// listings and wslpath, DEFAULT_POWERSHELL_TIMEOUT_MS for the WSL PowerShell
-// read, and runClipboardCommand's default for every other read.
+// listings and runClipboardCommand's default for every other read.
 const (
-	clipboardListTimeout       = time.Second
-	clipboardPowerShellTimeout = 5 * time.Second
+	clipboardListTimeout = time.Second
 	// upstream: packages/coding-agent/src/utils/clipboard-command.ts:runClipboardCommand
 	clipboardCommandTimeout = 3 * time.Second
 )
-
-// clipboardReadFile reads /proc/version for WSL detection (overridden in
-// tests).
-var clipboardReadFile = os.ReadFile
 
 func runClipboardImageCommandContext(parent context.Context, timeout time.Duration, name string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(parent, timeout)
@@ -143,19 +137,16 @@ func runClipboardImageCommandContext(parent context.Context, timeout time.Durati
 	return clipboardRun(ctx, name, args...)
 }
 
-// readClipboardImageLinux tries Wayland when selected, Xclip when the command backend is unavailable, PowerShell under WSL when Linux has no image, then the native helper only if the Linux backend remains unavailable.
+// readClipboardImageLinux tries Wayland when selected, then Xclip when the command backend is unavailable, then the native helper only if the Linux backend remains unavailable.
 func readClipboardImageLinux() ([]byte, string, error) {
 	return readClipboardImageLinuxContext(context.Background())
 }
 
 func readClipboardImageLinuxContext(parent context.Context) ([]byte, string, error) {
-	wayland := isWaylandSession()
-	wsl := IsWSL(clipboardEnv, clipboardReadFile)
-
 	var data []byte
 	var mime string
 	result := clipboardImageFailed
-	if wayland || wsl {
+	if isWaylandSession() {
 		data, mime, result = tryWlPasteContext(parent)
 	}
 	if result == clipboardImageFailed {
@@ -163,11 +154,6 @@ func readClipboardImageLinuxContext(parent context.Context) ([]byte, string, err
 	}
 	if result == clipboardImageFound {
 		return data, mime, nil
-	}
-	if wsl {
-		if data, ok := readClipboardImageViaPowerShellContext(parent); ok {
-			return data, "image/png", nil
-		}
 	}
 	if result == clipboardImageFailed {
 		return readClipboardImageViaNativeClipboard(parent)
@@ -222,39 +208,6 @@ func tryXclipContext(parent context.Context) ([]byte, string, clipboardImageResu
 		return nil, "", clipboardImageNone
 	}
 	return data, baseMIME(preferred), clipboardImageFound
-}
-
-// readClipboardImageViaPowerShell reads the Windows clipboard from WSL, where
-// the Linux clipboard does not receive Windows screenshots. Mirrors upstream
-// readClipboardImageViaPowerShell.
-func readClipboardImageViaPowerShellContext(parent context.Context) ([]byte, bool) {
-	tmpFile := filepath.Join(os.TempDir(), "pi-wsl-clip-"+uuid.NewString()+".png")
-	defer func() { _ = os.Remove(tmpFile) }()
-
-	out, err := runClipboardImageCommandContext(parent, clipboardListTimeout, "wslpath", "-w", tmpFile)
-	if err != nil {
-		return nil, false
-	}
-	winPath := jsstring.Trim(jsstring.FromUTF8(out))
-	if winPath == "" {
-		return nil, false
-	}
-	script := strings.Join([]string{
-		"Add-Type -AssemblyName System.Windows.Forms",
-		"Add-Type -AssemblyName System.Drawing",
-		"$path = '" + strings.ReplaceAll(winPath, "'", "''") + "'",
-		"$img = [System.Windows.Forms.Clipboard]::GetImage()",
-		"if ($img) { $img.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); Write-Output 'ok' } else { Write-Output 'empty' }",
-	}, "; ")
-	out, err = runClipboardImageCommandContext(parent, clipboardPowerShellTimeout, "powershell.exe", "-NoProfile", "-Command", script)
-	if err != nil || jsstring.Trim(jsstring.FromUTF8(out)) != "ok" {
-		return nil, false
-	}
-	data, err := os.ReadFile(tmpFile)
-	if err != nil || len(data) == 0 {
-		return nil, false
-	}
-	return data, true
 }
 
 // selectPreferredImageMIME picks the most-preferred image MIME from a

@@ -22,7 +22,6 @@ func TestToolInputTypesMatchTheirSchemasAndDecodePiArguments(t *testing.T) {
 		required     []string
 	}{
 		{"bash", CreateBashTool(nil), BashToolInput{}, `{"command":"ls","timeout":5}`, []string{"command"}},
-		{"powershell", CreatePowerShellTool(nil), PowerShellToolInput{}, `{"command":"Get-ChildItem","timeout":2.5}`, []string{"command"}},
 		{"edit", CreateEditTool(), EditToolInput{}, `{"path":"a.txt","edits":[{"oldText":"a","newText":"b"}]}`, []string{"path", "edits"}},
 		{"write", CreateWriteTool(), WriteToolInput{}, `{"path":"a.txt","content":"x"}`, []string{"path", "content"}},
 	}

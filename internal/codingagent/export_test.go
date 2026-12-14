@@ -338,7 +338,7 @@ func (h *TestHarness) ApplyScopedSelection(models []tui.ModelItem, enabled []str
 }
 
 // HostDequeueInputs are the legacy terminal inputs for the host platform's default app.message.dequeue key: Alt+Up (CSI 1;3A, or ESC p as a terminal in
-// application mode sends it) except with Windows keybindings (native Windows and WSL), where it is Alt+Q, as upstream keybindings.ts.
+// application mode sends it) except with Windows keybindings, where it is Alt+Q, as upstream keybindings.ts.
 func HostDequeueInputs() []string {
 	if key := keybindingDefinitionsFor(tui.HostKeybindingPlatform())["app.message.dequeue"].DefaultKeys[0]; key != "alt+up" {
 		return []string{"\x1bq"}

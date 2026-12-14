@@ -23,8 +23,6 @@ const PLATFORM_PACKAGES = {
   "darwin x64": `${SCOPE}/pig-darwin-x64`,
   "linux arm64": `${SCOPE}/pig-linux-arm64`,
   "linux x64": `${SCOPE}/pig-linux-x64`,
-  "win32 arm64": `${SCOPE}/pig-win32-arm64`,
-  "win32 x64": `${SCOPE}/pig-win32-x64`,
 };
 
 const OTHER_METHODS =
@@ -60,7 +58,7 @@ function platformPackage(platform, arch) {
 }
 
 function binaryName(platform) {
-  return platform === "win32" ? "pig.exe" : "pig";
+  return "pig";
 }
 
 // resolveBinary returns the absolute path of the native pig binary, or throws
@@ -103,7 +101,7 @@ function main() {
     process.exit(1);
   }
 
-  const child = spawn(binary, process.argv.slice(2), { stdio: "inherit", windowsHide: false });
+  const child = spawn(binary, process.argv.slice(2), { stdio: "inherit" });
   const handlers = {};
   for (const signal of FORWARDED_SIGNALS) {
     handlers[signal] = () => {

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"archive/tar"
-	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha1" //nolint:gosec // npm packuments carry a SHA-1 shasum beside the SHA-512 integrity npm verifies.
@@ -36,8 +35,6 @@ var npmReleaseTargets = []struct{ goos, goarch, npmOS, npmCPU string }{
 	{"darwin", "arm64", "darwin", "arm64"},
 	{"linux", "amd64", "linux", "x64"},
 	{"linux", "arm64", "linux", "arm64"},
-	{"windows", "amd64", "win32", "x64"},
-	{"windows", "arm64", "win32", "arm64"},
 }
 
 // localNpmRegistry serves packuments and tarballs to a real npm client and
@@ -172,7 +169,7 @@ func npmTarball(t *testing.T, dir string) []byte {
 // packNpmRelease builds the six release archives for version (the host
 // target's binary is hostBinary; the others hold placeholder bytes), runs the
 // release packer automation/release/npm/pack_npm.py on them, and publishes the
-// seven packages it generates to the registry.
+// packages it generates to the registry.
 func packNpmRelease(t *testing.T, python string, registry *localNpmRegistry, version string, hostBinary []byte) {
 	t.Helper()
 	work := t.TempDir()
@@ -183,21 +180,12 @@ func packNpmRelease(t *testing.T, python string, registry *localNpmRegistry, ver
 	var sums strings.Builder
 	for _, target := range npmReleaseTargets {
 		prefix := "pig-" + version + "-" + target.goos + "-" + target.goarch
-		binary, content := "pig", []byte("placeholder "+prefix)
-		if target.goos == "windows" {
-			binary = "pig.exe"
-		}
+		content := []byte("placeholder " + prefix)
 		if target.goos == runtime.GOOS && target.goarch == runtime.GOARCH {
 			content = hostBinary
 		}
-		members := map[string][]byte{binary: content, "LICENSE": []byte("license"), "NOTICE": []byte("notice"), "THIRD_PARTY_NOTICES.md": []byte("notices")}
-		var archive []byte
-		var name string
-		if target.goos == "windows" {
-			name, archive = prefix+".zip", zipArchive(t, prefix, members)
-		} else {
-			name, archive = prefix+".tar.gz", tarGzArchive(t, prefix, members)
-		}
+		members := map[string][]byte{"pig": content, "LICENSE": []byte("license"), "NOTICE": []byte("notice"), "THIRD_PARTY_NOTICES.md": []byte("notices")}
+		name, archive := prefix+".tar.gz", tarGzArchive(t, prefix, members)
 		if err := os.WriteFile(filepath.Join(archives, name), archive, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -276,25 +264,6 @@ func tarGzArchive(t *testing.T, prefix string, members map[string][]byte) []byte
 	return buf.Bytes()
 }
 
-func zipArchive(t *testing.T, prefix string, members map[string][]byte) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for name, data := range members {
-		w, err := zw.Create(prefix + "/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.Write(data); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
-
 // isolatedNpmBin returns a directory that holds node and an npm which runs the installed npm's own CLI script, so a version
 // manager's wrapper around npm (mise's npm wrapper runs `mise reshim` after every global install) never runs in the test.
 func isolatedNpmBin(t *testing.T, nodeExec, work string) string {
@@ -322,7 +291,7 @@ func isolatedNpmBin(t *testing.T, nodeExec, work string) string {
 func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'" }
 
 // The complete npm channel with real npm and no network: the release packer's
-// seven packages are served by a local registry, real npm installs
+// packages are served by a local registry, real npm installs
 // @pi-in-go/pig into a temporary global prefix (npm nests the platform package
 // that holds the native binary inside the launcher), and `pig update --self`
 // run through the npm launcher reads a signed manifest from the release

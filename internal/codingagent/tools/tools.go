@@ -18,8 +18,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -86,11 +84,7 @@ func LookupToolPath(tool, agentBinDir string) string {
 		return ""
 	}
 	if agentBinDir != "" {
-		binExt := ""
-		if runtime.GOOS == "windows" {
-			binExt = ".exe"
-		}
-		local := filepath.Join(agentBinDir, config.BinaryName+binExt)
+		local := filepath.Join(agentBinDir, config.BinaryName)
 		if _, err := os.Stat(local); err == nil {
 			return local
 		}
@@ -100,23 +94,16 @@ func LookupToolPath(tool, agentBinDir string) string {
 
 // builtinToolNames mirrors upstream allToolNames (tools/index.ts): every
 // built-in tool the registry can offer, in createAllTools order.
-var builtinToolNames = [...]string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls"}
-
-// optInBuiltinToolNames are registered built-ins outside every PiG default
-// active set. Upstream registers powershell on every platform, but no default
-// selection activates it: a tool allowlist, the defaultTools setting, or an
-// explicit active set must name it.
-var optInBuiltinToolNames = [...]string{"powershell"}
+var builtinToolNames = [...]string{"read", "bash", "edit", "write", "grep", "find", "ls"}
 
 var builtinToolDescriptions = map[string]string{
-	"bash":       "Execute a bash command in the current working directory.",
-	"powershell": "Execute a PowerShell command in the current working directory.",
-	"read":       "Read the contents of a file.",
-	"write":      "Write content to a file.",
-	"edit":       "Edit a single file using exact text replacement.",
-	"grep":       "Search file contents for a pattern.",
-	"find":       "Search for files by glob pattern.",
-	"ls":         "List directory contents.",
+	"bash":  "Execute a bash command in the current working directory.",
+	"read":  "Read the contents of a file.",
+	"write": "Write content to a file.",
+	"edit":  "Edit a single file using exact text replacement.",
+	"grep":  "Search file contents for a pattern.",
+	"find":  "Search for files by glob pattern.",
+	"ls":    "List directory contents.",
 }
 
 // BuiltinToolNames returns the canonical built-in names in registry order.
@@ -127,27 +114,21 @@ func BuiltinToolNames() []string { return append([]string(nil), builtinToolNames
 // tool instance.
 func BuiltinToolDescription(name string) string { return builtinToolDescriptions[name] }
 
-// BuiltinToolActive reports whether the registered built-in name is active.
-// A non-nil active set is explicit. A nil active set means PiG's full
-// default: every built-in except the opt-in ones, which stay inactive unless
-// the allowed tool list names them.
-func BuiltinToolActive(name string, active, allowed map[string]struct{}) bool {
+// BuiltinToolActive reports whether the registered built-in name is active. A
+// non-nil active set is explicit; a nil active set means every built-in.
+func BuiltinToolActive(name string, active map[string]struct{}) bool {
 	if active != nil {
 		_, ok := active[name]
 		return ok
 	}
-	if !slices.Contains(optInBuiltinToolNames[:], name) {
-		return true
-	}
-	_, ok := allowed[name]
-	return ok
+	return true
 }
 
 // SelectBuiltinTools keeps the tools BuiltinToolActive reports active.
-func SelectBuiltinTools(all []agent.AgentTool, active, allowed map[string]struct{}) []agent.AgentTool {
+func SelectBuiltinTools(all []agent.AgentTool, active map[string]struct{}) []agent.AgentTool {
 	out := make([]agent.AgentTool, 0, len(all))
 	for _, tool := range all {
-		if BuiltinToolActive(tool.Name(), active, allowed) {
+		if BuiltinToolActive(tool.Name(), active) {
 			out = append(out, tool)
 		}
 	}
@@ -184,15 +165,6 @@ type BashToolOptions struct {
 	SpawnHook BashSpawnHook
 }
 
-// PowerShellToolOptions is upstream's PowerShellToolOptions: the operations, session-environment and spawn-hook options of BashToolOptions.
-type PowerShellToolOptions struct {
-	Operations BashOperations
-	// BinDir is the managed tools directory (Pi's getBinDir()).
-	BinDir                   string
-	ExposeSessionEnvironment *bool
-	SpawnHook                PowerShellSpawnHook
-}
-
 // WriteToolOptions is upstream's WriteToolOptions.
 type WriteToolOptions struct{ Operations *WriteOperations }
 
@@ -218,15 +190,14 @@ type LsToolOptions struct{ Operations *LsOperations }
 
 // ToolsOptions is upstream's ToolsOptions (tools/index.ts:107-116).
 type ToolsOptions struct {
-	Read       *ReadToolOptions
-	Bash       *BashToolOptions
-	Powershell *PowerShellToolOptions
-	Write      *WriteToolOptions
-	Edit       *EditToolOptions
-	Grep       *GrepToolOptions
-	Find       *FindToolOptions
-	Ls         *LsToolOptions
-	// BinDir is <agentDir>/bin: grep and find resolve rg and fd there first, then on PATH, and download them when missing (upstream ensureTool); bash and powershell put it on PATH. Empty means PATH-only lookup and no downloads. It stands in for Pi's process-wide getBinDir().
+	Read  *ReadToolOptions
+	Bash  *BashToolOptions
+	Write *WriteToolOptions
+	Edit  *EditToolOptions
+	Grep  *GrepToolOptions
+	Find  *FindToolOptions
+	Ls    *LsToolOptions
+	// BinDir is <agentDir>/bin: grep and find resolve rg and fd there first, then on PATH, and download them when missing (upstream ensureTool); bash puts it on PATH. Empty means PATH-only lookup and no downloads. It stands in for Pi's process-wide getBinDir().
 	BinDir string
 }
 
@@ -274,12 +245,6 @@ func CreateBashTool(cwd string, options *BashToolOptions) *BashTool {
 type fixedShellPath string
 
 func (p fixedShellPath) GetShellPath() (string, error) { return string(p), nil }
-
-// CreatePowerShellTool is upstream's createPowerShellTool (powershell.ts:59).
-func CreatePowerShellTool(cwd string, options *PowerShellToolOptions) *PowerShellTool {
-	o := orEmpty(options)
-	return &PowerShellTool{CWD: cwd, Operations: o.Operations, BinDir: o.BinDir, HideSessionEnvironment: o.ExposeSessionEnvironment != nil && !*o.ExposeSessionEnvironment, SpawnHook: o.SpawnHook}
-}
 
 // processFileMutationQueue is upstream's module-level fileMutationQueues map (file-mutation-queue.ts:4): every edit and write tool made by the Create functions serialises through it, however many tools or sessions the process holds.
 var processFileMutationQueue = NewFileMutationQueue()
@@ -329,8 +294,6 @@ func CreateTool(name, cwd string, options *ToolsOptions) (agent.AgentTool, error
 		return CreateReadTool(cwd, o.Read), nil
 	case "bash":
 		return CreateBashTool(cwd, withOption(o.Bash, func(b *BashToolOptions) { b.BinDir = o.BinDir })), nil
-	case "powershell":
-		return CreatePowerShellTool(cwd, withOption(o.Powershell, func(p *PowerShellToolOptions) { p.BinDir = o.BinDir })), nil
 	case "edit":
 		return CreateEditTool(cwd, o.Edit), nil
 	case "write":
@@ -364,16 +327,10 @@ func CreateCodingTools(cwd string, options *ToolsOptions) []agent.AgentTool {
 }
 
 // CreateAllTools returns every registered built-in tool, mirroring upstream
-// createAllTools (tools/index.ts:213): CreateCodingTools plus the opt-in
-// powershell tool, in upstream registry order. Callers select the active
-// subset with SelectBuiltinTools.
+// createAllTools (tools/index.ts:213). Callers select the active subset with
+// SelectBuiltinTools.
 func CreateAllTools(cwd string, options *ToolsOptions) []agent.AgentTool {
-	o := orEmpty(options)
-	coding := CreateCodingTools(cwd, options)
-	all := make([]agent.AgentTool, 0, len(coding)+1)
-	all = append(all, coding[:2]...) // read, bash
-	all = append(all, CreatePowerShellTool(cwd, withOption(o.Powershell, func(p *PowerShellToolOptions) { p.BinDir = o.BinDir })))
-	return append(all, coding[2:]...)
+	return CreateCodingTools(cwd, options)
 }
 
 // BuiltinToolSchemas returns the schema of every built-in tool, in registry
@@ -394,7 +351,7 @@ func BuiltinToolSchemas() []ai.ToolSchema {
 
 func builtinSchemaTools() []agent.AgentTool {
 	return []agent.AgentTool{
-		&BashTool{}, &PowerShellTool{}, &ReadTool{}, &WriteTool{}, &EditTool{},
+		&BashTool{}, &ReadTool{}, &WriteTool{}, &EditTool{},
 		&GrepTool{}, &FindTool{}, &LsTool{},
 	}
 }
@@ -415,7 +372,7 @@ func DefaultToolGuidelines() map[string][]string {
 }
 
 // BuiltinToolOutputSchemas returns the output schema of every built-in tool
-// that declares one (read, bash, powershell), keyed by tool name.
+// that declares one (read, bash), keyed by tool name.
 func BuiltinToolOutputSchemas() map[string]json.RawMessage {
 	m := make(map[string]json.RawMessage)
 	for _, t := range builtinSchemaTools() {
@@ -521,7 +478,6 @@ func base64Encode(data []byte) string {
 // Ensure interface implementation
 var _ io.Reader = (*bytes.Buffer)(nil)
 var _ agent.AgentTool = (*BashTool)(nil)
-var _ agent.AgentTool = (*PowerShellTool)(nil)
 var _ agent.AgentTool = (*ReadTool)(nil)
 var _ agent.AgentTool = (*WriteTool)(nil)
 var _ agent.AgentTool = (*EditTool)(nil)

@@ -57,7 +57,7 @@ type lispMember struct {
 }
 
 func sbclExecutable() string {
-	return toolchain.SBCLExecutable(runtime.GOOS, exec.LookPath)
+	return toolchain.SBCLExecutable(exec.LookPath)
 }
 
 func normalizeLispExtensions(extensions []LispExtension) ([]LispExtension, error) {

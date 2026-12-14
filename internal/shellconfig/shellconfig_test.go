@@ -75,26 +75,19 @@ func TestEmptySystemRootFallsBackToConventionalLauncherPaths(t *testing.T) {
 	}
 }
 
-// Ports the `where` handling of packages/coding-agent/test/shell-path-exists.test.ts: the first line of the output, whatever
-// its line ending, is the match, and on Windows it must pass the access check (not existsSync) to count.
+// The first line of the lookup command's output is the match, whatever its line ending.
 func TestFirstMatch(t *testing.T) {
-	always, never := func(string) bool { return true }, func(string) bool { return false }
-	alias := `D:\Users\test\AppData\Local\Microsoft\WindowsApps\bash.exe`
 	for _, tc := range []struct {
-		name    string
-		output  string
-		windows bool
-		exists  func(string) bool
-		want    string
+		name   string
+		output string
+		want   string
 	}{
-		{"a runnable Store alias passes access", alias + "\r\n", true, always, alias},
-		{"the first of several lines", "C:\\a\\bash.exe\r\nC:\\b\\bash.exe\r\n", true, always, `C:\a\bash.exe`},
-		{"a path that fails access is not a match", alias, true, never, ""},
-		{"which output is trusted without a check", "/not/executable/bash\n", false, never, "/not/executable/bash"},
-		{"empty output", " \n", true, always, ""},
+		{"the first of several lines", "/a/bash\n/b/bash\n", "/a/bash"},
+		{"a carriage return line ending", "/a/bash\r\n", "/a/bash"},
+		{"empty output", " \n", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := FirstMatch(tc.output, tc.windows, tc.exists); got != tc.want {
+			if got := FirstMatch(tc.output); got != tc.want {
 				t.Fatalf("FirstMatch = %q, want %q", got, tc.want)
 			}
 		})

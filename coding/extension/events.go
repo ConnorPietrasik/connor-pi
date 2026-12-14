@@ -1019,7 +1019,7 @@ type ToolCallEventBase struct {
 	WireInput *json.RawMessage `json:"-"`
 }
 
-// CustomToolCallEvent: upstream types.ts CustomToolCallEvent. It also stands for the nine upstream per-tool variants (Bash, PowerShell, Read, Edit, Write, Grep, Find and Ls ToolCallEvent), which differ from it only in the compile-time type of `input`; the Session emits this type for every tool.
+// CustomToolCallEvent: upstream types.ts CustomToolCallEvent. It also stands for the per-tool variants (Bash, Read, Edit, Write, Grep, Find and Ls ToolCallEvent), which differ from it only in the compile-time type of `input`; the Session emits this type for every tool.
 type CustomToolCallEvent struct {
 	ToolCallEventBase
 	ToolName string         `json:"toolName"`
@@ -1039,8 +1039,6 @@ func IsToolCallEventType(toolName string, event ToolCallEvent) bool {
 func toolResultName(event ToolResultEvent) (string, bool) {
 	switch event := event.(type) {
 	case BashToolResultEvent:
-		return event.ToolName, true
-	case PowerShellToolResultEvent:
 		return event.ToolName, true
 	case ReadToolResultEvent:
 		return event.ToolName, true
@@ -1063,9 +1061,6 @@ func toolResultName(event ToolResultEvent) (string, bool) {
 // IsBashToolResult reports whether event is the result of the bash tool. upstream: types.ts:1315 isBashToolResult, e.toolName === "bash".
 // It narrows nothing: the Session emits CustomToolResultEvent for every tool, and a caller that needs a variant type-asserts after the test.
 func IsBashToolResult(event ToolResultEvent) bool { return toolResultNamed(event, "bash") }
-
-// IsPowerShellToolResult reports whether event is the result of the powershell tool. upstream: types.ts:1318 isPowerShellToolResult.
-func IsPowerShellToolResult(event ToolResultEvent) bool { return toolResultNamed(event, "powershell") }
 
 // IsReadToolResult reports whether event is the result of the read tool. upstream: types.ts:1321 isReadToolResult.
 func IsReadToolResult(event ToolResultEvent) bool { return toolResultNamed(event, "read") }
@@ -1192,9 +1187,6 @@ type BashToolDetails struct {
 	FullOutputError string            `json:"fullOutputError,omitempty"`
 }
 
-// PowerShellToolDetails is the bash details shape (upstream powershell.ts).
-type PowerShellToolDetails = BashToolDetails
-
 // ReadToolDetails mirrors upstream read.ts ReadToolDetails. Attached when output
 // was truncated (or the first line exceeded the byte limit), or when an image
 // was read while a model without image input was selected.
@@ -1230,13 +1222,6 @@ type BashToolResultEvent struct {
 	ToolResultEventBase
 	ToolName string           `json:"toolName"` // "bash"
 	Details  *BashToolDetails `json:"details,omitempty"`
-}
-
-// PowerShellToolResultEvent: upstream types.ts PowerShellToolResultEvent.
-type PowerShellToolResultEvent struct {
-	ToolResultEventBase
-	ToolName string                 `json:"toolName"` // "powershell"
-	Details  *PowerShellToolDetails `json:"details,omitempty"`
 }
 
 // ReadToolResultEvent: upstream types.ts ReadToolResultEvent.
@@ -1335,7 +1320,7 @@ func (CustomToolCallEvent) isToolCallEvent() {}
 
 // ToolResultEvent is the sealed union of per-tool ToolResultEvent variants.
 // Mirrors upstream's `export type ToolResultEvent = | BashToolResultEvent |
-// PowerShellToolResultEvent | ... | CustomToolResultEvent` (types.ts:869).
+// ReadToolResultEvent | ... | CustomToolResultEvent` (types.ts:869).
 //
 // Package-sealed via the unexported `isToolResultEvent` marker method.
 // Custom UnmarshalJSON in marshalling.go dispatches by `toolName`.
@@ -1346,12 +1331,11 @@ type ToolResultEvent interface {
 	isToolResultEvent()
 }
 
-func (BashToolResultEvent) isToolResultEvent()       {}
-func (PowerShellToolResultEvent) isToolResultEvent() {}
-func (ReadToolResultEvent) isToolResultEvent()       {}
-func (EditToolResultEvent) isToolResultEvent()       {}
-func (WriteToolResultEvent) isToolResultEvent()      {}
-func (GrepToolResultEvent) isToolResultEvent()       {}
-func (FindToolResultEvent) isToolResultEvent()       {}
-func (LsToolResultEvent) isToolResultEvent()         {}
-func (CustomToolResultEvent) isToolResultEvent()     {}
+func (BashToolResultEvent) isToolResultEvent()   {}
+func (ReadToolResultEvent) isToolResultEvent()   {}
+func (EditToolResultEvent) isToolResultEvent()   {}
+func (WriteToolResultEvent) isToolResultEvent()  {}
+func (GrepToolResultEvent) isToolResultEvent()   {}
+func (FindToolResultEvent) isToolResultEvent()   {}
+func (LsToolResultEvent) isToolResultEvent()     {}
+func (CustomToolResultEvent) isToolResultEvent() {}

@@ -102,7 +102,7 @@ func classifyCSIu(data string) keyAction {
 // newline. App actions are not decoded here: upstream runs one only when
 // keybindings.matches accepts the key, and KeybindingsManager already
 // matches every Kitty and modifyOtherKeys encoding, so a key whose action was
-// rebound (by the user or by the Windows/WSL default column) goes to the
+// rebound (by the user or by the Windows default column) goes to the
 // editor.
 func mapCSIuKey(codepoint, modBits int) keyAction {
 	ctrl := modBits&kittyModCtrl != 0

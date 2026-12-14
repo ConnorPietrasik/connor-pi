@@ -191,7 +191,7 @@ A list of only `+name` and `-name` entries changes the inherited selection inste
 
 `/reload` enables tools newly added to `defaultTools`. It does not turn off tools removed from it or turn on unchanged tools you turned off. `--tools`, `--no-tools` and `--no-builtin-tools` override `defaultTools`, also on reload.
 
-The built-in tools are `read`, `bash`, `powershell`, `edit`, `write`, `grep`,
+The built-in tools are `read`, `bash`, `edit`, `write`, `grep`,
 `find`, and `ls`. The CLI tool options override this setting for one run. See
 [Tools](commands.md#tools).
 

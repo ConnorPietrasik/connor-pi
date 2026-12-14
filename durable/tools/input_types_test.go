@@ -16,7 +16,7 @@ func asArgs(t *testing.T, input any) map[string]any {
 	return args
 }
 
-// TestToolInputTypesAreTheToolArguments: the typed inputs of the write, edit and bash/powershell tools marshal to exactly the
+// TestToolInputTypesAreTheToolArguments: the typed inputs of the write, edit and bash tools marshal to exactly the
 // arguments their schemas name (tools/write.ts, edit.ts, bash.ts), and a call built from one runs the tool.
 func TestToolInputTypesAreTheToolArguments(t *testing.T) {
 	executionEnv := createEnv(t)
@@ -52,8 +52,5 @@ func TestToolInputTypesAreTheToolArguments(t *testing.T) {
 	}
 	if got := mustRun(t, CreateBashTool(nil), asArgs(t, bash), executionEnv); !strings.Contains(strings.Join(got.output, ""), "hi") {
 		t.Errorf("bash streamed %q", got.output)
-	}
-	if command := func(input PowerShellToolInput) string { return input.Command }(bash); command != "echo hi" {
-		t.Errorf("powershell input command = %q", command)
 	}
 }

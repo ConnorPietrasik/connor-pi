@@ -89,14 +89,13 @@ func TestSortInstanceCountsOnlyLinkedPackages(t *testing.T) {
 	for _, f := range found {
 		got = append(got, f.File+"|"+f.Pattern+"|"+f.Detail)
 	}
-	// a/a.go: two functions, a sort in place and a sorted collection; a/a_vars.go: package-level var initializers (a func literal run at init, a plain call and a sorted collection); a/a_windows.go: linked on windows only.
+	// a/a.go: two functions, a sort in place and a sorted collection; a/a_vars.go: package-level var initializers (a func literal run at init, a plain call and a sorted collection).
 	want := []string{
 		"a/a.go|sort-instance|slices.SortedFunc",
 		"a/a.go|sort-instance|slices.SortFunc",
 		"a/a_vars.go|sort-instance|slices.SortFunc",
 		"a/a_vars.go|sort-instance|slices.SortedStableFunc",
 		"a/a_vars.go|sort-instance|slices.SortStableFunc",
-		"a/a_windows.go|sort-instance|slices.SortFunc",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("findings\n got %q\nwant %q", got, want)

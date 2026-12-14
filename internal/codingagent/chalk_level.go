@@ -2,7 +2,6 @@ package codingagent
 
 import (
 	"os"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +17,7 @@ import (
 // theme.bold, italic, underline, inverse and strikethrough, emits styles in
 // this process: its supports-color level for stdout is above zero.
 func chalkModifiersEnabled() bool {
-	return chalkColorLevel(os.Args[1:], os.Getenv, os.LookupEnv, stdoutIsTerminal(), runtime.GOOS, windowsBuild()) > 0
+	return chalkColorLevel(os.Args[1:], os.Getenv, os.LookupEnv, stdoutIsTerminal()) > 0
 }
 
 // stdoutTTYProbe is whether file, the os.Stdout of the probe, is a terminal.
@@ -77,12 +76,12 @@ var (
 // ChalkColorLevel is chalkColorLevel for this platform: chalk's supports-color level for a stream given the arguments and the
 // environment that getenv and lookup read.
 func ChalkColorLevel(args []string, getenv func(string) string, lookup func(string) (string, bool), streamIsTTY bool) int {
-	return chalkColorLevel(args, getenv, lookup, streamIsTTY, runtime.GOOS, windowsBuild())
+	return chalkColorLevel(args, getenv, lookup, streamIsTTY)
 }
 
 // chalkColorLevel is chalk's vendored supports-color _supportsColor for a
 // stream (upstream: chalk/source/vendor/supports-color/index.js).
-func chalkColorLevel(args []string, getenv func(string) string, lookup func(string) (string, bool), streamIsTTY bool, goos string, winBuild [3]int) int {
+func chalkColorLevel(args []string, getenv func(string) string, lookup func(string) (string, bool), streamIsTTY bool) int {
 	hasFlag := func(flag string) bool {
 		prefix := "--"
 		if strings.HasPrefix(flag, "-") {
@@ -138,15 +137,6 @@ func chalkColorLevel(args []string, getenv func(string) string, lookup func(stri
 	termName := getenv("TERM")
 	if termName == "dumb" {
 		return minimum
-	}
-	if goos == "windows" {
-		if winBuild[0] >= 10 && winBuild[2] >= 10586 {
-			if winBuild[2] >= 14931 {
-				return 3
-			}
-			return 2
-		}
-		return 1
 	}
 	if has("CI") {
 		if slices.ContainsFunc([]string{"GITHUB_ACTIONS", "GITEA_ACTIONS", "CIRCLECI"}, has) {

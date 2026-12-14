@@ -25,9 +25,6 @@ func TestExtractToolResultFields_AllVariantsCovered(t *testing.T) {
 		{"BashToolResultEvent", extension.BashToolResultEvent{
 			ToolResultEventBase: base(wantContent, true), ToolName: "bash",
 		}, true},
-		{"PowerShellToolResultEvent", extension.PowerShellToolResultEvent{
-			ToolResultEventBase: base(wantContent, true), ToolName: "powershell",
-		}, true},
 		{"ReadToolResultEvent", extension.ReadToolResultEvent{
 			ToolResultEventBase: base(wantContent, false), ToolName: "read",
 		}, false},
@@ -56,7 +53,7 @@ func TestExtractToolResultFields_AllVariantsCovered(t *testing.T) {
 	// helper recognizes. If upstream adds another variant, this length
 	// check is the first signal: extend the table above AND the
 	// type switch in runner.go.
-	const expectedVariants = 9
+	const expectedVariants = 8
 	if len(cases) != expectedVariants {
 		t.Fatalf("test enumerates %d variants, want %d: extend extractToolResultFields and this table together",
 			len(cases), expectedVariants)

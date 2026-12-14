@@ -122,7 +122,7 @@ func printRegistryPort(t *testing.T, name string, session *Session) {
 	t.Helper()
 	lines := []string{}
 	for line := range strings.SplitSeq(session.systemPrompt(), "\n") {
-		if strings.HasPrefix(line, "- ") && (strings.Contains(line, "dynamic_tool:") || strings.Contains(line, "grep:") || strings.Contains(line, "powershell:") || strings.Contains(line, "read:") || strings.Contains(line, "bash:") || strings.Contains(line, "edit:") || strings.Contains(line, "write:") || strings.Contains(line, "find:") || strings.Contains(line, "ls:")) {
+		if strings.HasPrefix(line, "- ") && (strings.Contains(line, "dynamic_tool:") || strings.Contains(line, "grep:") || strings.Contains(line, "read:") || strings.Contains(line, "bash:") || strings.Contains(line, "edit:") || strings.Contains(line, "write:") || strings.Contains(line, "find:") || strings.Contains(line, "ls:")) {
 			lines = append(lines, line)
 		}
 	}
@@ -142,11 +142,10 @@ func TestDefaultToolsInitialSelectionPort(t *testing.T) {
 		// .upstream/v0.99.1/packages/coding-agent/test/default-tools-setting.test.ts:58
 		{"uses the configured list as the initial built-in selection", []string{"grep", "find"}, []string{"- grep:"}, []string{"- read:"}},
 		// .upstream/v0.99.1/packages/coding-agent/test/default-tools-setting.test.ts:73
-		{"can select powershell instead of bash", []string{"read", "powershell", "edit", "write"}, []string{"- powershell: Execute PowerShell commands"}, []string{"- bash:"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			session := newRegistryPortSession(t, tc.defaults, SessionOptions{}, nil, nil)
-			assertRegistryNames(t, session, []string{"bash", "edit", "find", "grep", "ls", "powershell", "read", "write"}, tc.defaults)
+			assertRegistryNames(t, session, []string{"bash", "edit", "find", "grep", "ls", "read", "write"}, tc.defaults)
 			assertRegistryPrompt(t, session, tc.present, tc.absent)
 			printRegistryPort(t, tc.defaults[0], session)
 		})
@@ -200,7 +199,7 @@ func TestDefaultToolsInitialSelectionPort(t *testing.T) {
 	// .upstream/v0.99.1/packages/coding-agent/test/default-tools-setting.test.ts:159
 	t.Run("applies through service-based session creation", func(t *testing.T) {
 		session := newRegistryPortSession(t, []string{"ls"}, SessionOptions{}, nil, nil)
-		assertRegistryNames(t, session, []string{"bash", "edit", "find", "grep", "ls", "powershell", "read", "write"}, []string{"ls"})
+		assertRegistryNames(t, session, []string{"bash", "edit", "find", "grep", "ls", "read", "write"}, []string{"ls"})
 	})
 }
 
@@ -392,7 +391,7 @@ func TestNoBuiltinToolsExtensionPort(t *testing.T) {
 			registerPortTool(registered, dynamicRegistryTool())
 		})
 		bindRegistryPort(t, session)
-		assertRegistryNames(t, session, []string{"bash", "dynamic_tool", "edit", "find", "grep", "ls", "powershell", "read", "write"}, []string{"dynamic_tool"})
+		assertRegistryNames(t, session, []string{"bash", "dynamic_tool", "edit", "find", "grep", "ls", "read", "write"}, []string{"dynamic_tool"})
 		assertRegistryPrompt(t, session, []string{"- dynamic_tool: Run dynamic test behavior"}, []string{"- read:", "- bash:"})
 		printRegistryPort(t, "no-builtin", session)
 	})

@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 
 	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 	"github.com/Pi-in-Go/PiG/internal/packagemanager"
@@ -73,9 +72,6 @@ func acpBuildTarget() (string, error) {
 		return "", err
 	}
 	name := "pig-acp"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
 	return filepath.Join(filepath.Dir(pig), name), nil
 }
 

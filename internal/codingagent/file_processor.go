@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -56,8 +55,7 @@ func ProcessCLIFileArguments(fileArgs []string, cwd string, options ...ProcessFi
 		if err != nil {
 			return ProcessedCLIArgs{}, fmt.Errorf("File not found: %s", absPath)
 		}
-		// libuv (fs.c fs__stat_assign_statbuf) reports st_size 0 for a Windows directory, so `stats.size === 0` skips it where a POSIX directory fails in detectSupportedImageMimeTypeFromFile.
-		if info.Size() == 0 || info.IsDir() && runtime.GOOS == "windows" {
+		if info.Size() == 0 || info.IsDir() {
 			continue
 		}
 		content, err := os.ReadFile(fsPath)

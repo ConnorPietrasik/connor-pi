@@ -2,7 +2,7 @@
 
 **Goal:** have PiG write the same report from fresh data every week, without you typing anything. You do the task once by hand, save the instruction as a small script and schedule the script.
 
-**You need:** PiG signed in with `pig login` ([Your first ten minutes](/docs/latest/first-run)), a data file that changes weekly (CSV or text) and a Mac or Linux computer. The script is a shell script. On Windows, run it with WSL or Git Bash.
+**You need:** PiG signed in with `pig login` ([Your first ten minutes](/docs/latest/first-run)), a data file that changes weekly (CSV or text) and a Mac or Linux computer. The script is a shell script.
 
 **Time:** fifteen minutes to set up. Each weekly run takes as long as one model reply.
 

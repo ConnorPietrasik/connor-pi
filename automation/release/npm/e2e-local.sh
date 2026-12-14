@@ -22,25 +22,19 @@ npm_out="$work/npm"
 mkdir -p "$release" "$stage" "$npm_out"
 echo "e2e: version $version, workdir $work"
 
-for target in android-arm64 linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
+for target in android-arm64 linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
   goos=${target%-*}
   goarch=${target#*-}
   name="pig-${version}-${target}"
-  binary=pig
-  if [ "$goos" = windows ]; then binary=pig.exe; fi
   mkdir -p "$stage/$name"
   (cd "$repo" && CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath \
-    -ldflags "-s -w -X github.com/Pi-in-Go/PiG/coding/cli.Build=npm-e2e" -o "$stage/$name/$binary" ./cmd/pig) &
+    -ldflags "-s -w -X github.com/Pi-in-Go/PiG/coding/cli.Build=npm-e2e" -o "$stage/$name/pig" ./cmd/pig) &
 done
 wait
-for target in android-arm64 linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
+for target in android-arm64 linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
   name="pig-${version}-${target}"
   cp "$repo/LICENSE" "$repo/NOTICE" "$repo/THIRD_PARTY_NOTICES.md" "$stage/$name/"
-  if [[ "$target" = windows-* ]]; then
-    (cd "$stage" && python3 -m zipfile -c "$release/$name.zip" "$name")
-  else
-    tar -C "$stage" -czf "$release/$name.tar.gz" "$name"
-  fi
+  tar -C "$stage" -czf "$release/$name.tar.gz" "$name"
 done
 (cd "$release" && python3 "$repo/automation/release/combine-checksums.py" . >/dev/null)
 
@@ -52,7 +46,7 @@ case "$(uname -s)" in
     # Node on Termux reports process.platform "android", so npm installs the android package.
     if [ "$(uname -o 2>/dev/null)" = Android ]; then host_os=android; else host_os=linux; fi
     ;;
-  *) host_os=win32 ;;
+  *) echo "e2e: unsupported host os $(uname -s)" >&2; exit 1 ;;
 esac
 case "$(uname -m)" in
   x86_64 | amd64) host_cpu=x64 ;;
@@ -61,10 +55,10 @@ case "$(uname -m)" in
 esac
 launcher_tgz=$(awk '$1 == "@pi-in-go/pig" {print $2}' "$npm_out/publish-order.txt")
 host_tgz=$(awk -v n="@pi-in-go/pig-${host_os}-${host_cpu}" '$1 == n {print $2}' "$npm_out/publish-order.txt")
-test "$(wc -l <"$npm_out/publish-order.txt" | tr -d ' ')" = 8
+test "$(wc -l <"$npm_out/publish-order.txt" | tr -d ' ')" = 6
 test "$(tail -n 1 "$npm_out/publish-order.txt" | cut -d' ' -f1)" = "@pi-in-go/pig"
 
-# --omit=optional keeps npm from asking the registry for the six other
+# --omit=optional keeps npm from asking the registry for the four other
 # (unpublished) platform packages; the host package is installed explicitly.
 prefix="$work/prefix"
 export npm_config_cache="$work/npm-cache" npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false

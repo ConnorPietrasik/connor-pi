@@ -8,7 +8,6 @@ import (
 	"cmp"
 	"os"
 	"os/exec"
-	"runtime"
 	"slices"
 	"strings"
 	"unicode/utf16"
@@ -18,9 +17,8 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/sortx"
 )
 
-// caseInsensitiveEnv reports that environment names ignore case, as on
-// Windows.
-const caseInsensitiveEnv = runtime.GOOS == "windows"
+// caseInsensitiveEnv reports that environment names ignore case.
+const caseInsensitiveEnv = false
 
 // ProcessEnv returns the entries of {...process.env} as Node builds it, in
 // its key order: the names of PiG's environment block in block order, each

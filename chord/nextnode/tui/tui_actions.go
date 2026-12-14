@@ -357,11 +357,3 @@ func platformOpener(target string) error {
 	go func() { _ = cmd.Wait() }()
 	return nil
 }
-
-// runtimePlatform is the platform name Attach's path checks take for this system.
-func runtimePlatform() string {
-	if runtime.GOOS == "windows" {
-		return "win32"
-	}
-	return runtime.GOOS
-}

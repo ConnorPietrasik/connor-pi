@@ -43,10 +43,10 @@ func TestExtensionToolInfosAppliesRegistryAllowlistAndDenylist(t *testing.T) {
 		allowed, excluded map[string]struct{}
 		want              []string
 	}{
-		{"no filters", nil, nil, []string{"read", "bash", "powershell", "edit", "write", "grep", "find", "ls", "two", "one"}},
+		{"no filters", nil, nil, []string{"read", "bash", "edit", "write", "grep", "find", "ls", "two", "one"}},
 		{"allowlist", set("grep", "one", "missing"), nil, []string{"grep", "one"}},
 		{"no tools", set(), nil, nil},
-		{"denylist", nil, set("bash", "two"), []string{"read", "powershell", "edit", "write", "grep", "find", "ls", "one"}},
+		{"denylist", nil, set("bash", "two"), []string{"read", "edit", "write", "grep", "find", "ls", "one"}},
 	} {
 		if got := names(tc.allowed, tc.excluded); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: getAllTools names = %v, want %v", tc.name, got, tc.want)
@@ -141,7 +141,7 @@ func TestExtensionToolInfosKeepTheBuiltinParameterMemberOrder(t *testing.T) {
 	t.Fatal("read is not listed")
 }
 
-// Pi 1.9.0 getAllTools reports each tool's outputSchema for built-ins (read, bash, powershell) and extension tools.
+// Pi 1.9.0 getAllTools reports each tool's outputSchema for built-ins (read, bash) and extension tools.
 func TestExtensionToolInfosReportOutputSchema(t *testing.T) {
 	runner := inproc.NewRunner([]extension.Extension{{
 		Name: "ext",
@@ -159,7 +159,7 @@ func TestExtensionToolInfosReportOutputSchema(t *testing.T) {
 	for _, info := range ExtensionToolInfos(runner, nil, nil) {
 		byName[info.Name] = info
 	}
-	for _, name := range []string{"read", "bash", "powershell"} {
+	for _, name := range []string{"read", "bash"} {
 		if len(byName[name].OutputSchema) == 0 {
 			t.Errorf("builtin %q missing OutputSchema in getAllTools", name)
 		}

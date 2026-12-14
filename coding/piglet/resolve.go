@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -568,24 +567,11 @@ func allPigletDirs() []string {
 	return dirs
 }
 
-// SystemPigletsDir is the machine-wide Piglet directory, or "" where PiG has none. A rooted path without a volume is drive-relative on Windows
-// (C:\etc\pig\piglets), a place any local user can create, so Windows has no ambient system Piglet directory.
-func SystemPigletsDir() string { return systemPigletsDirFor(runtime.GOOS) }
+// SystemPigletsDir is the machine-wide Piglet directory.
+func SystemPigletsDir() string { return "/etc/pig/piglets" }
 
-func systemPigletsDirFor(goos string) string {
-	if goos == "windows" {
-		return ""
-	}
-	return "/etc/pig/piglets"
-}
-
-// AmbientPigletPath is the Piglet file a container image bakes in at /opt/pig/piglet.yaml, or "" when there is none or the platform has no such location.
-func AmbientPigletPath() string { return ambientPigletPathFor(runtime.GOOS) }
-
-func ambientPigletPathFor(goos string) string {
-	if goos == "windows" {
-		return ""
-	}
+// AmbientPigletPath is the Piglet file a container image bakes in at /opt/pig/piglet.yaml, or "" when there is none.
+func AmbientPigletPath() string {
 	const path = "/opt/pig/piglet.yaml"
 	if _, err := os.Stat(path); err != nil {
 		return ""

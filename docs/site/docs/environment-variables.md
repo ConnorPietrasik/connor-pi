@@ -109,7 +109,7 @@ When a session ends without you asking it to, look in the agent directory (`~/.p
 
 ## Shell tool session environment
 
-Commands that the `bash` and `powershell` tools run receive the current session state, as in Pi:
+Commands that the `bash` tool runs receive the current session state, as in Pi:
 
 | Variable | Value |
 |---|---|

@@ -135,11 +135,6 @@ func TestToolResultEvent_RoundTripPerVariant(t *testing.T) {
 			Type: "tool_result", ToolCallID: "r1", IsError: false,
 			ToolName: "bash",
 		}},
-		{"powershell", PowerShellToolResultEvent{
-			Type: "tool_result", ToolCallID: "r_ps",
-			ToolName: "powershell",
-			Details:  &PowerShellToolDetails{FullOutputPath: `C:\Temp\pi-powershell.log`},
-		}},
 		{"read", ReadToolResultEvent{
 			Type: "tool_result", ToolCallID: "r2",
 			ToolName: "read",
@@ -377,10 +372,9 @@ func TestSealedInterface_AllVariantsImplement(t *testing.T) {
 		}
 	})
 
-	t.Run("ToolResultEvent_9_variants", func(t *testing.T) {
+	t.Run("ToolResultEvent_8_variants", func(t *testing.T) {
 		variants := []ToolResultEvent{
 			BashToolResultEvent{},
-			PowerShellToolResultEvent{},
 			ReadToolResultEvent{},
 			EditToolResultEvent{},
 			WriteToolResultEvent{},
@@ -389,7 +383,7 @@ func TestSealedInterface_AllVariantsImplement(t *testing.T) {
 			LsToolResultEvent{},
 			CustomToolResultEvent{},
 		}
-		if got, want := len(variants), 9; got != want {
+		if got, want := len(variants), 8; got != want {
 			t.Errorf("ToolResultEvent variants: got %d, want %d", got, want)
 		}
 	})
@@ -408,7 +402,6 @@ func TestToolNames_AreDistinct(t *testing.T) {
 			toolName string
 		}{
 			{BashToolResultEvent{ToolName: "bash"}, "bash"},
-			{PowerShellToolResultEvent{ToolName: "powershell"}, "powershell"},
 			{ReadToolResultEvent{ToolName: "read"}, "read"},
 			{EditToolResultEvent{ToolName: "edit"}, "edit"},
 			{WriteToolResultEvent{ToolName: "write"}, "write"},

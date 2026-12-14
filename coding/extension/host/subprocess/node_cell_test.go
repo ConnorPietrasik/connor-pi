@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -83,7 +82,7 @@ func nodeCellThrowingExtension(t testing.TB, path string) {
 // nodeCellProcessesForMarker lists real Node processes using a test-unique path marker, independently of the host's process registry.
 func nodeCellProcessesForMarker(t testing.TB, marker string) []int {
 	t.Helper()
-	out, err := nodeCellProcessSnapshot(runtime.GOOS, func(name string, args ...string) ([]byte, error) {
+	out, err := nodeCellProcessSnapshot(func(name string, args ...string) ([]byte, error) {
 		return exec.Command(name, args...).Output()
 	})
 	if err != nil {

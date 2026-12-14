@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 """Startup bench with hyperfine 2.0: `<arm> --version` with --shell=none, in rotated rounds, with wall time, CPU time and peak resident memory.
-hyperfine 2.0 has no memory metric on Windows, so there the bench measures time only and the report says so.
 
 hyperfine comes from the pinned release in arms.lock (tools.hyperfine), installed into the throwaway workspace and checked against its sha256.
 Each round runs every arm once through hyperfine (a fixed number of runs after a warm-up), the arm order rotating every round, and all
@@ -32,8 +31,8 @@ def install_hyperfine(ws):
     size = os.path.getsize(archive)
     if got != asset["sha256"] or size != asset["size"]:
         raise SystemExit(f"hyperfine archive has sha256 {got} and {size} bytes, the lock pins {asset['sha256']} and {asset['size']} bytes")
-    member = spec["release"]["member"] + (".exe" if system == "windows" else "")
-    armlib.extract_member(archive, member, dest, "hyperfine", asset["name"])  # tar.gz, or zip on Windows
+    member = spec["release"]["member"]
+    armlib.extract_member(archive, member, dest, "hyperfine", asset["name"])
     binary = os.path.join(dest, member)
     os.chmod(binary, 0o755)
     version = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
@@ -42,18 +41,13 @@ def install_hyperfine(ws):
     return binary, {"version_line": version, "sha256": got, "source_url": spec["release"]["base"] + asset["name"]}
 
 
-# hyperfine 2.0.0 on Windows: "Error: Metric 'memory_peak_resident' is unavailable on Windows".
-MEMORY_UNAVAILABLE = {"windows": "hyperfine 2.0 has no memory metric on Windows (`memory_peak_resident` is unavailable there)"}
-
-
 def command(binary):
-    """The benchmarked command line. --shell=none splits it with POSIX shell-word rules, so a Windows path's backslashes need quoting."""
+    """The benchmarked command line. --shell=none splits it with POSIX shell-word rules."""
     return f"{shlex.quote(binary)} --version"
 
 
 def measure(hyperfine, arm, env, cwd, runs, warmup, with_counters, out_json):
-    memory = armlib.host_platform()[0] not in MEMORY_UNAVAILABLE
-    metrics = "time_wall_clock,time_cpu" + (",memory_peak_resident" if memory else "") + (",instructions" if with_counters else "")
+    metrics = "time_wall_clock,time_cpu,memory_peak_resident" + (",instructions" if with_counters else "")
     argv = [hyperfine, "--shell=none", "--warmup", str(warmup), "--runs", str(runs), "--metrics", metrics, "--export-json", out_json, "--style", "none", command(arm.binary)]
     done = subprocess.run(argv, env=env, cwd=cwd, capture_output=True, text=True, timeout=600)
     if done.returncode:
@@ -102,8 +96,6 @@ def run(opts):
         ws.install_all(arm_list)
         result["env"] = envinfo.collect(arm_list, seed=opts.seed)
         result["env"]["tools"] = {"hyperfine": tool}
-        if armlib.host_platform()[0] in MEMORY_UNAVAILABLE:
-            result["memory_reason"] = MEMORY_UNAVAILABLE[armlib.host_platform()[0]]
         runnable = [a for a in arm_list if a.binary]
         if not runnable:
             raise SystemExit("bench startup: no selected arm could be installed")

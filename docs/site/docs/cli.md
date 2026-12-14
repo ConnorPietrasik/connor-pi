@@ -146,7 +146,6 @@ Without these options, PiG enables `read`, `bash`, `edit`, and `write`, unless t
 |---|---|---|
 | `read` | Read text files and supported images | yes |
 | `bash` | Run shell commands | yes |
-| `powershell` | Run PowerShell commands on Windows | no |
 | `edit` | Replace exact text in an existing file | yes |
 | `write` | Create or overwrite a file | yes |
 | `grep` | Search file contents | no |

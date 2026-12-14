@@ -131,9 +131,6 @@ func DisableGoTelemetryForChild(t testing.TB, home string) {
 func ChildHomeEnv(t testing.TB, home string) []string {
 	t.Helper()
 	env := []string{"HOME=" + home}
-	if runtime.GOOS == "windows" {
-		env = append(env, "USERPROFILE="+home, "APPDATA="+childConfigDir(home))
-	}
 	for _, key := range []string{"GOCACHE", "GOMODCACHE"} {
 		if value := os.Getenv(key); value != "" {
 			env = append(env, key+"="+value)

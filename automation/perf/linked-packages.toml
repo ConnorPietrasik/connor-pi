@@ -9,7 +9,7 @@
 # `go run ./automation/ci/sizereport -goos <os> -goarch <arch> -allowlist 32768` prints the packages of one target in this format.
 
 heavy_bytes = 32768
-targets = ["linux_amd64", "darwin_arm64", "windows_amd64"]
+targets = ["linux_amd64", "darwin_arm64"]
 
 [binary.pig]
 build = "./cmd/pig"
@@ -38,8 +38,6 @@ allow = [
 	# 106,262 B on linux_amd64, 83,104 B on darwin_arm64 and 107,712 B on windows_amd64: the plugin UI registry of D614 with its amendment (claims and alternatives, drawing checks, notices, attachments, RFC 8785 digests). subprocess.NewUIBridge makes the registry, so every binary that hosts extensions links it, and RPC mode's carrier (internal/viewcarrier, below heavy_bytes) calls the attachment API, so that is linked too.
 	"github.com/Pi-in-Go/PiG/coding/uiview",
 	"github.com/Pi-in-Go/PiG/extensions/sdk/json",
-	# 32,840 B on windows_amd64 (72 B over heavy_bytes=32,768 after RuleInstallTelemetryRemoved for Pi v1.7.0; under 32 KiB on linux/darwin): SDK drift classification rules linked by pig upgrade via extensions/sdk/upgrade/plan.
-	"github.com/Pi-in-Go/PiG/extensions/sdk/upgrade/internal/upgrade",
 	"github.com/Pi-in-Go/PiG/internal/codingagent",
 	"github.com/Pi-in-Go/PiG/internal/codingagent/compaction",
 	"github.com/Pi-in-Go/PiG/internal/codingagent/configschema",
@@ -81,7 +79,6 @@ allow = [
 	"golang.org/x/mod/modfile",
 	"golang.org/x/net/idna",
 	"golang.org/x/sys/unix",
-	"golang.org/x/sys/windows",
 	"golang.org/x/text/unicode/norm",
 ]
 

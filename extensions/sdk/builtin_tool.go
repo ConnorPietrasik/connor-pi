@@ -2,8 +2,8 @@
 
 package sdk
 
-// Ports packages/coding-agent/src/core/tools/{read,write,edit,bash,powershell,grep,find,ls}.ts (create<Tool>ToolDefinition, create<Tool>Tool, createCodingTools,
-// createReadOnlyTools, createLocalBashOperations, createLocalPowerShellOperations), exported from the package index.
+// Ports packages/coding-agent/src/core/tools/{read,write,edit,bash,grep,find,ls}.ts (create<Tool>ToolDefinition,
+// create<Tool>Tool, createCodingTools, createReadOnlyTools, createLocalBashOperations), exported from the package index.
 //
 // Pi's factories build the built-in tool in the extension's own process. Here the host owns the implementation, so the factories reach it through host
 // calls: the definition's metadata (builtinTool.definition), its `execute` (builtinTool.execute) and the local shell operations (builtinTool.localExec). An
@@ -175,32 +175,15 @@ type BashToolOptions struct {
 	SpawnHook BashSpawnHook
 }
 
-// PowerShellSpawnContext is Pi's PowerShellSpawnContext, an alias of [BashSpawnContext].
-type PowerShellSpawnContext = BashSpawnContext
-
-// PowerShellSpawnHook is Pi's PowerShellSpawnHook, an alias of [BashSpawnHook].
-type PowerShellSpawnHook = BashSpawnHook
-
-// PowerShellOperations is Pi's PowerShellOperations, an alias of [BashOperations].
-type PowerShellOperations = BashOperations
-
-// PowerShellToolOptions is Pi's PowerShellToolOptions: BashToolOptions' operations, exposeSessionEnvironment and spawnHook.
-type PowerShellToolOptions struct {
-	Operations               *PowerShellOperations
-	ExposeSessionEnvironment *bool
-	SpawnHook                PowerShellSpawnHook
-}
-
 // ToolsOptions is Pi's ToolsOptions: the options of each built-in tool, for [CreateCodingTools] and [CreateReadOnlyTools].
 type ToolsOptions struct {
-	Read       *ReadToolOptions
-	Bash       *BashToolOptions
-	Powershell *PowerShellToolOptions
-	Write      *WriteToolOptions
-	Edit       *EditToolOptions
-	Grep       *GrepToolOptions
-	Find       *FindToolOptions
-	Ls         *LsToolOptions
+	Read  *ReadToolOptions
+	Bash  *BashToolOptions
+	Write *WriteToolOptions
+	Edit  *EditToolOptions
+	Grep  *GrepToolOptions
+	Find  *FindToolOptions
+	Ls    *LsToolOptions
 }
 
 // builtinCallbacks are the functions of one call's options, which stay in this process. The host calls them with requestBuiltinToolCallback under the handle the
@@ -371,13 +354,6 @@ func bashSpec(cwd string, options *BashToolOptions) (builtinSpec, error) {
 	return spec, err
 }
 
-func powershellSpec(cwd string, options *PowerShellToolOptions) (builtinSpec, error) {
-	if options == nil {
-		return builtinSpec{name: "powershell", cwd: cwd}, nil
-	}
-	return shellSpec("powershell", cwd, options.Operations, options.SpawnHook, options.ExposeSessionEnvironment)
-}
-
 // BuiltinToolDefinition is the ToolDefinition Pi's create<Tool>ToolDefinition returns for a built-in tool: its name, label, description, prompt snippet and
 // guidelines, schemas, execution mode and PrepareArguments (edit's, which the host runs), with an Execute that runs the built-in tool on the host. Register the
 // embedded [ToolDefinition] to override the built-in, changing fields or Execute first to wrap it.
@@ -409,7 +385,7 @@ type BuiltinTool struct {
 	OutputSchema        Schema
 	ConstrainedSampling ToolConstrainedSampling
 	ExecutionMode       string
-	// PromptSnippet and PromptGuidelines are set for the shell tools, as Pi's createBashTool and createPowerShellTool do.
+	// PromptSnippet and PromptGuidelines are set for the shell tools, as Pi's createBashTool does.
 	PromptSnippet    string
 	PromptGuidelines []string
 	spec             builtinSpec
@@ -573,7 +549,7 @@ func (s builtinSpec) tool() (BuiltinTool, error) {
 		}
 		tool.ConstrainedSampling = &sampling
 	}
-	if s.name == "bash" || s.name == "powershell" {
+	if s.name == "bash" {
 		tool.PromptSnippet, tool.PromptGuidelines = reply.PromptSnippet, reply.PromptGuidelines
 	}
 	return tool, nil
@@ -1012,13 +988,6 @@ func CreateLocalBashOperations(options *LocalBashOperationsOptions) BashOperatio
 	}}
 }
 
-// CreateLocalPowerShellOperations is Pi's createLocalPowerShellOperations(): [CreateLocalBashOperations] for PowerShell.
-func CreateLocalPowerShellOperations() PowerShellOperations {
-	return BashOperations{Exec: func(command, cwd string, o BashExecOptions) (BashExecResult, error) {
-		return localShellExec("powershell", "", command, cwd, o)
-	}}
-}
-
 // localExecCall is the arguments of builtinTool.localExec, and the JSON [HostHelpers.LocalExec] takes.
 type localExecCall struct {
 	Shell     string             `json:"shell"`
@@ -1261,15 +1230,6 @@ func CreateLsToolDefinition(cwd string, options *LsToolOptions) (BuiltinToolDefi
 	return spec.toolDefinition()
 }
 
-// CreatePowerShellToolDefinition is Pi's createPowerShellToolDefinition(cwd, options).
-func CreatePowerShellToolDefinition(cwd string, options *PowerShellToolOptions) (BuiltinToolDefinition, error) {
-	spec, err := powershellSpec(cwd, options)
-	if err != nil {
-		return BuiltinToolDefinition{}, err
-	}
-	return spec.toolDefinition()
-}
-
 // CreateReadTool is Pi's createReadTool(cwd, options).
 func CreateReadTool(cwd string, options *ReadToolOptions) (BuiltinTool, error) {
 	spec, err := readSpec(cwd, options)
@@ -1327,15 +1287,6 @@ func CreateFindTool(cwd string, options *FindToolOptions) (BuiltinTool, error) {
 // CreateLsTool is Pi's createLsTool(cwd, options).
 func CreateLsTool(cwd string, options *LsToolOptions) (BuiltinTool, error) {
 	spec, err := lsSpec(cwd, options)
-	if err != nil {
-		return BuiltinTool{}, err
-	}
-	return spec.tool()
-}
-
-// CreatePowerShellTool is Pi's createPowerShellTool(cwd, options).
-func CreatePowerShellTool(cwd string, options *PowerShellToolOptions) (BuiltinTool, error) {
-	spec, err := powershellSpec(cwd, options)
 	if err != nil {
 		return BuiltinTool{}, err
 	}

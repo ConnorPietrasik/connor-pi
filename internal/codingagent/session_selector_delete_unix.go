@@ -1,5 +1,3 @@
-//go:build !windows
-
 // Ports packages/coding-agent/src/modes/interactive/components/session-selector.ts (deleteSessionFile).
 package codingagent
 

@@ -284,9 +284,4 @@ func unhex(c byte) byte {
 }
 
 // nodePlatform is process.platform for this build.
-func nodePlatform() string {
-	if runtime.GOOS == "windows" {
-		return "win32"
-	}
-	return runtime.GOOS
-}
+func nodePlatform() string { return runtime.GOOS }

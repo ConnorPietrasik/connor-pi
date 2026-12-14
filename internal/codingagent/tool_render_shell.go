@@ -3,8 +3,8 @@ package codingagent
 // tool_render_shell.go: result-side presentation for the built-in shell tools.
 //
 // Ports upstream packages/coding-agent/src/core/tools/renderers/bash.ts
-// rebuildBashResultRenderComponent, shared by bash and powershell through
-// createShellRenderers. The call header and duration formatting live in
+// rebuildBashResultRenderComponent, reached through createShellRenderers. The
+// call header and duration formatting live in
 // tui/shell_renderers.go.
 
 import (
@@ -132,7 +132,7 @@ func truncationCount(value any) (int, bool) {
 	return int(number), true
 }
 
-// makeShellBodyRenderer produces the body of a bash or powershell tool card.
+// makeShellBodyRenderer produces the body of a bash tool card.
 // It mirrors upstream rebuildBashResultRenderComponent: the trimmed output
 // (minus the full-output footer the tool appends once it finishes), shown in
 // full when expanded or as the last BASH_PREVIEW_LINES visual lines behind an

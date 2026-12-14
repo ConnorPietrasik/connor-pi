@@ -36,15 +36,9 @@ func TestRulesDeduplicateTrimAndKeepToolOrder(t *testing.T) {
 }
 
 func TestFileOperationRuleFollowsShellTools(t *testing.T) {
-	cases := map[string][]string{
-		"Use bash for file operations like ls, rg, find":                                        {"bash"},
-		"Use PowerShell for file operations like listing, searching, and finding files":         {"powershell"},
-		"Use bash or PowerShell for file operations like listing, searching, and finding files": {"bash", "powershell"},
-	}
-	for rule, tools := range cases {
-		if got := guidelinesFor(tools, nil, nil); got[0] != rule {
-			t.Errorf("%v: first rule %q, want %q", tools, got[0], rule)
-		}
+	const rule = "Use bash for file operations like ls, rg, find"
+	if got := guidelinesFor([]string{"bash"}, nil, nil); got[0] != rule {
+		t.Errorf("bash: first rule %q, want %q", got[0], rule)
 	}
 	if got := guidelinesFor([]string{"bash", "grep"}, nil, nil); got[0] != "Be concise in your responses" {
 		t.Errorf("with grep, the shell rule must be absent: %q", got)

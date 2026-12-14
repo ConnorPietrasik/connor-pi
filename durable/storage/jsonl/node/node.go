@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 
@@ -44,16 +43,15 @@ var _ jsonl.FileSystem = (*NodeFileSystem)(nil)
 // resolve is resolvePath (packages/durable/src/env/node.ts:58-71): "~" and "~/" expand to the home directory, a
 // file:// URL becomes its path, and the result is Node's path.resolve against Cwd.
 func (fileSystem *NodeFileSystem) resolve(path string) (string, error) {
-	windows := runtime.GOOS == "windows"
 	normalized := path
 	switch {
 	case normalized == "~":
 		normalized = homedir()
-	case strings.HasPrefix(normalized, "~/") || (windows && strings.HasPrefix(normalized, `~\`)):
+	case strings.HasPrefix(normalized, "~/"):
 		normalized = filepath.Join(homedir(), normalized[2:])
 	case strings.HasPrefix(normalized, "file://"):
 		// Keep malformed URLs as ordinary paths so file system methods preserve their non-throwing contract.
-		if converted, err := nodeurl.FileURLToPath(normalized, windows); err == nil {
+		if converted, err := nodeurl.FileURLToPath(normalized, false); err == nil {
 			normalized = converted
 		}
 	}

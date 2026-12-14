@@ -1,9 +1,7 @@
 package model
 
 import (
-	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 )
 
@@ -18,13 +16,6 @@ func ResolvePath(dir, path string) string {
 // Inside reports whether path lies inside directory dir (both absolute; not dir itself, however spelled):
 // a `..` component leaves it, a name starting with `..` (`..generated`) does not.
 func Inside(dir, path string) bool {
-	if runtime.GOOS == "windows" {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return false
-		}
-		return insideWin32(resolveWin32(cwd, dir), resolveWin32(cwd, path))
-	}
 	rest, err := Relative(dir, path)
 	return err == nil && rest != "" && !leavesRel(rest)
 }
@@ -32,13 +23,6 @@ func Inside(dir, path string) bool {
 // Within reports whether path is directory dir (however spelled: a trailing separator, a case the platform ignores)
 // or inside it.
 func Within(dir, path string) bool {
-	if runtime.GOOS == "windows" {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return false
-		}
-		return withinWin32(resolveWin32(cwd, dir), resolveWin32(cwd, path))
-	}
 	rest, err := Relative(dir, path)
 	return err == nil && !leavesRel(rest)
 }

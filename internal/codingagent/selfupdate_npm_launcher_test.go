@@ -20,8 +20,6 @@ var npmPlatformPackages = []string{
 	"@pi-in-go/pig-darwin-x64",
 	"@pi-in-go/pig-linux-arm64",
 	"@pi-in-go/pig-linux-x64",
-	"@pi-in-go/pig-win32-arm64",
-	"@pi-in-go/pig-win32-x64",
 }
 
 // PackageName is Pi's PACKAGE_NAME (config.ts): the npm package a global
@@ -73,9 +71,6 @@ func TestUpdateManifestScriptDefaultsToNpmLauncherPackage(t *testing.T) {
 	}
 	dir := t.TempDir()
 	name := "pig-" + runtime.GOOS + "-" + runtime.GOARCH
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
 	if err := os.WriteFile(filepath.Join(dir, name), []byte("pig-binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}

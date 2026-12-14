@@ -802,11 +802,6 @@ func Main(cliArgs []string, options *MainOptions) {
 			exitProcess(code)
 		}
 	}
-	// Upstream main clears an earlier npm self-update's quarantine on every
-	// Windows start after the auth command.
-	if runtime.GOOS == "windows" {
-		codingagent.CleanupWindowsSelfUpdateQuarantine(codingagent.GetPackageDir())
-	}
 	// main.ts:594-605 process.cwd(): the physical directory, not os.Getwd's $PWD, which may reach it through a symlink. A deleted working
 	// directory is reported in one line before any command, --version and --help included (88ffcdc7, #11511); any other failure is
 	// reported as it is.
@@ -1000,10 +995,7 @@ func Main(cliArgs []string, options *MainOptions) {
 	defer cancel()
 
 	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, syscall.SIGTERM)
-	if runtime.GOOS != "windows" {
-		signal.Notify(sigCh, syscall.SIGHUP)
-	}
+	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGHUP)
 	if flags.Listen != "" {
 		// pig additive (D232): Ctrl+C ends a --listen server like SIGTERM, so the sessions shut down and the socket file is removed.
 		signal.Notify(sigCh, os.Interrupt)

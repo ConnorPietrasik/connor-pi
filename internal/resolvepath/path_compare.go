@@ -30,7 +30,7 @@ func currentPlatform() string {
 
 func onWindows() bool { return currentPlatform() == "windows" }
 
-// FoldsCase reports whether paths compare case-insensitively on the current platform (Windows). Callers on a hot path use it to skip a comparison that ComparisonKey would only repeat.
+// FoldsCase reports whether paths compare case-insensitively, which the platform seam OverridePlatform sets. Callers on a hot path use it to skip a comparison that ComparisonKey would only repeat.
 func FoldsCase() bool { return onWindows() }
 
 // pathSeparatorOfPlatform is `sep` of the node:path flavor for the current platform.

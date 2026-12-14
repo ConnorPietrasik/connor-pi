@@ -1,5 +1,3 @@
-//go:build !windows
-
 package cli
 
 // pi: packages/coding-agent/src/cli/auth-terminal.ts (openUrl: openBrowser)

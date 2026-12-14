@@ -1,5 +1,4 @@
-// Shell process execution shared by the bash and powershell tools and user
-// bash.
+// Shell process execution shared by the bash tool and user bash.
 //
 // Mirrors upstream core/tools/bash.ts BashOperations and
 // createLocalShellOperations. internal/childwait applies utils/child-process.ts
@@ -58,13 +57,12 @@ func resolveTimeoutMs(timeout *float64) (time.Duration, bool, error) {
 }
 
 // LocalShellOperations mirrors upstream createLocalShellOperations(shellName,
-// resolveShellConfig), with PowerShell's command wrapper
-// (createLocalPowerShellOperations) as an optional hook.
+// resolveShellConfig), with an optional command wrapper.
 type LocalShellOperations struct {
 	ShellName    string
 	ResolveShell func() (ShellConfig, error)
 	// WrapCommand, when set, rewrites the command for the shell ResolveShell returned. The shell is resolved before the timeout and the abort are
-	// checked (createLocalPowerShellOperations calls getPowerShellConfig first), so a missing shell is the error.
+	// checked, so a missing shell is the error.
 	WrapCommand func(command string, shell ShellConfig) string
 	// BinDir is prepended to PATH when the caller passes no environment
 	// (upstream getShellEnv's getBinDir).

@@ -121,13 +121,10 @@ func UnmarshalInputEventResult(data []byte) (InputEventResult, error) {
 
 // ─── ToolResultEvent ──────────────────────────────────────────────────────
 
-// MarshalToolResultEvent serialises any of the nine ToolResultEvent
-// variants.
+// MarshalToolResultEvent serialises any of the ToolResultEvent variants.
 func MarshalToolResultEvent(e ToolResultEvent) ([]byte, error) {
 	switch v := e.(type) {
 	case BashToolResultEvent:
-		return noEscapeJSON(v)
-	case PowerShellToolResultEvent:
 		return noEscapeJSON(v)
 	case ReadToolResultEvent:
 		return noEscapeJSON(v)
@@ -161,10 +158,6 @@ func UnmarshalToolResultEvent(data []byte) (ToolResultEvent, error) {
 	switch probe.ToolName {
 	case "bash":
 		var v BashToolResultEvent
-		err := json.Unmarshal(data, &v)
-		return v, err
-	case "powershell":
-		var v PowerShellToolResultEvent
 		err := json.Unmarshal(data, &v)
 		return v, err
 	case "read":

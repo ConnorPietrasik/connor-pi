@@ -279,7 +279,6 @@ func TestEventFrameSurrogateSweep(t *testing.T) {
 		reflect.TypeFor[extension.InputEvent](),
 		reflect.TypeFor[extension.CustomToolCallEvent](),
 		reflect.TypeFor[extension.BashToolResultEvent](),
-		reflect.TypeFor[extension.PowerShellToolResultEvent](),
 		reflect.TypeFor[extension.ReadToolResultEvent](),
 		reflect.TypeFor[extension.EditToolResultEvent](),
 		reflect.TypeFor[extension.WriteToolResultEvent](),

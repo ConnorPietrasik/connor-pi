@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 SCRIPT = Path(__file__).with_name("vet-tags.sh")
-LIST = "# rows\nvet integration\nprefix pig_strip_ make piglet-strip-build\nother tinygo make durable-contract\nnative linux\nplatform windows amd64 GOFLAGS=-v\nos-other darwin the macOS job\n"
+LIST = "# rows\nvet integration\nprefix pig_strip_ make piglet-strip-build\nother tinygo make durable-contract\nnative linux\nos-other darwin the macOS job\n"
 
 
 def run_gate(files: dict[str, str], listing: str = LIST, mode: str = "check") -> subprocess.CompletedProcess:
@@ -25,7 +25,7 @@ def run_gate(files: dict[str, str], listing: str = LIST, mode: str = "check") ->
 class VetTagsTests(unittest.TestCase):
     base = {
         "a/a_test.go": "//go:build integration\n\npackage a\n",
-        "b/b.go": "//go:build (linux || darwin) && !windows && go1.21 && goexperiment.jsonv2 && !race\n\npackage b\n",
+        "b/b.go": "//go:build (linux || darwin) && go1.21 && goexperiment.jsonv2 && !race\n\npackage b\n",
         "c/c.go": "//go:build pig_strip_mcp || !pig_strip_docs\n\npackage c\n",
         "d/d.go": "//go:build !tinygo\n\npackage d\n",
         "e/testdata/e.go": "//go:build fixture_only\n\npackage e\n",
@@ -60,8 +60,9 @@ class VetTagsTests(unittest.TestCase):
         self.assertIn("\"plan9\"", result.stderr)
 
     def test_platforms_lists_the_platform_rows(self):
-        result = run_gate(self.base, mode="platforms")
-        self.assertEqual("GOOS=windows GOARCH=amd64 GOFLAGS=-v\n", result.stdout)
+        listing = LIST + "platform android arm64 CGO_ENABLED=0\n"
+        result = run_gate(self.base, listing, mode="platforms")
+        self.assertEqual("GOOS=android GOARCH=arm64 CGO_ENABLED=0\n", result.stdout)
 
 
 if __name__ == "__main__":

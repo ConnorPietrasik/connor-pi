@@ -1,5 +1,3 @@
-//go:build !windows
-
 package nodefs
 
 import "golang.org/x/sys/unix"

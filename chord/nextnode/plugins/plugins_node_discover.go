@@ -222,18 +222,6 @@ func nodeSources() []nodeSource {
 		sources = append(sources, nodeSource{dir: root, paths: newestVersions(root, rest)})
 	}
 
-	if runtime.GOOS == "windows" {
-		if dir := os.Getenv("NVM_SYMLINK"); dir != "" {
-			one(dir)
-		}
-		versions(first(os.Getenv("NVM_HOME"), joinIf(os.Getenv("APPDATA"), "nvm")))
-		versions(first(joinIf(os.Getenv("FNM_DIR"), "node-versions"), joinIf(os.Getenv("APPDATA"), "fnm", "node-versions")), "installation")
-		versions(first(joinIf(os.Getenv("VOLTA_HOME"), "tools", "image", "node"), joinIf(os.Getenv("LOCALAPPDATA"), "Volta", "tools", "image", "node")))
-		one(joinIf(os.Getenv("ProgramFiles"), "nodejs"))
-		one(joinIf(os.Getenv("LOCALAPPDATA"), "Programs", "nodejs"))
-		return sources
-	}
-
 	one(os.Getenv("NVM_BIN"))
 	versions(first(joinIf(os.Getenv("NVM_DIR"), "versions", "node"), under(".nvm", "versions", "node")), "bin")
 	// fnm's base directory: $FNM_DIR, else (fnm's own order) the XDG data directory, then ~/.fnm, then on macOS the place fnm

@@ -73,7 +73,7 @@ func TestNewSessionAllowedToolsActivateInCallerOrder(t *testing.T) {
 	}{
 		{"built-ins out of registry order", []string{"bash", "read"}, []string{"bash", "read"}},
 		{"an extension tool before a built-in", []string{"inactive_tool", "ls", "read"}, []string{"inactive_tool", "ls", "read"}},
-		{"a pattern's matches follow the named tools", []string{"write", "*", "bash"}, []string{"write", "bash", "read", "powershell", "edit", "grep", "find", "ls", "inactive_tool"}},
+		{"a pattern's matches follow the named tools", []string{"write", "*", "bash"}, []string{"write", "bash", "read", "edit", "grep", "find", "ls", "inactive_tool"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			allowed := make(map[string]struct{}, len(tc.tools))

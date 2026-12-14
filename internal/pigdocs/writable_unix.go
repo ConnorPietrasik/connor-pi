@@ -1,5 +1,3 @@
-//go:build !windows
-
 package pigdocs
 
 import "golang.org/x/sys/unix"

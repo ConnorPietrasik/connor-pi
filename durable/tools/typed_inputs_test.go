@@ -22,7 +22,6 @@ func TestTypedToolInputsEncodeToThePinnedArgumentShapes(t *testing.T) {
 		{"edit", EditToolInput{Path: "a.txt", Edits: []Edit{{OldText: "a", NewText: "b"}}}, `{"path":"a.txt","edits":[{"oldText":"a","newText":"b"}]}`},
 		{"bash without timeout", BashToolInput{Command: "ls"}, `{"command":"ls"}`},
 		{"bash with timeout", BashToolInput{Command: "ls", Timeout: &timeout}, `{"command":"ls","timeout":2.5}`},
-		{"powershell is the bash input", PowerShellToolInput{Command: "dir"}, `{"command":"dir"}`},
 	} {
 		got, err := json.Marshal(tc.input)
 		if err != nil || string(got) != tc.want {

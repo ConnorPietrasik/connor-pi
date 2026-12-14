@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -180,10 +179,8 @@ func dockerArgs(context DockerContext, variant DocumentationVariant, outputDirec
 	} {
 		args = append(args, environment(variable[0], variable[1])...)
 	}
-	if runtime.GOOS != "windows" {
-		args = append(args, environment("PI_EVAL_ARTIFACT_UID", strconv.Itoa(os.Getuid()))...)
-		args = append(args, environment("PI_EVAL_ARTIFACT_GID", strconv.Itoa(os.Getgid()))...)
-	}
+	args = append(args, environment("PI_EVAL_ARTIFACT_UID", strconv.Itoa(os.Getuid()))...)
+	args = append(args, environment("PI_EVAL_ARTIFACT_GID", strconv.Itoa(os.Getgid()))...)
 	args = append(args, "--mount", "type=bind,source="+context.AuthPath+",target=/run/pi-eval-secrets/auth.json,readonly", context.Images.Variant(variant).Name)
 	return append(args, entrypointArgs...), nil
 }

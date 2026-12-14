@@ -24,7 +24,7 @@ import (
 
 // releasePlatforms are the stripped release builds whose size is gated; release-candidate.yml builds them with CGO_ENABLED=0, -trimpath and -ldflags "-s -w".
 var releasePlatforms = []struct{ goos, goarch string }{
-	{"linux", "amd64"}, {"linux", "arm64"}, {"darwin", "arm64"}, {"windows", "amd64"},
+	{"linux", "amd64"}, {"linux", "arm64"}, {"darwin", "arm64"},
 }
 
 // The stock pig binary of each release platform, stripped as released, may only shrink.

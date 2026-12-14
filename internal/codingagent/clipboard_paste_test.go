@@ -1,11 +1,8 @@
 package codingagent
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -79,42 +76,5 @@ func TestClipboardPasteInsertsTermuxTextOnAndroid(t *testing.T) {
 	m.clipboardReads.Wait()
 	if len(commands) != 1 || commands[0] != "termux-clipboard-get" {
 		t.Fatalf("commands = %v, want only termux-clipboard-get", commands)
-	}
-}
-
-// Under WSL the Linux clipboard does not receive Windows screenshots, so
-// upstream falls back to reading the Windows clipboard through PowerShell
-// (5 s timeout) when Linux has no image (GUARD-08).
-func TestReadClipboardImageWSLFallsBackToPowerShell(t *testing.T) {
-	withEnv(t, map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-	png := []byte("\x89PNG\r\n\x1a\nwindows screenshot")
-	pathPattern := regexp.MustCompile(`\$path = '([^']+)'`)
-	var calls []string
-	previous := clipboardRun
-	t.Cleanup(func() { clipboardRun = previous })
-	clipboardRun = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		calls = append(calls, name)
-		switch name {
-		case "wslpath":
-			return []byte(args[len(args)-1] + "\n"), nil
-		case "powershell.exe":
-			match := pathPattern.FindStringSubmatch(args[len(args)-1])
-			if match == nil {
-				return nil, errors.New("no path in script")
-			}
-			if err := os.WriteFile(match[1], png, 0o600); err != nil {
-				return nil, err
-			}
-			return []byte("ok\n"), nil
-		}
-		return nil, errors.New(name + " unavailable")
-	}
-
-	data, mime, err := readClipboardImageLinux()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mime != "image/png" || !bytes.Equal(data, png) {
-		t.Fatalf("got mime=%q data=%q (calls %v), want the Windows clipboard image", mime, data, calls)
 	}
 }

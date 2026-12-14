@@ -15,7 +15,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -322,12 +321,8 @@ func resolveBinary(configured, environment, fallback string) (string, error) {
 	return exec.LookPath(fallback)
 }
 
-// shellQuote quotes value as one word of the shell that runs a "!" command: cmd.exe on Windows (a path cannot contain
-// a double quote), a POSIX shell elsewhere.
+// shellQuote quotes value as one word of the POSIX shell that runs a "!" command.
 func shellQuote(value string) string {
-	if runtime.GOOS == "windows" {
-		return `"` + value + `"`
-	}
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 

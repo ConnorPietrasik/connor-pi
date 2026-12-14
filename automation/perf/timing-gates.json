@@ -3,7 +3,6 @@
   {"package": "./bench/sessionscale/cmd/sessionscale", "tests": ["TestResumeMemoryAndPromptCostFollowTheContext"]},
   {"package": "./coding/extension", "tests": ["TestScalingTrackedUnsubscribeIsConstantTime"]},
   {"package": "./coding/extension/host/subprocess", "tests": ["TestMessageUpdateDeltaCostDoesNotGrowWithTheText", "TestPushProxy_RenderNeverBlocks"]},
-  {"package": "./coding/extension/host/subprocess", "goos": "windows", "tests": ["TestNodeConnectsToExtensionPipeWithoutWaiting"]},
   {"package": "./durable/core", "tests": ["TestSortU32CostsLogLinearInTheWatchCount"]},
   {"package": "./durable/core/jv", "tests": ["TestAppendString200KBudget", "TestKeysOfManyIndexKeysAreSortedInLogLinearTime"]},
   {"package": "./extensions/sdk/json", "tests": ["TestAppendString200KBudget"]},

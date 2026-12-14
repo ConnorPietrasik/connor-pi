@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -14,7 +13,7 @@ import (
 
 // An extension whose .asd depends on a Quicklisp system builds into an image with that system's source fetched from the (fake) pinned dist.
 func TestBuildLispCellResolvesQuicklispDependencies(t *testing.T) {
-	sbcl := toolchain.SBCLExecutable(runtime.GOOS, exec.LookPath)
+	sbcl := toolchain.SBCLExecutable(exec.LookPath)
 	if _, err := exec.LookPath(sbcl); err != nil {
 		t.Skipf("%s not found: %v", sbcl, err)
 	}
@@ -71,7 +70,7 @@ func TestBuildLispCellResolvesQuicklispDependencies(t *testing.T) {
 // A member whose directory is deep builds: ASDF's compile output used to mirror the source's absolute path under the scratch
 // directory, which past MAX_PATH made SBCL on Windows exit with an access violation (0xc0000005) while loading the system.
 func TestBuildLispCellWithDeepSourceDirectory(t *testing.T) {
-	sbcl := toolchain.SBCLExecutable(runtime.GOOS, exec.LookPath)
+	sbcl := toolchain.SBCLExecutable(exec.LookPath)
 	if _, err := exec.LookPath(sbcl); err != nil {
 		t.Skipf("%s not found: %v", sbcl, err)
 	}

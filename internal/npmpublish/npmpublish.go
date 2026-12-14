@@ -16,7 +16,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"golang.org/x/mod/semver"
@@ -149,9 +148,6 @@ func npmCmd(ctx context.Context, command, args []string, dir string) (*exec.Cmd,
 	path, err := findNPM(command[0])
 	if err != nil {
 		return nil, err
-	}
-	if runtime.GOOS == "windows" && !windowsProgram.MatchString(path) {
-		return nil, fmt.Errorf("npmCommand %s is not a program Windows starts (.exe, .com, .cmd or .bat); name its interpreter first, as in [\"node\", %q]", path, path)
 	}
 	return crossspawn.Command(ctx, dir, path, append(append([]string{}, command[1:]...), args...)...), nil
 }

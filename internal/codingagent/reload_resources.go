@@ -138,7 +138,7 @@ func (m *InteractiveMode) buildAgentTools() ([]agent.AgentTool, []error) {
 	if m.opts.AllowedTools != nil {
 		active = nil
 	}
-	allTools := tools.SelectBuiltinTools(builtin, active, m.opts.AllowedTools)
+	allTools := tools.SelectBuiltinTools(builtin, active)
 	if m.opts.AllowedTools != nil {
 		// upstream: agent-session.ts:3552-3554 activates initialActiveToolNames first, in the caller's order.
 		allTools = orderToolsByInitialNames(allTools, m.opts.InitialActiveToolNames)

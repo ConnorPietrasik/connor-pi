@@ -1,7 +1,7 @@
 package subprocess
 
-// Ports packages/coding-agent/src/core/tools/{read,write,edit,bash,powershell,grep,find,ls}.ts (create<Tool>ToolDefinition, createLocalBashOperations,
-// createLocalPowerShellOperations) for an extension that runs in another process.
+// Ports packages/coding-agent/src/core/tools/{read,write,edit,bash,grep,find,ls}.ts (create<Tool>ToolDefinition,
+// createLocalBashOperations) for an extension that runs in another process.
 
 import (
 	"context"
@@ -541,17 +541,6 @@ func newBuiltinTool(name, cwd string, options *BuiltinToolOptions, binDir string
 			}
 		}
 		set.Bash = bash
-	case "powershell":
-		powershell := &tools.PowerShellToolOptions{ExposeSessionEnvironment: options.ExposeSessionEnvironment}
-		if callbacks != nil {
-			if slices.Contains(supplied, "exec") {
-				powershell.Operations = callbacks.peer.bashOperations(callbacks.handle)
-			}
-			if options.SpawnHook {
-				powershell.SpawnHook = callbacks.spawnHook()
-			}
-		}
-		set.Powershell = powershell
 	default:
 		return nil, fmt.Errorf("Unknown tool name: %s", name)
 	}
@@ -708,7 +697,7 @@ func textOf(result agent.AgentToolResult) string {
 	return text.String()
 }
 
-// handleBuiltinToolLocalExec serves CallBuiltinToolLocalExec: `exec` of createLocalBashOperations / createLocalPowerShellOperations.
+// handleBuiltinToolLocalExec serves CallBuiltinToolLocalExec: `exec` of createLocalBashOperations.
 func (h *Host) handleBuiltinToolLocalExec(ctx context.Context, conn *Conn, call *CallPayload) (*CallResultPayload, error) {
 	var args BuiltinToolLocalExecArgs
 	if err := json.Unmarshal(call.Args, &args); err != nil {
@@ -739,7 +728,7 @@ func (h *Host) handleBuiltinToolLocalExec(ctx context.Context, conn *Conn, call 
 	return &CallResultPayload{Result: data}, err
 }
 
-// LocalExec is `exec` of createLocalBashOperations / createLocalPowerShellOperations for args (ExecuteID is not used): the command the host runs for an
+// LocalExec is `exec` of createLocalBashOperations for args (ExecuteID is not used): the command the host runs for an
 // extension. The connection handler serves an extension in another process with it, and a fused extension, which shares this process, calls it directly
 // through [sdk.HostHelpers], so the command does not depend on any extension's connection, as Pi's exec depends on none. It returns Pi's `{ exitCode }` (nil
 // for a command a signal ended), or the error Pi's exec rejects with. Output chunks reach onData in order before it returns, and a chunk is lent for the
@@ -754,10 +743,6 @@ func LocalExec(ctx context.Context, args BuiltinToolLocalExecArgs, binDir string
 	switch args.Shell {
 	case "bash":
 		local := tools.CreateLocalBashOperations(&tools.LocalBashOptions{ShellPath: args.ShellPath, BinDir: binDir})
-		operations = local
-	case "powershell":
-		local := tools.NewLocalPowerShellOperations()
-		local.BinDir = binDir
 		operations = local
 	default:
 		return nil, fmt.Errorf("unknown shell %q", args.Shell)

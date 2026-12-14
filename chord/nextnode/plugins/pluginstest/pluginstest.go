@@ -6,7 +6,6 @@ package pluginstest
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -66,13 +65,9 @@ func settle(t testing.TB, watcher Watcher, bound time.Duration) {
 	}
 	own := found.(*barrier)
 	// The watcher keeps the barrier's tree through its discoveries (a build beside the test discovers at any moment). Asking each
-	// time says whether it watches at all and, for Windows, which directories.
-	directories, watching := watcher.WatchTree(own.dir)
-	if !watching {
+	// time says whether it watches at all.
+	if _, watching := watcher.WatchTree(own.dir); !watching {
 		return
-	}
-	if runtime.GOOS == "windows" {
-		settleDirectoryStamps(directories)
 	}
 	sentinel := filepath.Join(own.dir, "sentinel-"+strconv.FormatInt(own.count.Add(1), 10))
 	if err := os.Mkdir(sentinel, 0o755); err != nil {
@@ -90,17 +85,5 @@ func settle(t testing.TB, watcher Watcher, bound time.Duration) {
 			t.Fatalf("timed out after %v waiting for the watcher to finish base file comparisons", bound)
 		}
 		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-// settleDirectoryStamps has Windows report, before the barrier's directory is made, the last-write time of the watched
-// directories whose entries changed. Windows reports it as a write of the directory to the watch of its parent, lazily, at a
-// moment after the entry's own event that no barrier orders; opening and closing each watched directory makes the report
-// come then, so a case reads marks that already hold it.
-func settleDirectoryStamps(directories []string) {
-	for _, directory := range directories {
-		if file, err := os.Open(directory); err == nil {
-			_ = file.Close()
-		}
 	}
 }

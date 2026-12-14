@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -38,9 +37,6 @@ func Install(t testing.TB) *Fake {
 	t.Helper()
 	bin := t.TempDir()
 	name := "npm"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
 	main := filepath.Join(bin, "main.go")
 	if err := os.WriteFile(main, source, 0o644); err != nil {
 		t.Fatal(err)

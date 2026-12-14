@@ -50,19 +50,14 @@ func TestWholeMarkdownBlocksRenderBytes(t *testing.T) {
 	if got := hex.EncodeToString(appended.Sum(nil)); got != wantAppended {
 		t.Errorf("appended rows hash %s, want %s", got, wantAppended)
 	}
-	// The /hotkeys text is the host's: upstream's handleHotkeysCommand adds " (Ctrl+Enter on Windows Terminal)" to a row on win32 only, and Windows
-	// keybindings (native Windows and WSL) change the keys, so its rows have one hash on Windows (not taken here), one on WSL, with the Windows keys and no
-	// Ctrl+Enter row, one on macOS, where keys display Alt as Option (formatKeyText, keybinding-hints.ts), and one elsewhere; the Linux one was taken on Linux
-	// and the WSL one on Linux with WSL_DISTRO_NAME set. The macOS one is what the macOS runner printed; it is also what Linux computes with the Option
-	// display forced.
+	// The /hotkeys text is the host's: upstream's handleHotkeysCommand adds " (Ctrl+Enter on Windows Terminal)" to a row on win32 only, so its rows have one
+	// hash on Windows (not taken here), one on macOS, where keys display Alt as Option (formatKeyText, keybinding-hints.ts), and one elsewhere; the Linux one
+	// was taken on Linux. The macOS one is what the macOS runner printed; it is also what Linux computes with the Option display forced.
 	if runtime.GOOS == "windows" {
 		return
 	}
 	want := "c7545f24f65636a293e723bc8fd66ee31f35766736efb4bb7fa506500e70eed6"
-	switch {
-	case tui.HostKeybindingPlatform() == tui.KeybindingPlatformLinuxWSL:
-		want = "edecef75d43fca8b6e28360b25af6809703a4f05b48a8d2ea9d1338f48298393"
-	case runtime.GOOS == "darwin":
+	if runtime.GOOS == "darwin" {
 		want = "1c66f309e965cbc0ffb54f4ea191e354cd7bb269816a50bebe92095cbed574d5"
 	}
 	if got := hex.EncodeToString(hash.Sum(nil)); got != want {

@@ -699,7 +699,7 @@ func treeHelpTestKeybindings(t *testing.T, user map[string][]string) {
 	t.Helper()
 	prev := GetTUIKeybindings()
 	t.Cleanup(func() { SetKeybindings(prev) })
-	defs := TUIKeybindingDefinitionsFor(KeybindingPlatformFor("darwin", func(string) string { return "" }))
+	defs := TUIKeybindingDefinitionsFor(KeybindingPlatformFor("darwin"))
 	for id, keys := range map[string][]string{
 		"app.tree.foldOrUp":             {"alt+left", "ctrl+left"},
 		"app.tree.unfoldOrDown":         {"alt+right", "ctrl+right"},

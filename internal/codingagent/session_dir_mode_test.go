@@ -1,7 +1,5 @@
 // Windows has no POSIX permission bits: os.MkdirAll ignores the mode there and FileMode.Perm reports 0777.
 
-//go:build !windows
-
 package codingagent
 
 import (

@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -115,7 +114,7 @@ func expandHome(value string) string {
 	if value == "~" {
 		return home
 	}
-	if strings.HasPrefix(value, "~/") || (runtime.GOOS == "windows" && strings.HasPrefix(value, `~\`)) {
+	if strings.HasPrefix(value, "~/") {
 		return filepath.Join(home, value[2:])
 	}
 	return value
@@ -679,9 +678,7 @@ func (c *Connection) open(ctx context.Context) (*mcp.Client, error) {
 }
 
 // pathToFileURL is Node's url.pathToFileURL(path).href (Node 24.19.0).
-func pathToFileURL(path string) string {
-	return nodeurl.PathToFileURL(path, runtime.GOOS == "windows")
-}
+func pathToFileURL(path string) string { return nodeurl.PathToFileURL(path, false) }
 
 func pathToFileURLFor(path string, windows bool) string { return nodeurl.PathToFileURL(path, windows) }
 

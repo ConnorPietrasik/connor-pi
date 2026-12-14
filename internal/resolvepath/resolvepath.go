@@ -6,7 +6,6 @@ package resolvepath
 
 import (
 	"os"
-	"runtime"
 	"strings"
 	"unicode/utf8"
 
@@ -85,10 +84,6 @@ func normalize(path, home string) (string, error) {
 	if path == "" {
 		return "", nil
 	}
-	windows := runtime.GOOS == "windows"
-	if windows {
-		path = NormalizeWindowsShellPath(path)
-	}
 	if home == "" {
 		home, _ = os.UserHomeDir()
 	}
@@ -99,12 +94,9 @@ func normalize(path, home string) (string, error) {
 		if after, ok := strings.CutPrefix(path, "~/"); ok {
 			return nodepath.Join(home, after), nil
 		}
-		if after, ok := strings.CutPrefix(path, `~\`); ok && windows {
-			return nodepath.Join(home, after), nil
-		}
 	}
 	if strings.HasPrefix(path, "file://") {
-		return nodeurl.FileURLToPath(path, windows)
+		return nodeurl.FileURLToPath(path, false)
 	}
 	return path, nil
 }

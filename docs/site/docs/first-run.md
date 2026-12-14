@@ -6,7 +6,7 @@ PiG's first start asks three short questions (theme, header picture and usage da
 
 ## 1. Install
 
-You type every command on this page into a terminal. A terminal is the program that runs typed commands: Terminal on macOS (in Applications, then Utilities), or the terminal program of your Linux desktop. On Windows, follow [Windows](/docs/latest/windows) first. Type or paste one command, then press `Enter` to run it.
+You type every command on this page into a terminal. A terminal is the program that runs typed commands: Terminal on macOS (in Applications, then Utilities), or the terminal program of your Linux desktop. Type or paste one command, then press `Enter` to run it.
 
 Pick one of the two install commands. The first needs `curl` and works on macOS and Linux. The second needs Node.js 18 or newer (from https://nodejs.org):
 

@@ -25,7 +25,7 @@ func otherColumnKeys() *KeybindingsManager {
 // keybindings.matches(data, action) is true; an unbound key goes to the
 // editor. Kitty CSI-u and xterm modifyOtherKeys encodings of a key must
 // follow the same bindings, so moving an action to another key (as the
-// Windows and WSL columns do, or as a user can) unbinds the old key in every
+// Windows column does, or as a user can) unbinds the old key in every
 // encoding.
 func TestKittyEncodedKeysFollowAppBindings(t *testing.T) {
 	restoreTUIKeybindings(t)
@@ -75,9 +75,9 @@ func TestKittyEncodedKeysFollowAppBindings(t *testing.T) {
 }
 
 // Each platform column binds its own keys, and only those keys, in every
-// encoding: the Windows and WSL columns move follow-up to ctrl+q, dequeue to
-// alt+q, cycle-backward to alt+p, and paste-image to alt+v, and native
-// Windows leaves suspend unbound (core/keybindings.ts KEYBINDINGS).
+// encoding: the Windows column moves follow-up to ctrl+q, dequeue to alt+q,
+// cycle-backward to alt+p, and paste-image to alt+v, and native Windows leaves
+// suspend unbound (core/keybindings.ts KEYBINDINGS).
 func TestKittyEncodedAppKeysFollowEachPlatformColumn(t *testing.T) {
 	restoreTUIKeybindings(t)
 	for _, platform := range tui.KeybindingPlatforms {

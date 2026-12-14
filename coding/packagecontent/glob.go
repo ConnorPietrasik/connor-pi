@@ -13,7 +13,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -192,7 +191,7 @@ func (w *packageGlobWalk) resolve(p string) string {
 	switch {
 	case filepath.IsAbs(p):
 		return filepath.Clean(p)
-	case strings.HasPrefix(p, "/") || runtime.GOOS == "windows" && strings.HasPrefix(p, `\`):
+	case strings.HasPrefix(p, "/"):
 		return filepath.Join(filepath.VolumeName(w.root), p)
 	}
 	return filepath.Join(w.root, p)
@@ -200,10 +199,7 @@ func (w *packageGlobWalk) resolve(p string) string {
 
 // join is path.join for a walk path.
 func join(base, name string) string {
-	if runtime.GOOS == "windows" {
-		return filepath.Join(base, name)
-	}
-	//portlint:allow pathseparators glob walk paths are Node path.join, which is posix.join outside Windows; the Windows branch above uses filepath.Join as win32.join
+	//portlint:allow pathseparators glob walk paths are Node path.join, which is posix.join
 	return path.Join(base, name)
 }
 
@@ -245,9 +241,6 @@ func (w *packageGlobWalk) addSubpatterns(path string, pattern packageGlobPattern
 	if pattern.has(0) {
 		first, _ := pattern.segment(0)
 		switch {
-		case first.isLiteral && runtime.GOOS == "windows" && strings.HasSuffix(first.literal, ":"):
-			w.addSubpattern(first.literal+`\`, pattern.child([]int{1}, nil))
-			return
 		case first.isLiteral && first.literal == "":
 			w.addSubpattern("/", pattern.child([]int{1}, nil))
 			return

@@ -445,32 +445,6 @@ class StartupReportTest(unittest.TestCase):
         self.assertIn("Instruction counters were not available", text)
         self.assertIn("0.05", text)  # 15 / 300
 
-    def test_a_windows_run_reports_time_only_and_its_failures(self):
-        from pigbench import durable_report
-        raw = {"kind": "startup", "options": {"rounds": 1, "runs_per_round": 3}, "counters": False, "counters_reason": "Error: Metric 'instructions' is unavailable on this platform",
-               "memory_reason": "hyperfine 2.0 has no memory metric on Windows",
-               "env": {"arms": {}, "seed": 1, "arms_lock_sha256": "x", "cpu_tick_ms": 15.625, "tools": {"hyperfine": {"version_line": "hyperfine 2.0.0", "sha256": "ab" * 32, "source_url": "u"}}},
-               "samples": {"pi-1.1.0": [{"wall_ms": 300.0, "cpu_ms": 312.5}] * 3, "pig-0.5": [{"wall_ms": 15.0, "cpu_ms": 0.0}, {"wall_ms": 15.0, "cpu_ms": 15.625}, {"wall_ms": 15.0, "cpu_ms": 15.625}]},
-               "failures": {"rpi": ["Error: boom", "exit code 1"]}, "limitations": {}, "skipped": {}}
-        text = durable_report.startup(raw, "/tmp", 1, [])
-        self.assertNotIn("peak_rss_mib", text)
-        self.assertIn("Peak memory is not reported: hyperfine 2.0 has no memory metric on Windows", text)
-        self.assertIn("whole clock ticks of 15.625 ms", text)
-        self.assertIn("`cpu_ms` pig-0.5 10.4, pi-1.1.0 312.", text)  # pooled means; 10.4 is the mean of 0, 15.625 and 15.625
-        self.assertIn("**FAILURE** rpi in `startup` (2x): Error: boom", text)
-
-    def test_a_windows_overhead_report_names_the_job_meter_and_the_cpu_tick(self):
-        raw = {"kind": "overhead", "options": {"runs": 3, "warmup": 0, "rpc_turns": 2, "long_turns": 0, "scenarios": ["rpc"]},
-               "env": {"arms": {}, "seed": 1, "arms_lock_sha256": "x", "cpu_tick_ms": 15.625}, "egress": {"mode": "none", "reason": "r", "by_arm": {}, "violations": []},
-               "samples": {"rpc": {"pig-0.5": [{"turn_cpu_ms": 0.0, "turn_cpu_mean_ms": 3.0, "cpu_ms": 46.875, "ready_pss_mib": 60.0, "meter": "windows-job"},
-                                               {"turn_cpu_ms": 0.0, "turn_cpu_mean_ms": 5.0, "cpu_ms": 46.875, "ready_pss_mib": 60.0, "meter": "windows-job"}]}},
-               "failures": {}, "limitations": {}, "skipped": {}}
-        text = report.overhead(raw, "/tmp", 1, [])
-        self.assertIn("The meter is a Windows Job Object", text)
-        self.assertIn("`ready_pss_mib` is the tree's private bytes", text)
-        # A run's turn_cpu_ms is a median of 0-or-one-tick turns, so its mean says nothing; the mean over the turns does.
-        self.assertIn("The pooled mean is finer (ms): `turn_cpu_mean_ms` pig-0.5 4.0; `cpu_ms` pig-0.5 46.9.", text)
-
 
 # hyperfine 2.0.0's --export-json measurement record, as the pinned release writes it (captured from
 # `hyperfine --shell=none --metrics time_wall_clock,time_cpu,memory_peak_resident --export-json ...` on Linux x64).
@@ -484,9 +458,6 @@ if a == ["--version"]:
 metrics = a[a.index("--metrics") + 1]
 with open(os.environ["FAKE_HF_LOG"], "a") as f:
     f.write(metrics + "\\n")
-for name in ("memory_peak_resident", "instructions") if os.environ.get("FAKE_HF_WINDOWS") else ():
-    if name in metrics.split(","):
-        sys.stderr.write(f"Error: Metric '{name}' is unavailable on " + ("Windows" if name == "memory_peak_resident" else "this platform") + "\\n"); sys.exit(1)
 if "instructions" in metrics and os.environ.get("FAKE_HF_NO_COUNTERS"):
     sys.stderr.write("Error: Metric 'instructions' is unavailable for 'x --version'. Check platform support and hardware-counter permissions.\\n"); sys.exit(1)
 rec = json.loads(os.environ["FAKE_HF_RECORD"])
@@ -558,21 +529,6 @@ class StartupMeasureTest(unittest.TestCase):
             self.assertIsNone(error)
             with open(out) as f:
                 self.assertEqual(shlex.split(json.load(f)["results"][0]["command"]), [binary, "--version"])
-
-    def test_windows_asks_for_time_only(self):
-        # hyperfine 2.0.0 on Windows exits 1 for "Metric 'memory_peak_resident' is unavailable on Windows" and for instructions.
-        from unittest.mock import patch
-        from pigbench import startup
-        env = dict(self.env, FAKE_HF_WINDOWS="1")
-        result = {"samples": {}, "failures": {}, "counters": None}
-        with patch.object(startup.armlib, "host_platform", return_value=("windows", "amd64")):
-            self.assertEqual(len(self.arm_once(result, env)), 3)
-        self.assertEqual(result["failures"], {})
-        self.assertIs(result["counters"], False)
-        self.assertIn("'instructions' is unavailable", result["counters_reason"])
-        self.assertEqual(sorted(result["samples"]["a"][0]), ["cpu_ms", "wall_ms"])
-        with open(self.log) as f:
-            self.assertEqual(f.read().split(), ["time_wall_clock,time_cpu,instructions", "time_wall_clock,time_cpu"])
 
     def test_a_failed_run_is_recorded_not_sampled(self):
         import json
