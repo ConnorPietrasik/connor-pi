@@ -1,9 +1,7 @@
 package codingagent
 
 import (
-	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -28,66 +26,6 @@ var npmPlatformPackages = []string{
 func TestPackageNameIsTheNpmLauncherPackage(t *testing.T) {
 	if PackageName != npmLauncherPackage {
 		t.Fatalf("PackageName = %q, want %q", PackageName, npmLauncherPackage)
-	}
-}
-
-// One source of truth: pack_npm.py names the launcher and every platform
-// package from the same value PackageName holds.
-func TestPackNpmNamesMatchPackageName(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is unavailable")
-	}
-	dir := filepath.Join("..", "..", "automation", "release", "npm")
-	script := "import json, pack_npm\n" +
-		"print(json.dumps({'launcher': pack_npm.LAUNCHER, 'platforms': sorted(pack_npm.package_name(o, c) for o, c in pack_npm.TARGETS.values())}))\n"
-	cmd := exec.Command(python, "-c", script)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("read pack_npm names: %v", err)
-	}
-	var got struct {
-		Launcher  string   `json:"launcher"`
-		Platforms []string `json:"platforms"`
-	}
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.Launcher != PackageName {
-		t.Fatalf("pack_npm launcher = %q, PackageName = %q", got.Launcher, PackageName)
-	}
-	if strings.Join(got.Platforms, ",") != strings.Join(npmPlatformPackages, ",") {
-		t.Fatalf("pack_npm platform packages = %v, want %v", got.Platforms, npmPlatformPackages)
-	}
-}
-
-// The signed manifest names the npm package by default, so a release built
-// without --package-name cannot direct `npm install -g` at another package.
-func TestUpdateManifestScriptDefaultsToNpmLauncherPackage(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is unavailable")
-	}
-	dir := t.TempDir()
-	name := "pig-" + runtime.GOOS + "-" + runtime.GOARCH
-	if err := os.WriteFile(filepath.Join(dir, name), []byte("pig-binary"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	script := filepath.Join("..", "..", "automation", "release", "gen-update-manifest.py")
-	out, err := exec.Command(python, script, "--version", "1.2.3", "--base-url", "https://updates.example", "--dir", dir).CombinedOutput()
-	if err != nil {
-		t.Fatalf("generate manifest: %v\n%s", err, out)
-	}
-	var manifest UpdateManifest
-	if err := json.Unmarshal(out, &manifest); err != nil {
-		t.Fatal(err)
-	}
-	if manifest.PackageName != npmLauncherPackage {
-		t.Fatalf("manifest packageName = %q, want %q", manifest.PackageName, npmLauncherPackage)
-	}
-	if manifest.PackageName != PackageName {
-		t.Fatalf("manifest packageName %q differs from PackageName %q", manifest.PackageName, PackageName)
 	}
 }
 

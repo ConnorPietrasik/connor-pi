@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -422,49 +421,5 @@ func TestSelfUpdatePlansASameVersionPackageRename(t *testing.T) {
 	}
 	if want := "uninstall -g @pi-in-go/pig\ninstall -g --ignore-scripts --min-release-age=0 pig-next@" + ver + "\n"; string(data) != want {
 		t.Fatalf("package manager ran %q, want %q", data, want)
-	}
-}
-
-// A release manifest built by the release generator without overrides names
-// PiG's npm package, so the npm update installs @pi-in-go/pig (the package the
-// global install owns) and never the unrelated unscoped "pig" package.
-func TestNpmSelfUpdateInstallsTheScopedPackageFromTheGeneratedManifest(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is unavailable")
-	}
-	dir := t.TempDir()
-	name := "pig-" + runtime.GOOS + "-" + runtime.GOARCH
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	if err := os.WriteFile(filepath.Join(dir, name), []byte("pig-binary"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	script := filepath.Join("..", "..", "automation", "release", "gen-update-manifest.py")
-	manifest, err := exec.Command(python, script, "--version", "9.9.9", "--base-url", "https://updates.example", "--dir", dir).Output()
-	if err != nil {
-		t.Fatalf("generate manifest: %v", err)
-	}
-	srv := signedManifestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(manifest) }))
-	defer srv.Close()
-	t.Setenv("PIG_UPDATE_URL", srv.URL)
-	log := filepath.Join(t.TempDir(), "manager.log")
-	t.Setenv(managerLogEnv, log)
-	manager := filepath.Join(t.TempDir(), "npm")
-	if runtime.GOOS == "windows" {
-		manager += ".exe"
-	}
-	copyTestBinary(t, manager)
-	prov := &codingagent.SelfUpdateProvenance{Tier: codingagent.TierPackageManager, PackageOwner: "npm", PackageName: "@pi-in-go/pig", ExePath: filepath.Join(t.TempDir(), "pig")}
-	if err := applyPackageManagerUpdate(prov, []string{manager}, false); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "install -g --ignore-scripts --min-release-age=0 @pi-in-go/pig@9.9.9\n"; string(data) != want {
-		t.Fatalf("npm ran %q, want %q", data, want)
 	}
 }

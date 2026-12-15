@@ -42,9 +42,7 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/zstdblob"
 )
 
-//go:generate go run ../../automation/gen/pack-pigdocs.go
-
-// pagesFrame is the pages of content/*.md back to back in pageNames order as one zstd frame, written by pack-pigdocs.go. A page is decoded only when a
+// pagesFrame is the pages of content/*.md back to back in pageNames order as one zstd frame. The committed frame and pages_gen.go are generated output and have no in-tree generator. A page is decoded only when a
 // caller asks for its bytes; the names, sizes and digest are in pages_gen.go, so listing and naming the bundle decode nothing.
 //
 //go:embed pages.zst

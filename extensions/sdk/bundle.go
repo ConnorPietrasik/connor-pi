@@ -34,10 +34,8 @@ import (
 // shipped extensions a partial SDK when session_mirror.go was added: the file
 // compiled into pig, was never staged, and every extension kept building against
 // an SDK missing it. TestBundledFilesCoversModule fails when the list and the
-// source tree disagree, and its message names the command that regenerates it.
+// source tree disagree.
 //
-//go:generate go run ../../automation/gen/embed-bundle.go -pkg sdk -out bundle_embed.go -gzip-over 1 -skip _test.go -skip bundle.go -skip bundle_embed.go LICENSE go.mod *.go clihook/*.go json/*.go json/LICENSE frontend/*.go kit/*.go internal/jsloop/*.go internal/kitwire/*.go tui/*.go tui/internal/*/*.go upgrade/*.go upgrade/driver/*.go upgrade/internal/upgrade/*.go upgrade/plan/*.go
-
 // BundledFiles lists the embedded filenames in a stable order. It is the
 // canonical set a stager must write to produce a compilable SDK module. A name
 // under .gz/ is the gzip of the file the stager writes under the rest of the
