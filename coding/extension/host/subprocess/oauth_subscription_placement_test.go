@@ -16,7 +16,7 @@ import (
 func TestOAuthSubscriptionSDKPlacements(t *testing.T) {
 	t.Parallel()
 	root := findModuleRoot(t)
-	for _, language := range []string{"go", "python", "rust"} {
+	for _, language := range []string{"go"} {
 		for _, packed := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/packed=%t", language, packed), func(t *testing.T) {
 				host := NewHostWithConfigRoot(t.TempDir(), t.TempDir())

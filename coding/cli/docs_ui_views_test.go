@@ -13,12 +13,13 @@ import (
 	"time"
 )
 
-// The tests below run what the documentation page docs/site/docs/ui-views.md teaches (D614). They take the page's
+// The tests below run what the documentation page ui-views.md teaches (D614). They take the page's
 // complete extensions and its Piglet out of the page's code fences, load them in the real binary over rpc, attach
 // as a client with the terminal's claims and as one with the web page's, and raise the intents the page declares.
 // An example that the page breaks fails here.
 
-const docsUIViewsPagePath = "../../docs/site/docs/ui-views.md"
+// The page is the shipped bundle's: internal/pigdocs/content.
+const docsUIViewsPagePath = "../../internal/pigdocs/content/ui-views.md"
 
 var docsUIViewsFence = regexp.MustCompile("(?ms)^```(js|yaml|go)\n(.*?)\n```$")
 

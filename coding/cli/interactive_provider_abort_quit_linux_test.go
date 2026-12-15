@@ -148,57 +148,6 @@ func streamProbe(ctx sdk.Context, model, request, _ map[string]any) (*sdk.ModelE
 }
 `
 
-// quitProbePython is quitProbeNode written with the Python extension SDK.
-const quitProbePython = `import threading
-import time
-
-import pig_sdk
-
-IDS = ["author-error", "author-ignores", "author-never"]
-COST = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
-
-
-def new_extension() -> pig_sdk.Extension:
-    extension = pig_sdk.Extension("provider-abort-python")
-
-    def stream_probe(ctx, model, request, options):
-        block = {"type": "text", "text": ""}
-        message = {"role": "assistant", "api": model["api"], "provider": model["provider"], "model": model["id"], "content": [block], "stopReason": "stop", "timestamp": 1,
-                   "usage": {**COST, "totalTokens": 0, "cost": {**COST, "total": 0}}}
-        result = pig_sdk.ModelEventStream()
-
-        def delta(piece):
-            block["text"] += piece
-            result.push({"type": "text_delta", "contentIndex": 0, "delta": piece, "partial": message})
-
-        def produce():
-            result.push({"type": "start", "partial": message})
-            result.push({"type": "text_start", "contentIndex": 0, "partial": message})
-            delta("alpha ")
-            time.sleep(0.005)
-            delta("beta ")
-            while not ctx.is_cancelled():
-                time.sleep(0.005)
-            with open("@SEEN@", "w") as seen:
-                seen.write("abort")
-            if model["id"] == "author-error":
-                message["stopReason"] = "aborted"
-                message["errorMessage"] = "the author saw the abort"
-                result.push({"type": "error", "reason": "aborted", "error": message})
-            elif model["id"] == "author-ignores":
-                time.sleep(0.3)
-                delta("gamma ")
-                result.push({"type": "text_end", "contentIndex": 0, "content": block["text"], "partial": message})
-                result.push({"type": "done", "reason": "stop", "message": message})
-
-        threading.Thread(target=produce, daemon=True).start()
-        return result
-
-    extension.register_provider("abort-probe", {"api": "abort-probe-api", "baseUrl": "http://localhost:0", "apiKey": "unused", "streamSimple": stream_probe,
-                                                "models": [{"id": id, "name": id, "reasoning": False, "input": ["text"], "cost": COST, "contextWindow": 128000, "maxTokens": 4096} for id in IDS]})
-    return extension
-`
-
 // quitProbeTimerSibling is a second Node extension that holds a timer from the moment it is loaded.
 const quitProbeTimerSibling = `export default function (pi) {
   setInterval(() => {}, 1 << 30);
@@ -430,13 +379,6 @@ func quitProbeExtensions(t *testing.T, root, author, seen string) []string {
 		write(filepath.Join(source, "go.mod"), fmt.Sprintf(quitProbeGoModule, sdkDir))
 		write(filepath.Join(source, "extension.go"), quitProbeGo)
 		return []string{"-e", source}
-	case "python":
-		if _, err := exec.LookPath("python3"); err != nil {
-			t.Skip("python3 is not on PATH:", err)
-		}
-		source := filepath.Join(root, "provider-abort-python")
-		write(filepath.Join(source, "main.py"), quitProbePython)
-		return []string{"-e", source}
 	case "node-packed":
 		return []string{"-e", write(filepath.Join(root, "provider-abort.mjs"), quitProbeNode), "-e", write(filepath.Join(root, "provider-abort-sibling.mjs"), providerStreamAbortSibling)}
 	case "node-packed-timer":
@@ -528,7 +470,7 @@ func TestInteractiveQuitWithAnExtensionProviderTurnInFlight(t *testing.T) {
 			rows = append(rows, row{author: author, model: "author-never", key: key, escape: true})
 		}
 	}
-	for _, author := range []string{"go", "python"} {
+	for _, author := range []string{"go"} {
 		rows = append(rows, row{author: author, model: "author-never", key: "ctrl-d", escape: true, held: true})
 	}
 	// A Node author that never reacts and holds a timer: its loop is alive, so it holds the quit as it holds Pi's (Pi 1.5.2 does not exit, 10 s watched), and the ctrl+c
@@ -540,7 +482,7 @@ func TestInteractiveQuitWithAnExtensionProviderTurnInFlight(t *testing.T) {
 		row{author: "node-packed-timer", model: "author-never", key: "ctrl-d", escape: true, held: true},
 		row{author: "node-and-idle-go", model: "author-never", key: "ctrl-d", escape: true},
 	)
-	for _, author := range []string{"node", "node-packed", "go", "python"} {
+	for _, author := range []string{"node", "node-packed", "go"} {
 		rows = append(rows, row{author: author, model: "author-ignores", key: "ctrl-d", persisted: completed}, row{author: author, model: "author-error", key: "ctrl-d", persisted: answered})
 	}
 	for _, tc := range rows {

@@ -154,8 +154,8 @@ func TestRPCDefaultToolsSettingSelectsInitialTools(t *testing.T) {
 }
 
 // Pi 0.99.1 (dist/cli.js, --mode rpc, test-faux twin, probed 2026-09-30) declares only the built-in loadout in a fresh prompt, with or without
-// --no-extensions: the codemode and tool_search built-ins register `defaultActive: false` (extensions/codemode/index.ts:41,
-// extensions/tool-search/index.ts:14), so agent-session.ts:3503-3506 does not activate them. Naming one in `--tools` activates it while it
+// --no-extensions: the tool_search built-in registers `defaultActive: false` (extensions/tool-search/index.ts:14),
+// so agent-session.ts:3503-3506 does not activate it. Naming it in `--tools` activates it while it
 // is declarable (agent-session.ts:3487-3491). Pi declares `--tools` in the order given; PiG orders them by registry, which the cases avoid.
 func TestRPCStartupDeclaresOnlyTheToolsPiActivates(t *testing.T) {
 	for _, tc := range []struct {
@@ -165,7 +165,7 @@ func TestRPCStartupDeclaresOnlyTheToolsPiActivates(t *testing.T) {
 	}{
 		{"default loadout", nil, []string{"read", "bash", "edit", "write"}},
 		{"no extensions", []string{"--no-extensions"}, []string{"read", "bash", "edit", "write"}},
-		{"named codemode", []string{"--tools", "read,codemode"}, []string{"read", "codemode"}},
+		{"named tool_search with the built-ins", []string{"--tools", "read,tool_search"}, []string{"read", "tool_search"}},
 		{"named tool_search without built-ins", []string{"--no-builtin-tools", "--tools", "tool_search"}, []string{"tool_search"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

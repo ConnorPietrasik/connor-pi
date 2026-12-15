@@ -23,7 +23,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 
-	"github.com/BurntSushi/toml"
 	"golang.org/x/mod/modfile"
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
@@ -109,7 +108,7 @@ func NewBuilderWithConfigRoot(cacheDir, configRoot string) *Builder {
 //
 // Detection:
 //   - go.mod present → Go extension (go build)
-//   - Cargo.toml present → Rust extension (cargo build --release)
+
 //   - package.json / *.ts / *.js → Node/TypeScript extension (launcher script)
 //
 // The binary is cached at <cacheDir>/<name>-<hash>. If the hash matches an
@@ -207,10 +206,6 @@ func (b *Builder) BuildContext(ctx context.Context, name, srcDir string) (*Build
 				if err := buildGo(ctx, filepath.Dir(b.cacheDir), srcDir, out, stagedSDK); err != nil {
 					return "", err
 				}
-			case "rust":
-				if err := buildRust(ctx, filepath.Dir(b.cacheDir), srcDir, out, stagedSDK); err != nil {
-					return "", err
-				}
 			case "node":
 				if err := buildNode(ctx, b.cacheDir, srcDir, out); err != nil {
 					return "", fmt.Errorf("node launcher: %w", err)
@@ -265,8 +260,6 @@ func (b *Builder) needsStagedSDK(srcDir, buildType string) bool {
 	switch buildType {
 	case "go":
 		return goNeedsStagedSDK(srcDir, stagedDir)
-	case "rust":
-		return rustNeedsStagedSDK(srcDir, stagedDir)
 	default:
 		return false
 	}
@@ -284,16 +277,10 @@ func detectBuildType(src string) (string, error) {
 	if _, err := os.Stat(filepath.Join(src, "go.mod")); err == nil {
 		return "go", nil
 	}
-	if _, err := os.Stat(filepath.Join(src, "Cargo.toml")); err == nil {
-		return "rust", nil
-	}
 	if hasNodeSource(src) {
 		return "node", nil
 	}
-	if lisp.hasSource != nil && lisp.hasSource(src) {
-		return "lisp", nil
-	}
-	return "", fmt.Errorf("cannot detect build type in %s: need go.mod, Cargo.toml, package.json, a .ts/.js entrypoint, or an ASDF .asd/.lisp factory", src)
+	return "", fmt.Errorf("cannot detect build type in %s: need go.mod, package.json, or a .ts/.js entrypoint", src)
 }
 
 // sourceUnchanged reports an error when the source files of srcDir no longer hash to the stamp read before the build. Nothing is
@@ -350,12 +337,8 @@ func hashSourceDirStamped(src, buildType string) (digest, stamp string, err erro
 	switch buildType {
 	case "go":
 		exts = []string{".go", ".mod", ".sum"}
-	case "rust":
-		exts = []string{".rs", ".toml", ".lock"}
 	case "node":
 		exts = []string{".ts", ".js", ".mjs", ".cjs", ".json"}
-	case "lisp":
-		exts = []string{".lisp", ".asd"}
 	}
 
 	info, err := os.Stat(src)
@@ -608,8 +591,6 @@ func (b *Builder) resolveStagedSDK(srcDir, buildType string) (string, error) {
 	switch buildType {
 	case "go":
 		label = "Go"
-	case "rust":
-		label = "Rust"
 	default:
 		return "", nil
 	}
@@ -690,39 +671,6 @@ func goNeedsStagedSDK(srcDir, stagedDir string) bool {
 
 // rustNeedsStagedSDK reports whether srcDir's crate must build against
 // stagedDir, the Rust SDK staged now, instead of its own SDK path dependency.
-func rustNeedsStagedSDK(srcDir, stagedDir string) bool {
-	var manifest struct {
-		Dependencies map[string]any `toml:"dependencies"`
-	}
-	if _, err := toml.DecodeFile(filepath.Join(srcDir, "Cargo.toml"), &manifest); err != nil {
-		return false
-	}
-	dependency, ok := manifest.Dependencies[rustSDKCrate]
-	if !ok {
-		return false
-	}
-	if config, ok := dependency.(map[string]any); ok {
-		if path, _ := config["path"].(string); path != "" {
-			// A path dependency is authoritative only if it resolves. In the
-			// source tree the scaffold's relative path points at the real SDK
-			// crate, so no staging is needed. Once the extension is installed to
-			// ~/.pig/extensions that relative path is dead, so the staged SDK
-			// must redirect it (buildRust isolates the crate to do so without
-			// mutating the shared manifest).
-			resolved := path
-			if !filepath.IsAbs(resolved) {
-				resolved = filepath.Join(srcDir, resolved)
-			}
-			// A path into the staging area that misses stagedDir is a retired
-			// staging, overridden like a dead path (see goNeedsStagedSDK).
-			if _, err := os.Stat(filepath.Join(resolved, "Cargo.toml")); err == nil && !runtimecell.RetiredStagedSDK(resolved, stagedDir) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 // hashWithStagedSDK folds the staged SDK's source digest into baseHash, the
 // extension's own source hash.
 func hashWithStagedSDK(baseHash, sdkDir, buildType string) (string, error) {
@@ -857,7 +805,7 @@ func ensureBuildToolchain(ctx context.Context, buildType string) error {
 // missingCompiler is ensureBuildToolchain's check of a compiled build type: the readiness error, with its remedy, when the compiler
 // is not on PATH.
 func missingCompiler(buildType string) error {
-	tool := map[string]string{"go": "go", "rust": "cargo"}[buildType]
+	tool := map[string]string{"go": "go"}[buildType]
 	if tool == "" {
 		return nil
 	}
@@ -967,69 +915,6 @@ func rejectNonExecutableArtifact(path, srcDir string) error {
 
 // buildRust compiles a Rust crate and copies the binary to outPath.
 // Uses a temp file + rename to avoid partial binaries on failure.
-func buildRust(ctx context.Context, cacheRoot, srcDir, outPath, stagedSDK string) error {
-	buildDir := srcDir
-	args := []string{}
-	if stagedSDK != "" {
-		// Redirect the pig-sdk path dependency (the SDK scaffold's canonical
-		// form) to the staged SDK. Cargo has no `--modfile` equivalent to Go's
-		// staged go.mod, and [patch.crates-io] cannot redirect a path dependency
-		// (cargo reads the stale/relative dead path before patch resolution),
-		// which is why an installed crate whose Cargo.toml points at a moved
-		// checkout fails to build. When the crate declares an inline pig-sdk path
-		// dep, build an isolated copy with a rewritten manifest in this build's
-		// private scratch dir (the parent of outPath). This never mutates the
-		// shared installed crate, so concurrent Pig builds and manifest readers
-		// stay safe. A registry-form `pig-sdk = "x.y"` dep needs no copy and is
-		// handled by the crates-io patch below.
-		if hasInlinePigSDKPath(srcDir) {
-			buildDir = filepath.Join(filepath.Dir(outPath), "rust-crate")
-			if err := copyCrateWithStagedSDK(srcDir, buildDir, stagedSDK); err != nil {
-				return err
-			}
-		}
-		args = append(args, "--config", "patch.crates-io."+rustSDKCrate+".path="+strconv.Quote(filepath.ToSlash(stagedSDK)))
-	}
-	args = append(args, "build", "--release", "--quiet")
-	buildprogress.Phase(ctx, "Compiling Rust member", srcDir+" (dependency resolution, compile, link)")
-	cmd := linkerexec.CommandContext(ctx, "cargo", buildprogress.ToolArgs(ctx, "rust", args)...)
-	cmd.Dir = buildDir
-	cmd.Env = withoutGitEnvironmentOverrides(os.Environ())
-	cargoStarted := time.Now()
-	out, err := buildprogress.CombinedOutput(ctx, cmd)
-	if err != nil {
-		if ctx.Err() != nil {
-			return fmt.Errorf("cargo build: %w", err)
-		}
-		failure, _ := runtimecell.RustBuildFailure(cacheRoot, srcDir, buildDir, err, out, runtimecell.BuildRun{Elapsed: time.Since(cargoStarted)})
-		return failure
-	}
-
-	var manifest struct {
-		Package struct {
-			Name string `toml:"name"`
-		} `toml:"package"`
-	}
-	if _, err := toml.DecodeFile(filepath.Join(srcDir, "Cargo.toml"), &manifest); err != nil {
-		return fmt.Errorf("read Rust standalone package name: %w", err)
-	}
-	if manifest.Package.Name == "" {
-		return fmt.Errorf("Rust standalone %s has no Cargo package name", srcDir)
-	}
-	binarySuffix := strings.TrimPrefix(extensionArtifactName(runtime.GOOS, "rust"), "bin")
-	builtBin := filepath.Join(cargoBuildTargetDirectory(buildDir), "release", manifest.Package.Name+binarySuffix)
-	if _, err := os.Stat(builtBin); err != nil {
-		return fmt.Errorf("built binary not found at %s", builtBin)
-	}
-
-	// Copy to temp, then rename (atomic).
-	tmpPath := outPath + ".tmp"
-	if err := copyBuiltBinary(builtBin, tmpPath); err != nil {
-		return err
-	}
-	return os.Rename(tmpPath, outPath)
-}
-
 // copyBuiltBinary copies the binary cargo built to dst, the program the host executes once the build is published. execfile writes the copy: a concurrent fork must not leave a child that holds its write descriptor, which makes the exec fail with ETXTBSY.
 func copyBuiltBinary(src, dst string) error {
 	input, err := os.Open(src)

@@ -21,7 +21,7 @@ import (
 // Pi's handleFatalRuntimeError shows the error, stops the TUI and calls process.exit(1) (.upstream/current/packages/coding-agent/src/modes/interactive/interactive-mode.ts:2245-2258,
 // stop() at :7283-7299): no session_shutdown is emitted, and nothing of the extensions outlives the process, because they run inside it. In PiG the Session
 // a failed /new replaced is gone, but the replacement Session's extensions are processes of their own (D70), and the exit that follows the fatal report
-// (main.go: ErrInteractiveCrashed, then exitProcess(1)) ended only the startup host: the replacement's Node and Python processes outlived pig by the time they took
+// (main.go: ErrInteractiveCrashed, then exitProcess(1)) ended only the startup host: the replacement's extension processes outlived pig by the time they took
 // to end, and a harness that removed pig's agent directory right after its exit raced the Node process's last writes (parity scenario 18: "directory not empty"
 // under cache/node-compile). The two fixtures take 1.5 s to end once their input closes, so a pig that leaves them behind leaves them running when the test looks.
 func TestInteractiveFatalReplacementExitLeavesNoExtensionProcess(t *testing.T) {
@@ -34,13 +34,13 @@ func TestInteractiveFatalReplacementExitLeavesNoExtensionProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	python, err := filepath.Abs(filepath.Join("testdata", "fatal-replace-native.py"))
+	native, err := filepath.Abs(filepath.Join("testdata", "fatal-replace-native.mjs"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	flag := filepath.Join(t.TempDir(), "armed")
 	p := startInteractivePigOptions(t, node, interactivePigOptions{
-		args: []string{"--model", "test-faux/faux-1", "-e", python},
+		args: []string{"--model", "test-faux/faux-1", "-e", native},
 		env:  []string{"PIG_TEST_FATAL_FLAG=" + flag},
 	})
 	waitReplaceLog(t, p.log, 2, "the startup session_start of both extensions")
@@ -101,7 +101,7 @@ func TestInteractiveFatalReplacementExitLeavesNoExtensionProcess(t *testing.T) {
 		replacement[fields[0]] = pid
 	}
 	if len(replacement) != 2 {
-		t.Fatalf("the replacement Session started %v, want one node and one python extension process; log:\n%s", replacement, log)
+		t.Fatalf("the replacement Session started %v, want one node and one native extension process; log:\n%s", replacement, log)
 	}
 	// A leftover process is ended and waited for before the test returns, so a failing run leaves none behind.
 	t.Cleanup(func() {

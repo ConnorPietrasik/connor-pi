@@ -16,7 +16,7 @@ import (
 // (agent-session.ts:3291-3314). Packed logs are host-owned diagnostics, not an
 // extension resource: only a reported failure may leave one after teardown.
 func TestPackedStderrLogLifecycle(t *testing.T) {
-	for _, language := range []string{"node", "go", "python", "rust"} {
+	for _, language := range []string{"node", "go"} {
 		t.Run(language, func(t *testing.T) {
 			configs := packedLogTestConfigs(t, language)
 			configRoot := t.TempDir()

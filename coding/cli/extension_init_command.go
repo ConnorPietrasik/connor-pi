@@ -42,13 +42,12 @@ type scaffoldFile struct {
 	mode os.FileMode
 }
 
-var initLanguages = []string{"go", "python", "rust", "lisp", "node"}
+var initLanguages = []string{"go", "node"}
 
 // runExtensionInit scaffolds a minimal, self-contained extension whose
 // versioned SDK dependency is resolved by Pig to the staged copy under the
 // active config root, so a clean, binary-only host needs no source checkout. Go is fully offline;
-// Python needs only python3; Lisp needs SBCL; Node needs only Node, which supplies the Pi API module itself and has no SDK to stage; Rust needs cargo and (on a cold cache) crates.io
-// for transitive dependencies.
+// Node needs only Node, which supplies the Pi API module itself and has no SDK to stage.
 func runExtensionInit(args []string) int {
 	opts := parseExtensionInitOptions(args)
 	if opts.help {
@@ -68,8 +67,6 @@ func runExtensionInit(args []string) int {
 		opts.lang = "go"
 	}
 	switch opts.lang {
-	case "common-lisp":
-		opts.lang = "lisp"
 	case "typescript", "ts", "javascript", "js":
 		opts.lang = "node"
 	}
@@ -169,22 +166,9 @@ func isInitLanguage(lang string) bool {
 
 func scaffoldFiles(lang, name, dirBase, sdkDir string, isolated, login bool) []scaffoldFile {
 	if isolated {
-		switch lang {
-		case "python":
-			return []scaffoldFile{{rel: "main.py", body: pythonStandaloneTemplate(name), mode: 0o755}}
-		case "lisp":
-			return []scaffoldFile{{rel: "main.lisp", body: lispStandaloneTemplate(name), mode: 0o755}}
-		case "rust":
-			return []scaffoldFile{
-				{rel: "Cargo.toml", body: rustCargoTemplate(dirBase)},
-				{rel: "src/main.rs", body: rustStandaloneTemplate(name)},
-				{rel: ".gitignore", body: "target/\n"},
-			}
-		default:
-			return []scaffoldFile{
-				{rel: "go.mod", body: goModTemplate(name)},
-				{rel: "main.go", body: goStandaloneTemplate(name)},
-			}
+		return []scaffoldFile{
+			{rel: "go.mod", body: goModTemplate(name)},
+			{rel: "main.go", body: goStandaloneTemplate(name)},
 		}
 	}
 	switch lang {
@@ -192,27 +176,6 @@ func scaffoldFiles(lang, name, dirBase, sdkDir string, isolated, login bool) []s
 		return []scaffoldFile{
 			{rel: "package.json", body: nodePackageTemplate(name)},
 			{rel: "index.ts", body: nodeFactoryTemplate(name)},
-		}
-	case "lisp":
-		return []scaffoldFile{
-			{rel: name + ".asd", body: lispSystemTemplate(name)},
-			{rel: name + ".lisp", body: lispFactoryTemplate(name)},
-		}
-	case "python":
-		module := strings.ReplaceAll(name, "-", "_")
-		if module == "" || module[0] >= '0' && module[0] <= '9' {
-			module = "ext_" + module
-		}
-		return []scaffoldFile{{rel: module + ".py", body: pythonModuleTemplate(name, module), mode: 0o644}}
-	case "rust":
-		packageName := name
-		if packageName == "" || packageName[0] >= '0' && packageName[0] <= '9' {
-			packageName = "ext-" + packageName
-		}
-		return []scaffoldFile{
-			{rel: "Cargo.toml", body: rustCargoTemplate(packageName)},
-			{rel: "src/lib.rs", body: rustFactoryTemplate(name)},
-			{rel: ".gitignore", body: "target/\n"},
 		}
 	default:
 		template := goExtensionTemplate(name)

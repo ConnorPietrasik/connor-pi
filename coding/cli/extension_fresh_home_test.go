@@ -14,13 +14,13 @@ import (
 )
 
 // A released pig binary carries its extension SDKs embedded and stages them
-// into the config root. A user with no PiG checkout must be able to scaffold a
-// Go, Rust, or Python extension in one HOME and load it from a fresh HOME,
+// into the config root. A user with no PiG checkout must be able to scaffold an
+// extension in one HOME and load it from a fresh HOME,
 // including the pre-trust load that runs before the session starts.
 func TestFreshHomeLoadsScaffoldedExtensionsWithoutCheckout(t *testing.T) {
 	binary := buildReleasePigBinary(t)
 	toolchainEnv := freshHomeToolchainEnv(t)
-	for _, lang := range []string{"go", "rust", "python"} {
+	for _, lang := range []string{"go"} {
 		t.Run(lang, func(t *testing.T) {
 			t.Parallel()
 			work := t.TempDir()

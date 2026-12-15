@@ -14,7 +14,7 @@ import (
 
 func TestPackedMessageOutputPadAcrossSDKs(t *testing.T) {
 	t.Parallel()
-	for _, language := range []string{"go", "python", "rust"} {
+	for _, language := range []string{"go"} {
 		t.Run(language, func(t *testing.T) {
 			configs := []ExtConfig{paddingFactory(t, language, "padding_a"), paddingFactory(t, language, "padding_b")}
 			host := NewHostWithConfigRoot(t.TempDir(), t.TempDir())

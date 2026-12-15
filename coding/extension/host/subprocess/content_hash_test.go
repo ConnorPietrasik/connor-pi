@@ -52,30 +52,12 @@ func TestFillContentHashGivesCellBuildsACheckOfTheSourceTheyHashed(t *testing.T)
 	}
 }
 
-// A hash the caller supplied is not ours to check, and a source the cargo build writes into (Cargo.lock) is still the same source.
-func TestFillContentHashChecksOnlyWhatItHashedAndIgnoresALockfileTheBuildWrites(t *testing.T) {
+// A hash the caller supplied is not ours to check: a Piglet pins it, and
+// fillContentHash must leave it alone rather than replace it with one of its own.
+func TestFillContentHashKeepsASuppliedHash(t *testing.T) {
 	supplied := ExtConfig{Name: "pinned", Source: t.TempDir(), ContentHash: "pinned-by-a-piglet"}
 	fillContentHash(&supplied)
 	if supplied.ContentHash != "pinned-by-a-piglet" || supplied.sourceCheck != nil {
 		t.Fatalf("a supplied hash became %q with a check %t", supplied.ContentHash, supplied.sourceCheck != nil)
-	}
-
-	dir := writeContentHashFixture(t, map[string]string{"Cargo.toml": "[package]\nname = \"racing\"\n", "src/main.rs": "fn main() {}\n"})
-	cfg := ExtConfig{Name: "racing", Source: dir}
-	fillContentHash(&cfg)
-	if cfg.sourceCheck == nil {
-		t.Fatal("no check for a Rust crate")
-	}
-	if err := os.WriteFile(filepath.Join(dir, "Cargo.lock"), []byte("# written by cargo during the build\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := cfg.sourceCheck(); err != nil {
-		t.Fatalf("check after cargo wrote Cargo.lock = %v; the source did not change", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "src", "main.rs"), []byte("fn main() { println!(); }\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := cfg.sourceCheck(); err == nil {
-		t.Fatal("check after a source edit passed")
 	}
 }

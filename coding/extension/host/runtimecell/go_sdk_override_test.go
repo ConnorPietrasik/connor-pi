@@ -120,23 +120,6 @@ func TestGoSDKPathOverrideKeepsCurrentStagedSDK(t *testing.T) {
 	}
 }
 
-// TestRustSDKPathOverrideIgnoresRetiredStagedSDK is the Rust mirror of
-// TestGoSDKPathOverrideIgnoresRetiredStagedSDK.
-func TestRustSDKPathOverrideIgnoresRetiredStagedSDK(t *testing.T) {
-	_, staged, extension := retiredStagedSDKFixture(t, "rust", "sdk-rs", "Cargo.toml")
-	manifest := "[package]\nname = \"ext\"\nversion = \"0.1.0\"\n\n[dependencies]\npig-sdk = { path = \"../.sdk\" }\n"
-	if err := os.WriteFile(filepath.Join(extension, "Cargo.toml"), []byte(manifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got := RustSDKPathOverride(extension); got != "" {
-		t.Fatalf("Rust override through a link to a retired staged SDK should be ignored, got %q", got)
-	}
-	got, err := findRustSDKRoot([]RustExtension{{Root: extension}})
-	if err != nil || got != staged {
-		t.Fatalf("findRustSDKRoot = %q, %v; want the current staged SDK %q", got, err, staged)
-	}
-}
-
 func writeGoMod(t *testing.T, dir, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(content), 0o644); err != nil {

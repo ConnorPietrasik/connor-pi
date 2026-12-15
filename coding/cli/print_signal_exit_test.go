@@ -286,32 +286,20 @@ func TestPrintModeSignalDisposalRunsLikePisEventLoop(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A Python handler runs on its own thread and reports no window. The prompt's continuation (it writes the aborted result)
+	// A handler reports no window. The prompt's continuation (it writes the aborted result)
 	// is held until the handler yields, and a handler that waits for it through a host call must not hang the signal exit.
 	// The handler waits through exec, a call every context may make: waitForIdle is a command-context member (Pi
 	// runner.ts:1016), so a handler's call to it is refused. The command ends when the continuation has written the aborted
 	// result to stderr; without the call's yield the continuation never runs, the command times out and the handler raises.
-	waitsForRun := filepath.Join(extensions, "waits_for_run")
-	if err := os.MkdirAll(waitsForRun, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(waitsForRun, "waits_for_run.py"), []byte(`import os
+	waitsForRun := filepath.Join(extensions, "waits_for_run.mjs")
+	if err := os.WriteFile(waitsForRun, []byte(`const WAIT = 'until grep -q "This operation was aborted" "$1" 2>/dev/null; do sleep 0.05; done';
 
-import pig_sdk
-
-WAIT = 'until grep -q "This operation was aborted" "$1" 2>/dev/null; do sleep 0.05; done'
-
-
-def wait_for_run(ctx, data):
-    done = ctx.exec("sh", ["-c", WAIT, "sh", os.environ["PIG_TEST_STDERR_FILE"]], timeout=20000)
-    if done.exit_code != 0:
-        raise RuntimeError("the aborted result was not reported while the handler waited")
-
-
-def new_extension() -> pig_sdk.Extension:
-    e = pig_sdk.Extension("waits_for_run")
-    e.on_event("session_shutdown", wait_for_run)
-    return e
+export default function (pi) {
+  pi.on("session_shutdown", async () => {
+    const done = await pi.exec("sh", ["-c", WAIT, "sh", process.env.PIG_TEST_STDERR_FILE], { timeout: 20000 });
+    if (done.code !== 0) throw new Error("the aborted result was not reported while the handler waited");
+  });
+}
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +311,7 @@ def new_extension() -> pig_sdk.Extension:
 		{"throwing handler/text", "text", throwing, "Extension error (" + throwing + "): shutdown boom\nThis operation was aborted\n", true},
 		{"throwing handler/json", "json", throwing, "Extension error (" + throwing + "): shutdown boom\n", true},
 		{"slow handler/text", "text", slow, "This operation was aborted\n", true},
-		{"python handler waiting for the run through exec/text", "text", waitsForRun, "This operation was aborted\n", true},
+		{"handler waiting for the run through exec/text", "text", waitsForRun, "This operation was aborted\n", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			workDir, agentDir, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()

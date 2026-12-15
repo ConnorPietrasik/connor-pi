@@ -63,11 +63,3 @@ func goPrebuiltExtensions(exts []GoExtension) []PrebuiltExtension {
 	}
 	return out
 }
-
-func rustPrebuiltExtensions(exts []RustExtension) []PrebuiltExtension {
-	out := make([]PrebuiltExtension, len(exts))
-	for i, e := range exts {
-		out[i] = PrebuiltExtension{Name: e.Name, Hash: e.Hash}
-	}
-	return out
-}

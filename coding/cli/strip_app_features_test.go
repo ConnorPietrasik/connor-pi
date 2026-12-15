@@ -26,12 +26,6 @@ func TestStripExportHTMLBuildOmitsExportPackage(t *testing.T) {
 	assertStripBuildOmits(t, pigstrip.ExportHTML, "github.com/Pi-in-Go/PiG/internal/codingagent/export")
 }
 
-// A pig_strip_changelog build compiles internal/codingagent's changelog_bundle.go out, so it does not link the root
-// package and its CHANGELOG.md embed.
-func TestStripChangelogBuildOmitsRootPackage(t *testing.T) {
-	assertStripBuildOmits(t, pigstrip.Changelog, "github.com/Pi-in-Go/PiG")
-}
-
 // A pig_strip_docs build compiles coding/cli's docs_command.go out, so it does not link internal/pigdocs and its
 // content/*.md bundle.
 func TestStripDocsBuildOmitsPigdocs(t *testing.T) {

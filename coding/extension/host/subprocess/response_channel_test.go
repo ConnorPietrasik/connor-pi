@@ -7,8 +7,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"os/exec"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -219,81 +217,5 @@ func TestLateResponseNeverReachesTheRequestHoldingTheChannel(t *testing.T) {
 	own := &Envelope{Type: MsgResponse, ID: "next", Response: &ResponsePayload{}}
 	if !conn.sendResponse("next", ch, own) || <-ch != own {
 		t.Fatal("the response of the registered request was not delivered")
-	}
-}
-
-// The Python SDK's own response frames reach their requests through the full decode: Extension._respond writes {"type":"response","id":...,"response":{"result":...,"error":null}}, which parseResponseFrame declines, and the connection delivers what decodeEnvelope reads. The frames are the bytes the real SDK writes, with the request_state frame it writes before each response.
-func TestPythonSDKResponseFramesAreRoutedByTheFullDecode(t *testing.T) {
-	sdk := filepath.Join(findModuleRoot(t), "extensions", "sdk-py")
-	const script = `
-import sys
-sys.path.insert(0, sys.argv[1])
-import pig_sdk
-
-class Sock:
-    def __init__(self):
-        self.chunks = []
-
-    def sendall(self, data):
-        self.chunks.append(bytes(data))
-
-ext = pig_sdk.Extension("frame-probe")
-ext._sock = Sock()
-ext._respond("t1", {"a": [1, 2], "s": "\u00e9"}, None)
-ext._respond("t2", None, None)
-ext._respond("t3", None, {"code": "tool_failed", "message": "it failed"})
-sys.stdout.buffer.write(b"".join(ext._sock.chunks))
-`
-	stream, err := exec.Command("python3", "-c", script, sdk).Output()
-	if err != nil {
-		t.Fatalf("python3 could not write the SDK's frames: %v", err)
-	}
-	var responses [][]byte
-	for rest := stream; len(rest) > 0; {
-		n := int(binary.BigEndian.Uint32(rest[:4]))
-		frame := rest[4 : 4+n]
-		rest = rest[4+n:]
-		if bytes.Contains(frame, []byte(`"type":"response"`)) {
-			responses = append(responses, frame)
-		}
-	}
-	if len(responses) != 3 {
-		t.Fatalf("the SDK wrote %d response frames, want 3", len(responses))
-	}
-	for _, frame := range responses {
-		if _, _, ok := parseResponseFrame(frame); ok {
-			t.Errorf("the fast route took the Python SDK's frame %s", frame)
-		}
-		var env Envelope
-		if err := decodeEnvelope(frame, &env); err != nil || env.Type != MsgResponse || env.Response == nil {
-			t.Errorf("the full decode reads %s as %+v, %v", frame, env, err)
-		}
-	}
-
-	conn, peer := newResponsePeer(t, false)
-	type outcome struct {
-		resp *Envelope
-		err  error
-	}
-	results := map[string]chan outcome{"t1": make(chan outcome, 1), "t2": make(chan outcome, 1), "t3": make(chan outcome, 1)}
-	for id, result := range results {
-		go func() {
-			resp, err := conn.Request(context.Background(), eventRequest(id))
-			result <- outcome{resp, err}
-		}()
-	}
-	for range results {
-		<-peer.requests
-	}
-	peer.write(stream)
-	t1, t2, t3 := <-results["t1"], <-results["t2"], <-results["t3"]
-	if t1.err != nil || t1.resp.ID != "t1" || t1.resp.Response == nil || string(t1.resp.Response.Result) != `{"a":[1,2],"s":"\u00e9"}` || t1.resp.Response.Error != nil {
-		t.Errorf("t1 received %+v (%+v), %v", t1.resp, t1.resp.Response, t1.err)
-	}
-	if t2.err != nil || t2.resp.ID != "t2" || t2.resp.Response == nil || t2.resp.Response.Error != nil {
-		t.Errorf("t2 received %+v (%+v), %v", t2.resp, t2.resp.Response, t2.err)
-	}
-	if t3.err != nil || t3.resp.ID != "t3" || t3.resp.Response == nil || t3.resp.Response.Error == nil || t3.resp.Response.Error.Code != "tool_failed" || t3.resp.Response.Error.Message != "it failed" {
-		t.Errorf("t3 received %+v (%+v), %v", t3.resp, t3.resp.Response, t3.err)
 	}
 }

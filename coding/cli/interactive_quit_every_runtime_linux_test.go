@@ -52,9 +52,6 @@ func TestInteractiveQuitWaitsForACommandInFlight(t *testing.T) {
 	}{
 		{"node-packed", fixture("rpc-settle-wait.mjs")},
 		{"go", func(t *testing.T) string { return buildGoSDKFixture(t, "rpc-settle-wait-go") }},
-		{"rust", buildRustSettleWait},
-		{"python", fixture("rpc-settle-wait.py")},
-		{"lisp", fixture("rpc-settle-wait.lisp")},
 	}
 	for _, tc := range rows {
 		t.Run(tc.bridge, func(t *testing.T) {

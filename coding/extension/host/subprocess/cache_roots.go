@@ -41,20 +41,6 @@ func CurrentCacheEntries(configs []ExtConfig, cacheRoot string) (map[string]stru
 				if err == nil {
 					entry, valid, err = runtimecell.CurrentGoPackedCellEntry(cacheRoot, cell.Key, []runtimecell.GoExtension{ext})
 				}
-			case isRustFactoryConfig(cfg):
-				var ext runtimecell.RustExtension
-				ext, err = rustExtensionFromConfig(cfg)
-				if err == nil {
-					entry, valid, err = runtimecell.CurrentRustPackedCellEntry(cacheRoot, cell.Key, []runtimecell.RustExtension{ext})
-				}
-			case isPythonFactoryConfig(cfg):
-				var ext runtimecell.PythonExtension
-				ext, err = pythonExtensionFromConfig(cfg)
-				if err == nil {
-					entry, valid, err = runtimecell.CurrentPythonPackedCellEntry(cacheRoot, cell.Key, []runtimecell.PythonExtension{ext})
-				}
-			case isLispFactoryConfig(cfg):
-				entry, valid, err = lispCurrentEntry(cacheRoot, cell)
 			case cfg.Source != "":
 				entry, valid, err = builder.CurrentCacheEntry(cfg.Name, cfg.Source)
 			}
@@ -71,34 +57,6 @@ func CurrentCacheEntries(configs []ExtConfig, cacheRoot string) (map[string]stru
 			if err == nil {
 				entry, valid, err = runtimecell.CurrentGoPackedCellEntry(cacheRoot, cell.Key, exts)
 			}
-		case CellStrategyPackedRust:
-			exts := make([]runtimecell.RustExtension, 0, len(cell.Extensions))
-			for _, cfg := range cell.Extensions {
-				ext, convertErr := rustExtensionFromConfig(cfg)
-				if convertErr != nil {
-					err = convertErr
-					break
-				}
-				exts = append(exts, ext)
-			}
-			if err == nil {
-				entry, valid, err = runtimecell.CurrentRustPackedCellEntry(cacheRoot, cell.Key, exts)
-			}
-		case CellStrategyPackedPython:
-			exts := make([]runtimecell.PythonExtension, 0, len(cell.Extensions))
-			for _, cfg := range cell.Extensions {
-				ext, convertErr := pythonExtensionFromConfig(cfg)
-				if convertErr != nil {
-					err = convertErr
-					break
-				}
-				exts = append(exts, ext)
-			}
-			if err == nil {
-				entry, valid, err = runtimecell.CurrentPythonPackedCellEntry(cacheRoot, cell.Key, exts)
-			}
-		case CellStrategyPackedLisp:
-			entry, valid, err = lispCurrentEntry(cacheRoot, cell)
 		case CellStrategyPackedNode:
 			exts, convertErr := cell.NodeExtensions()
 			if convertErr != nil {

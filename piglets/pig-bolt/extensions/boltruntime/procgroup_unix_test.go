@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -47,10 +48,10 @@ func TestCancelledCompilerRunKillsItsChildren(t *testing.T) {
 		t.Fatal("runCompiler still waits 10 s after its context ended: a child of the compiler holds its output")
 	}
 	deadline = time.Now().Add(5 * time.Second)
-	for syscall.Kill(child, 0) == nil && time.Now().Before(deadline) {
+	for pidRunning(child) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if syscall.Kill(child, 0) == nil {
+	if pidRunning(child) {
 		t.Error("the compiler's child outlived the cancelled build")
 	}
 }
@@ -74,12 +75,27 @@ func TestTrainingRunLeavesNoProcessBehind(t *testing.T) {
 	child := atoi(strings.TrimSpace(string(data)))
 	t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) })
 	deadline := time.Now().Add(5 * time.Second)
-	for syscall.Kill(child, 0) == nil && time.Now().Before(deadline) {
+	for pidRunning(child) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if syscall.Kill(child, 0) == nil {
+	if pidRunning(child) {
 		t.Error("a process the training host started outlived the run")
 	}
+}
+
+// pidRunning reports whether pid is a process that still runs. A zombie does not: it was signalled and waits only for a
+// parent to reap it, and a container whose PID 1 reaps nothing leaves one behind forever.
+func pidRunning(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	state, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return true
+	}
+	// The state follows the command, which holds spaces and parentheses: the last field before it.
+	fields := strings.Fields(string(state))
+	return len(fields) < 3 || fields[2] != "Z"
 }
 
 func atoi(s string) int {

@@ -43,21 +43,9 @@ CARGO_TARGET_DIR ?= $(CURDIR)/tmp/test-fixtures/rust-target
 export CARGO_TARGET_DIR
 
 SETUP_ARGS ?=
-HARNESSES ?= pig
-RUNS ?= 10
-MODEL ?=
-EVAL_RESULTS ?= tmp/evals/overhead.json
-LIVE_RUNS ?= 3
-EVAL_TASKS_DIR ?=
-MUTATIONS ?= 30
-SEED ?= 1
-PROFILE ?= cpu,heap
 BENCH ?= .
 BENCH_PKGS ?= ./agent/... ./ai/... ./tui/... ./internal/codingagent/...
 BENCH_COUNT ?= 6
-SLOP_MAX_VERBOSITY = $(shell sed -n 's/^max_verbosity *= *//p' test/evals/budgets.toml)
-SLOP_MAX_EROSION = $(shell sed -n 's/^max_erosion *= *//p' test/evals/budgets.toml)
-PIGEVAL := PYTHONPATH=$(CURDIR)/test/evals python3 -m pigeval
 HELP_AWK := BEGIN {FS = ":.*\#\# "} /^\#\#@ / {printf "\n%s\n", substr($$0, 5); next} /^[a-zA-Z0-9_%-]+:.*\#\# / {printf "  %-24s %s\n", $$1, $$2}
 
 ##@ Start here
@@ -67,6 +55,9 @@ setup: ## Install pinned Go, a module-proxy fallback when needed, and bin/pig (S
 
 doctor: ## Report every development prerequisite without changing anything
 	@./automation/dev/setup.sh --check $(SETUP_ARGS)
+
+local-tools: ## Install tmux and the pinned zstd under .pig-tools and write .pig-tools/env.sh (LOCAL_TOOLS_ARGS=--check reports)
+	@./automation/dev/local-test-tools.sh $(LOCAL_TOOLS_ARGS)
 
 help: ## List targets by group
 	@awk '$(HELP_AWK)' Makefile
@@ -148,9 +139,9 @@ piglet-strip-guard: ## Vet ./ai/... and its tests, live files included, under ea
 piglet-strip-tests: ## Test ./coding/... and ./internal/codingagent/... under each Piglet strip build tag alone and under all tags (hours; the nightly workflow runs one set per job): STRIP_TESTS_SET='tag,tag' takes one set, as -print-sets lists it
 	@go run ./automation/ci/stripmatrix -coding -sets all $(if $(STRIP_TESTS_SET),-set '$(STRIP_TESTS_SET)')
 
-# The SDK bundles are pure Go to regenerate (go generate in each SDK directory): the Go SDK's bundle in the root module (internal/gosdkbundle), the Python, Rust and Lisp bundles (extensions/sdk-py, sdk-rs, sdk-lisp) are sdk.zst, the SDK's files as one zstd frame, and bundle_pack.go, which embeds it with the file list and the staging hash (automation/gen/packsdk). The nested module extensions/sdk keeps the bundle it was published with, a gzip copy of each source under .gz and bundle_embed.go (automation/gen/embed-bundle.go). Each generator keeps an existing frame or copy that already holds the source's text, so only a stale one is rewritten.
+# The SDK bundles are pure Go to regenerate (go generate in each SDK directory): the Go SDK's bundle in the root module (internal/gosdkbundle) is sdk.zst, the SDK's files as one zstd frame, and bundle_pack.go, which embeds it with the file list and the staging hash (automation/gen/packsdk). The nested module extensions/sdk keeps the bundle it was published with, a gzip copy of each source under .gz and bundle_embed.go (automation/gen/embed-bundle.go). Each generator keeps an existing frame or copy that already holds the source's text, so only a stale one is rewritten.
 sdk-bundles: ## Regenerate the packed SDK bundles (sdk.zst, bundle_pack.go) of the Go, Python, Rust and Lisp SDKs, and the nested Go SDK module's own gzip bundle, from their sources (go generate)
-	@for dir in extensions/sdk internal/gosdkbundle extensions/sdk-lisp extensions/sdk-py extensions/sdk-rs; do (cd $$dir && go generate .) || exit 1; done
+	@for dir in extensions/sdk internal/gosdkbundle; do (cd $$dir && go generate .) || exit 1; done
 
 sdk-bundles-drift: ## Fail when a packed SDK bundle differs from its sources (regenerate with make sdk-bundles)
 	@./automation/ci/sdk-bundles-drift.sh
@@ -205,12 +196,6 @@ smoke: pig ## Build pig, then check its commands, docs bundle, and extension val
 test: test-prereqs ## Grouped Go tests with locked fixtures and safe concurrency
 	@./automation/ci/test-grouped.sh
 
-# Warms the caches make test reads, so a later run starts warm.
-test-warm: ## Build the Go, Rust SDK and Pi daemon fixture caches once so later test runs are warm
-	@./automation/ci/test-warm.sh
-
-.PHONY: test-warm
-
 test-changed: test-prereqs ## Test only packages the change affects (TEST_BASE, default @{upstream}); -race on edited packages; JSON timings in tmp/test-changed
 	@./automation/ci/test-grouped.sh changed
 
@@ -223,7 +208,7 @@ test-fast-unit: ## Pure-Go fast unit tier (go test -short across core packages; 
 
 
 
-.PHONY: test-aot-conformance test-pig-bolt-build
+.PHONY: test-pig-bolt-build
 
 # Every maintained nested Go module must pass without workspace assistance.
 # Fixture modules are included because they exercise the same clean-clone
@@ -253,54 +238,10 @@ test-go-modules: test-sdk-go ## Test every maintained nested Go module with GOWO
 test-pig-bolt-build: ## Build a compiled host with the pinned Pi-Bolt compiler (the Piglet's installer downloads and verifies it) and start it: the guard against a compiler release that crashes on PiG's runtime tree
 	@cd piglets/pig-bolt && GOWORK=off PIG_AOT_TEST_DOWNLOAD=1 go test ./extensions/boltruntime -run '^(TestBuildCompilesAnExtensionSetAndTheHostRegistersIt|TestBuildCompilesAnExtensionThatLocatesItselfAndItFindsItsFiles|TestBuildRefusesWhatTheRewriteCannotPin)$$' -count=1 -timeout 20m -v
 
-test-aot-conformance: ## Run the extension conformance suite on the compiled Pi-Bolt host (needs PIG_AOT_TEST_COMPILER, the Pi-Bolt 1.1.2 runtime executable)
-	@piglets/pig-bolt/conformance.sh
-
-# The Rust SDK's own unit tests. `test` builds the Rust conformance fixtures,
-# which compiles the SDK library but not its test targets, so a test-only break
-# such as a struct literal missing a newly added field compiles clean and ships.
-# That is exactly how ReadyMsg.state reached main red.
-test-sdk-rs: ## Run the Rust extension SDK's unit tests
-	@cd extensions/sdk-rs && cargo test --quiet
-
-# Every tracked Rust crate (the SDK, the example, the conformance and parity fixtures, the benchmark extension) must be rustfmt-clean and clippy-clean with warnings denied.
-# Needs the rustfmt and clippy components: rustup component add rustfmt clippy
-lint-rust: ## cargo fmt --check and cargo clippy --all-targets -D warnings over every Rust crate
-	@./automation/ci/lint-rust.sh
-
-# The Python SDK's pytest suite, in a cached venv holding the hash-locked dev dependencies. Regenerate the lock after
-# changing the dev group in extensions/sdk-py/pyproject.toml with the command at the top of requirements-dev.txt.
-test-sdk-py: ## Run the Python extension SDK's pytest suite with its hash-locked dev dependencies
-	@PIG_CACHE_HOME="$(PIG_CACHE_HOME)" ./automation/ci/test-sdk-py.sh
-
-# The same suite under CPython 3.11, the oldest interpreter the SDK supports (requires-python >=3.11): its JSON reader is bound by the recursion limit, so tests/test_deep_frames.py guards that
-# a frame of the 10000 levels the host sends is still read there. PIG_SDK_PY_311 names the interpreter; CI installs one with actions/setup-python.
-PIG_SDK_PY_311 ?= python3.11
-test-sdk-py-311: ## Run the Python extension SDK's pytest suite under CPython 3.11 (PIG_SDK_PY_311 names the interpreter)
-	@command -v "$(PIG_SDK_PY_311)" >/dev/null || { echo "test-sdk-py-311: no Python 3.11 interpreter at $(PIG_SDK_PY_311): install one or set PIG_SDK_PY_311" >&2; exit 1; }
-	@"$(PIG_SDK_PY_311)" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 11) else "test-sdk-py-311: $(PIG_SDK_PY_311) is Python %d.%d, not 3.11" % sys.version_info[:2])'
-	@PIG_CACHE_HOME="$(PIG_CACHE_HOME)" PIG_SDK_PY_PYTHON="$(PIG_SDK_PY_311)" ./automation/ci/test-sdk-py.sh
-
-.PHONY: test-sdk-py test-sdk-py-311 lint-sdk-py lint-shell
-
-# The Python SDK's ruff check, the one the Security workflow's Source assurance job runs (ruff is pinned in automation/ci/security-tools.in; install: pip install -r automation/ci/security-tools.txt).
-# The binary embeds extensions/sdk-py (sdk.zst, bundle_pack.go): after ruff the target runs the pack drift check, so a source change without make sdk-bundles fails here and not only in CI Bookkeeping.
-lint-sdk-py: ## ruff check over the Python extension SDK and the drift check of its packed bundle (the Security workflow runs this target)
-	@command -v ruff >/dev/null || { echo "lint-sdk-py: ruff not found; pip install --require-hashes -r automation/ci/security-tools.txt" >&2; exit 1; }
-	ruff check extensions/sdk-py
-	@./automation/ci/sdk-bundles-drift.sh extensions/sdk-py
-
-# ShellCheck over the tracked shell scripts, the one the Security workflow's Source assurance job runs. It fails when the installed ShellCheck is not the
+# ShellCheck over the tracked shell scripts. It fails when the installed ShellCheck is not the
 # version pinned in automation/ci/install-shellcheck.sh (the one place the version lives).
-lint-shell: ## ShellCheck (CI's pinned version) over the tracked shell scripts under automation (the Security workflow runs this target)
+lint-shell: ## ShellCheck (pinned version) over the tracked shell scripts under automation
 	@./automation/ci/lint-shell.sh
-
-# The Lisp SDK's own tests (JSON vectors, the wire against an in-process fake host), run by the pinned SBCL that
-# automation/ci/install-sbcl.sh builds; PIG_SBCL names it. A missing SBCL fails: it is an environment failure, never a skip.
-test-sdk-lisp: ## Run the Lisp extension SDK's own tests with the pinned SBCL
-	@./automation/ci/test-sdk-lisp.sh
-
-.PHONY: test-sdk-lisp
 
 # D205's terminal-engine A/B test: the scroll-region frames and Pi's bytes (PIG_TUI_SCROLL_ROWS=0) of a corpus the tui package generates,
 # replayed through xterm.js, alacritty_terminal, wezterm-term, libvterm and pyte, which must show the same screen after every frame.
@@ -309,14 +250,6 @@ test-term-engines: ## Replay D205's scroll-region and Pi-byte frames through fiv
 	@./automation/ci/test-term-engines.sh
 
 .PHONY: test-term-engines
-
-# The SDK scenario table (test/extension-conformance/sdkscenarios) runs once per SDK through the real host, with the Go, Node, Python, Rust and Lisp scenario drivers, and each SDK must produce the observation the table gives. A row in a scenario's Red map must still produce exactly its recorded Got, so the lane that fixes it deletes the entry and a regression inside a red row still fails. CI runs it in the test-conformance shard, because it is a test of ./test/extension-conformance; this target runs it alone, with the wiring checks that tie the table to the wire methods the code derives.
-test-sdk-conformance: ## Run the SDK conformance scenario table against every extension SDK through the real host
-	@go test ./test/extension-conformance -run '^TestSDKScenarios$$' $(GO_TEST_CI_COUNT)
-	@go test ./test/wiring -run 'TestScenarioCoversNameRealWireMethods|TestEveryAuthObjectMethodIsExercisedByAScenario' $(GO_TEST_CI_COUNT)
-
-test-mcp-conformance: ## Run the official MCP client conformance suite against PiG's MCP client (needs network the first time; see test/mcp-conformance/README.md)
-	@go run ./test/mcp-conformance/run $(MCP_CONFORMANCE_ARGS)
 
 # Resolve the selected Rust toolchain before validators replace HOME so tool-manager shims do not select a different compiler.
 examples-check: test-prereqs pig ## Build and validate every example extension
@@ -339,15 +272,14 @@ examples-check: test-prereqs pig ## Build and validate every example extension
 
 test-prereqs: ## Require every toolchain the core suite exercises
 	@missing=""; \
-	for tool in go git node npm python3 cargo rustc tmux; do \
+	for tool in go git node npm python3 tmux; do \
 		command -v "$$tool" >/dev/null 2>&1 || missing="$$missing $$tool"; \
 	done; \
-	command -v "$${PIG_SBCL:-sbcl}" >/dev/null 2>&1 || missing="$$missing sbcl(PIG_SBCL)"; \
 	if [ -n "$$missing" ]; then \
 		echo "missing required Pig test toolchains:$$missing" >&2; \
 		exit 1; \
 	fi
-	@echo "test prerequisites: go, git, node, npm, python3, cargo, rustc, tmux, sbcl"
+	@echo "test prerequisites: go, git, node, npm, python3, tmux"
 
 test-fixtures: ## Build the Go and Rust extension fixtures that tests load
 	@./automation/ci/test-fixtures.sh
@@ -464,28 +396,7 @@ startup-proxies: ## Run deterministic startup allocation, cache, encoding, and a
 
 .PHONY: startup-proxies
 
-##@ Evals and performance
-
-evals: pig ## Measure harness overhead against the mock model (HARNESSES=all for every installed harness)
-	@$(PIGEVAL) overhead --harnesses $(HARNESSES) --runs $(RUNS) --pig bin/pig --out $(EVAL_RESULTS)
-	@$(PIGEVAL) report $(EVAL_RESULTS) --out $(EVAL_RESULTS:.json=.md)
-
-evals-requests: pig ## Save every request body and diff the first two HARNESSES (default: pig against pi)
-	@$(PIGEVAL) requests --harnesses $(HARNESSES) --pig bin/pig --diff
-
-evals-live: pig ## Run test/evals/tasks with a real model: make evals-live MODEL=provider/model
-	@test -n "$(MODEL)" || { echo "evals-live: set MODEL, for example MODEL=anthropic/claude-sonnet-5" >&2; exit 2; }
-	@$(PIGEVAL) live --harnesses $(HARNESSES) --pig bin/pig --model "$(MODEL)" --runs $(LIVE_RUNS) $(if $(EVAL_TASKS_DIR),--tasks-dir $(EVAL_TASKS_DIR)) --out tmp/evals/live.json
-	@$(PIGEVAL) report tmp/evals/live.json --out tmp/evals/live.md
-
-evals-mutate: ## Generate seeded bug-fix tasks from real Go files (MUTATIONS=30 SEED=1) into tmp/evals/mutation-tasks
-	@$(PIGEVAL) mutate --count $(MUTATIONS) --seed $(SEED) --out tmp/evals/mutation-tasks
-
-evals-test: ## Unit-test pigeval, the eval harness
-	@PYTHONPATH=$(CURDIR)/test/evals python3 -m unittest discover -s test/evals/tests -q
-
-perf-check: ## Apply test/evals/budgets.toml (latency, memory, and request-size ceilings) to EVAL_RESULTS
-	@$(PIGEVAL) check $(EVAL_RESULTS)
+##@ Performance
 
 PERF_RATCHET_BASE ?= @{upstream}
 perf-ratchet-check: ## Fail when a ceiling in automation/perf/ratchet.toml rose or vanished since PERF_RATCHET_BASE without a Perf-Ratchet-Raise/Retire trailer
@@ -493,17 +404,8 @@ perf-ratchet-check: ## Fail when a ceiling in automation/perf/ratchet.toml rose 
 
 .PHONY: perf-ratchet-check
 
-profile: pig ## Profile one prompt round trip (PROFILE=cpu,heap,allocs,block,mutex,trace) into tmp/profile
-	@$(PIGEVAL) profile --pig bin/pig --kinds $(PROFILE) --out tmp/profile
-
-pgo: pig ## Merge CPU profiles from repeated round trips into tmp/pgo/default.pgo for a profile-guided build
-	@$(PIGEVAL) profile --pig bin/pig --kinds cpu --runs 20 --out tmp/pgo --merge tmp/pgo/default.pgo
-
 slop: ## Measure erosion and clone verbosity (SlopCodeBench metrics) and list the heaviest functions
 	@go run ./automation/ci/slopmetrics -top 15
-
-slop-check: ## Fail when erosion or verbosity exceed the ratchet in test/evals/budgets.toml [slop]
-	@go run ./automation/ci/slopmetrics -top 0 -max-verbosity $(SLOP_MAX_VERBOSITY) -max-erosion $(SLOP_MAX_EROSION) >/dev/null && echo "slop-check: within verbosity $(SLOP_MAX_VERBOSITY), erosion $(SLOP_MAX_EROSION)"
 
 bench: ## Run Go benchmarks into tmp/bench/current.txt (BENCH=regex, BENCH_PKGS, BENCH_COUNT=6)
 	@mkdir -p tmp/bench
@@ -511,9 +413,6 @@ bench: ## Run Go benchmarks into tmp/bench/current.txt (BENCH=regex, BENCH_PKGS,
 
 bench-base: ## Keep the last benchmark run as the base for bench-compare
 	@cp tmp/bench/current.txt tmp/bench/base.txt
-
-bench-compare: ## Compare the last benchmark run with the base by median; fails above a 5% regression
-	@$(PIGEVAL) benchcmp tmp/bench/base.txt tmp/bench/current.txt --fail
 
 ##@ Benchmarks (bench/evals: pinned arms, no live key outside task-completion benches)
 
@@ -566,7 +465,7 @@ bench-harbor: ## Harbor: write and validate job configs and check the Pi convert
 	@$(BENCH_PY) harbor-plan --out $(BENCH_OUT)/harbor/jobs $(BENCH_HARBOR_ARGS)
 	@$(BENCH_PY) harbor-compat --arms pig-0.5 pig-0.4.1 pi-1.1.0 --seed $(BENCH_SEED) --out $(BENCH_OUT)/harbor
 
-bench-report: ## Re-render report.md and summary.csv from a raw.json: make bench-report DIR=tmp/bench/overhead
+bench-report: ## Re-render report.md and summary.csv from a raw.json: make bench-report DIR=tmp/bench/<run>
 	@test -n "$(DIR)" || { echo "bench-report: set DIR" >&2; exit 2; }
 	@$(BENCH_PY) report $(abspath $(DIR))
 
@@ -577,7 +476,7 @@ docs-bundle: ## Pack internal/pigdocs/content into the compressed pages the bina
 
 ##@ Upstream and catalogs
 
-generate-schemas: ## Regenerate docs/schemas/*.schema.json, the JSON Schemas of models.json, settings.json, keybindings.json and themes, and docs/site/docs/models-configuration.md (Pi scripts/generate-schemas.ts and generate-references.ts)
+generate-schemas: ## Regenerate docs/schemas/*.schema.json, the JSON Schemas of models.json, settings.json, keybindings.json and themes
 	@go run ./cmd/generate-schemas
 
 # The one target that fetches: it replaces the recording of the upstream responses (models.dev, OpenRouter, Vercel AI Gateway, NVIDIA NIM, Radius; no key), then
@@ -585,5 +484,5 @@ generate-schemas: ## Regenerate docs/schemas/*.schema.json, the JSON Schemas of 
 
 ##@ Dependencies
 
-.PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-compare bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build clean dev doctor evals evals-live evals-mutate evals-requests evals-test examples-check go-fix-clean help install lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-check perf-lint pgo pig profile setup slop slop-check standard-check test test-fixtures test-go-modules test-mcp-conformance test-prereqs test-sdk-conformance test-sdk-go test-sdk-rs test-stress vet
+.PHONY: any-trap bench bench-aggregate bench-arms bench-base bench-harbor bench-local bench-lock-bump bench-lock-verify bench-longhistory bench-overhead bench-reliability bench-report bench-soak bench-startup bench-test build clean dev doctor examples-check go-fix-clean help install lint lint-changed node-runtime npm-dist-e2e npm-dist-test perf-lint pig setup slop standard-check test test-fixtures test-go-modules test-prereqs test-sdk-go test-stress vet
 

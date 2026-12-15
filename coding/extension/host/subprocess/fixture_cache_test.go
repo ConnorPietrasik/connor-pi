@@ -70,18 +70,3 @@ func TestHomeIsolationKeepsGoBuildCaches(t *testing.T) {
 		}
 	}
 }
-
-func TestRustBuildsSharePackageTarget(t *testing.T) {
-	target := os.Getenv("CARGO_TARGET_DIR")
-	if target == "" {
-		t.Fatal("Rust fixtures need a shared target instead of recompiling SDK dependencies in every temporary cell")
-	}
-	// An explicit caller override retains Cargo's normal relative-path semantics.
-	if filepath.IsAbs(target) {
-		for range 2 {
-			if got := cargoBuildTargetDirectory(t.TempDir()); got != target {
-				t.Fatalf("Rust build target = %q, want shared target %q", got, target)
-			}
-		}
-	}
-}

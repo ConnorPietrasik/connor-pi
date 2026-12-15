@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -300,232 +299,6 @@ func TestBuilderMissingStagedGoSDKFailsBeforeCompiler(t *testing.T) {
 	_, err := builder.Build("missing-sdk", srcDir)
 	if err == nil || !strings.Contains(err.Error(), "staged Go SDK") || !strings.Contains(err.Error(), "pig reload") {
 		t.Fatalf("missing staged SDK error = %v", err)
-	}
-}
-
-func TestBuilderUsesStagedRustSDKWithoutCommittedPath(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping build test in short mode")
-	}
-	cargoPath, err := exec.LookPath("cargo")
-	if err != nil {
-		t.Skip("cargo is not installed")
-	}
-	// The staged-SDK contract is independent of a host-wide Cargo source
-	// replacement. CI's tools image points crates.io at an offline vendor that
-	// intentionally does not contain pig-sdk; isolate Cargo configuration so the
-	// build-local patch is the only source-resolution input under test. The same
-	// image puts a cargo-auditable launcher first on PATH; its nested
-	// `cargo metadata` does not inherit Cargo's command-line patch and is outside
-	// this contract.
-	t.Setenv("CARGO_HOME", t.TempDir())
-	t.Setenv("CARGO_NET_OFFLINE", "true")
-	t.Setenv("RUSTC_WRAPPER", "")
-	t.Setenv("RUSTC_WORKSPACE_WRAPPER", "")
-	t.Setenv("CARGO_BUILD_RUSTC_WRAPPER", "")
-	t.Setenv("CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "")
-	if data, readErr := os.ReadFile(cargoPath); readErr == nil && strings.Contains(string(data), "cargo-auditable") {
-		for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-			candidate := filepath.Join(dir, "cargo")
-			if candidate == cargoPath {
-				continue
-			}
-			info, statErr := os.Stat(candidate)
-			if statErr != nil || info.IsDir() || info.Mode().Perm()&0o111 == 0 {
-				continue
-			}
-			candidateData, candidateErr := os.ReadFile(candidate)
-			if candidateErr == nil && !strings.Contains(string(candidateData), "cargo-auditable") {
-				cargoPath = candidate
-				break
-			}
-		}
-	}
-	if data, readErr := os.ReadFile(cargoPath); readErr == nil && strings.Contains(string(data), "cargo-auditable") {
-		t.Fatal("an unwrapped cargo executable is required for the staged SDK test")
-	}
-	t.Setenv("PATH", filepath.Dir(cargoPath)+string(os.PathListSeparator)+os.Getenv("PATH"))
-	configRoot := t.TempDir()
-	sdkDir := stagedSDKDir(t, configRoot, "rust")
-	if err := os.MkdirAll(filepath.Join(sdkDir, "src"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(sdkDir, "Cargo.toml"), []byte("[package]\nname=\"pig-sdk\"\nversion=\"0.1.0\"\nedition=\"2024\"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(sdkDir, "src", "lib.rs"), []byte("pub fn name() -> &'static str { \"staged\" }\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	srcDir := filepath.Join(t.TempDir(), "relocatable-rust")
-	if err := os.MkdirAll(filepath.Join(srcDir, "src"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	cargoToml := "[package]\nname=\"relocatable-rust\"\nversion=\"0.1.0\"\nedition=\"2024\"\n[dependencies]\npig-sdk=\"0.1.0\"\n"
-	if err := os.WriteFile(filepath.Join(srcDir, "Cargo.toml"), []byte(cargoToml), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(srcDir, "src", "main.rs"), []byte("fn main(){print!(\"{}\", pig_sdk::name());}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	builder := NewBuilder(t.TempDir())
-	builder.configRoot = configRoot
-	result, err := builder.Build("relocatable-rust", srcDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.BinaryPath == "" {
-		t.Fatal("builder returned no Rust binary")
-	}
-	gotCargo, err := os.ReadFile(filepath.Join(srcDir, "Cargo.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(gotCargo) != cargoToml {
-		t.Fatalf("builder mutated committed Cargo.toml:\n%s", gotCargo)
-	}
-}
-
-func TestBuilderExplicitSDKOverridesWin(t *testing.T) {
-	t.Run("go replace", func(t *testing.T) {
-		srcDir := t.TempDir()
-		mod := "module explicit-go\ngo 1.26\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => ./author-sdk\n"
-		if err := os.WriteFile(filepath.Join(srcDir, "go.mod"), []byte(mod), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		// The author vendors their own SDK copy at the replace target. A
-		// resolving override must win (no staging); only a dead path stages.
-		mustWrite(t, filepath.Join(srcDir, "author-sdk", "go.mod"), "module author-sdk\ngo 1.26\n")
-		builder := NewBuilder(t.TempDir())
-		builder.configRoot = t.TempDir()
-		if staged, err := builder.resolveStagedSDK(srcDir, "go"); err != nil || staged != "" {
-			t.Fatalf("explicit Go replacement resolved staged SDK %q, %v", staged, err)
-		}
-	})
-
-	t.Run("rust path", func(t *testing.T) {
-		srcDir := t.TempDir()
-		manifest := "[package]\nname=\"explicit-rust\"\nversion=\"0.1.0\"\n[dependencies]\npig-sdk={path=\"./author-sdk\"}\n"
-		if err := os.WriteFile(filepath.Join(srcDir, "Cargo.toml"), []byte(manifest), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		mustWrite(t, filepath.Join(srcDir, "author-sdk", "Cargo.toml"), "[package]\nname=\"pig-sdk\"\n")
-		builder := NewBuilder(t.TempDir())
-		builder.configRoot = t.TempDir()
-		if staged, err := builder.resolveStagedSDK(srcDir, "rust"); err != nil || staged != "" {
-			t.Fatalf("explicit Rust path resolved staged SDK %q, %v", staged, err)
-		}
-	})
-
-	t.Run("dead go replace stages the SDK", func(t *testing.T) {
-		// An installed extension whose replace points at a vanished dev checkout
-		// (e.g. ../../../unrelated-checkout/extensions/sdk) must fall back to the
-		// staged SDK rather than fail the build on the dead path.
-		srcDir := t.TempDir()
-		mod := "module dead-go\ngo 1.26\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => ../../gone/sdk\n"
-		mustWrite(t, filepath.Join(srcDir, "go.mod"), mod)
-		builder := NewBuilder(t.TempDir())
-		configRoot := t.TempDir()
-		builder.configRoot = configRoot
-		stagedDir := stagedSDKDir(t, configRoot, "go")
-		mustWrite(t, filepath.Join(stagedDir, "go.mod"), "module github.com/Pi-in-Go/PiG/extensions/sdk\n")
-		if staged, err := builder.resolveStagedSDK(srcDir, "go"); err != nil || staged != stagedDir {
-			t.Fatalf("dead Go replace resolved staged SDK %q (want %q), %v", staged, stagedDir, err)
-		}
-	})
-
-	// An earlier pig staged its SDK unhashed at <config root>/state/pigsdk/sdk and
-	// never deletes it. A link the author made to it (../.sdk) still resolves
-	// after an update, but it names the retired SDK, so the build must use the
-	// SDK staged now exactly as for a dead replace.
-	retiredFixture := func(t *testing.T, lang, base, marker, markerContent string) (*Builder, string, string) {
-		t.Helper()
-		configRoot := t.TempDir()
-		builder := NewBuilder(t.TempDir())
-		builder.configRoot = configRoot
-		stagedDir := stagedSDKDir(t, configRoot, lang)
-		mustWrite(t, filepath.Join(stagedDir, marker), markerContent)
-		retired := filepath.Join(configRoot, "state", "pigsdk", base)
-		mustWrite(t, filepath.Join(retired, marker), markerContent)
-		parent := t.TempDir()
-		testenv.RequireDirectoryLink(t, retired, filepath.Join(parent, ".sdk"))
-		return builder, stagedDir, filepath.Join(parent, "ext")
-	}
-
-	t.Run("go replace linking a retired staged SDK stages the current SDK", func(t *testing.T) {
-		builder, stagedDir, srcDir := retiredFixture(t, "go", "sdk", "go.mod", "module github.com/Pi-in-Go/PiG/extensions/sdk\n")
-		mustWrite(t, filepath.Join(srcDir, "go.mod"), "module retired-go\ngo 1.26\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => ../.sdk\n")
-		if staged, err := builder.resolveStagedSDK(srcDir, "go"); err != nil || staged != stagedDir {
-			t.Fatalf("retired Go replace resolved staged SDK %q (want %q), %v", staged, stagedDir, err)
-		}
-	})
-
-	t.Run("go replace naming the current staged SDK wins", func(t *testing.T) {
-		builder, stagedDir, srcDir := retiredFixture(t, "go", "sdk", "go.mod", "module github.com/Pi-in-Go/PiG/extensions/sdk\n")
-		mustWrite(t, filepath.Join(srcDir, "go.mod"), "module current-go\ngo 1.26\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => "+modfile.AutoQuote(stagedDir)+"\n")
-		if staged, err := builder.resolveStagedSDK(srcDir, "go"); err != nil || staged != "" {
-			t.Fatalf("current staged Go replace resolved staged SDK %q, %v", staged, err)
-		}
-	})
-
-	t.Run("rust path linking a retired staged SDK stages the current SDK", func(t *testing.T) {
-		builder, stagedDir, srcDir := retiredFixture(t, "rust", "sdk-rs", "Cargo.toml", "[package]\nname=\"pig-sdk\"\n")
-		mustWrite(t, filepath.Join(srcDir, "Cargo.toml"), "[package]\nname=\"retired-rust\"\nversion=\"0.1.0\"\n[dependencies]\npig-sdk={path=\"../.sdk\"}\n")
-		if staged, err := builder.resolveStagedSDK(srcDir, "rust"); err != nil || staged != stagedDir {
-			t.Fatalf("retired Rust path resolved staged SDK %q (want %q), %v", staged, stagedDir, err)
-		}
-	})
-}
-
-func TestBuilder_DetectBuildType(t *testing.T) {
-	// Go module directory.
-	goDir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(goDir, "go.mod"), []byte("module test\ngo 1.26\n"), 0o644)
-	typ, err := detectBuildType(goDir)
-	if err != nil {
-		t.Fatalf("detect go: %v", err)
-	}
-	if typ != "go" {
-		t.Errorf("type = %q, want go", typ)
-	}
-
-	// Rust crate directory.
-	rsDir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(rsDir, "Cargo.toml"), []byte("[package]\nname = \"test\"\n"), 0o644)
-	typ, err = detectBuildType(rsDir)
-	if err != nil {
-		t.Fatalf("detect rust: %v", err)
-	}
-	if typ != "rust" {
-		t.Errorf("type = %q, want rust", typ)
-	}
-
-	// Direct TypeScript file.
-	tsFile := filepath.Join(t.TempDir(), "fixture.ts")
-	_ = os.WriteFile(tsFile, []byte("export default 1\n"), 0o644)
-	typ, err = detectBuildType(tsFile)
-	if err != nil {
-		t.Fatalf("detect node file: %v", err)
-	}
-	if typ != "node" {
-		t.Errorf("type = %q, want node", typ)
-	}
-
-	// Node directory.
-	nodeDir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(nodeDir, "index.ts"), []byte("export default 1\n"), 0o644)
-	typ, err = detectBuildType(nodeDir)
-	if err != nil {
-		t.Fatalf("detect node dir: %v", err)
-	}
-	if typ != "node" {
-		t.Errorf("type = %q, want node", typ)
-	}
-
-	// Unknown directory.
-	emptyDir := t.TempDir()
-	_, err = detectBuildType(emptyDir)
-	if err == nil {
-		t.Error("expected error for unknown dir")
 	}
 }
 
@@ -1034,31 +807,45 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-func TestRustNeedsStagedSDK(t *testing.T) {
-	// The staging gate must fire for an installed crate whose pig-sdk path
-	// dependency is dead (the SDK-path bug), stay off when the author's path
-	// resolves (source tree), and fire for a registry-form dep.
-	realSDK := t.TempDir()
-	mustWrite(t, filepath.Join(realSDK, "Cargo.toml"), "[package]\nname = \"pig-sdk\"\n")
-
-	cases := []struct {
-		name     string
-		manifest string
-		want     bool
-	}{
-		{"dead relative path dep", `[dependencies]` + "\n" + `pig-sdk = { path = "../../nonexistent/sdk-rs" }`, true},
-		{"resolving path dep", `[dependencies]` + "\n" + `pig-sdk = { path = ` + strconv.Quote(realSDK) + ` }`, false},
-		{"registry version dep", `[dependencies]` + "\n" + `pig-sdk = "0.1"`, true},
-		{"no pig-sdk dep", `[dependencies]` + "\n" + `serde_json = "1"`, false},
+func TestBuilder_DetectBuildType(t *testing.T) {
+	// Go module directory.
+	goDir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(goDir, "go.mod"), []byte("module test\ngo 1.26\n"), 0o644)
+	typ, err := detectBuildType(goDir)
+	if err != nil {
+		t.Fatalf("detect go: %v", err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			mustWrite(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"x\"\n\n"+tc.manifest+"\n")
-			if got := rustNeedsStagedSDK(dir, ""); got != tc.want {
-				t.Fatalf("rustNeedsStagedSDK = %v, want %v", got, tc.want)
-			}
-		})
+	if typ != "go" {
+		t.Errorf("type = %q, want go", typ)
+	}
+
+	// Direct TypeScript file.
+	tsFile := filepath.Join(t.TempDir(), "fixture.ts")
+	_ = os.WriteFile(tsFile, []byte("export default 1\n"), 0o644)
+	typ, err = detectBuildType(tsFile)
+	if err != nil {
+		t.Fatalf("detect node file: %v", err)
+	}
+	if typ != "node" {
+		t.Errorf("type = %q, want node", typ)
+	}
+
+	// Node directory.
+	nodeDir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(nodeDir, "index.ts"), []byte("export default 1\n"), 0o644)
+	typ, err = detectBuildType(nodeDir)
+	if err != nil {
+		t.Fatalf("detect node dir: %v", err)
+	}
+	if typ != "node" {
+		t.Errorf("type = %q, want node", typ)
+	}
+
+	// Unknown directory.
+	emptyDir := t.TempDir()
+	_, err = detectBuildType(emptyDir)
+	if err == nil {
+		t.Error("expected error for unknown dir")
 	}
 }
 

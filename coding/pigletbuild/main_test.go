@@ -11,7 +11,6 @@ import (
 
 	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 func TestParseArgsAcceptsBuilderAndRejectsUnregisteredVerification(t *testing.T) {
@@ -69,35 +68,6 @@ func TestParseArgsAcceptsFormatsAndArtifactBoundaries(t *testing.T) {
 	}
 }
 
-func TestRunBuildRejectsRequiredFusedFallback(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	extensionDir := filepath.Join(dir, "sidecar")
-	if err := os.Mkdir(extensionDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(extensionDir, "sidecar.py"), []byte("def new_extension() -> Extension:\n    return None\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	pigletPath := filepath.Join(dir, "nonfused.yaml")
-	pigletSource := "name: nonfused\nbuild:\n  extensionRealization: fused\nextensions:\n  - name: sidecar\n    origins: [local:./sidecar]\n"
-	if err := os.WriteFile(pigletPath, []byte(pigletSource), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	output := filepath.Join(dir, nativeBinaryName("pig-nonfused"))
-	var stdout, stderr strings.Builder
-	code := runBuild([]string{pigletPath, "--format", "binary", "--builder", "native", "--out", output}, &stdout, &stderr)
-	if code != 1 || !strings.Contains(stderr.String(), `extension "sidecar" resolves to sidecar: language:python; build.extensionRealization requires fused`) {
-		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
-	}
-	if _, err := os.Stat(output); !os.IsNotExist(err) {
-		t.Fatalf("rejected build output stat error = %v, want not exist", err)
-	}
-}
-
-// A Piglet that lists an extension that resolves to nothing still fails with
-// the unresolved extension and the "resolves to no extensions" blocker, and
-// writes no Binary.
 func TestRunBuildRejectsListedExtensionThatResolvesToNothing(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -116,38 +86,6 @@ func TestRunBuildRejectsListedExtensionThatResolvesToNothing(t *testing.T) {
 	}
 }
 
-// A Piglet whose extension cells all stay outside the Binary (here one
-// Python factory) still fails with "nothing to embed or fuse": only a Piglet
-// that lists no extensions builds a Binary of PiG's own parts (D18).
-func TestRunBuildRejectsPigletWhoseCellsAllStayOutsideTheBinary(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("PIG_HOME", filepath.Join(dir, "home"))
-	testenv.SetHome(t, filepath.Join(dir, "home"))
-	extensionDir := filepath.Join(dir, "sidecar")
-	if err := os.Mkdir(extensionDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(extensionDir, "sidecar.py"), []byte("def new_extension() -> Extension:\n    return None\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	pigletPath := filepath.Join(dir, "outside.yaml")
-	if err := os.WriteFile(pigletPath, []byte("name: outside\nextensions:\n  - name: sidecar\n    origins: [local:./sidecar]\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	output := filepath.Join(dir, nativeBinaryName("pig-outside"))
-	var stdout, stderr strings.Builder
-	code := runBuild([]string{pigletPath, "--format", "binary", "--builder", "native", "--out", output}, &stdout, &stderr)
-	if code != 1 || !strings.Contains(stderr.String(), `piglet "outside" has nothing to embed or fuse; nothing to build`) {
-		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
-	}
-	if _, err := os.Stat(output); !os.IsNotExist(err) {
-		t.Fatalf("rejected build output stat error = %v, want not exist", err)
-	}
-}
-
-// The functional floor refuses a Piglet whose effective strip removes every
-// built-in tool and /quit before the build plans anything; the build loader
-// accepts a Piglet that strips every tool alone or /quit alone.
 func TestRunBuildRejectsPigletBelowTheStripFloor(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

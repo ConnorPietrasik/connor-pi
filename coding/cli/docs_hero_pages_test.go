@@ -15,14 +15,14 @@ import (
 	"time"
 )
 
-// The tests in this file and in docs_go_hot_reload_test.go run what two documentation pages teach: docs/site/docs/event-bus.md
-// (extensions in different languages that call each other through pi.events) and docs/site/docs/go-hot-reload.md (an edited Go
+// The tests in this file and in docs_go_hot_reload_test.go run what two documentation pages teach: event-bus.md
+// (extensions in different languages that call each other through pi.events) and go-hot-reload.md (an edited Go
 // extension and /reload). They take each page's complete extensions out of its code fences and load them in the real binary.
-// An example that a page breaks fails here.
+// An example that a page breaks fails here. The pages are the shipped bundle's, internal/pigdocs/content.
 
 const (
-	docsEventBusPagePath    = "../../docs/site/docs/event-bus.md"
-	docsGoHotReloadPagePath = "../../docs/site/docs/go-hot-reload.md"
+	docsEventBusPagePath    = "../../internal/pigdocs/content/event-bus.md"
+	docsGoHotReloadPagePath = "../../internal/pigdocs/content/go-hot-reload.md"
 )
 
 var (
@@ -173,9 +173,9 @@ func (p *stalledStderrPipe) finish() {
 // TestDocsEventBusPage runs the page's Go extension with each of its two answering extensions, and alone.
 func TestDocsEventBusPage(t *testing.T) {
 	if testing.Short() {
-		t.Skip("builds the pig binary and starts Go, Node and Python extensions")
+		t.Skip("builds the pig binary and starts Go and Node extensions")
 	}
-	page, examples := docsHeroExamples(t, docsEventBusPagePath, "asker/extension.go", "geo.mjs", "geo.py", "waiter/extension.go", "slow-geo.mjs", "slow-geo.py")
+	page, examples := docsHeroExamples(t, docsEventBusPagePath, "asker/extension.go", "geo.mjs", "waiter/extension.go", "slow-geo.mjs")
 	binary := buildPigBinaryForSignalTest(t)
 	dir := t.TempDir()
 	env := append(listenEnv(t, dir), "PIG_OFFLINE=1")
@@ -187,10 +187,8 @@ func TestDocsEventBusPage(t *testing.T) {
 	paths := map[string]string{"asker": asker, "geogo": geoGo, "waiter": waiter}
 	for name, source := range map[string]string{
 		"geo.mjs": examples["geo.mjs"],
-		"geo.py":  examples["geo.py"],
 		// The page's second example: answers that come after emit returned, to an asker that waits.
 		"slow-geo.mjs": examples["slow-geo.mjs"],
-		"slow-geo.py":  examples["slow-geo.py"],
 		// The page's rule for a listener that fails: its error is reported as an extension error, and the emitter and the listeners after it do not see it.
 		"failing.mjs": "export default function (pi) {\n  pi.events.on(\"geo:locate\", () => {\n    throw new Error(\"failing listener\");\n  });\n}\n",
 		// The page's rule for an async listener that fails: it is reported when it fails, after emit returned.
@@ -214,7 +212,6 @@ func TestDocsEventBusPage(t *testing.T) {
 		stalled    bool
 	}{
 		{"a Node extension answers", []string{"asker", "geo.mjs"}, found, false},
-		{"a Python extension answers", []string{"asker", "geo.py"}, found, false},
 		{"a Go extension answers", []string{"asker", "geogo"}, found, false},
 		{"the answering extension is loaded first", []string{"geo.mjs", "asker"}, found, false},
 		{"no extension listens", []string{"asker"}, "warning: no extension answers geo:locate", false},
@@ -223,7 +220,6 @@ func TestDocsEventBusPage(t *testing.T) {
 		{"an async listener that fails is reported after the command answered", []string{"asker", "asyncfailing.mjs", "geo.mjs"}, found, false},
 		{"an async listener replies after emit returned", []string{"asker", "late.mjs"}, "warning: no extension answers geo:locate", false},
 		{"a waiting asker hears a Node listener that answers after an await", []string{"waiter", "slow-geo.mjs"}, found, false},
-		{"a waiting asker hears a Python extension that answers from a thread", []string{"waiter", "slow-geo.py"}, found, false},
 		{"a waiting asker gives up when no extension answers", []string{"waiter"}, "warning: no extension answered geo:locate in 2 s", false},
 		{"a reply to another request is not taken", []string{"asker", "stranger.mjs"}, "warning: no extension answers geo:locate", false},
 	} {

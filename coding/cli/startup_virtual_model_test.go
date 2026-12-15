@@ -120,7 +120,7 @@ func TestStartupModelFlagSelectsExtensionVirtualModel(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"print", "json", "rpc"} {
 		t.Run(mode, func(t *testing.T) {
-			run := runStartupProbe(t, mode, nil, []string{"--no-extensions", "--model", "router/auto"}, "startup-model-probe.mjs", "host-wiring-virtual-model.py")
+			run := runStartupProbe(t, mode, nil, []string{"--no-extensions", "--model", "router/auto"}, "startup-model-probe.mjs", "host-wiring-virtual-model.mjs")
 			if run.exit != 0 || run.stderr != "" {
 				t.Fatalf("%s mode exited %d with stderr %q", mode, run.exit, run.stderr)
 			}

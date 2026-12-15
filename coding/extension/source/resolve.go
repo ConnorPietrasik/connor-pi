@@ -12,10 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 	"github.com/Pi-in-Go/PiG/internal/sortx"
 
-	"github.com/BurntSushi/toml"
 	"golang.org/x/mod/modfile"
 )
 
@@ -100,7 +98,7 @@ func Resolve(input string) (Definition, error) {
 		}
 	}
 	if len(languages) == 0 {
-		return Definition{}, fmt.Errorf("extension %s has no recognized factory or standalone source; use func Extension() *sdk.Extension, pub fn new_extension() -> Extension, def new_extension() -> Extension, (defun new-extension () ...) or (pig:define-extension ...), a Node default export, or an exact executable", absolute)
+		return Definition{}, fmt.Errorf("extension %s has no recognized factory or standalone source; use func Extension() *sdk.Extension, a Node default export, or an exact executable", absolute)
 	}
 	if len(languages) > 1 {
 		return Definition{}, fmt.Errorf("extension %s contains multiple extension languages %v; select one exact language root", absolute, languages)
@@ -108,16 +106,9 @@ func Resolve(input string) (Definition, error) {
 	switch languages[0] {
 	case "go":
 		return resolveGo(absolute)
-	case "rust":
-		return resolveRust(absolute)
-	case "python":
-		return resolvePython(absolute)
 	case "node":
 		return resolveNode(absolute)
 	default:
-		if languages[0] == "lisp" && lisp.root != nil {
-			return lisp.root(absolute)
-		}
 		return Definition{}, fmt.Errorf("extension %s has unsupported language %q", absolute, languages[0])
 	}
 }
@@ -136,22 +127,6 @@ func resolveFile(path string, info os.FileInfo) (Definition, error) {
 		// the Node runtime imports it, not by scanning its text: bundles export
 		// `export { x as default }` and CommonJS modules assign module.exports.
 		return Definition{Language: "node", Form: Factory, Root: filepath.Dir(path), Entrypoint: path}, nil
-	}
-	if ext == ".py" {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return Definition{}, err
-		}
-		if pythonFactory.Match(data) {
-			return Definition{Language: "python", Form: Factory, Root: filepath.Dir(path), Package: strings.TrimSuffix(filepath.Base(path), ext), Factory: "new_extension", Packable: true}, nil
-		}
-		if executableMode(info) && strings.HasPrefix(string(data), "#!") {
-			return Definition{Language: "python", Form: Standalone, Root: filepath.Dir(path), Entrypoint: path}, nil
-		}
-		return Definition{}, fmt.Errorf("Python extension %s has no def new_extension() factory and is not an executable standalone", path)
-	}
-	if ext == ".lisp" && lisp.file != nil {
-		return lisp.file(path, info)
 	}
 	if info.Mode().IsRegular() && !executableMode(info) && filepath.Ext(path) != "" {
 		// Upstream imports any file a source names, so a file Node has no loader
@@ -186,12 +161,6 @@ func detectLanguages(root string) []string {
 	if exists(filepath.Join(root, "go.mod")) || exists(filepath.Join(root, "go.work")) {
 		languages = append(languages, "go")
 	}
-	if exists(filepath.Join(root, "Cargo.toml")) {
-		languages = append(languages, "rust")
-	}
-	if exists(filepath.Join(root, "pyproject.toml")) {
-		languages = append(languages, "python")
-	}
 	if exists(filepath.Join(root, "package.json")) {
 		languages = append(languages, "node")
 	}
@@ -205,14 +174,6 @@ func detectLanguages(root string) []string {
 			continue
 		}
 		switch strings.ToLower(filepath.Ext(entry.Name())) {
-		case ".py":
-			if !slices.Contains(languages, "python") {
-				languages = append(languages, "python")
-			}
-		case ".lisp", ".asd":
-			if !slices.Contains(languages, "lisp") {
-				languages = append(languages, "lisp")
-			}
 		case ".js", ".mjs", ".cjs", ".ts":
 			if !slices.Contains(languages, "node") {
 				languages = append(languages, "node")
@@ -583,95 +544,6 @@ func returnsSDKExtension(fn *ast.FuncDecl, aliases map[string]string) (string, b
 	}
 	sdkModulePath, ok := aliases[alias.Name]
 	return sdkModulePath, ok
-}
-
-var rustFactory = lazyregexp.New(`(?m)^\s*pub\s+fn\s+new_extension\s*\(\s*\)\s*->\s*(?:pig_sdk::)?Extension\b`)
-
-func resolveRust(root string) (Definition, error) {
-	var manifest struct {
-		Package struct {
-			Name string `toml:"name"`
-		} `toml:"package"`
-		Lib struct {
-			Name string `toml:"name"`
-		} `toml:"lib"`
-	}
-	if _, err := toml.DecodeFile(filepath.Join(root, "Cargo.toml"), &manifest); err != nil {
-		return Definition{}, fmt.Errorf("parse Rust manifest: %w", err)
-	}
-	libPath := filepath.Join(root, "src", "lib.rs")
-	mainPath := filepath.Join(root, "src", "main.rs")
-	hasLib, hasMain := exists(libPath), exists(mainPath)
-	if hasLib && hasMain {
-		return Definition{}, fmt.Errorf("Rust extension %s contains both factory and standalone targets; keep src/lib.rs with pub fn new_extension() -> Extension, or keep only src/main.rs for standalone", root)
-	}
-	if hasLib {
-		data, err := os.ReadFile(libPath)
-		if err != nil {
-			return Definition{}, err
-		}
-		if !rustFactory.Match(data) {
-			return Definition{}, fmt.Errorf("Rust extension %s has no pub fn new_extension() -> Extension factory; use that standard factory or a src/main.rs standalone", root)
-		}
-		packageName := manifest.Package.Name
-		if packageName == "" {
-			return Definition{}, fmt.Errorf("Rust extension %s has no Cargo package name", root)
-		}
-		crate := strings.ReplaceAll(packageName, "-", "_")
-		if manifest.Lib.Name != "" && manifest.Lib.Name != crate {
-			return Definition{}, fmt.Errorf("Rust extension %s uses nonstandard lib name %q; use the Cargo package-derived crate %q with pub fn new_extension() or standalone form", root, manifest.Lib.Name, crate)
-		}
-		return Definition{Language: "rust", Form: Factory, Root: root, Package: packageName, Factory: "new_extension", Packable: true}, nil
-	}
-	if hasMain {
-		return Definition{Language: "rust", Form: Standalone, Root: root}, nil
-	}
-	return Definition{}, fmt.Errorf("Rust extension %s has no src/lib.rs pub fn new_extension() factory or src/main.rs standalone", root)
-}
-
-// pythonModuleName is an importable Python module name.
-var pythonModuleName = lazyregexp.New(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-var pythonFactory = lazyregexp.New(`(?m)^def[ \t]+new_extension[ \t]*\([ \t]*\)[ \t]*->[ \t]*(?:pig_sdk\.)?Extension[ \t]*:`)
-
-func resolvePython(root string) (Definition, error) {
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return Definition{}, err
-	}
-	var factories []string
-	for _, entry := range entries {
-		if entry.IsDir() || strings.HasPrefix(entry.Name(), ".") || strings.ToLower(filepath.Ext(entry.Name())) != ".py" {
-			continue
-		}
-		path := filepath.Join(root, entry.Name())
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return Definition{}, err
-		}
-		if pythonFactory.Match(data) {
-			factories = append(factories, path)
-		}
-	}
-	if len(factories) > 1 {
-		return Definition{}, fmt.Errorf("Python extension %s contains multiple Python factory modules %v; select one exact module", root, factories)
-	}
-	mainPath := filepath.Join(root, "main.py")
-	hasStandalone := executableScript(mainPath)
-	if len(factories) == 1 && hasStandalone {
-		return Definition{}, fmt.Errorf("Python extension %s contains both a new_extension factory and executable main.py standalone; keep one form", root)
-	}
-	if len(factories) == 1 {
-		module := strings.TrimSuffix(filepath.Base(factories[0]), filepath.Ext(factories[0]))
-		if !pythonModuleName.MatchString(module) {
-			return Definition{}, fmt.Errorf("Python extension module %q is not importable; use letters, digits, and underscores, and do not start with a digit", module)
-		}
-		return Definition{Language: "python", Form: Factory, Root: root, Package: module, Factory: "new_extension", Packable: true}, nil
-	}
-	if hasStandalone {
-		return Definition{Language: "python", Form: Standalone, Root: root, Entrypoint: mainPath}, nil
-	}
-	return Definition{}, fmt.Errorf("Python extension %s has no def new_extension() factory or executable main.py standalone", root)
 }
 
 func resolveNode(root string) (Definition, error) {

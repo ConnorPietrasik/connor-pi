@@ -14,8 +14,6 @@ targets = ["linux_amd64", "darwin_arm64"]
 [binary.pig]
 build = "./cmd/pig"
 allow = [
-	"github.com/BurntSushi/toml",
-	"github.com/Pi-in-Go/PiG",
 	"github.com/Pi-in-Go/PiG/agent",
 	"github.com/Pi-in-Go/PiG/ai",
 	"github.com/Pi-in-Go/PiG/coding",
@@ -26,7 +24,6 @@ allow = [
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess",
 	# 39,766 B on linux_amd64 and windows_amd64 (under 32 KiB on darwin_arm64): the digest cache, verified launch and platform report grew past the line. cli.runExtensionsRuntime calls tsruntime.Platform and the subprocess host launches the TS runtime through the package.
 	"github.com/Pi-in-Go/PiG/coding/extension/host/tsruntime",
-	"github.com/Pi-in-Go/PiG/coding/extension/source",
 	"github.com/Pi-in-Go/PiG/coding/mcpext",
 	"github.com/Pi-in-Go/PiG/coding/packagecontent",
 	"github.com/Pi-in-Go/PiG/coding/piglet",

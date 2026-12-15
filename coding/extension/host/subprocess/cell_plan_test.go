@@ -117,42 +117,6 @@ func TestPlanCellsDoesNotPackNonFactoryOrStrictIsolation(t *testing.T) {
 	}
 }
 
-func TestPlanCellsGroupsRustFactory(t *testing.T) {
-	configs := []ExtConfig{
-		packableRustConfig("ra", "hra"),
-		packableRustConfig("rb", "hrb"),
-	}
-	cells := PlanCells(configs, nil)
-	if len(cells) != 1 || cells[0].Strategy != CellStrategyPackedRust || len(cells[0].Extensions) != 2 {
-		t.Fatalf("cells = %+v, want one packed-rust cell", cells)
-	}
-	exts, err := cells[0].RustExtensions()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(exts) != 2 || exts[0].Factory != "new_extension" {
-		t.Fatalf("rust extensions = %+v", exts)
-	}
-}
-
-func TestPlanCellsGroupsPythonFactory(t *testing.T) {
-	configs := []ExtConfig{
-		packablePythonConfig("pa", "hpa"),
-		packablePythonConfig("pb", "hpb"),
-	}
-	cells := PlanCells(configs, nil)
-	if len(cells) != 1 || cells[0].Strategy != CellStrategyPackedPython || len(cells[0].Extensions) != 2 {
-		t.Fatalf("cells = %+v, want one packed-python cell", cells)
-	}
-	exts, err := cells[0].PythonExtensions()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(exts) != 2 || exts[0].Factory != "new_extension" {
-		t.Fatalf("python extensions = %+v", exts)
-	}
-}
-
 func TestCellSpecGoExtensionsRequiresPackedGo(t *testing.T) {
 	cell := isolatedCell(packableConfig("a", "ha"), "test")
 	if _, err := cell.GoExtensions(); err == nil {

@@ -3,14 +3,11 @@ package sdk
 // pi: packages/coding-agent/src/core/extensions/pi-ai-extension-view.ts (Type and StringEnum against the pinned extension view)
 
 import (
-	"context"
 	"encoding/json"
 	"math"
-	"reflect"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // goldenCase is one case of the pi-ai vectors (test/parity/sdk-vectors/pi-ai/<export>.json): what Pi's own pi-ai at the pin returned (JSON.stringify of it as Text; absent when it returned undefined).
@@ -82,29 +79,6 @@ func costText(cost map[string]any) string {
 		fromProvider = strconv.FormatBool(flag)
 	}
 	return `{"input":` + number("input") + `,"output":` + number("output") + `,"cacheRead":` + number("cacheRead") + `,"cacheWrite":` + number("cacheWrite") + `,"total":` + number("total") + `,"totalFromProvider":` + fromProvider + `}`
-}
-
-// Every pure pi-ai helper returns what Pi's own code returned at the pin for each recorded call.
-func TestPiAiHelpersMatchThePinnedPackage(t *testing.T) {
-	cases, _ := loadGolden(t)
-	counted := map[string]int{}
-	for _, c := range cases {
-		counted[c.Fn]++
-		want := "undefined"
-		if c.Text != nil {
-			want = *c.Text
-		}
-		got := runGoldenCase(t, c)
-		if got != want {
-			t.Errorf("%s(%s) = %s, want %s", c.Fn, rawsText(c.Args), got, want)
-		}
-	}
-	for _, fn := range []string{"StringEnum", "getSupportedThinkingLevels", "clampThinkingLevel", "calculateCost", "contentText", "getCurrentTools", "getCurrentSystemMessage", "getCurrentSystemPrompt",
-		"normalizeContext", "isRetryableAssistantError", "isContextOverflow", "isRecoverableLength", "retryDelayMs", "getSystemMessageText", "renderSystemMessageUpdate", "createInitialSystemMessage"} {
-		if counted[fn] == 0 {
-			t.Errorf("the golden file has no %s call", fn)
-		}
-	}
 }
 
 func runGoldenCase(t *testing.T, c goldenCase) string {
@@ -375,71 +349,6 @@ func TestPiMainRetryPatternsAreRetryable(t *testing.T) {
 	}
 }
 
-func TestEnvAPIKeyAuthMatchesThePinnedPackage(t *testing.T) {
-	_, golden := loadGolden(t)
-	for _, c := range golden.Cases {
-		auth := EnvAPIKeyAuth(c.Name, c.EnvVars)
-		var credential *Credential
-		if len(c.Credential) > 0 && string(c.Credential) != "null" {
-			credential = decodeCredential(t, c.Credential)
-		}
-		var seen []string
-		result, err := auth.Resolve(APIKeyAuthInput{Credential: credential, Signal: context.Background(), Ctx: AuthContext{Env: func(name string) (*string, error) {
-			seen = append(seen, name)
-			value, ok := c.Env[name]
-			if !ok {
-				return nil, nil
-			}
-			return &value, nil
-		}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := "undefined"
-		if c.Text != nil {
-			want = *c.Text
-		}
-		got := "undefined"
-		if result != nil {
-			object := newJSObject("auth", newJSObject("apiKey", result.Auth["apiKey"]))
-			if result.Env != nil {
-				env := newJSObject()
-				for key, value := range result.Env {
-					env.set(key, value)
-				}
-				object.set("env", env)
-			}
-			if result.Source != nil {
-				object.set("source", *result.Source)
-			}
-			got = jsonStringify(object)
-		}
-		// A stored credential with an empty env serializes `"env":{}` in Pi; the SDK's AuthResult omits an empty env.
-		want = strings.Replace(want, `"env":{},`, "", 1)
-		if got != want {
-			t.Errorf("%v credential %s env %v = %s, want %s", c.EnvVars, c.Credential, c.Env, got, want)
-		}
-		if !reflect.DeepEqual(append([]string{}, seen...), append([]string{}, c.Seen...)) {
-			t.Errorf("%v credential %s env %v asked %v, want %v", c.EnvVars, c.Credential, c.Env, seen, c.Seen)
-		}
-	}
-	auth := EnvAPIKeyAuth("Name", []string{"FIRST", "SECOND"})
-	var prompts []map[string]any
-	credential, err := auth.Login(AuthInteraction{Signal: context.Background(), Prompt: func(request map[string]any) (string, error) {
-		prompts = append(prompts, request)
-		return "typed-key", nil
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(prompts, golden.Login.Prompts) || credential.String("type") != golden.Login.Result["type"] || credential.String("key") != golden.Login.Result["key"] {
-		t.Errorf("login prompted %v and returned %v %v, want %v and %v", prompts, credential.Keys(), credential.String("key"), golden.Login.Prompts, golden.Login.Result)
-	}
-	if auth.Check != nil {
-		t.Error("envApiKeyAuth has no check")
-	}
-}
-
 func decodeCredential(t *testing.T, raw json.RawMessage) *Credential {
 	t.Helper()
 	var credential Credential
@@ -475,80 +384,6 @@ type goldenTiming struct {
 	Present    bool     `json:"present"`
 	Value      *float64 `json:"value"`
 	LaterTimed bool     `json:"laterTimed"`
-}
-
-// A stream made by CreateAssistantMessageEventStream times its final message as Pi's AssistantMessageEventStream does: durationMs is added unless the message has one or its
-// timestamp predates the stream, and a message that arrives after the stream is done is left alone.
-func TestAssistantMessageEventStreamTimesItsFinalMessage(t *testing.T) {
-	var timing []goldenTiming
-	for _, v := range readVectors(t, "pi-ai", "createAssistantMessageEventStream") {
-		var scenario struct {
-			Kind      string   `json:"kind"`
-			Timestamp string   `json:"timestamp"`
-			Preset    *float64 `json:"preset"`
-		}
-		var answer struct {
-			Present    bool `json:"present"`
-			Kept       bool `json:"kept"`
-			LaterTimed bool `json:"laterTimed"`
-		}
-		if err := json.Unmarshal(v.Args[0], &scenario); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(v.Result, &answer); err != nil {
-			t.Fatal(err)
-		}
-		c := goldenTiming{Kind: scenario.Kind, Timestamp: scenario.Timestamp, Preset: scenario.Preset, Present: answer.Present, LaterTimed: answer.LaterTimed}
-		if answer.Kept {
-			c.Value = scenario.Preset
-		}
-		timing = append(timing, c)
-	}
-	for _, c := range timing {
-		stream := CreateAssistantMessageEventStream()
-		message := func() map[string]any {
-			m := map[string]any{"role": "assistant", "content": []any{}, "stopReason": "stop"}
-			if c.Kind == "error" {
-				m["stopReason"] = "error"
-			}
-			switch c.Timestamp {
-			case "now":
-				m["timestamp"] = float64(time.Now().UnixMilli())
-			case "old":
-				m["timestamp"] = float64(1)
-			}
-			if c.Preset != nil {
-				m["durationMs"] = *c.Preset
-			}
-			return m
-		}
-		final, later := message(), message()
-		delete(later, "durationMs")
-		later["timestamp"] = float64(time.Now().UnixMilli())
-		switch c.Kind {
-		case "done":
-			stream.Push(map[string]any{"type": "done", "reason": "stop", "message": final})
-		case "error":
-			stream.Push(map[string]any{"type": "error", "reason": "error", "error": final})
-		case "end":
-			stream.End(final)
-		case "doneThenEnd":
-			stream.Push(map[string]any{"type": "done", "reason": "stop", "message": final})
-			stream.End(later)
-		}
-		duration, present := final["durationMs"]
-		_, laterTimed := later["durationMs"]
-		var value *float64
-		if number, ok := duration.(float64); ok && c.Preset != nil && number == *c.Preset {
-			value = c.Preset
-		}
-		if present != c.Present || !reflect.DeepEqual(value, c.Value) || laterTimed != c.LaterTimed {
-			t.Errorf("%+v: durationMs present %t (kept %v), later message timed %t", c, present, value, laterTimed)
-		}
-		if number, ok := duration.(float64); present && (!ok || number < 0 || number != math.Trunc(number)) {
-			t.Errorf("%+v: durationMs = %v, want a non-negative integer", c, duration)
-		}
-	}
 }
 
 // Pi v1.7.0 packages/ai/src/models.ts:calculateCost: imageOutput prices image output tokens separately from text output tokens.

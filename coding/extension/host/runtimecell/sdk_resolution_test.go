@@ -91,37 +91,3 @@ func TestFindSDKRootValidEnvOverrideWins(t *testing.T) {
 		t.Fatalf("valid PIG_SDK_GO_ROOT should win; got %q want %q", got, override)
 	}
 }
-
-func TestFindRustSDKRootDeadEnvFallsThroughToStaged(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("PIG_HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", "")
-	staged := testStagedSDKDir(t, home, "rust")
-	stageSDKMarker(t, staged, "Cargo.toml")
-	t.Setenv("PIG_SDK_RS_ROOT", filepath.Join(t.TempDir(), "gone"))
-
-	got, err := findRustSDKRoot(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != staged {
-		t.Fatalf("dead PIG_SDK_RS_ROOT should fall through to staged SDK; got %q want %q", got, staged)
-	}
-}
-
-func TestFindPythonSDKRootDeadEnvFallsThroughToStaged(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("PIG_HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", "")
-	staged := testStagedSDKDir(t, home, "python")
-	stageSDKMarker(t, staged, filepath.Join("pig_sdk", "__init__.py"))
-	t.Setenv("PIG_SDK_PY_ROOT", filepath.Join(t.TempDir(), "gone"))
-
-	got, err := findPythonSDKRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != staged {
-		t.Fatalf("dead PIG_SDK_PY_ROOT should fall through to staged SDK; got %q want %q", got, staged)
-	}
-}

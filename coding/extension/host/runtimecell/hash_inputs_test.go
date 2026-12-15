@@ -21,24 +21,6 @@ func requireGoPackedHash(t *testing.T, key string, extensions []GoExtension, sdk
 	return hash
 }
 
-func requireRustPackedHash(t *testing.T, key string, extensions []RustExtension, sdkRoot string) string {
-	t.Helper()
-	hash := rustPackedCellHash(t.TempDir(), key, extensions, sdkRoot)
-	if strings.HasPrefix(hash, "error:") {
-		t.Fatal(hash)
-	}
-	return hash
-}
-
-func requirePythonPackedHash(t *testing.T, key string, extensions []PythonExtension, sdkRoot string) string {
-	t.Helper()
-	hash := pythonPackedCellHash(t.TempDir(), key, extensions, sdkRoot)
-	if strings.HasPrefix(hash, "error:") {
-		t.Fatal(hash)
-	}
-	return hash
-}
-
 func requireTreeHash(t *testing.T, root string) string {
 	t.Helper()
 	hash := hashTree(root)
@@ -116,12 +98,6 @@ func TestPackedCellHashesTrackSymlinkedSDKChanges(t *testing.T) {
 		"go": func(sdkRoot string) string {
 			return requireGoPackedHash(t, "packed-go", []GoExtension{{Name: "go", ModulePath: "example.com/go", Package: "example.com/go", Factory: "Extension", Hash: "source"}}, sdkRoot)
 		},
-		"rust": func(sdkRoot string) string {
-			return requireRustPackedHash(t, "packed-rust", []RustExtension{{Name: "rust", Package: "rust", Crate: "rust", Factory: "new_extension", Hash: "source"}}, sdkRoot)
-		},
-		"python": func(sdkRoot string) string {
-			return requirePythonPackedHash(t, "packed-python", []PythonExtension{{Name: "python", Package: "python", Factory: "new_extension", Hash: "source"}}, sdkRoot)
-		},
 	}
 	first := make(map[string]string, len(hashers))
 	for language, hash := range hashers {
@@ -151,12 +127,6 @@ func TestPackedCellHashesTrackSDKLocation(t *testing.T) {
 	hashers := map[string]func(string) string{
 		"go": func(sdkRoot string) string {
 			return requireGoPackedHash(t, "packed-go", []GoExtension{{Name: "go", ModulePath: "example.com/go", Package: "example.com/go", Factory: "Extension", Hash: "source"}}, sdkRoot)
-		},
-		"rust": func(sdkRoot string) string {
-			return requireRustPackedHash(t, "packed-rust", []RustExtension{{Name: "rust", Package: "rust", Crate: "rust", Factory: "new_extension", Hash: "source"}}, sdkRoot)
-		},
-		"python": func(sdkRoot string) string {
-			return requirePythonPackedHash(t, "packed-python", []PythonExtension{{Name: "python", Package: "python", Factory: "new_extension", Hash: "source"}}, sdkRoot)
 		},
 	}
 	for language, hash := range hashers {

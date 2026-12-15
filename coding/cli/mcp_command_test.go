@@ -134,7 +134,7 @@ func TestPigMcpReadsProjectConfigOnlyForTrustedProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	trusted := runPigMCP(t, agentDir, cwd, "mcp", "list")
-	if trusted.exitCode != 0 || !strings.Contains(trusted.stdout, "local: disabled (codemode, project)") || strings.Contains(trusted.stdout, "is ignored") {
+	if trusted.exitCode != 0 || !strings.Contains(trusted.stdout, "local: disabled (deferred, project)") || strings.Contains(trusted.stdout, "is ignored") {
 		t.Fatalf("trusted list = %+v", trusted)
 	}
 }
@@ -181,7 +181,7 @@ func TestPigMcpAppliesTheHTTPProxySetting(t *testing.T) {
 		}
 	}
 	list := runPigMCP(t, agentDir, t.TempDir(), "mcp", "list")
-	if list.exitCode != 1 || !strings.Contains(list.stdout, "remote: failed (codemode, global)") {
+	if list.exitCode != 1 || !strings.Contains(list.stdout, "remote: failed (deferred, global)") {
 		t.Fatalf("mcp list = %+v", list)
 	}
 	mu.Lock()

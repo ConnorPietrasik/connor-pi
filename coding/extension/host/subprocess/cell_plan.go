@@ -228,11 +228,6 @@ func packGroupKey(cfg ExtConfig) string {
 			identity = root
 		}
 	}
-	if cfg.RuntimeLanguage == "rust" {
-		if root := runtimecell.RustSDKPathOverride(cfg.Source); root != "" {
-			identity = root
-		}
-	}
 	return strings.Join([]string{cfg.RuntimeKind, cfg.RuntimeLanguage, sdk, identity}, ":")
 }
 
@@ -263,18 +258,6 @@ func packedCellAt(groupKey string, configs []ExtConfig, order int) CellSpec {
 	first := configs[0]
 	strategy := CellStrategyPackedGo
 	prefix := "packed-go"
-	if first.RuntimeLanguage == "rust" {
-		strategy = CellStrategyPackedRust
-		prefix = "packed-rust"
-	}
-	if first.RuntimeLanguage == "python" {
-		strategy = CellStrategyPackedPython
-		prefix = "packed-python"
-	}
-	if first.RuntimeLanguage == "lisp" {
-		strategy = CellStrategyPackedLisp
-		prefix = "packed-lisp"
-	}
 	if first.RuntimeLanguage == "node" {
 		strategy = CellStrategyPackedNode
 		prefix = "packed-node"
@@ -347,55 +330,6 @@ func (c CellSpec) GoExtensions() ([]runtimecell.GoExtension, error) {
 			Hash:             valueOr(cfg.ContentHash, cfg.Source),
 			WorkspaceModules: append([]string(nil), cfg.GoWorkspaceModules...),
 			Verify:           cfg.sourceCheck,
-		})
-	}
-	return out, nil
-}
-
-func (c CellSpec) RustExtensions() ([]runtimecell.RustExtension, error) {
-	if c.Strategy != CellStrategyPackedRust {
-		return nil, fmt.Errorf("cell %s is %s, not packed-rust", c.Key, c.Strategy)
-	}
-	out := make([]runtimecell.RustExtension, 0, len(c.Extensions))
-	for _, cfg := range c.Extensions {
-		if cfg.Source == "" || cfg.Package == "" {
-			return nil, fmt.Errorf("extension %q missing source/package for packed-rust cell", cfg.Name)
-		}
-		factory := cfg.Factory
-		if factory == "" {
-			factory = "new_extension"
-		}
-		out = append(out, runtimecell.RustExtension{
-			Name:    cfg.Name,
-			Root:    cfg.Source,
-			Package: cfg.Package,
-			Factory: factory,
-			Hash:    valueOr(cfg.ContentHash, cfg.Source),
-			Verify:  cfg.sourceCheck,
-		})
-	}
-	return out, nil
-}
-
-func (c CellSpec) PythonExtensions() ([]runtimecell.PythonExtension, error) {
-	if c.Strategy != CellStrategyPackedPython {
-		return nil, fmt.Errorf("cell %s is %s, not packed-python", c.Key, c.Strategy)
-	}
-	out := make([]runtimecell.PythonExtension, 0, len(c.Extensions))
-	for _, cfg := range c.Extensions {
-		if cfg.Source == "" || cfg.Package == "" {
-			return nil, fmt.Errorf("extension %q missing source/package for packed-python cell", cfg.Name)
-		}
-		factory := cfg.Factory
-		if factory == "" {
-			factory = "new_extension"
-		}
-		out = append(out, runtimecell.PythonExtension{
-			Name:    cfg.Name,
-			Root:    cfg.Source,
-			Package: cfg.Package,
-			Factory: factory,
-			Hash:    valueOr(cfg.ContentHash, cfg.Source),
 		})
 	}
 	return out, nil

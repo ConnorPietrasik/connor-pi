@@ -1,7 +1,6 @@
 package subprocess
 
 import (
-	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -9,15 +8,12 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
-	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
 
 func writeRawFrame(conn net.Conn, body string) error {
@@ -159,33 +155,4 @@ func TestRegisterDecodeFailureNamesTheFieldAndTheRebuild(t *testing.T) {
 			}
 		})
 	}
-}
-
-// A packed runner that imports an SDK whose registration differs from this
-// pig's fails with the field it sent and `pig reload`, which restages this
-// pig's SDKs so the runner is rebuilt against them.
-func TestPackedRunnerWithAnotherSDKsRegisterShapeNamesTheRebuild(t *testing.T) {
-	python := toolchain.PythonExecutable(runtime.GOOS, exec.LookPath)
-	if _, err := exec.LookPath(python); err != nil {
-		t.Skipf("%s not found: %v", python, err)
-	}
-	sdkRoot := filepath.Join(t.TempDir(), "sdk-py")
-	copySDKSource(t, filepath.Join(findModuleRoot(t), "extensions", "sdk-py"), sdkRoot, func(rel string, data []byte) []byte {
-		if rel != "pig_sdk/__init__.py" {
-			return data
-		}
-		if bytes.Count(data, []byte(`"register": {`)) != 1 {
-			t.Fatalf("Python SDK register payload moved")
-		}
-		return bytes.Replace(data, []byte(`"register": {`), []byte(`"register": {"field_from_another_sdk": True, `), 1)
-	})
-	t.Setenv("PIG_SDK_PY_ROOT", sdkRoot)
-	root := writePackedPythonFactoryModule(t, "shapeskew_py", "shapeskew-py", "skew_tool")
-
-	h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
-	t.Cleanup(func() { h.Shutdown("test done") })
-	issues := reloadIssues(t, h, []ExtConfig{packedPythonFactoryConfig("shapeskew-py", root, "shapeskew_py", "shapeskew-py")})
-	requireOneIssueContaining(t, issues,
-		`unknown field "field_from_another_sdk"`,
-		"if pig or its SDK changed since this extension was built, run `pig reload` to rebuild it")
 }

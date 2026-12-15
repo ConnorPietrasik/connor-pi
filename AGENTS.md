@@ -23,11 +23,17 @@ Go style:
 
 ## Environmental failures
 
-`.upstream/` is deleted, but most `*_upstream_test.go` files still pass: their oracle is a vendored `testdata/*.mjs`, not the upstream tree, and `internal/pioracle`, the machinery that printed `Pi oracle: <err>`, is gone. Exactly one test fails on the missing tree, `TestDynamicToolsModeBindingReachesProvider` in `coding/cli/dynamic_tools_test.go`; `examples/extensions/plan-mode`'s upstream test reads it too and is a nested module.
+Only `/dockerx` survives a container restart; `$HOME`, `/tmp` and their caches do not.
 
-Also missing or wrong, depending on the container: `extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent`, `sbcl`, `tmux`, `Xvfb`, and Node v26.13.1 against the pinned v24.22.2.
+`.upstream/` is deleted, but most `*_upstream_test.go` files still pass: their oracle is a vendored `testdata/*.mjs`, not the upstream tree, and `internal/pioracle`, the machinery that printed `Pi oracle: <err>`, is gone. The two tests that read the tree itself skip while it is absent: `TestDynamicToolsModeBindingReachesProvider` in `coding/cli/dynamic_tools_test.go`, and `examples/extensions/plan-mode`'s upstream test (a nested module).
+
+Also missing or wrong, depending on the container: `extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent`, `sbcl`, `Xvfb`, and Node v26.13.1 against the pinned v24.22.2.
+
+**`make local-tools`** builds tmux and the pinned zstd into `.pig-tools/` (gitignored, so durable) and writes `.pig-tools/env.sh`; source it once per container for `PATH`, `PIG_CACHE_HOME` and `PIG_ZSTD`. Without them `go generate` and the terminal tests fail. `--check` reports.
 
 Two gates cannot run here. `make perf-lint` fails to load `internal/atomicfile` under `GOOS=windows`, which perflint loads as well: `links_other.go` carries no build constraint, so `syscall.Stat_t` is undefined there. The `sort-instance` ratchet above is therefore not enforced on this host. `automation/ci/race-coverage.sh` reads `.github/workflows/nightly.yml`, which is deleted.
+
+`TestStartupAllocationPerDirectoryLevel` in `coding/cli` fails on a clean checkout here: 4050-4170 bytes per directory level against a ceiling calibrated on another machine, objects as predicted. The host's, not the tree's.
 
 `internal/testenv`, `test/perfgate` (263 s), `coding/cli` (1036 s), and `coding` (205 s) are slow.
 

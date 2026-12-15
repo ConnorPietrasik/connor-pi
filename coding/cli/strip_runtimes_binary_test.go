@@ -43,8 +43,6 @@ func TestStrippedBinaryReportsTypeScriptExtensionStripped(t *testing.T) {
 func TestStrippedBinaryReportsExtensionSDKsStripped(t *testing.T) {
 	for _, tc := range []struct{ lang, what, id string }{
 		{"go", "The Go extension SDK", pigstrip.ExtensionSDKGo},
-		{"python", "The Python extension SDK", pigstrip.ExtensionSDKPython},
-		{"rust", "The Rust extension SDK", pigstrip.ExtensionSDKRust},
 	} {
 		want := pigstrip.Error(tc.what, pigstrip.ListFeatures, tc.id).Error()
 		stdout, stderr, code := runStrippedPig(t, "", "reload", "--sdk-path", tc.lang)

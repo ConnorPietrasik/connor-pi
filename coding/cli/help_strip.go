@@ -95,9 +95,10 @@ func stripHelpLine(line string) (string, bool) {
 	case strings.HasPrefix(trimmed, "pig --tools "):
 		tools, _, _ := strings.Cut(strings.TrimPrefix(trimmed, "pig --tools "), " ")
 		for tool := range strings.SplitSeq(tools, ",") {
-			// +name and -name are the modifiers of the default tools.
+			// +name and -name are the modifiers of the default tools. A built-in extension's tool carries an underscore
+			// where its strip ID carries a hyphen (tool_search, tool-search).
 			tool = strings.TrimLeft(strings.Trim(tool, "'\n"), "+-")
-			if pigstrip.Has(pigstrip.ListTools, tool) || pigstrip.Has(pigstrip.ListExtensions, tool) || mcpStripped && strings.HasPrefix(tool, "mcp__") {
+			if pigstrip.Has(pigstrip.ListTools, tool) || pigstrip.Has(pigstrip.ListExtensions, tool) || pigstrip.Has(pigstrip.ListExtensions, strings.ReplaceAll(tool, "_", "-")) || mcpStripped && strings.HasPrefix(tool, "mcp__") {
 				return line, false
 			}
 		}

@@ -154,12 +154,17 @@ func TestSanitizeExtensionName(t *testing.T) {
 }
 
 func TestScaffoldNormalizesDigitPrefixedLanguageIdentifiers(t *testing.T) {
-	pythonFiles := scaffoldFiles("python", "9-test", "9-test", t.TempDir(), false, false)
-	if len(pythonFiles) != 1 || pythonFiles[0].rel != "ext_9_test.py" || !strings.Contains(pythonFiles[0].body, "def new_extension()") {
-		t.Fatalf("Python scaffold = %#v", pythonFiles)
+	goFiles := scaffoldFiles("go", "9-test", "9-test", t.TempDir(), false, false)
+	if len(goFiles) != 2 {
+		t.Fatalf("Go scaffold = %#v", goFiles)
 	}
-	rustFiles := scaffoldFiles("rust", "9-test", "9-test", t.TempDir(), false, false)
-	if len(rustFiles) < 1 || !strings.Contains(rustFiles[0].body, `name = "ext-9-test"`) {
-		t.Fatalf("Rust scaffold = %#v", rustFiles)
+	var body string
+	for _, f := range goFiles {
+		if f.rel == "extension.go" {
+			body = f.body
+		}
+	}
+	if !strings.Contains(body, "package ext_9_test") {
+		t.Fatalf("Go scaffold did not normalise the digit-prefixed package name: %q", body)
 	}
 }

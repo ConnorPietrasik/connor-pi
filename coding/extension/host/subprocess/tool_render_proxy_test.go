@@ -156,7 +156,7 @@ func assertCallRendersBeforeResult(t *testing.T, definition extension.ToolDefini
 // shared with other extensions (packed).
 func TestToolRenderCardsOrderTheCallBeforeTheResultAcrossSDKs(t *testing.T) {
 	t.Parallel()
-	for _, language := range []string{"go", "python", "rust", "node"} {
+	for _, language := range []string{"go", "node"} {
 		for _, mode := range []struct{ name, isolation string }{{"packed", "shared-ok"}, {"isolated", "isolated"}} {
 			t.Run(language+"-"+mode.name, func(t *testing.T) {
 				t.Parallel()
@@ -197,7 +197,7 @@ func TestToolRenderCardsOrderTheCallBeforeTheResultAcrossSDKs(t *testing.T) {
 // invalidate, and an error that draws the card's fallback.
 func TestToolRenderersAcrossSDKs(t *testing.T) {
 	t.Parallel()
-	for _, language := range []string{"go", "python", "rust"} {
+	for _, language := range []string{"go"} {
 		t.Run(language, func(t *testing.T) {
 			config := toolRendererFactory(t, language, "renderers_"+language)
 			host := NewHostWithConfigRoot(t.TempDir(), t.TempDir())

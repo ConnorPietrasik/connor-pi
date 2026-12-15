@@ -135,10 +135,6 @@ func Extension() *sdk.Extension {
 	}
 }
 
-func TestPythonFactoryReloadReinvokesFactoryInTheRetainedProcess(t *testing.T) {
-	pythonFactoryRetainedCases(t, "retained-py")
-}
-
 func pythonFactoryRetainedCases(t *testing.T, name string) {
 	t.Helper()
 	python := toolchain.PythonExecutable(runtime.GOOS, exec.LookPath)
@@ -177,11 +173,6 @@ def new_extension():
 			})
 		})
 	}
-}
-
-func TestRustFactoryReloadReinvokesFactoryInTheRetainedProcess(t *testing.T) {
-	t.Parallel()
-	rustFactoryRetainedCases(t, "retained-rs")
 }
 
 func rustFactoryRetainedCases(t *testing.T, name string) {

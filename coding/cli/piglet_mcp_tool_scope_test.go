@@ -12,10 +12,10 @@ import (
 // A Piglet scopes the built-in MCP extension's tools as it scopes the pig-mcp-adapter's (additive feature D23,
 // docs/design/builtin-mcp.md step 2): a positive-only Piglet that does not list the adapter entry hides every
 // `mcp__<server>__<tool>` tool and the MCP resource tools, and an adapter entry brings them back, narrowed by its `tools`
-// list. codemode and tool_search are ordinary tools; what they reach is bounded by the registry (see
+// list. tool_search is an ordinary tool; what it reaches is bounded by the registry (see
 // piglet_registry_scope_test.go). The first model request is the observation, in RPC mode,
-// with a stub stdio MCP server and an isolated home and working directory. The launch loads builtin:codemode and
-// builtin:tool-search, which a Piglet's own extension list does not select.
+// with a stub stdio MCP server and an isolated home and working directory. The launch loads builtin:tool-search,
+// which a Piglet's own extension list does not select.
 func TestPigletScopesBuiltinMCPToolsInRPCMode(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the pig binary and starts Node extensions")
@@ -52,7 +52,7 @@ func TestPigletScopesBuiltinMCPToolsInRPCMode(t *testing.T) {
 					prompt:  "go",
 					servers: []mcpBinaryServer{{name: "docs", config: map[string]any{"exposure": exposure}}},
 					steps:   []chatStep{chatText("done")},
-					args:    []string{"--piglet", filepath.Join(piglet, "piglet.yaml"), "--no-extensions", "-e", "builtin:mcp", "-e", "builtin:codemode", "-e", "builtin:tool-search"},
+					args:    []string{"--piglet", filepath.Join(piglet, "piglet.yaml"), "--no-extensions", "-e", "builtin:mcp", "-e", "builtin:tool-search"},
 				})
 				requests := result.chat.recorded()
 				if len(requests) == 0 {
@@ -60,11 +60,12 @@ func TestPigletScopesBuiltinMCPToolsInRPCMode(t *testing.T) {
 				}
 				tools := requests[0].Tools
 				if test.want == nil {
-					// The adapter entry keeps what the server exposes: the direct tool, or codemode for the codemode exposure.
+					// The adapter entry keeps what the server exposes: the direct tool, or tool_search for the
+					// codemode exposure, whose tools reach the model only through it.
 					if exposure == "direct" {
 						test.want = []string{"read", "scoped_tool", "mcp__docs__search"}
 					} else {
-						test.want = []string{"read", "scoped_tool", "codemode"}
+						test.want = []string{"read", "scoped_tool", "tool_search"}
 					}
 				}
 				for _, name := range test.want {

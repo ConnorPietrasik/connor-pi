@@ -36,13 +36,3 @@ func goExtensionVerifiers(extensions []GoExtension) []func() error {
 	}
 	return checks
 }
-
-func rustExtensionVerifiers(extensions []RustExtension) []func() error {
-	var checks []func() error
-	for _, extension := range extensions {
-		if extension.Verify != nil {
-			checks = append(checks, extension.Verify)
-		}
-	}
-	return checks
-}

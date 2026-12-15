@@ -348,7 +348,7 @@ const stripLeakProbe = `export default function(pi) {
 }
 `
 
-// runStripLeakSession runs `pig --mode rpc` with every built-in extension, codemode and tool search active, the probe
+// runStripLeakSession runs `pig --mode rpc` with every built-in extension and tool search active, the probe
 // extension, a skill and a prompt template, under a Piglet that strips strip (no Piglet when strip is nil, a Piglet that
 // strips nothing when it is empty), and returns each session surface.
 func runStripLeakSession(t *testing.T, strip map[string][]string) map[string]string {
@@ -395,7 +395,7 @@ func runStripLeakSessionYAML(t *testing.T, piglet string) map[string]string {
 	for name, value := range stripLeakProviderEnv {
 		env = append(env, name+"="+value)
 	}
-	tools := append(pigstrip.Known(pigstrip.ListTools), "codemode", "tool_search")
+	tools := append(pigstrip.Known(pigstrip.ListTools), "tool_search")
 	args := []string{"--no-session", "--no-context-files", "--no-extensions", "--provider", "test-faux", "--model", "faux-1", "--tools", strings.Join(tools, ","), "-e", probe}
 	for _, name := range pigstrip.Known(pigstrip.ListExtensions) {
 		args = append(args, "-e", "builtin:"+name)

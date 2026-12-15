@@ -6,12 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
-	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
 
 // A request for a handler the extension does not hold is host/extension state
@@ -21,7 +19,6 @@ func TestUnknownEventHandlerIsAnErrorInEverySDK(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and loads SDK fixtures")
 	}
-	conformance := filepath.Join("..", "..", "..", "..", "test", "extension-conformance", "testdata")
 	cases := []struct {
 		name string
 		cfg  func(t *testing.T) ExtConfig
@@ -36,35 +33,6 @@ func TestUnknownEventHandlerIsAnErrorInEverySDK(t *testing.T) {
 				t.Fatal(err)
 			}
 			return ExtConfig{Name: "node-unknown-handler", Source: filepath.Join(dir, "index.mjs"), Enabled: true}
-		}},
-		{"python", func(t *testing.T) ExtConfig {
-			requireTool(t, toolchain.PythonExecutable(runtime.GOOS, exec.LookPath))
-			path, err := filepath.Abs(filepath.Join(conformance, "python-sdk-fixture", "main.py"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			return ExtConfig{Name: "python-sdk-fixture", Path: path, Enabled: true, RuntimeLanguage: "python"}
-		}},
-		{"rust", func(t *testing.T) ExtConfig {
-			requireTool(t, "cargo")
-			dir, err := filepath.Abs(filepath.Join(conformance, "rust-sdk-fixture"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			buildCtx, cancelBuild := buildContext(t)
-			defer cancelBuild()
-			build := exec.CommandContext(buildCtx, "cargo", "build", "--release", "--quiet")
-			build.Dir = dir
-			if out, err := build.CombinedOutput(); err != nil {
-				t.Fatalf("build rust fixture: %v\n%s", err, out)
-			}
-			target := os.Getenv("CARGO_TARGET_DIR")
-			if target == "" {
-				target = filepath.Join(dir, "target")
-			} else if !filepath.IsAbs(target) {
-				target = filepath.Join(dir, target)
-			}
-			return ExtConfig{Name: "rust-sdk-fixture", Path: filepath.Join(target, "release", "rust-sdk-fixture"), Enabled: true}
 		}},
 	}
 	for _, tc := range cases {

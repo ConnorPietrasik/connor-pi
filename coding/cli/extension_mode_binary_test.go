@@ -95,7 +95,7 @@ func readModeReport(t *testing.T, report string) []string {
 	return lines
 }
 
-// TestExtensionCtxModeMatchesRunMode proves every SDK sees the run mode as Pi reports it in print, JSON and RPC mode.
+// TestExtensionCtxModeMatchesRunMode proves every loaded language sees the run mode as Pi reports it in print, JSON and RPC mode.
 func TestExtensionCtxModeMatchesRunMode(t *testing.T) {
 	binary := buildPigBinaryForSignalTest(t)
 	probes := writeModeProbes(t)
@@ -119,7 +119,7 @@ func TestExtensionCtxModeMatchesRunMode(t *testing.T) {
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%s: %v\n%s", mode, err, out)
 			}
-			want := []string{"go=" + mode, "node=" + mode, "py=" + mode, "rs=" + mode}
+			want := []string{"go=" + mode, "node=" + mode}
 			if got := readModeReport(t, report); strings.Join(got, ",") != strings.Join(want, ",") {
 				t.Fatalf("ctx modes = %v, want %v", got, want)
 			}
@@ -127,7 +127,7 @@ func TestExtensionCtxModeMatchesRunMode(t *testing.T) {
 	}
 }
 
-// TestExtensionCtxModeIsTUIInInteractiveMode proves every SDK sees "tui" in the interactive TUI, not the SDK's "print" default.
+// TestExtensionCtxModeIsTUIInInteractiveMode proves every loaded language sees "tui" in the interactive TUI, not the SDK's "print" default.
 func TestExtensionCtxModeIsTUIInInteractiveMode(t *testing.T) {
 	binary := buildPigBinaryForSignalTest(t)
 	probes := writeModeProbes(t)
@@ -155,11 +155,11 @@ func TestExtensionCtxModeIsTUIInInteractiveMode(t *testing.T) {
 	})
 	output := &ptyOutput{}
 	go func() { _, _ = io.Copy(output, master) }()
-	want := "go=tui,node=tui,py=tui,rs=tui"
+	want := "go=tui,node=tui"
 	deadline := time.Now().Add(testbudget.Wait(t))
 	for time.Now().Before(deadline) {
 		got := readModeReport(t, report)
-		if len(got) >= 4 {
+		if len(got) >= 2 {
 			if strings.Join(got, ",") != want {
 				t.Fatalf("ctx modes = %v, want %s", got, want)
 			}

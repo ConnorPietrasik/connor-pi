@@ -20,7 +20,6 @@ func TestEnsureBuildToolchain_MissingToolchainIsActionable(t *testing.T) {
 		tool      string
 	}{
 		{"go", "go"},
-		{"rust", "cargo"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.buildType, func(t *testing.T) {
@@ -62,14 +61,5 @@ func TestEnsureBuildToolchain_PresentToolchainPasses(t *testing.T) {
 	}
 	if err := ensureBuildToolchain(t.Context(), "go"); err != nil {
 		t.Fatalf("unexpected error with go on PATH: %v", err)
-	}
-}
-
-// Unknown or non-compiled build types (e.g. python, handled elsewhere) must not
-// be gated by this check.
-func TestEnsureBuildToolchain_UnknownTypeIsNoop(t *testing.T) {
-	t.Setenv("PATH", "")
-	if err := ensureBuildToolchain(t.Context(), "python"); err != nil {
-		t.Fatalf("unknown build type should be a no-op, got %v", err)
 	}
 }

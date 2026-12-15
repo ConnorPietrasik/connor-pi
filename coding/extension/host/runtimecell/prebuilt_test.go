@@ -67,28 +67,3 @@ func TestBuildGoPackedCell_ResolverMissBuildsFromSource(t *testing.T) {
 		t.Fatal("resolver miss must fall through to a from-source build (expected failure)")
 	}
 }
-
-// The same seam covers Rust cells, so a toolchain-less host serves an embedded
-// Rust cell without cargo.
-func TestBuildRustPackedCell_PrebuiltShortCircuits(t *testing.T) {
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "pig-generated-packed-cell")
-	if err := os.WriteFile(bin, []byte("prebuilt"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	fr := &fakeResolver{bin: bin, ok: true}
-	SetPrebuiltResolver(fr)
-	t.Cleanup(func() { SetPrebuiltResolver(nil) })
-
-	exts := []RustExtension{{Name: "rust-helper", Root: filepath.Join(dir, "nope"), Package: "rust_helper", Crate: "rust_helper", Factory: "", Hash: "r1"}}
-	cell, err := BuildRustPackedCell(context.Background(), t.TempDir(), "rust-cell", exts)
-	if err != nil {
-		t.Fatalf("prebuilt short-circuit should not build: %v", err)
-	}
-	if cell.BinaryPath != bin || !cell.Cached {
-		t.Errorf("cell = %+v, want prebuilt binary %q cached", cell, bin)
-	}
-	if fr.got.Language != "rust" || fr.got.Key != "rust-cell" {
-		t.Errorf("request = %+v, want rust/rust-cell", fr.got)
-	}
-}

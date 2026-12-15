@@ -4,11 +4,41 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
+
+// socketProbeNode is the probe of the socket-directory tests: one line when its factory runs, which is the moment the
+// pig has loaded its extensions and bound its socket.
+const socketProbeNode = `import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+export default function (pi) {
+  mkdirSync(process.env.RELOAD_PROBE_LOG, { recursive: true });
+  appendFileSync(join(process.env.RELOAD_PROBE_LOG, "lo_a.log"), "factory\n");
+}
+`
+
+// awaitProbeLines waits for count lines in logPath and returns them.
+func awaitProbeLines(t *testing.T, logPath string, count int, wait time.Duration) []string {
+	t.Helper()
+	deadline := time.Now().Add(wait)
+	for {
+		text := strings.TrimRight(string(mustReadFile(logPath)), "\n")
+		lines := strings.Split(text, "\n")
+		if text != "" && len(lines) >= count {
+			return lines
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s holds %d lines, want %d:\n%s", logPath, len(lines), count, text)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
 
 // A pig that is killed leaves the private socket directory it made (h<uint32> in <socket directory>/pig): nothing runs
 // to remove it, and Pi's in-process extensions have no socket to leave. The directory holds harness-argv.json and the
@@ -18,16 +48,11 @@ import (
 // its extension loads and answers. Whatever the next pig removes when it exits, it removes nothing of the killed pig's.
 func TestAPigStartedBesideAKilledPigsSocketDirectoryLoadsAndLeavesTheLeftover(t *testing.T) {
 	if testing.Short() {
-		t.Skip("builds the pig binary and starts Python extensions")
+		t.Skip("builds the pig binary and starts Node extensions")
 	}
 	dir := t.TempDir()
-	for name, content := range map[string]string{
-		"lo_a.py":      pythonModuleStateProbe("lo_a", false, "lo_helper"),
-		"lo_helper.py": "VERSION = \"v1\"\n",
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(filepath.Join(dir, "lo_a.mjs"), []byte(socketProbeNode), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	home, cwd, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()
 	agentDir := filepath.Join(home, "pig")
@@ -44,8 +69,8 @@ func TestAPigStartedBesideAKilledPigsSocketDirectoryLoadsAndLeavesTheLeftover(t 
 	start := func(probeLog string) *rpcProcess {
 		env := []string{"HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1",
 			"RELOAD_PROBE_LOG=" + probeLog, "XDG_RUNTIME_DIR=" + socketBase, "TMPDIR=" + socketBase, "TEMP=" + socketBase, "TMP=" + socketBase}
-		process := startRPCProcessAt(t, cwd, env, "--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", filepath.Join(dir, "lo_a.py"))
-		awaitPythonProbeLines(t, filepath.Join(probeLog, "lo_a.log"), 1, wait)
+		process := startRPCProcessAt(t, cwd, env, "--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", filepath.Join(dir, "lo_a.mjs"))
+		awaitProbeLines(t, filepath.Join(probeLog, "lo_a.log"), 1, wait)
 		return process
 	}
 

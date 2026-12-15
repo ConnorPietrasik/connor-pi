@@ -14,10 +14,6 @@ func reasonForStrategy(strategy subprocess.CellStrategy, language string) string
 	switch strategy {
 	case subprocess.CellStrategyPackedGo:
 		return ""
-	case subprocess.CellStrategyPackedRust:
-		return "language:rust"
-	case subprocess.CellStrategyPackedPython:
-		return "language:python"
 	default: // isolated
 		if language == "go" {
 			return "go: not a packable factory"

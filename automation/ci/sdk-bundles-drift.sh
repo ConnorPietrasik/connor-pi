@@ -1,13 +1,12 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT
-# Fail when a packed SDK bundle (the sdk.zst and bundle_pack.go of internal/gosdkbundle, extensions/sdk-lisp, sdk-py and sdk-rs, and
-# the nested extensions/sdk module's .gz copies and bundle_embed.go) differs from what `make sdk-bundles` writes from the SDK
-# sources. The generators keep a frame or copy that already holds the sources' text, so the comparison is of the text as well as of
-# the bytes. They write in place, so this runs them, compares against a copy of the five directories taken first, and puts the
-# committed bytes back.
-# With directory arguments (for example extensions/sdk-py, which make lint-sdk-py passes) only those packs are regenerated and compared.
+# Fail when a packed SDK bundle (the sdk.zst and bundle_pack.go of internal/gosdkbundle and
+# the nested extensions/sdk module's .gz copies and bundle_embed.go) differs from what `make sdk-bundles`
+# writes from the SDK sources. The generators keep a frame or copy that already holds the sources' text, so the
+# comparison is of the text as well as of the bytes. They write in place, so this runs them, compares against a
+# copy of the directories taken first, and puts the committed bytes back.
+# With directory arguments only those packs are regenerated and compared.
 set -eu
-dirs="extensions/sdk internal/gosdkbundle extensions/sdk-lisp extensions/sdk-py extensions/sdk-rs"
+dirs="extensions/sdk internal/gosdkbundle"
 [ "$#" -eq 0 ] || dirs="$*"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

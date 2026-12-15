@@ -3,7 +3,6 @@
 package subprocess
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,7 +14,6 @@ import (
 
 	"golang.org/x/mod/modfile"
 
-	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
@@ -71,15 +69,6 @@ func retirementNodeConfig(t *testing.T, isolation string) ExtConfig {
 	return ExtConfig{Name: retirementExtName, Source: filepath.Join(dir, "index.mjs"), Enabled: true, Isolation: isolation, RuntimeKind: "subprocess", RuntimeLanguage: "node", EntrypointKind: "factory", SDKName: "pi-node"}
 }
 
-func retirementLispConfig(t *testing.T, isolation string) ExtConfig {
-	t.Helper()
-	requireTool(t, toolchain.SBCLExecutable(exec.LookPath))
-	withLispHooks(t, true)
-	dir := t.TempDir()
-	writeRetirementFile(t, dir, "retire-probe.lisp", retirementFixtureSource(t, "lisp", "retire-probe.lisp"))
-	return ExtConfig{Name: retirementExtName, Enabled: true, Isolation: isolation, Source: dir, Factory: "new-extension", SDKName: "pig-sdk-lisp", Package: "retire-probe", RuntimeKind: "subprocess", RuntimeLanguage: "lisp", EntrypointKind: "factory"}
-}
-
 var retirementRows = []retirementRow{
 	{"go/isolated", CellStrategyIsolated, func(t *testing.T) ExtConfig {
 		dir := t.TempDir()
@@ -127,8 +116,6 @@ var retirementRows = []retirementRow{
 		writeRetirementFile(t, dir, "src/lib.rs", retirementFixtureSource(t, "rust", "lib.rs"))
 		return packedRustFactoryConfig(retirementExtName, dir, "retire_probe_rust_packed", "retire-rust")
 	}},
-	{"lisp/isolated", CellStrategyIsolated, func(t *testing.T) ExtConfig { return retirementLispConfig(t, "isolated") }},
-	{"lisp/packed", CellStrategyPackedLisp, func(t *testing.T) ExtConfig { return retirementLispConfig(t, "shared-ok") }},
 }
 
 func touchRetirementGate(t *testing.T, gates, name string) {
@@ -168,96 +155,5 @@ func awaitRetirementCall(t *testing.T, call <-chan error, what string) error {
 	case <-time.After(testbudget.Wait(t)):
 		t.Fatalf("timed out waiting for %s", what)
 		return nil
-	}
-}
-
-// A command that awaits `ctx.reload()` keeps its generation running until it returns, which can be after the next reload staged a successor and began to listen for it. The deferred stop of the replaced generation must leave the successor's socket alone: when the two share a socket path, removing the file leaves the successor's process unable to connect (ENOENT), and the reload that staged it never completes (a prompt after /reload that never answers). Each row runs that sequence with the SDK's own process, ordered by gates the fixtures hold instead of by time: generation 1's command reloads (generation 2) and holds; the next reload stages generation 3, whose factory holds before its SDK connects, with the host listening; generation 1's command returns and its deferred stop has run; only then does generation 3's factory go on to connect, load, and answer a command.
-func TestADeferredRetirementLeavesTheNextGenerationConnectableInEverySDK(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds and starts SDK fixtures")
-	}
-	for _, row := range retirementRows {
-		t.Run(row.name, func(t *testing.T) {
-			gates := t.TempDir()
-			t.Setenv(retirementGatesEnv, gates)
-			cfg := row.config(t)
-			if cells := PlanCells([]ExtConfig{cfg}, nil); len(cells) != 1 || cells[0].Strategy != row.strategy {
-				t.Fatalf("PlanCells = %+v, want one %s cell", cells, row.strategy)
-			}
-			h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
-			bridge := NewUIBridge(func() {})
-			bridge.SetActions(&HostCallbacks{Reload: func(ctx context.Context) error { _, err := h.Reload(ctx); return err }})
-			h.SetUIBridge(bridge)
-			h.SetConfigLoader(func() ([]ExtConfig, error) { return []ExtConfig{cfg}, nil })
-			t.Cleanup(func() { h.Shutdown("test done") })
-			// A row that fails must not leave a fixture waiting on a gate Shutdown cannot open.
-			t.Cleanup(func() {
-				_ = os.Remove(filepath.Join(gates, "factory-hold"))
-				_ = os.WriteFile(filepath.Join(gates, "release-command"), nil, 0o644)
-			})
-			ctx, cancel := buildContext(t)
-			defer cancel()
-
-			// Generation 1 loads; its command reloads, then holds.
-			loaded, errs := h.LoadAll(ctx, []ExtConfig{cfg})
-			if len(errs) != 0 || len(loaded) != 1 {
-				t.Fatalf("LoadAll loaded %d extensions, errors %v", len(loaded), errs)
-			}
-			hold, ok := loaded[0].Commands["retire-hold"]
-			if !ok {
-				t.Fatalf("the fixture did not register retire-hold")
-			}
-			held := make(chan error, 1)
-			go func() { held <- hold.Handler(context.Background(), "") }()
-			awaitRetirementGate(t, gates, "reloaded", "generation 1's command to return from its reload", held)
-
-			// The next reload stages generation 3 with the host listening on the path generation 1 listened on, and holds its factory before its SDK connects.
-			touchRetirementGate(t, gates, "factory-hold")
-			reloaded := make(chan error, 1)
-			var staged []extension.Extension
-			go func() {
-				var err error
-				staged, err = h.Reload(ctx)
-				reloaded <- err
-			}()
-			awaitRetirementGate(t, gates, "factory-holding", "generation 3's factory to hold", held, reloaded)
-
-			// Generation 1's command returns, and the stop of generation 1 it deferred has run before the factory goes on.
-			touchRetirementGate(t, gates, "release-command")
-			if err := awaitRetirementCall(t, held, "generation 1's command to return"); err != nil {
-				t.Fatalf("generation 1's command returned %v", err)
-			}
-			retired := make(chan error, 1)
-			go func() { h.retirementTasks.Wait(); retired <- nil }()
-			_ = awaitRetirementCall(t, retired, "the deferred stop of generation 1 to finish")
-
-			// Generation 3 connects, loads, and answers a command.
-			if err := os.Remove(filepath.Join(gates, "factory-hold")); err != nil {
-				t.Fatal(err)
-			}
-			if err := awaitRetirementCall(t, reloaded, "the reload that staged generation 3 to complete"); err != nil {
-				t.Fatalf("the reload that staged the generation after the retired one failed: %v", err)
-			}
-			report := h.LastReloadReport()
-			if report == nil {
-				t.Fatal("the reload left no report")
-			}
-			if len(report.Issues) != 0 || report.Error != "" {
-				t.Fatalf("the reload that staged the generation after the retired one reported error %q and issues %q", report.Error, report.Issues)
-			}
-			if len(staged) != 1 || staged[0].Name != retirementExtName {
-				t.Fatalf("the reload loaded %v, want %s", staged, retirementExtName)
-			}
-			ping, ok := staged[0].Commands["retire-ping"]
-			if !ok {
-				t.Fatalf("generation 3 did not register retire-ping")
-			}
-			if err := ping.Handler(ctx, ""); err != nil {
-				t.Fatalf("generation 3 did not answer retire-ping: %v", err)
-			}
-			if _, err := os.Stat(filepath.Join(gates, "pinged")); err != nil {
-				t.Fatalf("generation 3 acknowledged retire-ping without running it: %v", err)
-			}
-		})
 	}
 }

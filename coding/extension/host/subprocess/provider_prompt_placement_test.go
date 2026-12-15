@@ -15,7 +15,7 @@ import (
 func TestPackedProviderResponseAndToolPrompts(t *testing.T) {
 	t.Parallel()
 	root := findModuleRoot(t)
-	for _, language := range []string{"go", "python", "rust"} {
+	for _, language := range []string{"go"} {
 		t.Run(language, func(t *testing.T) {
 			host := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
 			t.Cleanup(func() { host.Shutdown("test done") })

@@ -37,40 +37,6 @@ func TestResolveConventionalForms(t *testing.T) {
 			},
 		},
 		{
-			name: "rust factory", language: "rust", form: Factory, packable: true,
-			prepare: func(t *testing.T, root string) string {
-				writeSourceTestFile(t, filepath.Join(root, "Cargo.toml"), "[package]\nname = \"review-ext\"\nversion = \"0.1.0\"\n")
-				writeSourceTestFile(t, filepath.Join(root, "src", "lib.rs"), "pub fn new_extension() -> pig_sdk::Extension { todo!() }\n")
-				return root
-			},
-		},
-		{
-			name: "rust standalone", language: "rust", form: Standalone,
-			prepare: func(t *testing.T, root string) string {
-				writeSourceTestFile(t, filepath.Join(root, "Cargo.toml"), "[package]\nname = \"review-ext\"\nversion = \"0.1.0\"\n")
-				writeSourceTestFile(t, filepath.Join(root, "src", "main.rs"), "fn main() {}\n")
-				return root
-			},
-		},
-		{
-			name: "python factory", language: "python", form: Factory, packable: true,
-			prepare: func(t *testing.T, root string) string {
-				writeSourceTestFile(t, filepath.Join(root, "review_ext.py"), "def new_extension() -> Extension:\n    pass\n")
-				return root
-			},
-		},
-		{
-			name: "python standalone", language: "python", form: Standalone,
-			prepare: func(t *testing.T, root string) string {
-				path := filepath.Join(root, "main.py")
-				writeSourceTestFile(t, path, "#!/usr/bin/env python3\nprint('standalone')\n")
-				if err := os.Chmod(path, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				return root
-			},
-		},
-		{
 			name: "node factory stays isolated", language: "node", form: Factory,
 			prepare: func(t *testing.T, root string) string {
 				writeSourceTestFile(t, filepath.Join(root, "index.js"), "export default function extension(pi) {}\n")
@@ -133,7 +99,7 @@ func TestResolveRejectsAmbiguousAndNonstandardFactories(t *testing.T) {
 			name: "multiple languages", want: "multiple extension languages",
 			prepare: func(t *testing.T, root string) {
 				writeSourceTestFile(t, filepath.Join(root, "go.mod"), "module example.com/x\n")
-				writeSourceTestFile(t, filepath.Join(root, "Cargo.toml"), "[package]\nname=\"x\"\n")
+				writeSourceTestFile(t, filepath.Join(root, "package.json"), `{"name":"x"}`)
 			},
 		},
 		{
@@ -144,39 +110,11 @@ func TestResolveRejectsAmbiguousAndNonstandardFactories(t *testing.T) {
 			},
 		},
 		{
-			name: "rust factory and standalone", want: "both factory and standalone",
-			prepare: func(t *testing.T, root string) {
-				writeSourceTestFile(t, filepath.Join(root, "Cargo.toml"), "[package]\nname=\"x\"\n")
-				writeSourceTestFile(t, filepath.Join(root, "src", "lib.rs"), "pub fn new_extension() -> Extension { todo!() }\n")
-				writeSourceTestFile(t, filepath.Join(root, "src", "main.rs"), "fn main() {}\n")
-			},
-		},
-		{
-			name: "rust nonstandard factory", want: "pub fn new_extension() -> Extension",
-			prepare: func(t *testing.T, root string) {
-				writeSourceTestFile(t, filepath.Join(root, "Cargo.toml"), "[package]\nname=\"x\"\n")
-				writeSourceTestFile(t, filepath.Join(root, "src", "lib.rs"), "pub fn make_extension() -> Extension { todo!() }\n")
-			},
-		},
-		{
-			name: "python nonstandard factory", want: "def new_extension() factory",
-			prepare: func(t *testing.T, root string) {
-				writeSourceTestFile(t, filepath.Join(root, "custom.py"), "def make_extension():\n    pass\n")
-			},
-		},
-		{
 			name: "node multiple package entries", want: "resolves to 2 entrypoints",
 			prepare: func(t *testing.T, root string) {
 				writeSourceTestFile(t, filepath.Join(root, "package.json"), `{"pi":{"extensions":["one.js","two.js"]}}`)
 				writeSourceTestFile(t, filepath.Join(root, "one.js"), "export default function one(pi) {}\n")
 				writeSourceTestFile(t, filepath.Join(root, "two.js"), "export default function two(pi) {}\n")
-			},
-		},
-		{
-			name: "python multiple factories", want: "multiple Python factory modules",
-			prepare: func(t *testing.T, root string) {
-				writeSourceTestFile(t, filepath.Join(root, "one.py"), "def new_extension() -> Extension:\n    pass\n")
-				writeSourceTestFile(t, filepath.Join(root, "two.py"), "def new_extension() -> Extension:\n    pass\n")
 			},
 		},
 	}
@@ -199,15 +137,6 @@ func writeSourceTestFile(t *testing.T, path, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestResolvePythonRejectsUnimportableFactoryModuleName(t *testing.T) {
-	root := t.TempDir()
-	writeSourceTestFile(t, filepath.Join(root, "9-bad.py"), "def new_extension() -> Extension:\n    pass\n")
-	_, err := Resolve(root)
-	if err == nil || !strings.Contains(err.Error(), "not importable") || !strings.Contains(err.Error(), "do not start with a digit") {
-		t.Fatalf("Resolve error = %v", err)
 	}
 }
 

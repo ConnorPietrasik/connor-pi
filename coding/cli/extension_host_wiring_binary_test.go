@@ -66,15 +66,13 @@ func TestHeadlessExtensionSessionActionsMatchPi(t *testing.T) {
 		`{"event":"thinking_level_select","level":"high"}`,
 		`{"event":"entries","value":["model_change:probe/probe-model","thinking_level_change:medium","model_change:probe/probe-model-2","thinking_level_change:high"]}`,
 	}
-	for _, fixture := range []string{"host-wiring-session-actions.mjs", "host-wiring-session-actions.py"} {
-		for _, mode := range []string{"print", "json", "rpc"} {
-			t.Run(fixture+"/"+mode, func(t *testing.T) {
-				got := runHostWiringMode(t, mode, []string{"--no-approve"}, fixture)
-				if !slices.Equal(got, want) {
-					t.Fatalf("records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-				}
-			})
-		}
+	for _, mode := range []string{"print", "json", "rpc"} {
+		t.Run(mode, func(t *testing.T) {
+			got := runHostWiringMode(t, mode, []string{"--no-approve"}, "host-wiring-session-actions.mjs")
+			if !slices.Equal(got, want) {
+				t.Fatalf("records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		})
 	}
 }
 
@@ -84,7 +82,7 @@ func TestSubprocessVirtualModelReachesTheModelRuntime(t *testing.T) {
 	want := []string{`{"event":"virtual_model","value":"auto"}`}
 	for _, mode := range []string{"print", "json", "rpc"} {
 		t.Run(mode, func(t *testing.T) {
-			got := runHostWiringMode(t, mode, nil, "host-wiring-session-actions.mjs", "host-wiring-virtual-model.py")
+			got := runHostWiringMode(t, mode, nil, "host-wiring-session-actions.mjs", "host-wiring-virtual-model.mjs")
 			var records []string
 			for _, line := range got {
 				if strings.Contains(line, `"virtual_model"`) {
@@ -102,7 +100,7 @@ func TestSubprocessVirtualModelReachesTheModelRuntime(t *testing.T) {
 func TestExtensionVirtualModelFlushFailureStopsStartup(t *testing.T) {
 	t.Parallel()
 	binary := buildPigBinaryForSignalTest(t)
-	conflict, err := filepath.Abs(filepath.Join("testdata", "host-wiring-virtual-model-conflict.py"))
+	conflict, err := filepath.Abs(filepath.Join("testdata", "host-wiring-virtual-model-conflict.mjs"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,20 +138,18 @@ func TestExtensionVirtualModelFlushFailureStopsStartup(t *testing.T) {
 // Pi binds a mode's extensions with that mode: print-mode.ts bindExtensions passes "json" for --mode json and "print" otherwise, and rpc-mode.ts passes "rpc"; the interactive mode passes "tui" (interactive-mode.ts), which the parity scenario 90-extension-run-mode drives on a PTY. An extension reads it as ctx.mode. Pig's host sends the mode in the ready payload, and every SDK that never receives one reports "print" (issue 360), so only json and rpc tell a host that sends the mode from one that does not.
 func TestExtensionContextModeIsTheRunMode(t *testing.T) {
 	t.Parallel()
-	for _, fixture := range []string{"host-wiring-run-mode.mjs", "host-wiring-run-mode.py"} {
-		for _, mode := range []string{"print", "json", "rpc"} {
-			t.Run(fixture+"/"+mode, func(t *testing.T) {
-				got := runHostWiringMode(t, mode, nil, fixture)
-				if want := []string{`{"event":"mode","value":"` + mode + `"}`}; !slices.Equal(got, want) {
-					t.Fatalf("records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-				}
-			})
-		}
+	for _, mode := range []string{"print", "json", "rpc"} {
+		t.Run(mode, func(t *testing.T) {
+			got := runHostWiringMode(t, mode, nil, "host-wiring-run-mode.mjs")
+			if want := []string{`{"event":"mode","value":"` + mode + `"}`}; !slices.Equal(got, want) {
+				t.Fatalf("records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		})
 	}
 }
 
-// An SDK extension that computes a schema with a member of Type the host's type engine runs (Pick) loads in every mode of the stock pig binary: the Go, Rust and
-// Python SDKs send the call to the host (type.engine), and the engine is registered by coding/extension/pigsdk, which every pig program that embeds an SDK links, so no
+// An SDK extension that computes a schema with a member of Type the host's type engine runs (Pick) loads in every mode of the stock pig binary: the Go SDK
+// sends the call to the host (type.engine), and the engine is registered by coding/extension/pigsdk, which every pig program that embeds an SDK links, so no
 // host the command builds can meet the call without an engine. The subprocess package's own test binary links no pigsdk, so it registers the engine for its fixtures
 // (coding/extension/host/subprocess/type_engine_testmain_test.go); this test is the production path.
 func TestStockPigHostsTheTypeEngineForSDKExtensionsInEveryMode(t *testing.T) {
@@ -161,7 +157,7 @@ func TestStockPigHostsTheTypeEngineForSDKExtensionsInEveryMode(t *testing.T) {
 	want := []string{`{"event":"type_engine","keys":["id","n"]}`}
 	for _, mode := range []string{"print", "json", "rpc"} {
 		t.Run(mode, func(t *testing.T) {
-			got := runHostWiringMode(t, mode, nil, "host-wiring-type-engine.py")
+			got := runHostWiringMode(t, mode, nil, "host-wiring-type-engine")
 			if !slices.Equal(got, want) {
 				t.Fatalf("records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
@@ -178,7 +174,7 @@ func TestSDKExtensionIsBusyThroughTheSynchronousPartAfterATriggeringSend(t *test
 	want := []string{`{"event":"idle","sync":false}`}
 	for _, mode := range []string{"print", "json", "rpc"} {
 		t.Run(mode, func(t *testing.T) {
-			got := runHostWiringModeEnv(t, mode, []string{"PIG_TEST_FAUX=1"}, []string{"--offline", "--model", "test-faux/faux-1"}, "host-wiring-send-idle.py")
+			got := runHostWiringModeEnv(t, mode, []string{"PIG_TEST_FAUX=1"}, []string{"--offline", "--model", "test-faux/faux-1"}, "host-wiring-send-idle.mjs")
 			if !slices.Equal(got, want) {
 				t.Fatalf("records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}

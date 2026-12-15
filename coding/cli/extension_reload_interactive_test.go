@@ -22,7 +22,7 @@ func TestExtensionReloadResolvesInInteractiveMode(t *testing.T) {
 		t.Skip("builds the pig binary and extensions")
 	}
 	binary := buildPigBinaryForSignalTest(t)
-	for _, language := range []string{"node", "go", "python", "rust", "lisp"} {
+	for _, language := range []string{"node", "go"} {
 		t.Run(language, func(t *testing.T) {
 			extension := writeReloadProbe(t, language)
 			home, cwd, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()

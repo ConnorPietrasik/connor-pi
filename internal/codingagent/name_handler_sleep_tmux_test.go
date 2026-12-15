@@ -15,18 +15,15 @@ import (
 )
 
 // The terminal stays live while a subprocess extension's session_info_changed handler sleeps. `/name` runs on the owner loop (handleSubmit ->
-// dispatchSlash -> Session.SetSessionName), and a Python handler that makes no host call reports nothing to the host until it returns, so a loop
+// dispatchSlash -> Session.SetSessionName), and a handler that makes no host call reports nothing to the host until it returns, so a loop
 // that waited for the handler's first suspension would echo no key until the handler ended. Pi 1.5.2 echoes at once while a handler awaits
 // (agent-session.ts:setSessionName, `void this._extensionRunner.emit`).
 //
-// The test runs the real binary in tmux with a Python extension whose handler sleeps until the test releases it, types during the sleep and
+// The test runs the real binary in tmux with a Go extension whose handler sleeps until the test releases it, types during the sleep and
 // reads the echo from the pane.
 func TestTypingEchoesWhileASessionNameHandlerSleeps(t *testing.T) {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("tmux is not installed")
-	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 is not installed")
 	}
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -42,36 +39,23 @@ func TestTypingEchoesWhileASessionNameHandlerSleeps(t *testing.T) {
 	// A directory extension is selected under its directory name, so the extension registers that name.
 	extension := filepath.Join(work, "name-sleeper")
 	started, release, ended := filepath.Join(work, "started"), filepath.Join(work, "release"), filepath.Join(work, "ended")
-	source := fmt.Sprintf(`import os
-import sys
-import time
-
-sys.path.insert(0, %q)
-
-import pig_sdk
-
-
-def new_extension() -> pig_sdk.Extension:
-    ext = pig_sdk.Extension("name-sleeper")
-
-    def sleep_until_released(*args, **kwargs):
-        open(%q, "w").close()
-        deadline = time.monotonic() + 120
-        while not os.path.exists(%q) and time.monotonic() < deadline:
-            time.sleep(0.02)
-        open(%q, "w").close()
-
-    ext.on_event("session_info_changed", sleep_until_released)
-    return ext
-`, filepath.Join(root, "extensions", "sdk-py"), started, release, ended)
+	source := fmt.Sprintf(nameSleeperGoSource, started, release, ended)
+	sdkDir, err := filepath.Abs(filepath.Join("..", "..", "extensions", "sdk"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, dir := range []string{extension, filepath.Join(work, "home"), filepath.Join(work, "agent"), filepath.Join(work, "cwd")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(extension, "name_sleeper.py"), []byte(source), 0o600); err != nil {
-		t.Fatal(err)
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(extension, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
+	write("go.mod", "module name-sleeper\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\n\nreplace github.com/Pi-in-Go/PiG/extensions/sdk => "+sdkDir+"\n")
+	write("extension.go", source)
 
 	// A private server socket keeps the pane apart from the user's tmux and from other tests. The pane stays after pig exits, so a failed
 	// start shows what pig printed.
@@ -177,3 +161,36 @@ def new_extension() -> pig_sdk.Extension:
 		t.Errorf("the released handler did not end:\n%s", pane)
 	}
 }
+
+// nameSleeperGoSource is the Go extension whose session_info_changed handler sleeps until the test writes the release file. A handler that
+// makes no host call reports nothing to the host until it returns, so a loop that waited for its first suspension would echo no key.
+const nameSleeperGoSource = `package namesleeper
+
+import (
+	"os"
+	"time"
+
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
+)
+
+func touch(path string) {
+	_ = os.WriteFile(path, nil, 0o600)
+}
+
+func Extension() *sdk.Extension {
+	ext := sdk.New("name-sleeper")
+	ext.OnEvent("session_info_changed", func(sdk.Context, map[string]any) (any, error) {
+		touch(%q)
+		deadline := time.Now().Add(120 * time.Second)
+		for {
+			if _, err := os.Stat(%q); err == nil || !time.Now().Before(deadline) {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		touch(%q)
+		return nil, nil
+	})
+	return ext
+}
+`

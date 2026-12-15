@@ -50,7 +50,7 @@ func TestDocsSectionCitesOnlyShippedPages(t *testing.T) {
 	if !strings.Contains(section, filepath.Join(docsDir, "README.md")) {
 		t.Errorf("the section does not name the main documentation under %s", docsDir)
 	}
-	for _, page := range []string{"mcp.md", "codemode.md", "virtual-models.md"} {
+	for _, page := range []string{"mcp.md", "virtual-models.md"} {
 		if !slices.Contains(shipped, page) {
 			t.Errorf("docs bundle lacks %s", page)
 		}

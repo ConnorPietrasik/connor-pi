@@ -18,7 +18,7 @@ import (
 // Pi: packages/coding-agent/src/core/extensions/types.ts:1030 (TurnEndEvent.turnIndex).
 func TestTurnBoundaryPackedFactoriesMatchIsolated(t *testing.T) {
 	t.Parallel()
-	for _, language := range []string{"go", "python", "rust"} {
+	for _, language := range []string{"go"} {
 		t.Run(language, func(t *testing.T) {
 			configs := []ExtConfig{}
 			for _, suffix := range []string{"a", "b"} {

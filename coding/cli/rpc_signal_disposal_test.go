@@ -38,27 +38,16 @@ func TestRPCSignalDisposalHoldsTheRunLikePisEventLoop(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A Python handler reports no window. A handler may not call waitForIdle (a command-context member, Pi runner.ts:1016),
-	// so it makes another Promise-shaped host call, exec, which returns at once: the run settled before session_shutdown,
-	// and the call is served while the signal's disposal waits for the handler. The handler must end without an extension
-	// error.
-	makesHostCall := filepath.Join(extensions, "makes_host_call")
-	if err := os.MkdirAll(makesHostCall, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(makesHostCall, "makes_host_call.py"), []byte(`import pig_sdk
-
-
-def shutdown(ctx, data):
-    done = ctx.exec("true")
-    if done.exit_code != 0:
-        raise RuntimeError("exec true exited with %d" % done.exit_code)
-
-
-def new_extension() -> pig_sdk.Extension:
-    e = pig_sdk.Extension("makes_host_call")
-    e.on_event("session_shutdown", shutdown)
-    return e
+	// A handler may not call waitForIdle (a command-context member, Pi runner.ts:1016), so it makes another Promise-shaped
+	// host call, exec, which returns at once: the run settled before session_shutdown, and the call is served while the
+	// signal's disposal waits for the handler. The handler must end without an extension error.
+	makesHostCall := filepath.Join(extensions, "makes_host_call.mjs")
+	if err := os.WriteFile(makesHostCall, []byte(`export default function (pi) {
+  pi.on("session_shutdown", async () => {
+    const done = await pi.exec("true", []);
+    if (done.code !== 0) throw new Error("exec true exited with " + done.code);
+  });
+}
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +57,7 @@ def new_extension() -> pig_sdk.Extension:
 	}{
 		{"throwing handler", throwing, true},
 		{"slow handler", slow, false},
-		{"python handler making a host call", makesHostCall, false},
+		{"handler making a host call", makesHostCall, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			workDir, agentDir, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()

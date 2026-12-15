@@ -6,16 +6,12 @@ import (
 	"errors"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
-	"github.com/Pi-in-Go/PiG/internal/testbudget"
-	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
 
 func TestHost_LoadEmbeddedCellsStartsIsolatedBinaryWithoutSource(t *testing.T) {
@@ -104,13 +100,11 @@ func TestEmbeddedPackedOwnerActivationByLanguage(t *testing.T) {
 		build func(*testing.T) embeddedOwnerCellFixture
 	}{
 		{name: "go", build: buildGoEmbeddedOwnerCell},
-		{name: "rust", build: buildRustEmbeddedOwnerCell},
-		{name: "python", build: buildPythonEmbeddedOwnerCell},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := tc.build(t)
-			if fixture.buildLabel == "Go" || fixture.buildLabel == "Rust" {
+			if fixture.buildLabel == "Go" {
 				// Embedded native cells execute from their built artifact. Remove
 				// compiler discovery before load so a runtime source rebuild cannot
 				// accidentally satisfy this acceptance path.
@@ -206,45 +200,6 @@ func buildGoEmbeddedOwnerCell(t *testing.T) embeddedOwnerCellFixture {
 	return embeddedOwnerCellFixture{cell: EmbeddedCell{Language: "go", Key: cell.Key, Strategy: string(CellStrategyPackedGo), BinaryPath: cell.BinaryPath, Extensions: []EmbeddedExtension{{Name: owner, Hash: "owner"}, {Name: unrelated, Hash: "unrelated"}}}, owner: owner, unrelated: unrelated, sentinel: filepath.Join(t.TempDir(), "go-sentinel"), buildLabel: "Go"}
 }
 
-func buildRustEmbeddedOwnerCell(t *testing.T) embeddedOwnerCellFixture {
-	if _, err := exec.LookPath("cargo"); err != nil {
-		t.Skipf("cargo not found: %v", err)
-	}
-	owner, unrelated := "owner-rust", "unrelated-rust"
-	ownerRoot := writePackedRustFactoryCrate(t, "owner_rust", owner, "owner-tool")
-	unrelatedRoot := writePackedRustFactoryCrate(t, "unrelated_rust", unrelated, "unrelated-tool")
-	addRustUnrelatedSentinel(t, filepath.Join(unrelatedRoot, "src", "lib.rs"))
-	ctx, cancel := buildContext(t)
-	defer cancel()
-	cell, err := runtimecell.BuildRustPackedCell(ctx, t.TempDir(), "owner-rust-cell", []runtimecell.RustExtension{
-		{Name: owner, Root: ownerRoot, Package: "owner_rust", Factory: "new_extension", Hash: "owner"},
-		{Name: unrelated, Root: unrelatedRoot, Package: "unrelated_rust", Factory: "new_extension", Hash: "unrelated"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return embeddedOwnerCellFixture{cell: EmbeddedCell{Language: "rust", Key: cell.Key, Strategy: string(CellStrategyPackedRust), BinaryPath: cell.BinaryPath, Extensions: []EmbeddedExtension{{Name: owner, Hash: "owner"}, {Name: unrelated, Hash: "unrelated"}}}, owner: owner, unrelated: unrelated, sentinel: filepath.Join(t.TempDir(), "rust-sentinel"), buildLabel: "Rust"}
-}
-
-func buildPythonEmbeddedOwnerCell(t *testing.T) embeddedOwnerCellFixture {
-	python := toolchain.PythonExecutable(runtime.GOOS, exec.LookPath)
-	if _, err := exec.LookPath(python); err != nil {
-		t.Skipf("%s not found: %v", python, err)
-	}
-	owner, unrelated := "owner-python", "unrelated-python"
-	ownerRoot := writePackedPythonFactoryModule(t, "owner_python", owner, "owner-tool")
-	unrelatedRoot := writePackedPythonFactoryModule(t, "unrelated_python", unrelated, "unrelated-tool")
-	addPythonUnrelatedSentinel(t, filepath.Join(unrelatedRoot, "unrelated_python.py"))
-	cell, err := runtimecell.BuildPythonPackedCell(t.Context(), t.TempDir(), "owner-python-cell", []runtimecell.PythonExtension{
-		{Name: owner, Root: ownerRoot, Package: "owner_python", Factory: "new_extension", Hash: "owner"},
-		{Name: unrelated, Root: unrelatedRoot, Package: "unrelated_python", Factory: "new_extension", Hash: "unrelated"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return embeddedOwnerCellFixture{cell: EmbeddedCell{Language: "python", Key: cell.Key, Strategy: string(CellStrategyPackedPython), BinaryPath: cell.BinaryPath, Extensions: []EmbeddedExtension{{Name: owner, Hash: "owner"}, {Name: unrelated, Hash: "unrelated"}}}, owner: owner, unrelated: unrelated, sentinel: filepath.Join(t.TempDir(), "python-sentinel"), buildLabel: "Python"}
-}
-
 func addGoUnrelatedSentinel(t *testing.T, path string) {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -257,38 +212,6 @@ func addGoUnrelatedSentinel(t *testing.T, path string) {
 		_ = os.WriteFile(path, []byte("called"), 0o644)
 	}
 	if os.Getenv("PIG_TEST_FAIL_UNRELATED") == "1" { panic("unrelated factory failure") }`, 1)
-	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func addRustUnrelatedSentinel(t *testing.T, path string) {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := strings.Replace(string(data), "pub fn new_extension() -> Extension {", `pub fn new_extension() -> Extension {
-    if let Ok(path) = std::env::var("PIG_TEST_UNRELATED_SENTINEL") { let _ = std::fs::write(path, "called"); }
-    if std::env::var("PIG_TEST_FAIL_UNRELATED").as_deref() == Ok("1") { panic!("unrelated factory failure"); }`, 1)
-	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func addPythonUnrelatedSentinel(t *testing.T, path string) {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := strings.Replace(string(data), "import pig_sdk", "import os\nimport pathlib\nimport pig_sdk", 1)
-	source = strings.Replace(source, "def new_extension():", `def new_extension():
-    sentinel = os.environ.get("PIG_TEST_UNRELATED_SENTINEL")
-    if sentinel:
-        pathlib.Path(sentinel).write_text("called")
-    if os.environ.get("PIG_TEST_FAIL_UNRELATED") == "1":
-        raise RuntimeError("unrelated factory failure")`, 1)
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -317,51 +240,4 @@ func waitForPackedQuarantine(t *testing.T, host *Host, key string) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("packed cell %q was not quarantined", key)
-}
-
-// With no connect deadline, a packed member whose factory fails while the
-// shared process keeps serving its siblings must still end the host's wait
-// for it: the runner reports the failure on the member's socket, and the load
-// returns a visible error naming the member instead of waiting forever.
-func TestPackedMemberFactoryFailureEndsTheLoad(t *testing.T) {
-	tests := []struct {
-		name  string
-		build func(*testing.T) embeddedOwnerCellFixture
-	}{
-		{name: "rust", build: buildRustEmbeddedOwnerCell},
-		{name: "python", build: buildPythonEmbeddedOwnerCell},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			fixture := tc.build(t)
-			t.Setenv("PIG_TEST_UNRELATED_SENTINEL", fixture.sentinel)
-			t.Setenv("PIG_TEST_FAIL_UNRELATED", "1")
-			host := NewHost(t.TempDir())
-			t.Cleanup(func() { host.Shutdown("test done") })
-			done := make(chan []error, 1)
-			go func() {
-				_, errs := host.LoadEmbeddedCells(t.Context(), []EmbeddedCell{fixture.cell})
-				done <- errs
-			}()
-			select {
-			case errs := <-done:
-				failed := false
-				for _, err := range errs {
-					var loadErr *LoadError
-					if errors.As(err, &loadErr) && loadErr.Extension == fixture.unrelated {
-						failed = true
-						// The runner writes the cause to stderr before it closes the member's socket while the process serves the owner, so the load error the close produces leads with it at once.
-						if !strings.Contains(loadErr.Error(), "unrelated factory failure") {
-							t.Errorf("%s load error = %v, want the cause the runner wrote to stderr first", fixture.buildLabel, loadErr)
-						}
-					}
-				}
-				if !failed {
-					t.Fatalf("%s load errors = %v, want a load error for %s", fixture.buildLabel, errs, fixture.unrelated)
-				}
-			case <-time.After(testbudget.Wait(t)):
-				t.Fatalf("%s load never ended after a member factory failed", fixture.buildLabel)
-			}
-		})
-	}
 }

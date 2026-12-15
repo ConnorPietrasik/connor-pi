@@ -4,13 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
 
 // writePackedFileMutationModule writes a Go extension whose tool takes a turn in the file mutation queue with the SDK's free function (WithFileMutationQueue has no
@@ -162,25 +158,6 @@ func TestPackedMemberStoppingDoesNotReleaseAnotherMembersFileMutationTurn(t *tes
 			return []ExtConfig{
 				packedFactoryConfig("fm-a", writePackedFileMutationModule(t, "example.com/fmpack/a", "fm-a", "hold_a"), "example.com/fmpack/a", "ha"),
 				packedFactoryConfig("fm-b", writePackedFileMutationModule(t, "example.com/fmpack/b", "fm-b", "hold_b"), "example.com/fmpack/b", "hb"),
-			}
-		}},
-		{"python", func(t *testing.T) []ExtConfig {
-			python := toolchain.PythonExecutable(runtime.GOOS, exec.LookPath)
-			if _, err := exec.LookPath(python); err != nil {
-				t.Skipf("%s not found: %v", python, err)
-			}
-			return []ExtConfig{
-				packedPythonFactoryConfig("fm-a", writePackedPythonFileMutationModule(t, "fm_py_a", "fm-a", "hold_a"), "fm_py_a", "ha"),
-				packedPythonFactoryConfig("fm-b", writePackedPythonFileMutationModule(t, "fm_py_b", "fm-b", "hold_b"), "fm_py_b", "hb"),
-			}
-		}},
-		{"rust", func(t *testing.T) []ExtConfig {
-			if _, err := exec.LookPath("cargo"); err != nil {
-				t.Skipf("cargo not found: %v", err)
-			}
-			return []ExtConfig{
-				packedRustFactoryConfig("fm-a", writePackedRustFileMutationCrate(t, "fm_a", "fm-a", "hold_a"), "fm_a", "ha"),
-				packedRustFactoryConfig("fm-b", writePackedRustFileMutationCrate(t, "fm_b", "fm-b", "hold_b"), "fm_b", "hb"),
 			}
 		}},
 	}

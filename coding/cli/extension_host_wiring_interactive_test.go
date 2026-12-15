@@ -44,7 +44,7 @@ func TestInteractiveExtensionHostWiringMatchesHeadlessModes(t *testing.T) {
 	home, cwd := shortTempDir(t), t.TempDir()
 	report := filepath.Join(t.TempDir(), "report.jsonl")
 	args := []string{"--no-extensions", "--no-skills", "--no-prompt-templates", "--no-approve", "--session-dir", filepath.Join(home, "sessions")}
-	for _, fixture := range []string{"host-wiring-session-actions.mjs", "host-wiring-virtual-model.py"} {
+	for _, fixture := range []string{"host-wiring-session-actions.mjs", "host-wiring-virtual-model.mjs"} {
 		path, err := filepath.Abs(filepath.Join("testdata", fixture))
 		if err != nil {
 			t.Fatal(err)

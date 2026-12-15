@@ -82,10 +82,6 @@ func buildNativeArtifact(ctx context.Context, source pigSource, p *piglet.Piglet
 		switch cell.Strategy {
 		case subprocess.CellStrategyPackedGo:
 			sc, err = buildGoCell(cellCtx, cell, cacheRoot, host)
-		case subprocess.CellStrategyPackedRust:
-			sc, err = buildRustCell(cellCtx, cell, cacheRoot, host)
-		case subprocess.CellStrategyPackedLisp:
-			sc, err = buildLispCell(cellCtx, cell, cacheRoot, host)
 		case subprocess.CellStrategyPackedNode:
 			sc, err = buildNodeCell(cell, cacheRoot, host)
 		case subprocess.CellStrategyIsolated:
@@ -97,8 +93,6 @@ func buildNativeArtifact(ctx context.Context, source pigSource, p *piglet.Piglet
 				sc, err = buildSourceCell(cellCtx, cfg, cacheRoot, host)
 			case cfg.RuntimeLanguage == "go":
 				sc, err = buildGoCell(cellCtx, cell, cacheRoot, host)
-			case cfg.RuntimeLanguage == "rust":
-				sc, err = buildRustCell(cellCtx, cell, cacheRoot, host)
 			default:
 				if err := stripRuntimeConflict(p, cell, false); err != nil {
 					return nil, err
@@ -325,54 +319,8 @@ func buildGoCell(ctx context.Context, cell subprocess.CellSpec, cacheRoot string
 	}, nil
 }
 
-func buildRustCell(ctx context.Context, cell subprocess.CellSpec, cacheRoot string, host Target) (stagedCell, error) {
-	rustExts, err := rustExtensions(cell)
-	if err != nil {
-		return stagedCell{}, err
-	}
-	packed, err := runtimecell.BuildRustPackedCell(ctx, cacheRoot, cell.Key, rustExts)
-	if err != nil {
-		return stagedCell{}, fmt.Errorf("build cell %q: %w", cell.Key, err)
-	}
-	exts := make([]cellpack.ExtEntry, len(rustExts))
-	for i, e := range rustExts {
-		exts[i] = cellpack.ExtEntry{Name: e.Name, Hash: e.Hash}
-	}
-	rel := "rust/" + shortHash(packed.Hash) + "/runner"
-	return stagedCell{
-		entry: cellpack.CellEntry{
-			Language: "rust", Key: cell.Key, Strategy: string(cell.Strategy), OS: host.OS, Arch: host.Arch,
-			Binary: rel, Extensions: exts,
-		},
-		binaryPath: packed.BinaryPath,
-	}, nil
-}
-
 // buildLispCell builds the SBCL runner image of a packed-lisp cell through the cache the runtime uses, so the Binary
 // starts the image it embeds without SBCL or the extension's source.
-func buildLispCell(ctx context.Context, cell subprocess.CellSpec, cacheRoot string, host Target) (stagedCell, error) {
-	lispExts, err := cell.LispExtensions()
-	if err != nil {
-		return stagedCell{}, err
-	}
-	packed, err := runtimecell.BuildLispPackedCell(ctx, cacheRoot, cell.Key, lispExts)
-	if err != nil {
-		return stagedCell{}, fmt.Errorf("build cell %q: %w", cell.Key, err)
-	}
-	exts := make([]cellpack.ExtEntry, len(lispExts))
-	for i, e := range lispExts {
-		exts[i] = cellpack.ExtEntry{Name: e.Name, Hash: e.Hash}
-	}
-	rel := "lisp/" + shortHash(packed.Hash) + "/runner"
-	return stagedCell{
-		entry: cellpack.CellEntry{
-			Language: "lisp", Key: cell.Key, Strategy: string(cell.Strategy), OS: host.OS, Arch: host.Arch,
-			Binary: rel, Extensions: exts,
-		},
-		binaryPath: packed.BinaryPath,
-	}, nil
-}
-
 // goExtensions returns the packed-go descriptors for a cell. It covers a shared
 // packed-go cell and a single fissioned Go factory cell,
 // which the runtime builds identically via BuildGoPackedCell keyed by cell.Key.
@@ -393,20 +341,6 @@ func goExtensions(cell subprocess.CellSpec) ([]runtimecell.GoExtension, error) {
 
 // rustExtensions mirrors goExtensions for packed-rust and isolated rust-factory
 // cells. The single-cell mapping mirrors core's rustExtensionFromConfig.
-func rustExtensions(cell subprocess.CellSpec) ([]runtimecell.RustExtension, error) {
-	if cell.Strategy == subprocess.CellStrategyPackedRust {
-		return cell.RustExtensions()
-	}
-	cfg := cell.Extensions[0]
-	if cfg.Source == "" || cfg.Package == "" || cfg.Factory != "new_extension" {
-		return nil, fmt.Errorf("rust factory %q must provide source/package and pub fn new_extension() -> Extension", cfg.Name)
-	}
-	return []runtimecell.RustExtension{{
-		Name: cfg.Name, Root: cfg.Source, Package: cfg.Package,
-		Factory: cfg.Factory, Hash: extHash(cfg),
-	}}, nil
-}
-
 // extHash mirrors core's valueOr(cfg.ContentHash, cfg.Source): the per-extension
 // identity the runtime recomputes and the resolver matches on.
 func extHash(cfg subprocess.ExtConfig) string {

@@ -140,18 +140,6 @@ func deathFixtures() []waiterFixture {
 			cfg.Isolation = "strict"
 			return []ExtConfig{cfg}
 		}},
-		waiterFixture{name: "python packed", death: deathStopsCell, packed: true, configs: func(t *testing.T, _ int) []ExtConfig {
-			return []ExtConfig{
-				packedPythonFactoryConfig("death-py-b", writePackedPythonFactoryModule(t, "death_py_b", "death-py-b", "tool_b"), "death_py_b", "death-py-b"),
-				packedPythonFactoryConfig("death-py-a", writePackedPythonFactoryModule(t, "death_py_a", "death-py-a", "tool_a"), "death_py_a", "death-py-a"),
-			}
-		}},
-		waiterFixture{name: "rust packed", death: deathStopsCell, packed: true, configs: func(t *testing.T, _ int) []ExtConfig {
-			return []ExtConfig{
-				packedRustFactoryConfig("death-rust-b", writePackedRustFactoryCrate(t, "death_rust_b", "death-rust-b", "tool_b"), "death_rust_b", "death-rust-b"),
-				packedRustFactoryConfig("death-rust-a", writePackedRustFactoryCrate(t, "death_rust_a", "death-rust-a", "tool_a"), "death_rust_a", "death-rust-a"),
-			}
-		}},
 	)
 }
 

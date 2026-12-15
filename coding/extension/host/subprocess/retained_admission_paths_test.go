@@ -250,13 +250,3 @@ func TestGoFactoryReloadWithControlCharactersInNameAndSocketDirectory(t *testing
 	controlRuntimeDir(t)
 	goFactoryRetainedCases(t, "retained\tgo")
 }
-
-func TestPythonFactoryReloadWithControlCharactersInNameAndSocketDirectory(t *testing.T) {
-	controlRuntimeDir(t)
-	pythonFactoryRetainedCases(t, "retained\tpy")
-}
-
-func TestRustFactoryReloadWithControlCharactersInNameAndSocketDirectory(t *testing.T) {
-	controlRuntimeDir(t)
-	rustFactoryRetainedCases(t, "retained\trs")
-}

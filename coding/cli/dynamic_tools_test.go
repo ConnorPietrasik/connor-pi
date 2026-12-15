@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -64,6 +65,10 @@ func TestDynamicToolsModeBindingReachesProvider(t *testing.T) {
 	source, err := filepath.Abs("../../.upstream/current/packages/coding-agent/examples/extensions/dynamic-tools.ts")
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The extension is the pinned upstream example; a checkout without the mirrored tree has nothing to load.
+	if _, err := os.Stat(source); err != nil {
+		t.Skipf("the pinned upstream tree is not checked out: %v", err)
 	}
 	loaded, failures := h.LoadAll(t.Context(), []subprocess.ExtConfig{{Name: "dynamic-tools", Source: source, Enabled: true}})
 	if len(failures) != 0 {

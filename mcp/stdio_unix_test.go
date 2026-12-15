@@ -3,8 +3,10 @@
 package mcp_test
 
 import (
+	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -44,7 +46,7 @@ func TestStdioTransportKillsAServerThatIgnoresShutdownIncludingItsChildren(t *te
 	}
 	alive := true
 	for i := 0; i < 100 && alive; i++ {
-		if err := syscall.Kill(grandchild, 0); err != nil {
+		if !processAlive(grandchild) {
 			alive = false
 		} else {
 			time.Sleep(20 * time.Millisecond)
@@ -76,7 +78,20 @@ func killGroupOnCleanup(t *testing.T, pid int) {
 	t.Cleanup(func() { _ = syscall.Kill(-pid, syscall.SIGKILL) })
 }
 
-func processAlive(pid int) bool { return syscall.Kill(pid, 0) == nil }
+// processAlive reports whether pid is a process that still runs. A zombie does not: it was signalled and waits only for a
+// parent to reap it, and a container whose PID 1 reaps nothing leaves one behind forever.
+func processAlive(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	state, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return true
+	}
+	// The state follows the command, which holds spaces and parentheses: the last field before it.
+	fields := strings.Fields(string(state))
+	return len(fields) < 3 || fields[2] != "Z"
+}
 
 func waitProcessGone(t *testing.T, pid int) {
 	t.Helper()

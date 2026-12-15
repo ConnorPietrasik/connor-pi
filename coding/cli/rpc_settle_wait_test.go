@@ -117,14 +117,6 @@ func rpcSettleImplementations(t *testing.T) []rpcSettleImplementation {
 	if err != nil {
 		t.Fatal(err)
 	}
-	python, err := filepath.Abs(filepath.Join("testdata", "rpc-settle-wait.py"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lisp, err := filepath.Abs(filepath.Join("testdata", "rpc-settle-wait.lisp"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	return []rpcSettleImplementation{
 		{"pi", startRPCSettleWaitPi},
 		{"pig-node", func(t *testing.T, env ...string) *rpcProcess { return startRPCSettleWaitPig(t, node, env) }},
@@ -132,18 +124,7 @@ func rpcSettleImplementations(t *testing.T) []rpcSettleImplementation {
 		{"pig-go", func(t *testing.T, env ...string) *rpcProcess {
 			return startRPCSettleWaitPig(t, buildGoSDKFixture(t, "rpc-settle-wait-go"), env)
 		}},
-		{"pig-rust", func(t *testing.T, env ...string) *rpcProcess {
-			return startRPCSettleWaitPig(t, buildRustSettleWait(t), env)
-		}},
-		{"pig-python", func(t *testing.T, env ...string) *rpcProcess { return startRPCSettleWaitPig(t, python, env) }},
-		{"pig-lisp", func(t *testing.T, env ...string) *rpcProcess { return startRPCSettleWaitPig(t, lisp, env) }},
 	}
-}
-
-// buildRustSettleWait builds testdata/rpc-settle-wait-rs once per test process and returns the executable.
-func buildRustSettleWait(t *testing.T) string {
-	t.Helper()
-	return buildRustSDKFixture(t, "rpc-settle-wait-rs")
 }
 
 // rpcSettleNodeImplementations are Pi and Pig's Node runtime, alone in its process and packed with a sibling extension (D20). The runtime reports the end of a Node handler's event-loop window (D86), so these rows answer alike.

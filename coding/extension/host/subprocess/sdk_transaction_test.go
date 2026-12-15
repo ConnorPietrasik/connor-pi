@@ -4,27 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/pigsdklock"
 )
-
-func TestPythonStageCellHoldsSDKLeaseThroughStartup(t *testing.T) {
-	configRoot := t.TempDir()
-	release, err := pigsdklock.AcquireStage(context.Background(), configRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = release() }()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-	host := NewHostWithConfigRoot(t.TempDir(), configRoot)
-	_, err = host.stageCell(ctx, CellSpec{Language: "python", Strategy: "invalid"}, nil)
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("stage cell error = %v, want SDK lease wait", err)
-	}
-}
 
 func TestGoStageCellDoesNotHoldSDKLeaseThroughStartup(t *testing.T) {
 	configRoot := t.TempDir()

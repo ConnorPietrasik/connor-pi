@@ -24,7 +24,6 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 	"github.com/Pi-in-Go/PiG/internal/testenv"
-	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
 
 // Pi's loader awaits factories without a deadline. PiG's subprocess load must
@@ -174,117 +173,6 @@ func packedCellSnapshot(host *Host, names ...string) ([]bool, []string) {
 		}
 	}
 	return present, keys
-}
-
-func TestHost_ReloadPlansPackedPythonAndFissionsQuarantinedCell(t *testing.T) {
-	// Packed toolchain builds are intentionally serial in this package. Running
-	// Go, Rust, and Python cell builds together can exhaust CI process memory.
-	python := toolchain.PythonExecutable(runtime.GOOS, exec.LookPath)
-	if _, err := exec.LookPath(python); err != nil {
-		t.Skipf("%s not found: %v", python, err)
-	}
-	rootA := writePackedPythonFactoryModule(t, "reload_py_a", "reload-py-a", "tool_a")
-	rootB := writePackedPythonFactoryModule(t, "reload_py_b", "reload-py-b", "tool_b")
-	configs := []ExtConfig{
-		packedPythonFactoryConfig("reload-py-a", rootA, "reload_py_a", "ha"),
-		packedPythonFactoryConfig("reload-py-b", rootB, "reload_py_b", "hb"),
-	}
-	h := NewHost(t.TempDir())
-	h.SetConfigLoader(func() ([]ExtConfig, error) { return configs, nil })
-	t.Cleanup(func() { h.Shutdown("test done") })
-	ctx, cancel := buildContext(t)
-	defer cancel()
-	if _, err := h.Reload(ctx); err != nil {
-		t.Fatal(err)
-	}
-	firstPresent, firstKeys := packedCellSnapshot(h, "reload-py-a", "reload-py-b")
-	if !firstPresent[0] || !firstPresent[1] || firstKeys[0] == "" || firstKeys[0] != firstKeys[1] {
-		t.Fatalf("expected python extensions in one packed cell, present=%v keys=%q", firstPresent, firstKeys)
-	}
-	assertPackedProjectTrust(t, h)
-	packedKey := firstKeys[0]
-	// CNC-002: a single crash's quarantine is released on the very next
-	// explicit Reload (the packed cell gets one more chance to repack), so
-	// only a cell key whose circuit breaker has actually tripped stays
-	// fissioned. Quarantine it MaxCrashes times, matching the same budget
-	// every isolated extension's own Supervisor already enforces, before
-	// the Reload this test asserts on.
-	for range DefaultSupervisorConfig().MaxCrashes {
-		h.quarantinePackedCell(packedKey, "boom")
-	}
-	if _, err := h.Reload(ctx); err != nil {
-		t.Fatal(err)
-	}
-	secondPresent, secondKeys := packedCellSnapshot(h, "reload-py-a", "reload-py-b")
-	if !secondPresent[0] || !secondPresent[1] || secondKeys[0] == "" || secondKeys[1] == "" || secondKeys[0] == packedKey || secondKeys[1] == packedKey || secondKeys[0] == secondKeys[1] {
-		t.Fatalf("expected python fission to separate generated isolated cells, old=%q present=%v keys=%q", packedKey, secondPresent, secondKeys)
-	}
-}
-
-func TestHost_ReloadPlansPackedRustAndFissionsQuarantinedCell(t *testing.T) {
-	t.Parallel()
-	if _, err := exec.LookPath("cargo"); err != nil {
-		t.Skipf("cargo not found: %v", err)
-	}
-	rootA := writePackedRustFactoryCrate(t, "reload_rust_a", "reload-rust-a", "tool_a")
-	rootB := writePackedRustFactoryCrate(t, "reload_rust_b", "reload-rust-b", "tool_b")
-	configs := []ExtConfig{
-		packedRustFactoryConfig("reload-rust-a", rootA, "reload_rust_a", "ha"),
-		packedRustFactoryConfig("reload-rust-b", rootB, "reload_rust_b", "hb"),
-	}
-	h := NewHost(t.TempDir())
-	h.SetConfigLoader(func() ([]ExtConfig, error) { return configs, nil })
-	t.Cleanup(func() { h.Shutdown("test done") })
-	// The reloads run three cargo builds: the packed cell, then one isolated
-	// cell per extension. On a Windows host they take about 160s even alone,
-	// and a fixed budget cancelled the last build under load, which left an
-	// extension missing. The test binary's deadline bounds them instead.
-	ctx := t.Context()
-	if _, err := h.Reload(ctx); err != nil {
-		t.Fatal(err)
-	}
-	h.mu.Lock()
-	firstA := h.exts["reload-rust-a"]
-	firstB := h.exts["reload-rust-b"]
-	firstAKey, firstBKey := "", ""
-	if firstA != nil {
-		firstAKey = firstA.packedCellKey
-	}
-	if firstB != nil {
-		firstBKey = firstB.packedCellKey
-	}
-	h.mu.Unlock()
-	if firstA == nil || firstB == nil || firstAKey == "" || firstAKey != firstBKey {
-		t.Fatalf("expected rust extensions in one packed cell, got present=%t/%t keys=%q/%q", firstA != nil, firstB != nil, firstAKey, firstBKey)
-	}
-	assertPackedProjectTrust(t, h)
-	packedKey := firstAKey
-	// CNC-002: a single crash's quarantine is released on the very next
-	// explicit Reload (the packed cell gets one more chance to repack), so
-	// only a cell key whose circuit breaker has actually tripped stays
-	// fissioned. Quarantine it MaxCrashes times, matching the same budget
-	// every isolated extension's own Supervisor already enforces, before
-	// the Reload this test asserts on.
-	for range DefaultSupervisorConfig().MaxCrashes {
-		h.quarantinePackedCell(packedKey, "boom")
-	}
-	if _, err := h.Reload(ctx); err != nil {
-		t.Fatal(err)
-	}
-	h.mu.Lock()
-	secondA := h.exts["reload-rust-a"]
-	secondB := h.exts["reload-rust-b"]
-	secondAKey, secondBKey := "", ""
-	if secondA != nil {
-		secondAKey = secondA.packedCellKey
-	}
-	if secondB != nil {
-		secondBKey = secondB.packedCellKey
-	}
-	h.mu.Unlock()
-	if secondA == nil || secondB == nil || secondAKey == "" || secondBKey == "" || secondAKey == packedKey || secondBKey == packedKey || secondAKey == secondBKey {
-		t.Fatalf("expected rust fission to separate generated isolated cells, old=%q new present=%t/%t keys=%q/%q", packedKey, secondA != nil, secondB != nil, secondAKey, secondBKey)
-	}
 }
 
 func TestHost_ReloadPlansPackedGoAndFissionsQuarantinedCell(t *testing.T) {
@@ -826,25 +714,6 @@ func focusedPackedSDKCases() []focusedPackedSDKCase {
 				packedFactoryConfig("focused-go-b", writePackedFactoryModule(t, "example.com/focused/gob", "focused-go-b", "tool-b", true), "example.com/focused/gob", "hb"),
 			}
 		}},
-		{"python", func(t *testing.T) []ExtConfig {
-			python := toolchain.PythonExecutable(runtime.GOOS, exec.LookPath)
-			if _, err := exec.LookPath(python); err != nil {
-				t.Skipf("%s is not installed", python)
-			}
-			return []ExtConfig{
-				packedPythonFactoryConfig("focused-py-a", writePackedPythonFactoryModule(t, "focused_py_a", "focused-py-a", "tool-a"), "focused_py_a", "ha"),
-				packedPythonFactoryConfig("focused-py-b", writePackedPythonFactoryModule(t, "focused_py_b", "focused-py-b", "tool-b"), "focused_py_b", "hb"),
-			}
-		}},
-		{"rust", func(t *testing.T) []ExtConfig {
-			if _, err := exec.LookPath("cargo"); err != nil {
-				t.Skip("cargo is not installed")
-			}
-			return []ExtConfig{
-				packedRustFactoryConfig("focused-rs-a", writePackedRustFactoryCrate(t, "focused_rs_a", "focused-rs-a", "tool-a"), "focused_rs_a", "ha"),
-				packedRustFactoryConfig("focused-rs-b", writePackedRustFactoryCrate(t, "focused_rs_b", "focused-rs-b", "tool-b"), "focused_rs_b", "hb"),
-			}
-		}},
 	}
 }
 
@@ -1034,21 +903,6 @@ func TestPackedSDKFocusedComponentAndSessionActionsMatch(t *testing.T) {
 			return []ExtConfig{
 				packedFactoryConfig("timer-go-a", writePackedFactoryModule(t, "example.com/timer/goa", "timer-go-a", "tool-a"), "example.com/timer/goa", "ha"),
 				packedFactoryConfig("timer-go-b", writePackedFactoryModule(t, "example.com/timer/gob", "timer-go-b", "tool-b"), "example.com/timer/gob", "hb"),
-			}
-		}},
-		{"python", func(t *testing.T) []ExtConfig {
-			return []ExtConfig{
-				packedPythonFactoryConfig("timer-py-a", writePackedPythonFactoryModule(t, "timer_py_a", "timer-py-a", "tool-a"), "timer_py_a", "ha"),
-				packedPythonFactoryConfig("timer-py-b", writePackedPythonFactoryModule(t, "timer_py_b", "timer-py-b", "tool-b"), "timer_py_b", "hb"),
-			}
-		}},
-		{"rust", func(t *testing.T) []ExtConfig {
-			if _, err := exec.LookPath("cargo"); err != nil {
-				t.Skip("cargo is not installed")
-			}
-			return []ExtConfig{
-				packedRustFactoryConfig("timer-rs-a", writePackedRustFactoryCrate(t, "timer_rs_a", "timer-rs-a", "tool-a"), "timer_rs_a", "ha"),
-				packedRustFactoryConfig("timer-rs-b", writePackedRustFactoryCrate(t, "timer_rs_b", "timer-rs-b", "tool-b"), "timer_rs_b", "hb"),
 			}
 		}},
 	}

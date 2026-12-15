@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"os"
 	"os/exec"
 	"reflect"
 	"strings"
@@ -21,7 +22,12 @@ func probeUpstreamUtilities(t *testing.T, probes []utilityProbe) []json.RawMessa
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/upstream-utils.mjs", "../../../.upstream/current/packages/coding-agent/examples/extensions/plan-mode/utils.ts")
+	const upstreamUtils = "../../../.upstream/current/packages/coding-agent/examples/extensions/plan-mode/utils.ts"
+	// The probe runs the pinned upstream source; a checkout without the mirrored tree has nothing to compare against.
+	if _, err := os.Stat(upstreamUtils); err != nil {
+		t.Skipf("the pinned upstream tree is not checked out: %v", err)
+	}
+	cmd := exec.CommandContext(t.Context(), "node", "testdata/upstream-utils.mjs", upstreamUtils)
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

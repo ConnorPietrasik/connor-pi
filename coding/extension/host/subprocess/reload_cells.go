@@ -156,15 +156,6 @@ func (h *Host) stageCell(ctx context.Context, cell CellSpec, oldByName map[strin
 		case CellStrategyPackedGo:
 			staged, err := h.stagePackedGo(ctx, cell, oldByName, &rep)
 			return stageOutcome{staged: staged, report: rep}, err
-		case CellStrategyPackedRust:
-			staged, err := h.stagePackedRust(ctx, cell, oldByName, &rep)
-			return stageOutcome{staged: staged, report: rep}, err
-		case CellStrategyPackedPython:
-			staged, err := h.stagePackedPython(ctx, cell, oldByName, &rep)
-			return stageOutcome{staged: staged, report: rep}, err
-		case CellStrategyPackedLisp:
-			staged, err := h.stageLisp(ctx, cell, oldByName, &rep)
-			return stageOutcome{staged: staged, report: rep}, err
 		case CellStrategyPackedNode:
 			staged, err := h.stagePackedNode(ctx, cell, oldByName, &rep)
 			return stageOutcome{staged: staged, report: rep}, err
@@ -172,28 +163,14 @@ func (h *Host) stageCell(ctx context.Context, cell CellSpec, oldByName map[strin
 			return stageOutcome{}, fmt.Errorf("unsupported cell strategy %q", cell.Strategy)
 		}
 	}
-	// Packed Python runners import the staged SDK when the subprocess starts, so
-	// keep its lease through registration. Go and Rust consume staged sources
-	// only while compiling; their builders own a narrower lease and must not
-	// hold the global transaction lock while a subprocess registers.
-	if cell.Language == "python" || cell.Language == "lisp" {
-		return pigsdklock.WithBuild(ctx, h.builder.configRoot, work)
-	}
+	// Go consumes staged sources only while compiling; its builder owns a narrower
+	// lease and must not hold the global transaction lock while a subprocess registers.
 	return work()
 }
 
 func (h *Host) stageIsolated(ctx context.Context, cfg ExtConfig, oldByName map[string]*managedExt, rep *ReloadCellReport) ([]stagedManagedExt, error) {
 	if isGoFactoryConfig(cfg) {
 		return h.stageIsolatedGoFactory(ctx, cfg, oldByName, rep)
-	}
-	if isRustFactoryConfig(cfg) {
-		return h.stageIsolatedRustFactory(ctx, cfg, oldByName, rep)
-	}
-	if isPythonFactoryConfig(cfg) {
-		return h.stageIsolatedPythonFactory(ctx, cfg, oldByName, rep)
-	}
-	if isLispFactoryConfig(cfg) {
-		return h.stageLisp(ctx, isolatedCell(cfg, "factory"), oldByName, rep)
 	}
 	resolved := cfg
 	h.markExtension(cfg.Name, "build-check-start")
@@ -240,22 +217,6 @@ func (h *Host) stageIsolatedGoFactory(ctx context.Context, cfg ExtConfig, oldByN
 	return h.stageBuilt(ctx, isolatedCell(cfg, "factory"), oldByName, rep, "", h.goCellBuild(ctx, []runtimecell.GoExtension{goExt}))
 }
 
-func (h *Host) stageIsolatedRustFactory(ctx context.Context, cfg ExtConfig, oldByName map[string]*managedExt, rep *ReloadCellReport) ([]stagedManagedExt, error) {
-	rustExt, err := rustExtensionFromConfig(cfg)
-	if err != nil {
-		return nil, err
-	}
-	return h.stageBuilt(ctx, isolatedCell(cfg, "factory"), oldByName, rep, "Rust ", rustCellBuild(ctx, []runtimecell.RustExtension{rustExt}))
-}
-
-func (h *Host) stageIsolatedPythonFactory(ctx context.Context, cfg ExtConfig, oldByName map[string]*managedExt, rep *ReloadCellReport) ([]stagedManagedExt, error) {
-	pyExt, err := pythonExtensionFromConfig(cfg)
-	if err != nil {
-		return nil, err
-	}
-	return h.stageBuilt(ctx, isolatedCell(cfg, "factory"), oldByName, rep, "Python ", pythonCellBuild(ctx, []runtimecell.PythonExtension{pyExt}))
-}
-
 func (h *Host) stagePackedGo(ctx context.Context, cell CellSpec, oldByName map[string]*managedExt, rep *ReloadCellReport) ([]stagedManagedExt, error) {
 	goExts, err := cell.GoExtensions()
 	if err != nil {
@@ -270,26 +231,6 @@ type cellBuild func(cacheRoot, key string) (*runtimecell.GoPackedCell, error)
 func (h *Host) goCellBuild(ctx context.Context, exts []runtimecell.GoExtension) cellBuild {
 	return func(cacheRoot, key string) (*runtimecell.GoPackedCell, error) {
 		return runtimecell.BuildGoPackedCellWithSDKRoot(ctx, cacheRoot, key, exts, h.stagedGoSDKRoot())
-	}
-}
-
-func rustCellBuild(ctx context.Context, exts []runtimecell.RustExtension) cellBuild {
-	return func(cacheRoot, key string) (*runtimecell.GoPackedCell, error) {
-		packed, err := runtimecell.BuildRustPackedCell(ctx, cacheRoot, key, exts)
-		if err != nil {
-			return nil, err
-		}
-		return rustStartCell(packed)
-	}
-}
-
-func pythonCellBuild(ctx context.Context, exts []runtimecell.PythonExtension) cellBuild {
-	return func(cacheRoot, key string) (*runtimecell.GoPackedCell, error) {
-		packed, err := runtimecell.BuildPythonPackedCell(ctx, cacheRoot, key, exts)
-		if err != nil {
-			return nil, err
-		}
-		return pythonStartCell(packed)
 	}
 }
 
@@ -335,14 +276,6 @@ func (h *Host) stagedGoSDKRoot() string {
 		return ""
 	}
 	return dir
-}
-
-func (h *Host) stagePackedRust(ctx context.Context, cell CellSpec, oldByName map[string]*managedExt, rep *ReloadCellReport) ([]stagedManagedExt, error) {
-	rustExts, err := cell.RustExtensions()
-	if err != nil {
-		return nil, err
-	}
-	return h.stageBuilt(ctx, cell, oldByName, rep, "Rust ", rustCellBuild(ctx, rustExts))
 }
 
 type packedConfigsKey struct{}
@@ -411,14 +344,6 @@ func (h *Host) stagePackedNode(ctx context.Context, cell CellSpec, oldByName map
 	return staged, nil
 }
 
-func (h *Host) stagePackedPython(ctx context.Context, cell CellSpec, oldByName map[string]*managedExt, rep *ReloadCellReport) ([]stagedManagedExt, error) {
-	pyExts, err := cell.PythonExtensions()
-	if err != nil {
-		return nil, err
-	}
-	return h.stageBuilt(ctx, cell, oldByName, rep, "Python ", pythonCellBuild(ctx, pyExts))
-}
-
 func anyExisting(cfgs []ExtConfig, oldByName map[string]*managedExt) bool {
 	for _, cfg := range cfgs {
 		if _, ok := oldByName[cfg.Name]; ok {
@@ -457,33 +382,6 @@ func goExtensionFromConfig(cfg ExtConfig) (runtimecell.GoExtension, error) {
 		Hash:             valueOr(cfg.ContentHash, cfg.Source),
 		WorkspaceModules: append([]string(nil), cfg.GoWorkspaceModules...),
 		Verify:           cfg.sourceCheck,
-	}, nil
-}
-
-func rustExtensionFromConfig(cfg ExtConfig) (runtimecell.RustExtension, error) {
-	if !isRustFactoryConfig(cfg) {
-		return runtimecell.RustExtension{}, fmt.Errorf("extension %q is not a Rust factory extension", cfg.Name)
-	}
-	return runtimecell.RustExtension{
-		Name:    cfg.Name,
-		Root:    cfg.Source,
-		Package: cfg.Package,
-		Factory: cfg.Factory,
-		Hash:    valueOr(cfg.ContentHash, cfg.Source),
-		Verify:  cfg.sourceCheck,
-	}, nil
-}
-
-func pythonExtensionFromConfig(cfg ExtConfig) (runtimecell.PythonExtension, error) {
-	if !isPythonFactoryConfig(cfg) {
-		return runtimecell.PythonExtension{}, fmt.Errorf("extension %q is not a Python factory extension", cfg.Name)
-	}
-	return runtimecell.PythonExtension{
-		Name:    cfg.Name,
-		Root:    cfg.Source,
-		Package: cfg.Package,
-		Factory: cfg.Factory,
-		Hash:    valueOr(cfg.ContentHash, cfg.Source),
 	}, nil
 }
 

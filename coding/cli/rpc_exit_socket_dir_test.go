@@ -43,13 +43,8 @@ func TestAnRPCPigThatEndsNormallyLeavesNoSocketDirectory(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
-			for name, content := range map[string]string{
-				"lo_a.py":      pythonModuleStateProbe("lo_a", false, "lo_helper"),
-				"lo_helper.py": "VERSION = \"v1\"\n",
-			} {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
-					t.Fatal(err)
-				}
+			if err := os.WriteFile(filepath.Join(dir, "lo_a.mjs"), []byte(socketProbeNode), 0o600); err != nil {
+				t.Fatal(err)
 			}
 			home, cwd, sessionDir, probeLog := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
 			agentDir := filepath.Join(home, "pig")
@@ -63,8 +58,8 @@ func TestAnRPCPigThatEndsNormallyLeavesNoSocketDirectory(t *testing.T) {
 			env := []string{"HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1",
 				"RELOAD_PROBE_LOG=" + probeLog, "XDG_RUNTIME_DIR=" + socketBase, "TMPDIR=" + socketBase, "TEMP=" + socketBase, "TMP=" + socketBase}
 			wait := testbudget.Wait(t)
-			process := startRPCProcessAt(t, cwd, env, "--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", filepath.Join(dir, "lo_a.py"))
-			awaitPythonProbeLines(t, filepath.Join(probeLog, "lo_a.log"), 1, wait)
+			process := startRPCProcessAt(t, cwd, env, "--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", filepath.Join(dir, "lo_a.mjs"))
+			awaitProbeLines(t, filepath.Join(probeLog, "lo_a.log"), 1, wait)
 			socketRoot := filepath.Join(socketBase, "pig")
 			if running := directoryNames(t, socketRoot); len(running) != 1 {
 				t.Fatalf("the running pig has the socket directories %v, want one", running)

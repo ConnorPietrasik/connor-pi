@@ -147,16 +147,12 @@ func unawaitedImplementations(t *testing.T) []unawaitedImplementation {
 		}
 		return path
 	}
-	node, python, lisp := abs("rpc-settle-wait.mjs"), abs("rpc-settle-wait.py"), abs("rpc-settle-wait.lisp")
+	node := abs("rpc-settle-wait.mjs")
 	goFixture := buildGoSDKFixture(t, "rpc-settle-wait-go")
-	rustFixture := buildRustSettleWait(t)
 	return []unawaitedImplementation{
 		{"pi", true, startUnawaitedPi},
 		{"pig-node", true, func(t *testing.T, env ...string) *rpcProcess { return startUnawaitedPig(t, node, env) }},
 		{"pig-go", false, func(t *testing.T, env ...string) *rpcProcess { return startUnawaitedPig(t, goFixture, env) }},
-		{"pig-rust", false, func(t *testing.T, env ...string) *rpcProcess { return startUnawaitedPig(t, rustFixture, env) }},
-		{"pig-python", false, func(t *testing.T, env ...string) *rpcProcess { return startUnawaitedPig(t, python, env) }},
-		{"pig-lisp", false, func(t *testing.T, env ...string) *rpcProcess { return startUnawaitedPig(t, lisp, env) }},
 	}
 }
 

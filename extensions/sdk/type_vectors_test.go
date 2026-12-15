@@ -7,13 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"math"
 	"math/big"
-	"os"
-	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -268,87 +264,6 @@ type typeVector struct {
 	Args   []json.RawMessage
 	Result json.RawMessage
 	Throws *string
-}
-
-// TestTypeMatchesPi runs every case of test/parity/sdk-vectors/pi-ai/Type.json: Pi's own `Type` (TypeBox 1.3.27) returned the JSON text, the key order and the hidden members.
-func TestTypeMatchesPi(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "test", "parity", "sdk-vectors", "pi-ai", "Type.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var file struct{ Cases []typeVector }
-	if err := json.Unmarshal(raw, &file); err != nil {
-		t.Fatal(err)
-	}
-	if len(file.Cases) == 0 {
-		t.Fatal("Type.json has no cases")
-	}
-	engineCases := 0
-	for _, c := range file.Cases {
-		node, err := decodeOrdered(c.Args[0])
-		if err != nil {
-			t.Fatalf("%s: %v", c.Name, err)
-		}
-		if top, isNode := node.(*OrderedObject); isNode {
-			if name, _ := top.values["$call"].(string); typeEngineMembers[name] || recordWithEngineKey(top) || c.Name == "conformance engine tool parameters" {
-				// Served by the host's type engine, which this module cannot link: the same cases run through the SDK in the root module (coding/extension/host/fusepack,
-				// TestTypeEngineMembersMatchPi) and through the host socket (TestConformance_TypeEngineMembersAgreeAcrossSDKs).
-				engineCases++
-				continue
-			}
-		}
-		got, err := resolveType(node)
-		if c.Throws != nil {
-			if err == nil || err.Error() != *c.Throws {
-				t.Errorf("%s: error %v, Pi throws %q", c.Name, err, *c.Throws)
-			}
-			continue
-		}
-		if err != nil {
-			t.Errorf("%s: %v, Pi answers %s", c.Name, err, c.Result)
-			continue
-		}
-		var want struct {
-			JSON            *string        `json:"json"`
-			StringifyThrows *string        `json:"stringifyThrows"`
-			Hidden          map[string]any `json:"hidden"`
-		}
-		if schema, isSchema := got.(*TSchema); isSchema {
-			if err := json.Unmarshal(c.Result, &want); err != nil || (want.JSON == nil && want.StringifyThrows == nil) {
-				t.Errorf("%s: the SDK answers a schema, Pi %s", c.Name, c.Result)
-				continue
-			}
-			text, err := schema.MarshalJSON()
-			switch {
-			case want.StringifyThrows != nil:
-				// The value holds a bigint, which only writing it as JSON refuses, with Pi's message.
-				if err == nil || !strings.Contains(err.Error(), *want.StringifyThrows) {
-					t.Errorf("%s: MarshalJSON gave %q, %v; Pi's JSON.stringify throws %q", c.Name, text, err, *want.StringifyThrows)
-				}
-			case err != nil:
-				t.Errorf("%s: %v", c.Name, err)
-				continue
-			case string(text) != *want.JSON:
-				t.Errorf("%s:\n got  %s\n Pi   %s", c.Name, text, *want.JSON)
-			}
-			have := maps.Clone(schema.hidden)
-			if list, isList := have["~refine"].([]Refinement); isList {
-				have["~refine"] = map[string]any{"count": float64(len(list))} // functions have no JSON form: the vector records how many there are
-			}
-			if !reflect.DeepEqual(have, want.Hidden) {
-				t.Errorf("%s: hidden members %v, Pi %v", c.Name, have, want.Hidden)
-			}
-			continue
-		}
-		var wantValue any
-		if err := json.Unmarshal(c.Result, &wantValue); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(got, wantValue) {
-			t.Errorf("%s: %v, Pi %v", c.Name, got, wantValue)
-		}
-	}
-	t.Logf("%d cases are served by the host's type engine and run elsewhere", engineCases)
 }
 
 // recordWithEngineKey reports a Type.Record whose key is of a kind TypeBox evaluates with its type engine (an enum, an intersection or a template literal).

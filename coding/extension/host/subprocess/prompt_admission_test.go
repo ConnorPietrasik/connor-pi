@@ -22,7 +22,7 @@ import (
 func TestPackedPromptHandlerBodyFIFO(t *testing.T) {
 	t.Parallel()
 	const prompts = 512
-	for _, language := range []string{"go", "python", "rust"} {
+	for _, language := range []string{"go"} {
 		t.Run(language, func(t *testing.T) {
 			configs := make([]ExtConfig, 0, 2)
 			for i := range 2 {
