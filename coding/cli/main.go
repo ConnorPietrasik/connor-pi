@@ -110,14 +110,6 @@ func resolveBuildIdentity(linkerBuild, moduleVersion string) string {
 // pig divergence (D39): PigletBinaryVersion is the baked release identity.
 var PigletBinaryVersion string
 
-// selfUpdateVersion uses the baked release version when present.
-func selfUpdateVersion() string {
-	if codingagent.PigletBinaryRelease != "" {
-		return codingagent.PigletBinaryRelease
-	}
-	return PigVersion
-}
-
 // cliVersionString is the `pig --version` output: PiG's own release.
 func cliVersionString() string {
 	return Version
@@ -736,8 +728,6 @@ func Main(cliArgs []string, options *MainOptions) {
 	binaryPath := guardBinaryIdentity()
 	setupCli()
 
-	// pig divergence (D39): publish update ownership before command dispatch.
-	codingagent.PigletBinaryRelease = PigletBinaryVersion
 	codingagent.InstalledPigVersion = PigVersion
 
 	// pig additive (D18): a Piglet Binary verifies its baked closure and
@@ -1628,9 +1618,6 @@ func Main(cliArgs []string, options *MainOptions) {
 			}
 			return names
 		},
-		// pig divergence (D39): standalone-binary self-update notice at startup.
-		// pig additive (D92): self-update is a shim a Piglet Binary can compile out; nil there.
-		BinaryUpdateChecker:        binaryUpdateChecker(),
 		ResourceSourceInfoProvider: resourceSourceInfoProvider(cwd, agentDir, services.SettingsManager(), flags, startupSourceResolver.Resolve),
 		ReloadResourceProvider:     reloadResourceSnapshotProvider(cwd, agentDir, services.SettingsManager(), resourceFlags, skillScopes),
 		ExtensionWarnings:          build.ExtensionWarnings,

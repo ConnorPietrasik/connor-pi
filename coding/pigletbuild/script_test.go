@@ -123,18 +123,15 @@ func TestAC2AC7SourceScriptFileAndStdoutCreateNoPigState(t *testing.T) {
 	}
 }
 
-// Every platform's launcher bytes, on any host (D69).
-func TestSourceScriptPerPlatform(t *testing.T) {
+// The launcher bytes quote the source path for a POSIX shell.
+func TestSourceScript(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		goos, source, want string
-	}{
-		{"linux", "/home/me/team's piglets/review.yaml", "#!/bin/sh\nexec pig --piglet '/home/me/team'\"'\"'s piglets/review.yaml' \"$@\"\n"},
-		{"darwin", "/Users/me/100% & piglets/review.yaml", "#!/bin/sh\nexec pig --piglet '/Users/me/100% & piglets/review.yaml' \"$@\"\n"},
-		{"windows", `C:\Users\me\team's 100% & piglets\review.yaml`, "@setlocal DisableDelayedExpansion\r\n@pig --piglet \"C:\\Users\\me\\team's 100%% & piglets\\review.yaml\" %*\r\n"},
+	for _, tc := range []struct{ source, want string }{
+		{"/home/me/team's piglets/review.yaml", "#!/bin/sh\nexec pig --piglet '/home/me/team'\"'\"'s piglets/review.yaml' \"$@\"\n"},
+		{"/Users/me/100% & piglets/review.yaml", "#!/bin/sh\nexec pig --piglet '/Users/me/100% & piglets/review.yaml' \"$@\"\n"},
 	} {
-		if got := string(sourceScript(tc.goos, tc.source)); got != tc.want {
-			t.Errorf("sourceScript(%s, %q) = %q, want %q", tc.goos, tc.source, got, tc.want)
+		if got := string(sourceScript(tc.source)); got != tc.want {
+			t.Errorf("sourceScript(%q) = %q, want %q", tc.source, got, tc.want)
 		}
 	}
 }

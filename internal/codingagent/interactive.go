@@ -833,23 +833,6 @@ func (m *InteractiveMode) releaseGrammarLoadHold() {
 	}
 }
 
-// startVersionCheck starts run()'s unawaited version check. A newer release posts its notice to the UI loop.
-//
-// upstream: packages/coding-agent/src/modes/interactive/interactive-mode.ts:1158-1163 (checkForNewPiVersion(...).then)
-func (m *InteractiveMode) startVersionCheck() {
-	// pig divergence (D39): the check reads the standalone binary's update manifest; Pi asks the package manager's version API.
-	if m.opts.BinaryUpdateChecker == nil {
-		return
-	}
-	//portlint:allow asyncorder Pi's checkForNewPiVersion(...).then is unawaited (interactive-mode.ts:1158-1163); its only ordering point is the UI loop postUITask queues to
-	go func() { //portlint:allow golifetime unawaited void promise in Pi (interactive-mode.ts:1158-1163); the checker takes no context and its notice is dropped once the loop exits
-		update := m.opts.BinaryUpdateChecker()
-		if update == nil {
-			return
-		}
-		m.postUITask(func() { m.showNewVersionNotification(update.LatestPiRelease) })
-	}()
-}
 
 // postUITask hands a closure to the main input loop to run
 // single-threaded with keystroke handling. Used by background workers
@@ -1406,12 +1389,6 @@ type InteractiveModeOptions struct {
 	// banner is shown. Mirrors upstream checkForPackageUpdates +
 	// showPackageUpdateNotification (interactive-mode.ts:660-665, 3449).
 	PackageUpdateChecker func() []string
-
-	// BinaryUpdateChecker, if set, is invoked asynchronously at startup and
-	// returns a newer-release notice for the pig binary itself, or nil. pig
-	// divergence (D39): standalone-binary self-update. The notice names the
-	// command that applies it (e.g. `pig update self`).
-	BinaryUpdateChecker func() *BinaryUpdate
 
 	// OfflineMode skips startup network catalog refreshes, like PI_OFFLINE.
 	OfflineMode bool
@@ -2301,8 +2278,6 @@ func (m *InteractiveMode) run(ctx context.Context) error {
 			m.postUITask(func() { m.finishPackageUpdateCheck(runtime.GOOS, updates) })
 		}()
 	}
-
-	m.startVersionCheck()
 
 	// Share the interactive catalog refresh with selectors, with independent cancellation for each caller.
 	if m.opts.ModelRegistry != nil && ModelNetworkEnabled() {

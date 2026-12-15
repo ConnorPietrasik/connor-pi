@@ -1,4 +1,4 @@
-//go:build linux || openbsd || dragonfly || solaris || darwin || freebsd || netbsd
+//go:build linux
 
 package tsruntime
 

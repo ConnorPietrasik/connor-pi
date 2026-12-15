@@ -38,10 +38,6 @@ func TestPlatformNamesPigTargets(t *testing.T) {
 	}{
 		{"linux", "amd64", false, "linux-x64"},
 		{"linux", "arm64", false, "linux-arm64"},
-		{"darwin", "arm64", false, "darwin-arm64"},
-		{"darwin", "amd64", false, "darwin-x64"},
-		{"windows", "amd64", false, "windows-x64"},
-		{"windows", "arm64", false, "windows-arm64"},
 		{"android", "arm64", false, "android-arm64"},
 		{"linux", "amd64", true, "android-x64"},
 	}
@@ -52,9 +48,9 @@ func TestPlatformNamesPigTargets(t *testing.T) {
 	}
 }
 
-// Every lock entry names one of PiG's eight release targets with a digest; each target has at least one Bun executable.
+// Every lock entry names one of PiG's four pinned release targets with a digest; each target has at least one Bun executable.
 func TestLockCoversEveryReleaseTarget(t *testing.T) {
-	targets := map[string]bool{"linux-x64": false, "linux-arm64": false, "darwin-x64": false, "darwin-arm64": false, "android-x64": false, "android-arm64": false, "windows-x64": false, "windows-arm64": false}
+	targets := map[string]bool{"linux-x64": false, "linux-arm64": false, "android-x64": false, "android-arm64": false}
 	for _, entry := range Lock {
 		if _, ok := targets[entry.Platform]; !ok {
 			t.Errorf("lock entry %s names platform %s", entry.Variant, entry.Platform)

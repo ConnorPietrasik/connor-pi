@@ -76,7 +76,6 @@ var themeRestoringTests = map[string]func(*testing.T){
 	"TestManagedToolRenderProbe":                                            TestManagedToolRenderProbe,
 	"TestNewInteractiveModeAppliesTerminalCapabilitySettings":               TestNewInteractiveModeAppliesTerminalCapabilitySettings,
 	"TestNewToolCardIsBuiltWithTheRegisteredDefinition":                     TestNewToolCardIsBuiltWithTheRegisteredDefinition,
-	"TestNewVersionNotificationBytesMatchPi":                                TestNewVersionNotificationBytesMatchPi,
 	"TestPackageUpdateNotificationBytesMatchPi":                             TestPackageUpdateNotificationBytesMatchPi,
 	"TestReadCardKeepsTheTextOnceAndRenderersGetStructuredContent":          TestReadCardKeepsTheTextOnceAndRenderersGetStructuredContent,
 	"TestReapplyToolPresentationDrawsCardsWithALaterResolution":             TestReapplyToolPresentationDrawsCardsWithALaterResolution,

@@ -2,14 +2,11 @@ package codingagent
 
 import (
 	"context"
-	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync/atomic"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/Pi-in-Go/PiG/internal/jsstring"
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 
 	"github.com/Pi-in-Go/PiG/agent"
@@ -335,62 +332,8 @@ func noticeFg(color, text string) string { return color + text + tui.FgClose(col
 
 func noticeBold(text string) string { return tui.ChalkBold(text) }
 
-// binaryUpdateNoticeBody builds the heading+instruction line for the
-// self-update notification, mirroring upstream showNewVersionNotification:
-// bold-warning "Update Available", newline, muted instruction with the accent
-// update command.
-func binaryUpdateNoticeBody(t *tui.Theme, latestVersion, command string) string {
-	return noticeBold(noticeFg(t.Warning, "Update Available")) +
-		"\n" + noticeFg(t.Muted, fmt.Sprintf("New version %s is available. Run ", latestVersion)) + noticeFg(t.Accent, command)
-}
 
-// showNewVersionNotification appends the startup update notice: the heading block, the release note as a muted Markdown block
-// between spacers, and the Changelog line, each padded by one column.
-//
-// upstream: packages/coding-agent/src/modes/interactive/interactive-mode.ts:4635 (showNewVersionNotification)
-func (m *InteractiveMode) showNewVersionNotification(release LatestPiRelease) {
-	t := tui.ActiveTheme()
-	var note string
-	if release.Note != nil {
-		note = jsstring.Trim(*release.Note)
-	}
-	// pig divergence (D39): Pi links its fixed pi.dev changelog; a release note that is a bare URL is pig's changelog link.
-	changelogURL, note := splitBinaryUpdateNotes(note)
-	blocks := []tui.Component{tui.NewThemedText(func() string { return binaryUpdateNoticeBody(tui.ActiveTheme(), release.Version, AppName+" update") }, 1, 0)}
-	if note != "" {
-		muted := func(text string) string { return noticeFg(t.Muted, text) }
-		noteBody := m.newChangelogMarkdown(note, 1, 0, &tui.DefaultTextStyle{Color: muted})
-		noteBody.FinishStreaming()
-		blocks = append(blocks,
-			tui.NewSpacer(1),
-			noteBody,
-			tui.NewSpacer(1),
-		)
-	}
-	if changelogURL != "" {
-		blocks = append(blocks, tui.NewThemedText(func() string {
-			t := tui.ActiveTheme()
-			link := noticeFg(t.Accent, changelogURL)
-			if tui.GetCapabilities().Hyperlinks {
-				link = tui.Hyperlink(link, changelogURL)
-			}
-			return noticeFg(t.Muted, "Changelog: ") + link
-		}, 1, 0))
-	}
-	m.appendBorderedNotice(blocks...)
-}
 
-// splitBinaryUpdateNotes separates a manifest note into a changelog URL and a
-// release note. PiG's release manifest carries the release page URL as its
-// note; that URL is the changelog link, so it is not repeated as a note block.
-// Any other text is a release note and names no changelog.
-func splitBinaryUpdateNotes(notes string) (changelogURL, note string) {
-	notes = jsstring.Trim(notes)
-	if u, err := url.Parse(notes); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && !strings.ContainsAny(notes, " \t\r\n") {
-		return notes, ""
-	}
-	return "", notes
-}
 
 // packageUpdateNoticeBody builds the body text for the package-update
 // notification, mirroring upstream showPackageUpdateNotification: bold-warning

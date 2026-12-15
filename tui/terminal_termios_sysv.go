@@ -1,4 +1,4 @@
-//go:build aix || linux || solaris || zos
+//go:build linux
 
 package tui
 

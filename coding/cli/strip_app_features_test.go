@@ -38,20 +38,6 @@ func TestStripPigletBuilderBuildOmitsPigletbuild(t *testing.T) {
 	assertStripBuildOmits(t, pigstrip.PigletBuilder, "github.com/Pi-in-Go/PiG/coding/pigletbuild")
 }
 
-// Self-update lives in coding/cli's self_update.go on internal/codingagent's update support, which other commands share, so
-// a pig_strip_self_update build drops no package: it compiles self_update.go out for self_update_stripped.go.
-func TestStripSelfUpdateBuildOmitsSelfUpdateFile(t *testing.T) {
-	format := []string{"-f", "{{.GoFiles}}"}
-	const cli = "github.com/Pi-in-Go/PiG/coding/cli"
-	stock := goListPackage(t, cli, "", format...)
-	if !slices.Contains(stock, "self_update.go") || slices.Contains(stock, "self_update_stripped.go") {
-		t.Errorf("stock coding/cli files: %v", stock)
-	}
-	tagged := goListPackage(t, cli, pigstrip.Tag(pigstrip.SelfUpdate), format...)
-	if slices.Contains(tagged, "self_update.go") || !slices.Contains(tagged, "self_update_stripped.go") {
-		t.Errorf("pig_strip_self_update coding/cli files: %v", tagged)
-	}
-}
 
 // A Piglet that strips docs, at runtime or by compiling them out of its Binary, answers `pig docs` with the stripped
 // message and exit 1 and writes no bundle. Stock prints the docs directory.
@@ -97,27 +83,14 @@ func TestStripPigletBuilderCommandReportsStripped(t *testing.T) {
 	}
 }
 
-// A Piglet that strips self-update, at runtime or by compiling it out of its Binary, refuses `pig update` with the
-// stripped message and exit 1 and shows no startup new-version notice. Stock resolves an installation tier.
+// This build carries no updater, so `pig update` of the binary refuses with the
+// stripped message and exit 1.
 func TestStripSelfUpdateRefusesUpdate(t *testing.T) {
 	t.Setenv("PIG_HOME", t.TempDir())
 	t.Setenv("PIG_UPDATE_URL", "")
-	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.SelfUpdate) {
-		_, stderr, code := captureStdoutStderr(t, func() int { return runSelfUpdate(false) })
-		if code != 1 || !strings.Contains(stderr, "cannot self-update this installation") {
-			t.Fatalf("stock unreceipted update: exit %d, stderr %q", code, stderr)
-		}
-		if binaryUpdateChecker() == nil {
-			t.Fatal("stock interactive mode has no binary update check")
-		}
-	}
-	t.Cleanup(pigstrip.Strip(pigstrip.ListFeatures, pigstrip.SelfUpdate))
 	stdout, stderr, code := captureStdoutStderr(t, func() int { return runSelfUpdate(false) })
 	want := "pig: self-update is stripped from this Piglet (strip.features: self-update); update it through its Piglet distribution\n"
 	if code != 1 || stdout != "" || stderr != want {
-		t.Fatalf("stripped update: exit %d, stdout %q, stderr %q, want %q", code, stdout, stderr, want)
-	}
-	if binaryUpdateChecker() != nil {
-		t.Fatal("stripped self-update still checks for a new version at startup")
+		t.Fatalf("update: exit %d, stdout %q, stderr %q, want %q", code, stdout, stderr, want)
 	}
 }

@@ -427,23 +427,10 @@ func TestContainerUserIdentityPrefersThePasswdEntry(t *testing.T) {
 	}
 }
 
-// On Windows the build container runs as the image's default user: no --user
-// argument, and neither the account nor the numeric ids are looked up.
-func TestContainerUserArgsOnWindowsLookUpNoIdentity(t *testing.T) {
-	t.Parallel()
-	args, err := containerUserArgsFor("windows",
-		func() (*user.User, error) { t.Fatal("looked up the account on Windows"); return nil, nil },
-		func() int { t.Fatal("read the uid on Windows"); return -1 },
-		func() int { t.Fatal("read the gid on Windows"); return -1 })
-	if err != nil || args != nil {
-		t.Fatalf("containerUserArgsFor(windows) = %q, %v; want no --user and no error", args, err)
-	}
-}
-
-// Elsewhere the container runs as the invoking user's uid:gid.
+// The container runs as the invoking user's uid:gid.
 func TestContainerUserArgsPassTheInvokingUser(t *testing.T) {
 	t.Parallel()
-	args, err := containerUserArgsFor("linux",
+	args, err := containerUserArgsFor(
 		func() (*user.User, error) { return &user.User{Uid: "501", Gid: "20"}, nil },
 		func() int { return 1000 }, func() int { return 1000 })
 	if err != nil || !slices.Equal(args, []string{"--user", "501:20"}) {

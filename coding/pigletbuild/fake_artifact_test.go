@@ -38,33 +38,20 @@ func writeFakePigArtifact(t *testing.T, dir, name string) string {
 	return path
 }
 
-// A native build's default output is pig-<name>, with .exe for a Windows
-// target; an explicit Windows output without an extension is refused before
-// the build, since Windows could not start it.
+// A native build's default output is pig-<name>; an explicit output is used as named.
 func TestNativeArtifactPath(t *testing.T) {
 	t.Parallel()
-	windows := Target{OS: "windows", Arch: "amd64"}
-	linux := Target{OS: "linux", Arch: "amd64"}
-	for _, tc := range []struct {
-		out    string
-		target Target
-		want   string
-	}{
-		{"", linux, "pig-review"},
-		{"", windows, "pig-review.exe"},
-		{"pig-small", linux, "pig-small"},
-		{"pig-small.exe", windows, "pig-small.exe"},
+	for _, tc := range []struct{ out, want string }{
+		{"", "pig-review"},
+		{"pig-small", "pig-small"},
 	} {
-		got, err := nativeArtifactPath(tc.out, "review", tc.target)
+		got, err := nativeArtifactPath(tc.out, "review")
 		if err != nil {
-			t.Errorf("nativeArtifactPath(%q, %s): %v", tc.out, tc.target, err)
+			t.Errorf("nativeArtifactPath(%q): %v", tc.out, err)
 			continue
 		}
 		if !filepath.IsAbs(got) || filepath.Base(got) != tc.want {
-			t.Errorf("nativeArtifactPath(%q, %s) = %q, want an absolute path to %s", tc.out, tc.target, got, tc.want)
+			t.Errorf("nativeArtifactPath(%q) = %q, want an absolute path to %s", tc.out, got, tc.want)
 		}
-	}
-	if _, err := nativeArtifactPath("pig-small", "review", windows); err == nil {
-		t.Error("nativeArtifactPath accepted a Windows output without an executable extension")
 	}
 }

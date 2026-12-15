@@ -51,9 +51,3 @@ func TestShowHardwareCursorDescriptionNamesPiG(t *testing.T) {
 
 // PIG_TELEMETRY is PiG's name beside Pi's PI_TELEMETRY: it decides alone, with the same truthy spellings, and wins when both are set
 
-// The remediation of an installation that cannot update itself names PiG's variable.
-func TestUnsupportedRemediationNamesPigSelfUpdateCommand(t *testing.T) {
-	if got := UnsupportedRemediation("/opt/pig/bin/pig"); !strings.Contains(got, "set PIG_SELF_UPDATE_COMMAND or the selfUpdateCommand setting.") {
-		t.Fatalf("remediation = %q", got)
-	}
-}

@@ -269,18 +269,6 @@ func TestRunPackageCommand_InvalidOptionMatchesUpstreamHint(t *testing.T) {
 	}
 }
 
-func TestSelfUpdateFallback_PointsAtStandaloneFallback(t *testing.T) {
-	t.Setenv("PIG_HOME", t.TempDir())
-	t.Setenv("PIG_UPDATE_URL", "")
-	got := codingagent.SelfUpdateFallback()
-	if strings.Contains(got, "legacy-update-host") {
-		t.Fatalf("instruction still references the stale legacy-update-host URL:\n%s", got)
-	}
-	if !strings.Contains(got, "PIG_UPDATE_URL") || !strings.Contains(got, "pig update") {
-		t.Fatalf("instruction missing standalone-binary fallback:\n%s", got)
-	}
-}
-
 func TestIsSelfUpdateTarget(t *testing.T) {
 	for _, input := range []string{"self", "SELF", "pig"} {
 		if !isSelfUpdateTarget(input) {

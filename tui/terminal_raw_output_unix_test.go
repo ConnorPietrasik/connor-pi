@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux
 
 package tui
 
@@ -35,12 +35,20 @@ func TestRawModeKeepsTheKernelsNewlineTranslationAsLibuvDoes(t *testing.T) {
 	if _, err := slave.WriteString(written); err != nil {
 		t.Fatal(err)
 	}
-	buf := make([]byte, 64)
-	n, err := master.Read(buf)
-	if err != nil {
-		t.Fatal(err)
+	// The kernel may hand the translated bytes over in more than one read, so drain
+	// until the whole written string has arrived. A short read is not a translation
+	// difference, and on a loaded host one is common.
+	const want = "a\r\r\nb\r\n"
+	var got []byte
+	for len(got) < len(want) {
+		buf := make([]byte, len(want)-len(got))
+		n, err := master.Read(buf)
+		got = append(got, buf[:n]...)
+		if err != nil {
+			break
+		}
 	}
-	if got, want := string(buf[:n]), "a\r\r\nb\r\n"; got != want {
+	if string(got) != want {
 		t.Errorf("the terminal received %q from %q, want %q: the kernel translates each LF as it does for a program under libuv's raw mode", got, written, want)
 	}
 }

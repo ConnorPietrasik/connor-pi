@@ -18,6 +18,10 @@ import (
 // AppName is the binary/CLI name, independent of the selected configuration directories.
 const AppName = "pig"
 
+// InstalledPigVersion is the running Pig distribution version. cmd/pig sets it from the
+// installed package, and a bug report names it so a report says which build produced it.
+var InstalledPigVersion string
+
 // PackageName is PiG's npm package: the launcher that a global npm-family
 // install owns and that the signed update manifest names. Mirrors upstream
 // PACKAGE_NAME export. automation/release/pig_package.py reads this line, so keep
@@ -141,115 +145,6 @@ func PigletRecordsDir() string {
 // PigletsDir returns the user-owned Piglet source directory.
 func PigletsDir() string {
 	return filepath.Join(ConfigRoot(), "piglets")
-}
-
-// SelfUpdateCommand describes the command a proven package-manager installation runs to update itself.
-//
-// Mirrors upstream SelfUpdateCommand (config.ts). Steps holds an optional
-// sequence of sub-commands (e.g. uninstall old name, then install new name).
-type SelfUpdateCommand struct {
-	Command string
-	Args    []string
-	Display string
-	// Steps holds an optional ordered list of commands to run in sequence.
-	// Mirrors upstream SelfUpdateCommand.steps (config.ts v0.73.1).
-	Steps []*SelfUpdateCommand
-}
-
-func makeSelfUpdateCommandStep(command string, args []string) *SelfUpdateCommand {
-	var display strings.Builder
-	for i, arg := range append([]string{command}, args...) {
-		if i > 0 {
-			display.WriteByte(' ')
-		}
-		if strings.ContainsFunc(arg, isJSWhitespace) {
-			display.WriteString(`"` + arg + `"`)
-			continue
-		}
-		display.WriteString(arg)
-	}
-	return &SelfUpdateCommand{Command: command, Args: args, Display: display.String()}
-}
-
-func makeSelfUpdateCommand(installStep, uninstallStep *SelfUpdateCommand) *SelfUpdateCommand {
-	if uninstallStep == nil {
-		return installStep
-	}
-	return &SelfUpdateCommand{
-		Command: installStep.Command,
-		Args:    installStep.Args,
-		Display: uninstallStep.Display + " && " + installStep.Display,
-		Steps:   []*SelfUpdateCommand{uninstallStep, installStep},
-	}
-}
-
-// SelfUpdatePackageTarget is the package a self-update installs: its name, and
-// the spec the package manager installs, which is the name when empty.
-// Mirrors upstream SelfUpdatePackageTarget (config.ts).
-type SelfUpdatePackageTarget struct {
-	PackageName string
-	InstallSpec string
-}
-
-func normalizeSelfUpdatePackageTarget(target SelfUpdatePackageTarget) SelfUpdatePackageTarget {
-	if target.InstallSpec == "" {
-		target.InstallSpec = target.PackageName
-	}
-	return target
-}
-
-// packageManagerSelfUpdateCommand mirrors upstream getSelfUpdateCommandForMethod
-// command construction, including --ignore-scripts and package-manager release
-// age controls. It uninstalls installedPackageName first only when target
-// renames the package.
-func packageManagerSelfUpdateCommand(owner PackageManagerOwner, installedPackageName string, npmCommand []string, target SelfUpdatePackageTarget) *SelfUpdateCommand {
-	if installedPackageName == "" {
-		return nil
-	}
-	if target.PackageName == "" {
-		target.PackageName = installedPackageName
-	}
-	target = normalizeSelfUpdatePackageTarget(target)
-
-	command := "npm"
-	var baseArgs []string
-	if len(npmCommand) > 0 {
-		command = npmCommand[0]
-		baseArgs = append(baseArgs, npmCommand[1:]...)
-	}
-
-	switch owner {
-	case ownerPNPM:
-		return makeSelfUpdateCommand(
-			makeSelfUpdateCommandStep("pnpm", []string{"install", "-g", "--ignore-scripts", "--config.minimumReleaseAge=0", target.InstallSpec}),
-			selfUpdateUninstallStep("pnpm", []string{"remove", "-g"}, installedPackageName, target.PackageName),
-		)
-	case ownerYarn:
-		return makeSelfUpdateCommand(
-			makeSelfUpdateCommandStep("yarn", []string{"global", "add", "--ignore-scripts", target.InstallSpec}),
-			selfUpdateUninstallStep("yarn", []string{"global", "remove"}, installedPackageName, target.PackageName),
-		)
-	case ownerBun:
-		return makeSelfUpdateCommand(
-			makeSelfUpdateCommandStep("bun", []string{"install", "-g", "--ignore-scripts", "--minimum-release-age=0", target.InstallSpec}),
-			selfUpdateUninstallStep("bun", []string{"uninstall", "-g"}, installedPackageName, target.PackageName),
-		)
-	default:
-		installArgs := append(append([]string{}, baseArgs...), "install", "-g", "--ignore-scripts", "--min-release-age=0", target.InstallSpec)
-		uninstallPrefix := append([]string{}, baseArgs...)
-		return makeSelfUpdateCommand(
-			makeSelfUpdateCommandStep(command, installArgs),
-			selfUpdateUninstallStep(command, append(uninstallPrefix, "uninstall", "-g"), installedPackageName, target.PackageName),
-		)
-	}
-}
-
-func selfUpdateUninstallStep(command string, argsPrefix []string, installedPackageName, updatePackageName string) *SelfUpdateCommand {
-	if updatePackageName == installedPackageName {
-		return nil
-	}
-	args := append(append([]string{}, argsPrefix...), installedPackageName)
-	return makeSelfUpdateCommandStep(command, args)
 }
 
 // ─── Config Root ──────────────────────────────────────────────────────────────

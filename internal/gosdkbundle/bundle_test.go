@@ -3,12 +3,17 @@
 package gosdkbundle
 
 import (
+	"bytes"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Pi-in-Go/PiG/internal/sdkpack"
+	"github.com/Pi-in-Go/PiG/internal/zstdblob"
 )
 
 const moduleDir = "../../extensions/sdk"
@@ -74,5 +79,40 @@ func TestBundledFilesReturnsACopy(t *testing.T) {
 	files[0] = "changed"
 	if BundledFiles()[0] != first {
 		t.Fatal("BundledFiles shares its list with callers")
+	}
+}
+
+// TestTheFrameHoldsTheModuleFilesText fails when a file of the SDK module changed since the bundle was last packed.
+//
+// TestBundledFilesCoverTheModule compares names only, and TestBundleHashIsTheStagingDigestOfItsFiles checks the frame against
+// its own contents, so an edited file passes both while the frame still holds the text from before the edit: pig would stage
+// that stale text into every out-of-tree Go extension build and nothing would say so. Run make sdk-bundles.
+func TestTheFrameHoldsTheModuleFilesText(t *testing.T) {
+	frame, err := Source.ReadFile(sdkpack.ArchiveName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob, err := zstdblob.Decode(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := 0
+	if err := sdkpack.Walk(blob, func(name string, data []byte) error {
+		source, err := os.ReadFile(filepath.Join(moduleDir, filepath.FromSlash(name)))
+		if err != nil {
+			t.Errorf("the frame holds %s, which the module no longer has: %v", name, err)
+			stale++
+			return nil
+		}
+		if !bytes.Equal(data, source) {
+			t.Errorf("the frame holds an older %s than the module has: run make sdk-bundles", name)
+			stale++
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if stale == 0 && len(BundledFiles()) == 0 {
+		t.Fatal("the frame holds no files")
 	}
 }

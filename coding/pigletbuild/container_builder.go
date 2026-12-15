@@ -11,7 +11,6 @@ import (
 	"os/user"
 	"path"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -617,22 +616,15 @@ func containerMount(source, target string, readonly bool) string {
 // with, so artifacts it writes to the bind-mounted output belong to the
 // invoking user.
 func containerUserArgs() ([]string, error) {
-	return containerUserArgsFor(runtime.GOOS, user.Current, os.Getuid, os.Getgid)
+	return containerUserArgsFor(user.Current, os.Getuid, os.Getgid)
 }
 
-// containerUserArgsFor resolves the --user argument on goos. On Windows there
-// is no host uid or gid to map: the container runs as the image's default
-// user and Docker Desktop's VM owns the bind-mounted files, so neither the
-// account nor the numeric ids are looked up.
+// containerUserArgsFor resolves the --user argument.
 //
 // user.Current needs a passwd entry, which a container running as an arbitrary
 // numeric uid does not have. That is the normal case for the environments a
 // container build targets, so the kernel's own view of the ids is the fallback.
-func containerUserArgsFor(goos string, lookup func() (*user.User, error), getuid, getgid func() int) ([]string, error) {
-	// pig additive (D67): a Windows host maps no uid:gid into the build container.
-	if goos == "windows" {
-		return nil, nil
-	}
+func containerUserArgsFor(lookup func() (*user.User, error), getuid, getgid func() int) ([]string, error) {
 	identity, err := containerIdentityFrom(lookup, getuid, getgid)
 	if err != nil {
 		return nil, err

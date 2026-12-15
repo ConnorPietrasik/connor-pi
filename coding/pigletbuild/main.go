@@ -249,7 +249,7 @@ func runScriptBuild(args []string, p *piglet.Piglet, outPath string, jsonMode bo
 	if jsonMode && outPath == "-" {
 		return renderBuildError(true, p.Name, fmt.Errorf("--format script --out - cannot be combined with --json"), 2, stdout, stderr)
 	}
-	script := sourceScript(runtime.GOOS, p.SourcePath())
+	script := sourceScript(p.SourcePath())
 	if outPath == "-" {
 		_, _ = stdout.Write(script)
 		return 0
@@ -302,27 +302,13 @@ func writeSourceScript(path string, data []byte) (string, error) {
 	return absolute, nil
 }
 
-// sourceScript is the launcher `--format script` writes for source: a POSIX
-// shell script, or on Windows a cmd.exe batch file with CRLF line endings.
-func sourceScript(goos, source string) []byte {
-	if goos == "windows" {
-		// pig additive (D69): a Windows Piglet script is a cmd.exe launcher.
-		// setlocal turns off delayed expansion that the calling cmd.exe may
-		// have enabled, so a ! in the source path stays literal.
-		return []byte("@setlocal DisableDelayedExpansion\r\n@pig --piglet " + quoteBatch(source) + " %*\r\n")
-	}
+// sourceScript is the launcher `--format script` writes for source: a POSIX shell script.
+func sourceScript(source string) []byte {
 	return []byte("#!/bin/sh\nexec pig --piglet " + quotePOSIX(source) + " \"$@\"\n")
 }
 
 func quotePOSIX(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
-}
-
-// quoteBatch quotes a Windows path for a batch file. Inside double quotes
-// cmd.exe reads & | < > ^ and spaces literally, and a batch file reads %% as
-// one %. A Windows path cannot contain a double quote.
-func quoteBatch(value string) string {
-	return `"` + strings.ReplaceAll(value, "%", "%%") + `"`
 }
 
 func resolvePigletPath(name string) (string, error) { return piglet.Resolve(name) }

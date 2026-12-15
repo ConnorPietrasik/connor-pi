@@ -76,32 +76,19 @@ func validateNativeTargets(targets []Target) error {
 }
 
 // nativeArtifactPath returns the absolute path a native build writes. The
-// default name is pig-<name>, with .exe for a Windows target as go build names
-// its default output. Windows runs only files with an executable extension,
-// so an explicit Windows output without one fails before the build instead
-// of producing a binary that cannot start.
-func nativeArtifactPath(outPath, name string, target Target) (string, error) {
+// default name is pig-<name>.
+func nativeArtifactPath(outPath, name string) (string, error) {
 	if outPath == "" {
 		outPath = "pig-" + name
-		if target.OS == "windows" {
-			outPath += ".exe"
-		}
 	}
-	artifactPath, err := filepath.Abs(outPath)
-	if err != nil {
-		return "", err
-	}
-	if target.OS == "windows" && filepath.Ext(artifactPath) == "" {
-		return "", fmt.Errorf("a Windows Piglet Binary needs an executable extension so Windows can start it; name the output %s.exe", filepath.Base(artifactPath))
-	}
-	return artifactPath, nil
+	return filepath.Abs(outPath)
 }
 
 func buildNativeWithRecords(ctx context.Context, resolveSource func(context.Context) (pigSource, error), p *piglet.Piglet, cells []subprocess.CellSpec, opts Options, outPath string, stdout, stderr io.Writer) (string, string, error) {
 	if err := validateNativeTargets(opts.Targets); err != nil {
 		return "", "", err
 	}
-	artifactPath, err := nativeArtifactPath(outPath, p.Name, opts.Targets[0])
+	artifactPath, err := nativeArtifactPath(outPath, p.Name)
 	if err != nil {
 		return "", "", err
 	}
@@ -190,13 +177,10 @@ func buildBinaryRecords(lock buildLock, p *piglet.Piglet, artifactPath string) (
 	if err := smokeArtifact(artifactPath); err != nil {
 		return binaryBuildRecords{}, err
 	}
-	// The managed copy is stored and later started under this name, so a
-	// Windows artifact keeps the .exe its default output has.
+	// The managed copy is stored and later started under this name.
 	fileName := "pig-" + p.Name
 	if p.Build != nil && p.Build.OutputName != "" {
 		fileName = p.Build.OutputName
-	} else if strings.HasPrefix(lock.Target, "windows/") {
-		fileName += ".exe"
 	}
 	binaryRecord, err := pigletartifact.NewBinaryRecord(lock.Piglet, lock.ReleaseVersion, time.Now(), lock.ResolutionRecord, pigletartifact.BinaryInput{
 		Target: lock.Target, PigVersion: lock.PigVersion,
