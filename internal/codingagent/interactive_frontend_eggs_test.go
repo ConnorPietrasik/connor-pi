@@ -19,7 +19,7 @@ func newScreenEggMode(t *testing.T, session frontend.Session) (*InteractiveMode,
 	t.Helper()
 	isolatePigHome(t)
 	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	surface := tui.NewTuiSurfaceWithSize(session, 100, 30, func(err error) { t.Errorf("apply: %v", err) })
 	m := &InteractiveMode{

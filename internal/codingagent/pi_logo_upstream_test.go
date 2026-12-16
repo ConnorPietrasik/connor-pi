@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -32,7 +31,7 @@ func newHeaderMode(t *testing.T) *InteractiveMode {
 	isolatePigHome(t)
 	// The head is drawn only in truecolor; a test that asserts another color level or Apple Terminal pins it after this.
 	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	m := &InteractiveMode{
 		opts:        InteractiveModeOptions{LoginVisible: true},
@@ -186,7 +185,7 @@ func TestPiWordmarkUpstream(t *testing.T) {
 func TestBuiltInHeaderOnboardingWithHeaderOnlyQuietStartupUpstream(t *testing.T) {
 	isolatePigHome(t)
 	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	for _, tc := range []struct {
 		quietStartup any
@@ -681,38 +680,6 @@ var expandedHints = []string{
 	"alt+up to edit all queued messages", "ctrl+v to paste files on macOS, images, or text", "drop files to attach",
 }
 
-func init() {
-	// Pi's Windows defaults differ: ctrl+z is unbound on native Windows, cycle-back is alt+p, follow-up is ctrl+q,
-	// dequeue is alt+q, paste is alt+v and ctrl+v. They apply wherever Windows keybindings do, which
-	// tui.HostKeybindingPlatform decides.
-	if runtime.GOOS == "darwin" {
-		for i, hint := range expandedHints {
-			expandedHints[i] = strings.NewReplacer("alt+enter", "option+enter", "alt+up", "option+up").Replace(hint)
-		}
-		return
-	}
-	platform := tui.HostKeybindingPlatform()
-	if !platform.UsesWindowsKeybindings() {
-		return
-	}
-	for i, hint := range expandedHints {
-		switch hint {
-		case "ctrl+z to suspend":
-			if platform == tui.KeybindingPlatformWin32 {
-				expandedHints[i] = " to suspend"
-			}
-		case "ctrl+p/shift+ctrl+p to cycle models":
-			expandedHints[i] = "ctrl+p/alt+p to cycle models"
-		case "alt+enter to queue follow-up":
-			expandedHints[i] = "ctrl+q to queue follow-up"
-		case "alt+up to edit all queued messages":
-			expandedHints[i] = "alt+q to edit all queued messages"
-		case "ctrl+v to paste files on macOS, images, or text":
-			expandedHints[i] = "alt+v/ctrl+v to paste files on macOS, images, or text"
-		}
-	}
-}
-
 // /sprite preview's art (piglogin.ArtLines) is the native login template's art for the sprite's login definition: the same
 // half blocks in the same places, so a Piglet that sets that definition draws the same picture.
 func TestSpritePreviewArtIsTheNativeLoginArt(t *testing.T) {
@@ -776,7 +743,7 @@ func TestBuiltInHeaderColorsTheTextMarkInAppleTerminal256(t *testing.T) {
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
 	previous := supportsHalfBlockMark
-	supportsHalfBlockMark = func() bool { return !tui.IsAppleTerminalSession() }
+	supportsHalfBlockMark = func() bool { return true }
 	t.Cleanup(func() { supportsHalfBlockMark = previous })
 	raw, lines := headerLines(m, 100)
 	if !strings.Contains(raw[0], textMark(t, piglogin.Default(), tui.TerminalColorMode256)) {

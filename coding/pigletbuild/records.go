@@ -707,7 +707,7 @@ func toolchainVersions(cells []subprocess.CellSpec) (map[string]string, error) {
 			commands["rust"] = []string{"cargo", "--version"}
 		case "python":
 			// The interpreter the cell runs with: python or python3 on Windows (python3.exe there is often the Store alias).
-			commands["python"] = []string{toolchain.PythonExecutable(runtime.GOOS, exec.LookPath), "--version"}
+			commands["python"] = []string{toolchain.PythonExecutable(exec.LookPath), "--version"}
 		case "node":
 			commands["node"] = []string{"node", "--version"}
 		}

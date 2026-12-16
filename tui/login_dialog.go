@@ -4,7 +4,6 @@ package tui
 
 import (
 	"fmt"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -299,9 +298,6 @@ func linkedURLLines(verificationURI string) []string {
 	t := ActiveTheme()
 	shown := weburl.DisplayURL(verificationURI)
 	hint := "Ctrl+click to open"
-	if runtime.GOOS == "darwin" {
-		hint = "Cmd+click to open"
-	}
 	return []string{" " + t.Fg("accent", webLink(shown, shown)), " " + t.Fg("dim", webLink(hint, verificationURI))}
 }
 

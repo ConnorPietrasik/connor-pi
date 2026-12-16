@@ -833,7 +833,6 @@ func (m *InteractiveMode) releaseGrammarLoadHold() {
 	}
 }
 
-
 // postUITask hands a closure to the main input loop to run
 // single-threaded with keystroke handling. Used by background workers
 // (async autocomplete) so they never mutate the lock-free TUI component

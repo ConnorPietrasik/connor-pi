@@ -9,42 +9,6 @@ import (
 	"testing"
 )
 
-// .upstream/v0.87.1/packages/tui/test/native-platform.test.ts:60 (uses the native platform helper directly as the clipboard API). Pi runs this on macOS and Windows for arm64 and x64; the platform helper table is exercised for each of those targets, and the running host is asserted through the production getters.
-func TestUpstreamNativePlatformHelperIsClipboardAPI(t *testing.T) {
-	for _, platform := range []string{"darwin", "windows"} {
-		for _, arch := range []string{"arm64", "amd64"} {
-			t.Run(platform+"/"+arch, func(t *testing.T) {
-				helper := &NativeClipboard{
-					GetText:                    func(context.Context) (*string, bool, error) { return nil, true, nil },
-					GetImage:                   func(context.Context) ([]byte, bool, error) { return nil, true, nil },
-					SetText:                    func(context.Context, string) error { return nil },
-					EnableVirtualTerminalInput: func() bool { return true },
-				}
-				clipboard := nativeClipboardFor(platform, arch, func(string) string { return "" }, func() *NativeClipboard { return helper })
-				if clipboard == nil || clipboard.GetText == nil || clipboard.GetImage == nil || clipboard.SetText == nil {
-					t.Fatalf("clipboard = %+v lacks getText/getImage/setText", clipboard)
-				}
-				if clipboard != helper {
-					t.Fatal("clipboard is not the platform helper object")
-				}
-			})
-		}
-	}
-	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
-		if GetNativePlatformHelper() != nil {
-			t.Fatal("platform helper exists outside macOS and Windows")
-		}
-		return
-	}
-	clipboard := GetNativeClipboard()
-	if clipboard == nil || clipboard.GetText == nil || clipboard.GetImage == nil || clipboard.SetText == nil {
-		t.Fatalf("clipboard = %+v", clipboard)
-	}
-	if clipboard != GetNativePlatformHelper() || clipboard != GetNativeClipboard() {
-		t.Fatal("clipboard is not the cached platform helper")
-	}
-}
-
 // .upstream/v0.87.1/packages/tui/test/native-platform.test.ts:83 (Linux loads X11 lazily and rechecks DISPLAY), replayed through the production getter's DISPLAY check with a fake helper loader. Wayland-only sessions have no DISPLAY and paste uses wl-paste, so the helper is absent.
 func TestUpstreamNativePlatformLinuxRechecksDisplay(t *testing.T) {
 	display := ""
@@ -124,44 +88,6 @@ func TestUpstreamNativePlatformARM64PageAlignment(t *testing.T) {
 	}
 	if loads == 0 {
 		t.Fatal("ELF has no load segments")
-	}
-}
-
-// packages/tui/test/native-platform.test.ts:31. Like Pi, this test only replaces the desktop clipboard on explicit Windows opt-in.
-func TestUpstreamNativePlatformWindowsClipboardText(t *testing.T) {
-	if runtime.GOOS != "windows" || os.Getenv("PI_TEST_NATIVE_CLIPBOARD") != "1" {
-		t.Skip("upstream: Windows test desktop with PI_TEST_NATIVE_CLIPBOARD=1 required; replaces system clipboard contents")
-	}
-	clipboard := GetNativeClipboard()
-	if clipboard == nil || clipboard.SetText == nil {
-		t.Fatal("native clipboard has no setText")
-	}
-	for _, text := range []string{"clipboard café 日本語", "", "second write"} {
-		if err := clipboard.SetText(t.Context(), text); err != nil {
-			t.Fatal(err)
-		}
-		got, available, err := clipboard.GetText(t.Context())
-		if err != nil || !available || got == nil || *got != text {
-			t.Fatalf("getText after %q: text=%v available=%v error=%v", text, got, available, err)
-		}
-		image, available, err := clipboard.GetImage(t.Context())
-		if err != nil || !available || image != nil {
-			t.Fatalf("getImage after %q: image=%v available=%v error=%v", text, image, available, err)
-		}
-	}
-}
-
-// packages/tui/test/native-platform.test.ts:47.
-func TestUpstreamNativePlatformClipboardIdentity(t *testing.T) {
-	if (runtime.GOOS != "darwin" && runtime.GOOS != "windows") || (runtime.GOARCH != "arm64" && runtime.GOARCH != "amd64") {
-		t.Skip("upstream: native platform helper requires macOS/Windows arm64/x64")
-	}
-	clipboard := GetNativeClipboard()
-	if clipboard == nil || clipboard.GetText == nil || clipboard.GetImage == nil || clipboard.SetText == nil {
-		t.Fatal("native clipboard must expose getText, getImage and setText")
-	}
-	if clipboard != GetNativePlatformHelper() || clipboard != GetNativeClipboard() {
-		t.Fatal("clipboard getters did not retain native helper identity")
 	}
 }
 

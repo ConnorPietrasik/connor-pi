@@ -16,7 +16,7 @@ type headerMemoState struct {
 }
 
 func newHeaderMemoKeybindings() *KeybindingsManager {
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	return km
 }

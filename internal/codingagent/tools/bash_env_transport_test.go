@@ -15,9 +15,12 @@ func TestBashEnvCommandTransportExecution(t *testing.T) {
 	if _, err := os.Stat(bashPath); err != nil {
 		t.Skip("/bin/bash not present")
 	}
-	envCfg := shellconfig.ForBashOn(bashPath, "windows")
-	if envCfg.CommandTransport != "env" {
-		t.Fatalf("expected env transport, got %+v", envCfg)
+	// The env transport is what a Windows bash build gets: the command arrives in
+	// shellconfig.CommandEnvVar instead of argv, and the runner unsets it there.
+	envCfg := shellconfig.Config{
+		Path:             bashPath,
+		Args:             []string{"-c", `: "${` + shellconfig.CommandEnvVar + `?pi: the command was not passed in ` + shellconfig.CommandEnvVar + `}"; eval -- "unset ` + shellconfig.CommandEnvVar + `; $` + shellconfig.CommandEnvVar + `"`},
+		CommandTransport: "env",
 	}
 	run := func(t *testing.T, command string, cfg ShellConfig) (int, string) {
 		t.Helper()

@@ -186,8 +186,8 @@ func TestTUIKeybindingsGlobalAliases(t *testing.T) {
 
 func TestTUIKeybindingsUpstream(t *testing.T) {
 	newManager := func(bindings map[string][]string) *TUIKeybindingsManager {
-		// Pi's test supplies the unmodified TUI_KEYBINDINGS table, not the coding-agent's Windows overrides. The Linux column preserves that table on every test host.
-		return NewKeybindingsManager(TUIKeybindingDefinitionsFor(KeybindingPlatformLinux), bindings)
+		// Pi's test supplies the unmodified TUI_KEYBINDINGS table, not the coding-agent's overrides.
+		return NewKeybindingsManager(TUIKeybindingDefinitions(), bindings)
 	}
 	assertKeys := func(t *testing.T, manager *TUIKeybindingsManager, action string, want []string) {
 		t.Helper()
@@ -285,9 +285,8 @@ func TestTUIKeybindingsUpstream(t *testing.T) {
 	})
 }
 
-// upstream: packages/tui/src/keybindings.ts getKeybindings() falls back to TUI_KEYBINDINGS, which has no platform
-// column; only coding-agent KEYBINDINGS changes undo and the alt-screen keys on Windows.
-func TestTUIDefaultKeybindingsIgnoreThePlatform(t *testing.T) {
+// upstream: packages/tui/src/keybindings.ts getKeybindings() falls back to TUI_KEYBINDINGS.
+func TestTUIDefaultKeybindings(t *testing.T) {
 	want := map[TUIKeybinding][]string{
 		KBEditorUndo:              {"ctrl+-"},
 		KBAltScreenPreviousPrompt: {"ctrl+shift+up", "ctrl+up"},
@@ -298,11 +297,6 @@ func TestTUIDefaultKeybindingsIgnoreThePlatform(t *testing.T) {
 	for action, keys := range want {
 		if got := defaults.GetKeys(action); !slices.Equal(got, keys) {
 			t.Errorf("default %s = %v, want %v", action, got, keys)
-		}
-	}
-	for _, platform := range []KeybindingPlatform{KeybindingPlatformWin32} {
-		if got := TUIKeybindingDefinitionsFor(platform)[KBEditorUndo].DefaultKeys; slices.Equal(got, want[KBEditorUndo]) {
-			t.Errorf("%v undo = %v; the coding agent's platform table must keep its own key", platform, got)
 		}
 	}
 }

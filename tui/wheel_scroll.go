@@ -4,8 +4,6 @@ package tui
 
 import (
 	"math"
-	"os"
-	"runtime"
 	"sync"
 	"time"
 )
@@ -28,19 +26,6 @@ const (
 	wheelMaxAutoLines = 6
 )
 
-// terminalAcceleratesWheel reports whether wheel deltas are already accelerated. Local macOS terminals receive wheel and trackpad deltas that the OS has already accelerated, and they emit one event per line. Other platforms, and SSH sessions where the client platform is unknown, usually send one event per wheel notch.
-func terminalAcceleratesWheel() bool {
-	if runtime.GOOS != "darwin" {
-		return false
-	}
-	for _, name := range []string{"SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"} {
-		if _, set := os.LookupEnv(name); set {
-			return false
-		}
-	}
-	return true
-}
-
 // WheelScrollAccelerator converts wheel events into line counts.
 //
 // In Auto mode on terminals that do not accelerate wheel input, the count follows event velocity: an isolated notch moves one line, while a fast spin moves up to six lines per event. For example, notches 100 ms apart move 1 line each, 50 ms apart move 2, and 20 ms apart move 5. Settings changes may come from a different goroutine than wheel input, so its state is locked.
@@ -56,9 +41,9 @@ type WheelScrollAccelerator struct {
 	carry         float64
 }
 
-// NewWheelScrollAccelerator mirrors the constructor. Upstream defaults `accelerate` to `!terminalAcceleratesWheel()`; omit the argument for that default.
+// NewWheelScrollAccelerator mirrors the constructor. Upstream defaults `accelerate` to `!terminalAcceleratesWheel()`, which no Linux terminal answers true for; omit the argument for that default.
 func NewWheelScrollAccelerator(lines WheelScrollLines, accelerate ...bool) *WheelScrollAccelerator {
-	a := &WheelScrollAccelerator{lines: lines, accelerate: !terminalAcceleratesWheel()}
+	a := &WheelScrollAccelerator{lines: lines, accelerate: true}
 	if len(accelerate) > 0 {
 		a.accelerate = accelerate[0]
 	}

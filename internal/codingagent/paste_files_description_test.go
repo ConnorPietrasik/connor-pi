@@ -3,8 +3,6 @@ package codingagent
 import (
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // Pasting copied files became part of the clipboard paste action in 0.99.1:
@@ -14,11 +12,9 @@ import (
 // (.upstream/v0.99.1/packages/coding-agent/src/core/keybindings.ts, .../modes/interactive/interactive-mode.ts)
 const pasteActionDescription = "Paste files on macOS, images, or text from clipboard"
 
-func TestPasteActionDescriptionNamesFilesOnMacOS(t *testing.T) {
-	for _, platform := range []tui.KeybindingPlatform{tui.KeybindingPlatformDarwin, tui.KeybindingPlatformLinux, tui.KeybindingPlatformWin32} {
-		if got := appKeybindingDefinitionsFor(platform)["app.clipboard.pasteImage"].Description; got != pasteActionDescription {
-			t.Errorf("%v: description = %q, want %q", platform, got, pasteActionDescription)
-		}
+func TestPasteActionDescriptionNamesFiles(t *testing.T) {
+	if got := appKeybindingDefinitionsTable()["app.clipboard.pasteImage"].Description; got != pasteActionDescription {
+		t.Errorf("description = %q, want %q", got, pasteActionDescription)
 	}
 }
 

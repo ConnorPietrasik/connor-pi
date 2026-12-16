@@ -1,8 +1,6 @@
 package tools
 
 import (
-	"os"
-	"reflect"
 	"testing"
 )
 
@@ -23,19 +21,5 @@ func TestToolsBashSignalsPort(t *testing.T) {
 			result := bashPort(t, &BashTool{CWD: t.TempDir()}, "printf 'before-kill\\n'; kill -"+tc.signal+" $$")
 			assertBashPortError(t, result, `before-kill\s+Command exited with code `+jsNumber(float64(tc.code))+`$`)
 		})
-	}
-}
-
-func TestToolsLegacyWSLTransportPort(t *testing.T) {
-	// .upstream/v0.87.1/packages/coding-agent/test/tools.test.ts:653 deliberately runs off Windows with a Windows-path fixture.
-	t.Chdir(t.TempDir())
-	const path = `C:\Windows\System32\bash.exe`
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := GetShellConfig(path)
-	want := ShellConfig{Path: path, Args: []string{"-s"}, CommandTransport: "stdin"}
-	if err != nil || !reflect.DeepEqual(cfg, want) {
-		t.Fatalf("shell = %+v, %v; want %+v", cfg, err, want)
 	}
 }

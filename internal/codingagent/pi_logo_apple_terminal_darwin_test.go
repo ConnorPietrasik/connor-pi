@@ -13,7 +13,7 @@ import (
 // pig divergence (D2): the wordmark is the one-line "PiG." mark, not "Pi".
 func TestBuiltInHeaderShowsTheWordmarkInAppleTerminalUpstream(t *testing.T) {
 	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	for _, expanded := range []bool{false, true} {
 		m := &InteractiveMode{

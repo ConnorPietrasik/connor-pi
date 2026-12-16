@@ -22,9 +22,8 @@ const cgoPackagesFormat = `{{if and (not .Standard) .CgoFiles}}{{.ImportPath}}{{
 // `go env -w`, is never replaced (userSet). Otherwise the build is static
 // (CGO_ENABLED=0) unless a package of the build has cgo sources (needsCgo),
 // in which case the Go default stays. The Piglet Binary then needs no libc
-// when nothing in it uses cgo. On Android outside arm64 the linker needs cgo
-// even for a cgo-free program, so the choice follows runtimecell.GoBuildCgoEnv.
-func withStaticCgoDefault(env []string, target Target, userSet func() (bool, error), needsCgo func() (bool, error)) ([]string, error) {
+// when nothing in it uses cgo.
+func withStaticCgoDefault(env []string, userSet func() (bool, error), needsCgo func() (bool, error)) ([]string, error) {
 	if hasEnvKey(env, "CGO_ENABLED") {
 		return env, nil
 	}
@@ -36,7 +35,7 @@ func withStaticCgoDefault(env []string, target Target, userSet func() (bool, err
 	if err != nil || cgo {
 		return env, err
 	}
-	return append(slices.Clone(env), runtimecell.GoBuildCgoEnv(target.OS, target.Arch)), nil
+	return append(slices.Clone(env), runtimecell.GoBuildCgoEnv), nil
 }
 
 func hasEnvKey(env []string, key string) bool {
@@ -95,7 +94,7 @@ func goOutput(cmd *exec.Cmd) ([]byte, error) {
 // it was: the build that follows hits the same failure and reports it with its
 // own diagnostics, and one that does not fail builds as before.
 func staticPigletBuildEnv(ctx context.Context, source pigSource, goToolchain toolchain.GoToolchain, build *exec.Cmd, overlayPath string, tags []string, target Target) []string {
-	env, err := withStaticCgoDefault(build.Env, target,
+	env, err := withStaticCgoDefault(build.Env,
 		func() (bool, error) { return goCgoUserSet(ctx, source, goToolchain) },
 		func() (bool, error) { return buildNeedsCgo(ctx, source, goToolchain, overlayPath, tags) },
 	)

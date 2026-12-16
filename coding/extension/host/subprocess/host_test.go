@@ -460,43 +460,33 @@ func TestValidateHandlerDeclarationsRequiresUniquePositiveIDs(t *testing.T) {
 
 // ── Host socket directory resolution ─────────────────────────────────────────
 
-// The Unix rules are checked through resolveSocketDirForGOOS so they hold on
-// every host; on Windows the socket directory is always under the system temp
-// directory.
 func TestResolveSocketDir_XDGRuntime(t *testing.T) {
-	dir := resolveSocketDirForGOOS("linux", "/run/user/1000", "/tmp/should-not-use", os.TempDir(), 1000)
+	dir := socketDirFrom("/run/user/1000", "/tmp/should-not-use", os.TempDir(), 1000)
 	if want := filepath.Join("/run/user/1000", "pig"); dir != want {
 		t.Errorf("dir = %q, want %q", dir, want)
 	}
 }
 
 func TestResolveSocketDir_TMPDIRFallback(t *testing.T) {
-	dir := resolveSocketDirForGOOS("darwin", "", "/var/folders/xx/T", os.TempDir(), 501)
-	if want := filepath.Join("/var/folders/xx/T", "pig-501"); dir != want {
+	dir := socketDirFrom("", "/var/tmp/T", os.TempDir(), 501)
+	if want := filepath.Join("/var/tmp/T", "pig-501"); dir != want {
 		t.Errorf("dir = %q, want %q", dir, want)
 	}
 }
 
-// Termux (the linux build) has no /tmp and no XDG_RUNTIME_DIR: sockets live under $TMPDIR, and the worst-case socket path fits the Unix
-// socket limit, so socketRuntimeBase keeps the directory instead of falling back to /tmp.
-func TestResolveSocketDir_TermuxUsesTMPDIRAndKeepsItWithinTheSocketLimit(t *testing.T) {
-	const termuxTmp = "/data/data/com.termux/files/usr/tmp"
-	dir := resolveSocketDirForGOOS("linux", "", termuxTmp, "/tmp", 10234)
-	if want := filepath.Join(termuxTmp, "pig-10234"); dir != want {
+// A host with no /tmp of its own keeps $TMPDIR when the worst-case socket path fits the Unix socket limit, so
+// socketRuntimeBase keeps the directory instead of falling back to /tmp.
+func TestResolveSocketDir_KeepsATmpdirWithinTheSocketLimit(t *testing.T) {
+	const deepTmp = "/data/data/com.termux/files/usr/tmp"
+	dir := socketDirFrom("", deepTmp, "/tmp", 10234)
+	if want := filepath.Join(deepTmp, "pig-10234"); dir != want {
 		t.Fatalf("dir = %q, want %q", dir, want)
 	}
-	if got := socketRuntimeBase("linux", dir, 10234, ""); got != dir {
+	if got := socketRuntimeBase(dir, 10234); got != dir {
 		t.Fatalf("socketRuntimeBase = %q, want %q kept", got, dir)
 	}
-	if err := validateUnixSocketPath("linux", filepath.Join(dir, "h4294967295", worstRuntimeSocketLeaf)); err != nil {
+	if err := validateUnixSocketPath(filepath.Join(dir, "h4294967295", worstRuntimeSocketLeaf)); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestResolveSocketDir_WindowsUsesSystemTemp(t *testing.T) {
-	dir := resolveSocketDirForGOOS("windows", "/run/user/1000", "/tmp/should-not-use", `C:\Temp`, 0)
-	if want := filepath.Join(`C:\Temp`, "pig"); dir != want {
-		t.Errorf("dir = %q, want %q", dir, want)
 	}
 }
 

@@ -390,9 +390,6 @@ func (t *TuiAltScreen) handleMouseEvent(raw sgrMouseEvent) {
 		}
 		return
 	}
-	if t.handleRightClickPaste(raw) {
-		return
-	}
 	t.handleSelectionPointer(raw)
 }
 
@@ -443,32 +440,6 @@ func (t *TuiAltScreen) handleSelectionPointer(raw sgrMouseEvent) {
 	if eff.render {
 		t.RequestRender()
 	}
-}
-
-// terminalPastesOnRightClick reports terminals that forward the right-click to
-// mouse-tracking apps and also paste the clipboard themselves.
-func terminalPastesOnRightClick() bool {
-	switch strings.ToLower(os.Getenv("TERM_PROGRAM")) {
-	case "vscode", "tabby":
-		return true
-	default:
-		return false
-	}
-}
-
-// handleRightClickPaste pastes on an unmodified secondary press on Windows
-// outside terminals that paste on right-click themselves. Mirrors upstream handleRightClickPaste.
-func (t *TuiAltScreen) handleRightClickPaste(event sgrMouseEvent) bool {
-	if t.onRightClickPaste == nil || altScreenPlatform != "windows" ||
-		terminalPastesOnRightClick() || event.release || event.button != 2 {
-		return false
-	}
-	func() {
-		// Clipboard paste is best-effort.
-		defer func() { _ = recover() }() // upstream: tui/src/tui-alt-screen.ts:onRightClickPaste
-		t.onRightClickPaste()
-	}()
-	return true
 }
 
 // handleScrollToEndIndicatorMouseEvent jumps to the end on a primary press

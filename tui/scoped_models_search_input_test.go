@@ -12,7 +12,7 @@ func TestScopedModelsSearchStaysEditableAfterASubmitKey(t *testing.T) {
 	SetKittyProtocolActive(true)
 	t.Cleanup(func() { SetKittyProtocolActive(previous) })
 	restoreKeybindingsAfterTest(t)
-	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitionsFor(HostKeybindingPlatform()), nil))
+	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitions(), nil))
 	list := NewScopedModelsList(ScopedModelsConfig{AllModels: []ModelItem{{FullID: "openai/gpt-5", Name: "gpt-5", Provider: "openai"}}})
 	for _, key := range []string{"g", "\n", "p", "t"} {
 		list.HandleInput(key)

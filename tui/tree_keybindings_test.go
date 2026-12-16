@@ -9,14 +9,10 @@ import (
 // (coding-agent core/keybindings.ts). Production installs them from the
 // coding agent's table; TestTreeAppKeybindingFixtureMatchesInventory pins
 // this fixture to the pinned Pi inventory.
-func treeAppKeybindingDefs(platform KeybindingPlatform) map[string]TUIKeybindingDef {
+func treeAppKeybindingDefs() map[string]TUIKeybindingDef {
 	return map[string]TUIKeybindingDef{
-		"app.tree.foldOrUp": {DefaultKeys: PlatformKeys{
-			Other: []string{"ctrl+left", "alt+left"}, Darwin: []string{"alt+left", "ctrl+left"},
-		}.For(platform), Description: "Fold tree branch or move up"},
-		"app.tree.unfoldOrDown": {DefaultKeys: PlatformKeys{
-			Other: []string{"ctrl+right", "alt+right"}, Darwin: []string{"alt+right", "ctrl+right"},
-		}.For(platform), Description: "Unfold tree branch or move down"},
+		"app.tree.foldOrUp":             {DefaultKeys: []string{"ctrl+left", "alt+left"}, Description: "Fold tree branch or move up"},
+		"app.tree.unfoldOrDown":         {DefaultKeys: []string{"ctrl+right", "alt+right"}, Description: "Unfold tree branch or move down"},
 		"app.tree.editLabel":            {DefaultKeys: []string{"shift+l"}, Description: "Edit tree label"},
 		"app.tree.toggleLabelTimestamp": {DefaultKeys: []string{"shift+t"}, Description: "Toggle tree label timestamps"},
 		"app.tree.filter.default":       {DefaultKeys: []string{"ctrl+d"}, Description: "Tree filter: default view"},
@@ -36,8 +32,8 @@ func useTreeKeybindings(t *testing.T, userBindings map[string][]string) {
 	t.Helper()
 	previous := GetTUIKeybindings()
 	t.Cleanup(func() { SetTUIKeybindings(previous) })
-	defs := TUIKeybindingDefinitionsFor(HostKeybindingPlatform())
-	maps.Copy(defs, treeAppKeybindingDefs(HostKeybindingPlatform()))
+	defs := TUIKeybindingDefinitions()
+	maps.Copy(defs, treeAppKeybindingDefs())
 	SetTUIKeybindings(NewKeybindingsManager(defs, userBindings))
 }
 

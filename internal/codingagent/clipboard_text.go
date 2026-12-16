@@ -99,30 +99,6 @@ func (m *InteractiveMode) readClipboardTextAsync(apply func(string)) {
 	})
 }
 
-// handleRightClickPaste pastes clipboard text into the focused component, as
-// a bracketed paste, when the fullscreen renderer reports a Windows
-// right-click. The read runs off the owner loop; the paste lands only if focus
-// has not moved meanwhile. Clipboard errors are ignored. Mirrors upstream
-// InteractiveMode.handleRightClickPaste.
-func (m *InteractiveMode) handleRightClickPaste() {
-	if m.altScreen == nil || m.clipboardCtx == nil || m.clipboardCtx.Err() != nil {
-		return
-	}
-	altScreen := m.altScreen
-	target := altScreen.GetFocusedComponent()
-	handler, ok := target.(interface{ HandleInput(data string) })
-	if !ok {
-		return
-	}
-	m.readClipboardTextAsync(func(text string) {
-		if m.altScreen != altScreen || altScreen.GetFocusedComponent() != target {
-			return
-		}
-		handler.HandleInput(bracketedPaste(text))
-		m.requestRender()
-	})
-}
-
 // readClipboardFilePaths reads file paths, such as Finder file copies, from the native clipboard, or nil when there are none or the helper cannot read them. Mirrors upstream readClipboardFilePaths (utils/clipboard.ts).
 func readClipboardFilePaths(ctx context.Context) ([]string, error) {
 	helper := getNativeClipboard()

@@ -52,9 +52,8 @@ func (m *InteractiveMode) mountStartupHeader() {
 	m.requestRender()
 }
 
-// supportsHalfBlockMark reports whether the terminal draws half blocks cell-aligned. Apple Terminal leaves gaps between rows and
-// misaligns them, so the pixel art would break apart there; it gets the text mark. A variable so tests can select either.
-var supportsHalfBlockMark = func() bool { return !tui.IsAppleTerminalSession() }
+// supportsHalfBlockMark reports whether the terminal draws half blocks cell-aligned.
+var supportsHalfBlockMark = func() bool { return true }
 
 // builtInHeaderKey holds every input that changes the built-in header's lines. A theme carries its color mode, and the theme and the merged keybindings are replaced, never changed in place (tui.SetTheme and RefreshActiveThemeColorMode store a new theme, KeybindingsManager.rebuild a new manager), so their pointers stand for their content. Nil bindings draw the host platform's defaults, which do not change while PiG runs; the version is a constant. The sprite's ID with piglogin.Revision identifies what the sprite draws.
 type builtInHeaderKey struct {
@@ -84,7 +83,7 @@ func (m *InteractiveMode) renderBuiltInHeader(width int) []string {
 		return last.lines
 	}
 	if bindings == nil {
-		bindings = tui.NewKeybindingsManager(keybindingDefinitionsFor(tui.HostKeybindingPlatform()), nil)
+		bindings = tui.NewKeybindingsManager(keybindingDefinitions(), nil)
 	}
 	lines, logo := drawBuiltInHeader(key, bindings, variant)
 	m.builtInHeaderLogo.Store(logo)

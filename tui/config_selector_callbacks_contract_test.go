@@ -29,7 +29,7 @@ func moveTo(t *testing.T, s *ConfigSelectorComponent, item *ResourceItem) {
 
 func TestConfigSelectorToggleCallbacks(t *testing.T) {
 	restoreKeybindingsAfterTest(t)
-	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitionsFor(HostKeybindingPlatform()), nil))
+	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitions(), nil))
 	newSelector := func(scope string) (*ConfigSelectorComponent, *ResourceItem, *ResourceItem) {
 		user := &ResourceItem{Path: "/agent/extensions/a.ts", Enabled: true, ResourceType: ResourceExtensions, Scope: "user", Origin: "top-level", Source: "local", InheritedEnabled: true, Inherited: true, Override: "inherit"}
 		project := &ResourceItem{Path: "/work/.pi/extensions/b.ts", Enabled: true, ResourceType: ResourceExtensions, Scope: "project", Origin: "top-level", Source: "local", InheritedEnabled: true, Override: "inherit"}
@@ -113,7 +113,7 @@ func TestConfigSelectorToggleCallbacks(t *testing.T) {
 // "inherit" in the global scope, so an item that carries inheritance or an override is drawn as a plain global item there (a green [x], no suffix, no dimming).
 func TestConfigSelectorGlobalScopeIgnoresProjectOverrideState(t *testing.T) {
 	restoreKeybindingsAfterTest(t)
-	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitionsFor(HostKeybindingPlatform()), nil))
+	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitions(), nil))
 	previousCaps, previousTheme := GetCapabilities(), ActiveTheme()
 	t.Cleanup(func() {
 		SetCapabilities(previousCaps)

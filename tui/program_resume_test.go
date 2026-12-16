@@ -133,33 +133,29 @@ func TestTakeProgramResumeTokenUpstream(t *testing.T) {
 	})
 }
 
-func TestIsNodeAbsolutePathForOS(t *testing.T) {
+func TestIsNodeAbsolutePath(t *testing.T) {
 	cases := []struct {
-		path      string
-		wantPosix bool
-		wantWin   bool
+		path string
+		want bool
 	}{
-		{"", false, false},
-		{"/", true, true},
-		{"/home/user/project", true, true},
-		{`\`, false, true},
-		{`\foo`, false, true},
-		{`\\server\share`, false, true},
-		{"C:", false, false},
-		{"C:foo", false, false},
-		{`C:\`, false, true},
-		{"C:/", false, true},
-		{`C:\Users\dev`, false, true},
-		{`1:\foo`, false, false},
-		{"./rel", false, false},
-		{"foo", false, false},
+		{"", false},
+		{"/", true},
+		{"/home/user/project", true},
+		{`\`, false},
+		{`\foo`, false},
+		{`\\server\share`, false},
+		{"C:", false},
+		{"C:foo", false},
+		{`C:\`, false},
+		{"C:/", false},
+		{`C:\Users\dev`, false},
+		{"1:\foo", false},
+		{"./rel", false},
+		{"foo", false},
 	}
 	for _, tc := range cases {
-		if got := isNodeAbsolutePathForOS(tc.path, "linux"); got != tc.wantPosix {
-			t.Errorf("posix isNodeAbsolutePathForOS(%q) = %v, want %v", tc.path, got, tc.wantPosix)
-		}
-		if got := isNodeAbsolutePathForOS(tc.path, "windows"); got != tc.wantWin {
-			t.Errorf("windows isNodeAbsolutePathForOS(%q) = %v, want %v", tc.path, got, tc.wantWin)
+		if got := isNodeAbsolutePath(tc.path); got != tc.want {
+			t.Errorf("isNodeAbsolutePath(%q) = %v, want %v", tc.path, got, tc.want)
 		}
 	}
 }

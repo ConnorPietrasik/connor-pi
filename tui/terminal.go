@@ -656,8 +656,6 @@ func (t *ProcessTerminal) StartWithReadError(onInput func([]byte), onResize func
 	return nil
 }
 
-var normalizeTerminalInput = NormalizeProcessInputSequence
-
 func (t *ProcessTerminal) forwardInput(ctx context.Context, onInput func([]byte), onReadError func(error)) {
 	t.forwardInputFrom(ctx, t.stdin, onInput, onReadError)
 }
@@ -672,7 +670,7 @@ func (t *ProcessTerminal) forwardInputFrom(ctx context.Context, source io.Reader
 	}
 	defer reader.close()
 	input := t.NewTerminalInput(func(sequence string) {
-		onInput([]byte(normalizeTerminalInput(sequence)))
+		onInput([]byte(sequence))
 	})
 	defer input.Close()
 	for {

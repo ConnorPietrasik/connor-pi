@@ -675,8 +675,6 @@ func (s *tuiAltScreenState) bindCallbacks(options *tui.TuiAltScreenOptions, name
 				_ = option(name, nil, &out)
 				return out.Value
 			}
-		case "onRightClickPaste":
-			options.OnRightClickPaste = func() { _ = option(name, nil, nil) }
 		}
 	}
 }

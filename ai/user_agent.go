@@ -20,7 +20,7 @@ var ProductVersion = pigversion.Version
 // delivery/OWNER-DECISIONS.md Q4). The helpers below build the platform,
 // release and arch fields.
 
-// releaseCache reads the kernel release once: every request's User-Agent header reports it, and the release cannot change while the process runs, so the uname system call (five sysctls on darwin) is not repeated for each request.
+// releaseCache reads the kernel release once: every request's User-Agent header reports it, and the release cannot change while the process runs, so the uname system call is not repeated for each request.
 type releaseCache struct {
 	read  func() string
 	once  sync.Once
@@ -33,15 +33,6 @@ func (cache *releaseCache) get() string {
 }
 
 var userAgentRelease = &releaseCache{read: piUserAgentRelease}
-
-// piUserAgentPlatform maps runtime.GOOS to the vocabulary Node's
-// os.platform() uses, since upstream's user agent reports that value.
-func piUserAgentPlatform(goos string) string {
-	if goos == "windows" {
-		return "win32"
-	}
-	return goos
-}
 
 // piUserAgentArch maps runtime.GOARCH to the vocabulary Node's os.arch()
 // uses, since upstream's user agent reports that value.

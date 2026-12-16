@@ -123,7 +123,7 @@ func acProbes() []acProbe {
 func runACProbe(probe acProbe) []acFrame {
 	SetCapabilities(TerminalCapabilities{TrueColor: true})
 	SetTheme(probe.Theme)
-	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitionsFor(HostKeybindingPlatform()), nil))
+	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitions(), nil))
 	e := NewEditor()
 	e.BorderColor = func(text string) string { return ActiveTheme().Fg("borderMuted", text) }
 	e.SetFocused(true)

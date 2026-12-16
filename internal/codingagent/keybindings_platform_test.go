@@ -3,7 +3,6 @@ package codingagent
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -11,15 +10,13 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// TestWindowsAltVPasteImageReachable guards the byte->keyID resolution fix:
-// paste-image is bound to alt+v on Windows (upstream keybindings.ts:112,
-// process.platform === "win32" ? "alt+v" : "ctrl+v"), and the legacy alt+v
-// encoding \x1bv must resolve to it. Before the union in Matches, the static
-// keyIDInputs table had no generic "alt+printable = ESC+key" rule and no alt+v
-// entry, so \x1bv resolved to nothing and paste-image was keyboard-unreachable
-// on Windows. This test binds paste-image to alt+v directly (so it runs on any
-// GOOS) and asserts every alt+v wire form classifies as the paste action.
-func TestWindowsAltVPasteImageReachable(t *testing.T) {
+// TestAltVPasteImageEncodingResolves guards the byte->keyID resolution fix:
+// the legacy alt+v encoding \x1bv must resolve to whatever action paste-image
+// is bound to. Before the union in Matches, the static keyIDInputs table had no
+// generic "alt+printable = ESC+key" rule and no alt+v entry, so \x1bv resolved
+// to nothing. This test binds paste-image to alt+v directly and asserts every
+// alt+v wire form classifies as the paste action.
+func TestAltVPasteImageEncodingResolves(t *testing.T) {
 	restoreTUIKeybindings(t)
 	km := DefaultKeybindingsManager()
 	km.SetUserBindings(map[string][]KeyID{"app.clipboard.pasteImage": {"alt+v"}})
@@ -29,107 +26,48 @@ func TestWindowsAltVPasteImageReachable(t *testing.T) {
 		}
 	}
 	// Guard against over-matching: ctrl+v must NOT resolve to paste-image when
-	// only alt+v is bound (this is the Windows arrangement).
+	// only alt+v is bound.
 	if got := classifyKeyWithBindings("\x16", km); got == actionPasteImage {
 		t.Errorf("ctrl+v (\\x16) must not resolve to paste-image when only alt+v is bound; got actionPasteImage")
 	}
 }
 
-// TestPlatformDivergentControlKeys asserts the platform-correct classification
-// of the keys whose bindings differ on Windows, so the Windows column is
-// covered rather than assumed. Mirrors keybindings.ts: paste-image is alt+v
-// with Windows keybindings (win32, where ctrl+v also pastes, Pi 37b38e9f6), and suspend is
-// unbound only on native win32 (no SIGTSTP).
-func TestPlatformDivergentControlKeys(t *testing.T) {
-	ctrlV, ctrlZ, altV := actionPasteImage, actionSuspend, actionInsert
-	platform := tui.HostKeybindingPlatform()
-	if platform.UsesWindowsKeybindings() {
-		altV = actionPasteImage
-	}
-	if platform == tui.KeybindingPlatformWin32 {
-		ctrlZ = actionInsert
-	}
+// The control keys whose classification depends on the binding table: ctrl+v
+// pastes, ctrl+z suspends, and an unbound alt+v stays an insert. Follow-up and
+// cycle-model-backward arrive as their legacy encodings and as kitty CSI-u.
+func TestDivergentControlKeys(t *testing.T) {
 	cases := []struct {
 		name string
 		enc  string
 		want keyAction
 	}{
-		{"ctrl+v", "\x16", ctrlV},
-		{"ctrl+z", "\x1a", ctrlZ},
-		{"alt+v", "\x1bv", altV},
-	}
-	// Upstream's Windows keybindings follow up with ctrl+q and cycle the
-	// model backward with alt+p; elsewhere alt+enter and ctrl+shift+p.
-	if platform.UsesWindowsKeybindings() {
-		cases = append(cases,
-			struct {
-				name string
-				enc  string
-				want keyAction
-			}{"ctrl+q follow-up", "\x11", actionFollowUp},
-			struct {
-				name string
-				enc  string
-				want keyAction
-			}{"alt+p cycle model backward", "\x1bp", actionCycleModelBackward},
-		)
-	} else {
-		cases = append(cases,
-			struct {
-				name string
-				enc  string
-				want keyAction
-			}{"alt+enter legacy ESC CR follow-up", "\x1b\r", actionFollowUp},
-			struct {
-				name string
-				enc  string
-				want keyAction
-			}{"ctrl+shift+p kitty cycle model backward", "\x1b[112;6u", actionCycleModelBackward},
-			struct {
-				name string
-				enc  string
-				want keyAction
-			}{"ctrl+shift+p xterm cycle model backward", "\x1b[27;6;112~", actionCycleModelBackward},
-		)
+		{"ctrl+v", "\x16", actionPasteImage},
+		{"ctrl+z", "\x1a", actionSuspend},
+		{"alt+v", "\x1bv", actionInsert},
+		{"alt+enter legacy ESC CR follow-up", "\x1b\r", actionFollowUp},
+		{"ctrl+shift+p kitty cycle model backward", "\x1b[112;6u", actionCycleModelBackward},
+		{"ctrl+shift+p xterm cycle model backward", "\x1b[27;6;112~", actionCycleModelBackward},
 	}
 	for _, c := range cases {
 		if got := classifyKey(c.enc); got != c.want {
-			t.Errorf("%s (%q) on %s: classifyKey = %d, want %d", c.name, c.enc, runtime.GOOS, got, c.want)
+			t.Errorf("%s (%q): classifyKey = %d, want %d", c.name, c.enc, got, c.want)
 		}
 	}
 }
 
-// Ports "Windows keybinding defaults › applies the detected defaults
-// consistently" (coding-agent test/keybindings.test.ts) over every platform
-// column instead of only the host's.
-func TestKeybindingDefinitionsApplyPlatformDefaults(t *testing.T) {
-	for _, platform := range tui.KeybindingPlatforms {
-		defs := keybindingDefinitionsFor(platform)
-		windows := platform.UsesWindowsKeybindings()
-		pick := func(windowsKey, otherKey string) []string {
-			if windows {
-				return []string{windowsKey}
-			}
-			return []string{otherKey}
-		}
-		pickPaste := []string{"ctrl+v"}
-		if windows {
-			pickPaste = []string{"alt+v", "ctrl+v"}
-		}
-		undo := []string{"ctrl+-"}
-		if platform == tui.KeybindingPlatformWin32 {
-			undo = []string{"ctrl+z"}
-		}
-		for id, want := range map[string][]string{
-			"app.clipboard.pasteImage": pickPaste,
-			"app.message.followUp":     pick("ctrl+q", "alt+enter"),
-			"app.model.cycleBackward":  pick("alt+p", "shift+ctrl+p"),
-			"app.message.dequeue":      pick("alt+q", "alt+up"),
-			tui.KBEditorUndo:           undo,
-		} {
-			if got := defs[id].DefaultKeys; !slices.Equal(got, want) {
-				t.Errorf("%s %s defaults = %v, want %v", platform, id, got, want)
-			}
+// Ports "applies the detected defaults consistently"
+// (coding-agent test/keybindings.test.ts) over the default table.
+func TestKeybindingDefinitionsApplyDefaults(t *testing.T) {
+	defs := keybindingDefinitions()
+	for id, want := range map[string][]string{
+		"app.clipboard.pasteImage": {"ctrl+v"},
+		"app.message.followUp":     {"alt+enter"},
+		"app.model.cycleBackward":  {"shift+ctrl+p"},
+		"app.message.dequeue":      {"alt+up"},
+		tui.KBEditorUndo:           {"ctrl+-"},
+	} {
+		if got := defs[id].DefaultKeys; !slices.Equal(got, want) {
+			t.Errorf("%s defaults = %v, want %v", id, got, want)
 		}
 	}
 }

@@ -2,15 +2,10 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/buildprogress"
 )
 
 func TestBuildCommandPlainOutputPathFailure(t *testing.T) {
@@ -52,32 +47,6 @@ func TestBuildCommandReportsRelativeTargetFromNestedCheckout(t *testing.T) {
 	// The build reports the canonical long path; on Windows t.TempDir can be an 8.3 short path (RUNNER~1).
 	if !strings.Contains(stderr.String(), "Built "+filepath.Join(canonicalTestPath(t, root), "out", "pig")) {
 		t.Fatalf("wrong output path: %s", &stderr)
-	}
-}
-
-func TestBuildSigningFailureIsVisibleAndBestEffort(t *testing.T) {
-	root := t.TempDir()
-	tool := filepath.Join(root, "codesign")
-	if runtime.GOOS == "windows" {
-		tool += ".exe"
-	}
-	source := filepath.Join(root, "main.go")
-	if err := os.WriteFile(source, []byte("package main\nimport (\"fmt\"; \"os\")\nfunc main() { fmt.Fprintln(os.Stderr, \"signer denied\"); os.Exit(9) }\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if output, err := exec.Command("go", "build", "-o", tool, source).CombinedOutput(); err != nil {
-		t.Fatalf("build signer: %v\n%s", err, output)
-	}
-	t.Setenv("PATH", root)
-	var diagnostic bytes.Buffer
-	progress := buildprogress.New(&diagnostic, false)
-	defer progress.Close()
-	ctx := buildprogress.Observe(context.Background(), progress.Handle, false)
-	signPigBuild(ctx, progress, "pig", &diagnostic)
-	for _, want := range []string{"warning: Signing binary failed", "signer denied", "hint:"} {
-		if !strings.Contains(diagnostic.String(), want) {
-			t.Errorf("missing %q in %q", want, diagnostic.String())
-		}
 	}
 }
 

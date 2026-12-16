@@ -29,23 +29,16 @@ func nativeClipboardFor(platform, arch string, getenv func(string) string, load 
 	if arch != "amd64" && arch != "arm64" {
 		return nil
 	}
-	if platform == "linux" && getenv("DISPLAY") == "" {
+	if platform != "linux" {
 		return nil
 	}
-	if platform != "linux" && platform != "windows" && platform != "darwin" {
+	if getenv("DISPLAY") == "" {
 		return nil
 	}
 	return load()
 }
 
-// GetNativePlatformHelper returns the same helper used by clipboard access on Windows and macOS; Linux has only its lazy X11 clipboard helper.
+// GetNativePlatformHelper returns nil: the macOS and Windows helper this mirrors does not exist in a Linux build.
 func GetNativePlatformHelper() *NativeClipboard {
-	return nativePlatformHelperFor(runtime.GOOS, runtime.GOARCH, os.Getenv, platformClipboard)
-}
-
-func nativePlatformHelperFor(platform, arch string, getenv func(string) string, load func() *NativeClipboard) *NativeClipboard {
-	if platform != "windows" && platform != "darwin" {
-		return nil
-	}
-	return nativeClipboardFor(platform, arch, getenv, load)
+	return nil
 }

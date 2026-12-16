@@ -6,12 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
 
-// ScopeTempDir makes root the process temporary directory for a test binary and every process it starts: TMPDIR on Unix, TMP and TEMP on Windows. A package's TestMain calls it with the directory it removes after m.Run, so a temporary file or directory created through os.TempDir, os.CreateTemp("", ...), or a child's tmpdir() stays inside that root and is removed with it, whichever test or helper created it and whatever it forgot to remove. Extension hosts create their stderr logs this way (pig-ext-*.log and pig-packed-*.log) and keep the log of a crashed extension by design.
+// ScopeTempDir makes root the process temporary directory for a test binary and every process it starts: TMPDIR. A package's TestMain calls it with the directory it removes after m.Run, so a temporary file or directory created through os.TempDir, os.CreateTemp("", ...), or a child's tmpdir() stays inside that root and is removed with it, whichever test or helper created it and whatever it forgot to remove. Extension hosts create their stderr logs this way (pig-ext-*.log and pig-packed-*.log) and keep the log of a crashed extension by design.
 //
 // It also moves every agent-directory variable under root (IsolateAgentEnv), so a test that reaches the agent directory through the environment cannot write the credentials, settings, trust file or sessions of the user running `go test`.
 //
@@ -88,7 +87,7 @@ func KeepGoBuildCaches() error {
 //
 // The mode file is the only input: GOTELEMETRY and GOTELEMETRYDIR are values `go env` reports ("non-settable" in `go help telemetry`; `go env -w` refuses them with "cannot be modified"), and cmd/go reads neither from the environment, so exporting one changes nothing.
 //
-// It writes only when the configuration directory lies inside home. Where XDG_CONFIG_HOME or APPDATA keeps it elsewhere the sidecar cannot write into home, and the mode of the user running `go test` must not change.
+// It writes only when the configuration directory lies inside home. Where XDG_CONFIG_HOME keeps it elsewhere the sidecar cannot write into home, and the mode of the user running `go test` must not change.
 func DisableGoTelemetry(t testing.TB, home string) {
 	t.Helper()
 	config, err := os.UserConfigDir()
@@ -119,15 +118,15 @@ func writeGoTelemetryOff(t testing.TB, config string) {
 	}
 }
 
-// DisableGoTelemetryForChild is DisableGoTelemetry for a child process that is started with HOME=home, whatever HOME this process has: the mode file goes into the configuration directory the child derives from home (see ChildHomeEnv). Call it before the child starts, at the one place a test names the child's home. A child that inherits XDG_CONFIG_HOME or APPDATA from this process keeps its configuration there, outside home, and the mode file in home is then merely unused.
+// DisableGoTelemetryForChild is DisableGoTelemetry for a child process that is started with HOME=home, whatever HOME this process has: the mode file goes into the configuration directory the child derives from home (see ChildHomeEnv). Call it before the child starts, at the one place a test names the child's home. A child that inherits XDG_CONFIG_HOME from this process keeps its configuration there, outside home, and the mode file in home is then merely unused.
 func DisableGoTelemetryForChild(t testing.TB, home string) {
 	t.Helper()
 	writeGoTelemetryOff(t, childConfigDir(home))
 }
 
-// ChildHomeEnv returns the environment entries that give a child process the scratch home home, for a caller that builds the child's Env by hand instead of inheriting os.Environ(): HOME (with USERPROFILE and APPDATA under home on Windows), the GOCACHE and GOMODCACHE this process pinned (KeepGoBuildCaches), and the go command's telemetry mode off in the configuration directory the child derives from them: home/.config, home/Library/Application Support on macOS, home/AppData/Roaming on Windows, home/lib on Plan 9. A caller that adds XDG_CONFIG_HOME for the child moves that directory out of home.
+// ChildHomeEnv returns the environment entries that give a child process the scratch home home, for a caller that builds the child's Env by hand instead of inheriting os.Environ(): HOME, the GOCACHE and GOMODCACHE this process pinned (KeepGoBuildCaches), and the go command's telemetry mode off in the configuration directory the child derives from them: home/.config. A caller that adds XDG_CONFIG_HOME for the child moves that directory out of home.
 //
-// A child that is itself a test binary runs testenv.ScopeTempDir from its TestMain, and KeepGoBuildCaches there runs `go env` unless both caches are set. In a scratch home that is the first go command, it forks the telemetry sidecar, and the sidecar keeps writing under home after the parent test removes it (macOS CI: TestRefreshedCredentialSurvivesALockTakenMeanwhile, "unlinkat .../Library/Application Support/go/telemetry: directory not empty"). The pinned caches make that child run no go command, and the mode file covers a go command the child starts itself (pig build, go build).
+// A child that is itself a test binary runs testenv.ScopeTempDir from its TestMain, and KeepGoBuildCaches there runs `go env` unless both caches are set. In a scratch home that is the first go command, it forks the telemetry sidecar, and the sidecar keeps writing under home after the parent test removes it. The pinned caches make that child run no go command, and the mode file covers a go command the child starts itself (pig build, go build).
 func ChildHomeEnv(t testing.TB, home string) []string {
 	t.Helper()
 	env := []string{"HOME=" + home}
@@ -140,18 +139,9 @@ func ChildHomeEnv(t testing.TB, home string) []string {
 	return env
 }
 
-// childConfigDir is the configuration directory of a child whose HOME is home and whose environment carries no XDG_CONFIG_HOME: ChildHomeEnv sets APPDATA to it on Windows.
+// childConfigDir is the configuration directory of a child whose HOME is home and whose environment carries no XDG_CONFIG_HOME.
 func childConfigDir(home string) string {
-	switch runtime.GOOS {
-	case "windows":
-		return filepath.Join(home, "AppData", "Roaming")
-	case "darwin", "ios":
-		return filepath.Join(home, "Library", "Application Support")
-	case "plan9":
-		return filepath.Join(home, "lib")
-	default:
-		return filepath.Join(home, ".config")
-	}
+	return filepath.Join(home, ".config")
 }
 
 // RequireNoGoTelemetryActivity fails the test when a go command has run with telemetry on in the scratch home home that ChildHomeEnv gave a child: the telemetry directory then holds counters (local) or the upload state a sidecar keeps, beside the mode file. The go command creates local before it exits, so the check needs no wait.

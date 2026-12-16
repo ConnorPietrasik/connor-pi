@@ -187,9 +187,11 @@ func newConfigSelectorUI(selector *tui.ConfigSelectorComponent, settings *coding
 	return ui
 }
 
-// normalizeConfigInputSequence applies upstream ProcessTerminal's native
-// Shift+Enter normalization to one split input sequence.
-var normalizeConfigInputSequence = tui.NormalizeProcessInputSequence
+// normalizeConfigInputSequence hands one split input sequence to the selector.
+// It once rewrote Apple Terminal's and the Windows console's native Shift+Enter
+// fallback; a Linux build rewrites nothing, and the variable stays the point a
+// test observes between framing and dispatch.
+var normalizeConfigInputSequence = func(sequence string) string { return sequence }
 
 // driveConfigSelector runs the config selector's input loop against source.
 //

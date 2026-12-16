@@ -50,4 +50,3 @@ func TestShowHardwareCursorDescriptionNamesPiG(t *testing.T) {
 }
 
 // PIG_TELEMETRY is PiG's name beside Pi's PI_TELEMETRY: it decides alone, with the same truthy spellings, and wins when both are set
-

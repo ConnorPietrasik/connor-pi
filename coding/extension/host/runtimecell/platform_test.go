@@ -4,16 +4,19 @@ import (
 	"testing"
 )
 
-func TestPackedRunnerNameByPlatform(t *testing.T) {
+func TestPackedRunnerName(t *testing.T) {
 	tests := []struct {
-		goos, language, want string
+		language, want string
 	}{
-		{"windows", "go", "runner.exe"},
-		{"linux", "go", "runner"},
+		{"python", "runner.py"},
+		{"go", "runner"},
+		{"rust", "runner"},
+		{"lisp", "runner"},
+		{"unknown", "runner"},
 	}
 	for _, test := range tests {
-		if got := packedRunnerName(test.goos, test.language); got != test.want {
-			t.Errorf("packedRunnerName(%q, %q) = %q, want %q", test.goos, test.language, got, test.want)
+		if got := packedRunnerName(test.language); got != test.want {
+			t.Errorf("packedRunnerName(%q) = %q, want %q", test.language, got, test.want)
 		}
 	}
 }

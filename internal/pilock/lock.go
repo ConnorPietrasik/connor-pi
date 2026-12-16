@@ -12,7 +12,6 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -35,10 +34,8 @@ const (
 	maxDelay    = 2 * time.Second
 )
 
-// The platform and the waits of the retry loops. Tests replace them as Pi's tests replace process.platform, Math.random and the clock.
+// The platform and the waits of the retry loops. Tests replace them as Pi's tests replace Math.random and the clock.
 var (
-	// lockPlatform is process.platform, under Go's name for it.
-	lockPlatform = runtime.GOOS
 	// lockRandom is Math.random in acquireLockAsync's jitter.
 	lockRandom = rand.Float64
 	// syncSleep is acquireLockSyncWithRetry's busy wait.
@@ -100,16 +97,10 @@ func realpathLockTarget(path string) (string, error) {
 	return resolved, nil
 }
 
-// maxEPERMRetries is auth-storage.ts MAX_EPERM_RETRIES: acquireLockAsync's cap on EPERM retries, apart from the 30 s deadline that bounds waiting for another holder.
-const maxEPERMRetries = 5
-
-// retryableLockErrorCode is auth-storage.ts getRetryableLockErrorCode (lines 24-29): "ELOCKED" for contention, "EPERM" for an attempt that failed with Node's EPERM when the platform is Windows, and "" for an error the auth loops throw. On Windows a just-removed lock directory stays delete-pending while another process still has it open, and mkdir fails with ERROR_ACCESS_DENIED, which libuv reports as EPERM. Like Pi, the code is the attempt's, whichever fs call failed.
+// retryableLockErrorCode is auth-storage.ts getRetryableLockErrorCode (lines 24-29): "ELOCKED" for contention, and "" for every other error the auth loops throw. Like Pi, the code is the attempt's, whichever fs call failed.
 func retryableLockErrorCode(err error) string {
 	if errors.Is(err, ErrLocked) {
 		return "ELOCKED"
-	}
-	if lockPlatform == "windows" && nodeerrno.ErrorCode(err) == "EPERM" {
-		return "EPERM"
 	}
 	return ""
 }
@@ -137,11 +128,10 @@ func acquireResolved(path string, resolve func(string) (string, error)) (*Lock, 
 	return acquire(path, SyncStale)
 }
 
-// Acquire follows Pi's cancellable auth acquisition loop, FileAuthStorageBackend.acquireLockAsync (auth-storage.ts:117-155), reclaiming stale idle legacy sidecars. It retries ELOCKED until its 30 s deadline and, on Windows, EPERM at most maxEPERMRetries times; both share one backoff. The caller owns the returned lock until Release.
+// Acquire follows Pi's cancellable auth acquisition loop, FileAuthStorageBackend.acquireLockAsync (auth-storage.ts:117-155), reclaiming stale idle legacy sidecars. It retries ELOCKED until its 30 s deadline. The caller owns the returned lock until Release.
 func Acquire(ctx context.Context, path string) (*Lock, error) {
 	deadline := time.Now().Add(asyncStale)
 	baseDelay := 10 * time.Millisecond
-	epermRetries := 0
 	for {
 		if err := context.Cause(ctx); err != nil {
 			return nil, err
@@ -158,12 +148,6 @@ func Acquire(ctx context.Context, path string) (*Lock, error) {
 		remaining := time.Until(deadline)
 		if code == "" || remaining <= 0 {
 			return nil, err
-		}
-		if code == "EPERM" {
-			epermRetries++
-			if epermRetries > maxEPERMRetries {
-				return nil, err
-			}
 		}
 		//portlint:allow numbers auth-storage.ts:145 Math.round(baseDelayMs * (1 + Math.random())): the value is in [10, maxDelay), where x + 0.5 is exact and floor(x + 0.5) is Math.round
 		jitter := time.Duration(math.Floor(float64(float64(baseDelay/time.Millisecond)*(1+lockRandom()))+0.5)) * time.Millisecond

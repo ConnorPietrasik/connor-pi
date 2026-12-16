@@ -28,8 +28,7 @@ bindings. Both actions then answer that key, so give one of them a different key
 
 ## Defaults
 
-The keys below are the macOS defaults. Platform differences are listed after the
-tables.
+The keys below are the defaults.
 
 ### Session control
 
@@ -95,9 +94,9 @@ tables.
 | `app.tree.filter.labeledOnly` | `ctrl+l` | Tree filter: labeled entries only |
 | `app.tree.filter.noTools` | `ctrl+t` | Tree filter: hide tool results |
 | `app.tree.filter.userOnly` | `ctrl+u` | Tree filter: user messages only |
-| `app.tree.foldOrUp` | `alt+left, ctrl+left` | Fold tree branch or move up |
+| `app.tree.foldOrUp` | `ctrl+left, alt+left` | Fold tree branch or move up |
 | `app.tree.toggleLabelTimestamp` | `shift+t` | Toggle tree label timestamps |
-| `app.tree.unfoldOrDown` | `alt+right, ctrl+right` | Unfold tree branch or move down |
+| `app.tree.unfoldOrDown` | `ctrl+right, alt+right` | Unfold tree branch or move down |
 
 Several actions share a key, such as `ctrl+s` for `app.session.toggleSort`,
 `app.models.save` and `app.thinking.save`. Each one applies only in its own
@@ -187,25 +186,6 @@ working.
 | `tui.altScreen.searchClose` | `escape` | Close transcript search |
 | `tui.altScreen.top` | `ctrl+home` | Scroll to the start of the transcript |
 | `tui.altScreen.bottom` | `ctrl+end` | Scroll to the end of the transcript and follow new output |
-
-## Platform differences
-
-Some actions use a different key on each platform, because the terminal or the
-operating system reserves the macOS key.
-
-| Action | macOS | Linux | Windows |
-|---|---|---|---|
-| `app.clipboard.pasteImage` | `ctrl+v` | `ctrl+v` | `alt+v, ctrl+v` |
-| `app.suspend` | `ctrl+z` | `ctrl+z` | none |
-| `app.message.dequeue` | `alt+up` | `alt+up` | `alt+q` |
-| `app.message.followUp` | `alt+enter` | `alt+enter` | `ctrl+q` |
-| `app.model.cycleBackward` | `shift+ctrl+p` | `shift+ctrl+p` | `alt+p` |
-| `app.tree.foldOrUp` | `alt+left, ctrl+left` | `ctrl+left, alt+left` | `ctrl+left, alt+left` |
-| `app.tree.unfoldOrDown` | `alt+right, ctrl+right` | `ctrl+right, alt+right` | `ctrl+right, alt+right` |
-| `tui.editor.undo` | `ctrl+-` | `ctrl+-` | `ctrl+z` |
-| `tui.altScreen.previousPrompt` | `ctrl+shift+up, ctrl+up` | `ctrl+shift+up, ctrl+up` | `ctrl+up` |
-| `tui.altScreen.nextPrompt` | `ctrl+shift+down, ctrl+down` | `ctrl+shift+down, ctrl+down` | `ctrl+down` |
-| `tui.altScreen.search` | `ctrl+shift+f` | `ctrl+shift+f` | `ctrl+f` |
 
 ## Actions with no default key
 

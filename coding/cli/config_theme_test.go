@@ -84,7 +84,7 @@ func TestConfigSelectorUIUsesTheUsersKeybindings(t *testing.T) {
 	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
 	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
 	t.Cleanup(closeThemeWatcher)
-	tui.SetKeybindings(tui.NewKeybindingsManager(tui.TUIKeybindingDefinitionsFor(tui.HostKeybindingPlatform()), nil))
+	tui.SetKeybindings(tui.NewKeybindingsManager(tui.TUIKeybindingDefinitions(), nil))
 	newConfigSelectorUI(tui.NewScopedConfigSelector(nil, nil, 0, "global", false), settings, agentDir)
 	kb := tui.GetTUIKeybindings()
 	if got := kb.GetKeys(tui.KBSelectDown); !slices.Contains(got, "ctrl+n") {

@@ -2,20 +2,12 @@ package tui
 
 import (
 	"context"
-	"slices"
 	"testing"
 	"time"
 )
 
-func TestForwardTerminalNormalizesNativeShiftEnterAfterFraming(t *testing.T) {
-	withTerminalInput(t, "TestForwardTerminalNormalizesNativeShiftEnterAfterFraming", 0, func(t *testing.T, in interactiveTestInput) {
-		previous := normalizeTerminalInput
-		defer func() { normalizeTerminalInput = previous }()
-		var calls []string
-		normalizeTerminalInput = func(sequence string) string {
-			calls = append(calls, sequence)
-			return NormalizeNativeShiftEnterInput(sequence, true, true)
-		}
+func TestForwardTerminalFramesInputSequences(t *testing.T) {
+	withTerminalInput(t, "TestForwardTerminalFramesInputSequences", 0, func(t *testing.T, in interactiveTestInput) {
 		terminal := NewProcessTerminalWithOutput(in.file, nil, ioDiscard{})
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan struct{})
@@ -26,21 +18,18 @@ func TestForwardTerminalNormalizesNativeShiftEnterAfterFraming(t *testing.T) {
 		}()
 		defer func() { cancel(); in.release(); <-done }()
 		in.send(t, "ab\r")
-		for _, want := range []string{"a", "b", "\x1b[13;2u"} {
+		for _, want := range []string{"a", "b", "\r"} {
 			select {
 			case got := <-inputs:
 				if got != want {
 					t.Fatalf("input=%q, want %q", got, want)
 				}
 			case <-time.After(5 * time.Second):
-				t.Fatal("missing normalized input")
+				t.Fatal("missing framed input")
 			}
 		}
 		cancel()
 		<-done
-		if !slices.Equal(calls, []string{"a", "b", "\r"}) {
-			t.Errorf("normalizer calls=%q", calls)
-		}
 	})
 }
 

@@ -1,12 +1,10 @@
 package codingagent
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
-	"sync"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/tui"
@@ -91,80 +89,5 @@ func TestStartupPromptAppliesTerminalCapabilitySettings(t *testing.T) {
 	}
 	if got := tui.GetCapabilities(); got.TrueColor {
 		t.Fatalf("capabilities after the startup prompt = %+v, want truecolor off", got)
-	}
-}
-
-func recordInputNormalization(t *testing.T) func() []string {
-	t.Helper()
-	var mu sync.Mutex
-	var seen []string
-	restore := normalizeInputSequence
-	normalizeInputSequence = func(sequence string) string {
-		mu.Lock()
-		seen = append(seen, sequence)
-		mu.Unlock()
-		if sequence == "\r" {
-			return "\x1b[13;2u"
-		}
-		return sequence
-	}
-	t.Cleanup(func() { normalizeInputSequence = restore })
-	return func() []string {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]string(nil), seen...)
-	}
-}
-
-// Upstream ProcessTerminal.forwardInputSequence normalizes each StdinBuffer
-// sequence before the input handler sees it; Pig's interactive pump owns the
-// StdinBuffer, so it must apply the same normalization.
-func TestInteractiveInputPumpNormalizesNativeShiftEnter(t *testing.T) {
-	seen := recordInputNormalization(t)
-	m := &InteractiveMode{}
-	readCh := make(chan inputChunk)
-	errCh := make(chan error, 1)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	go func() {
-		if err := m.pumpTerminalInput(ctx, &chunkReader{chunks: [][]byte{[]byte("a\r")}}, readCh, errCh); err != nil {
-			t.Error(err)
-		}
-	}()
-	var got []string
-	for chunk := range readCh {
-		got = append(got, string(chunk.data))
-		chunk.ticket.settle()
-	}
-	if len(got) != 2 || got[0] != "a" || got[1] != "\x1b[13;2u" {
-		t.Fatalf("routed input = %q, want a then the Shift+Enter sequence", got)
-	}
-	if calls := seen(); len(calls) != 2 || calls[1] != "\r" {
-		t.Fatalf("normalized sequences = %q", calls)
-	}
-}
-
-// ProcessTerminal normalizes before calling startup UI. The real reader boundary is guarded by tui.TestForwardTerminalNormalizesNativeShiftEnterAfterFraming.
-func TestStartupPromptUsesAlreadyNormalizedTerminalInput(t *testing.T) {
-	restoreStartupTheme(t)
-	seen := recordInputNormalization(t)
-	terminal := &fakeStartupTerminal{}
-	input := tui.NewExtensionInputComponent("Name", "", nil, nil)
-	opts := StartupUIOptions{Settings: settingsFromJSON(t, `{"theme": "dark"}`)}
-	done := make(chan error, 1)
-	go func() {
-		_, err := runStartupComponentWith(input, opts, false, tui.NewWithOutput(io.Discard, 80, 24), terminal)
-		done <- err
-	}()
-	terminal.send(t, "x")
-	terminal.send(t, "\x1b")
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-	if calls := seen(); len(calls) != 0 {
-		t.Fatalf("startup re-normalized terminal events: %q", calls)
-	}
-	if got := input.Text(); got != "x" {
-		t.Fatalf("startup input = %q, want x", got)
 	}
 }

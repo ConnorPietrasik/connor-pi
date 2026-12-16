@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	"github.com/Pi-in-Go/PiG/internal/pigsdklock"
 	"github.com/Pi-in-Go/PiG/internal/toolchain"
@@ -55,7 +54,7 @@ func WithGoBuildModule(ctx context.Context, extension GoExtension, preferredSDKR
 				explained, _ := explainMissingToolchain("go", err)
 				return struct{}{}, explained
 			}
-			env := toolchain.WorkDirEnv(buildDir, append(goToolchain.Environ(cacheBuildEnvironment(buildDir)), GoBuildCgoEnv(runtime.GOOS, runtime.GOARCH), "GOWORK=off"))
+			env := toolchain.WorkDirEnv(buildDir, append(goToolchain.Environ(cacheBuildEnvironment(buildDir)), GoBuildCgoEnv, "GOWORK=off"))
 			return struct{}{}, use(GoBuildModule{Dir: filepath.Clean(buildDir), Command: goToolchain.Command, Env: env, SDKRoot: sdkRoot})
 		})
 	})

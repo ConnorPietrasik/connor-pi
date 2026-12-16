@@ -701,11 +701,8 @@ func TestViewClientReservedActionsAreTheRowsOfTheReservedTable(t *testing.T) {
 			t.Fatalf("%s is no row of Pi's keybindings", action)
 		}
 		keys := slices.Clone(appKeybindingRows[at].keys)
-		if platform := appKeybindingRows[at].platform; platform != nil {
-			keys = slices.Concat(keys, platform.Other, platform.Darwin, platform.Windows, platform.Win32)
-		}
 		if len(keys) == 0 {
-			t.Errorf("%s has no default key on any platform", action)
+			t.Errorf("%s has no default key", action)
 		}
 		for _, key := range keys {
 			if parsed, err := uiview.ParseBindingKey(string(key)); err != nil || parsed.Reserved() == nil {

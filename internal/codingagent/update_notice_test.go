@@ -16,7 +16,6 @@ func noticeTestTheme() *tui.Theme {
 	return &tui.Theme{Warning: "<W>", Muted: "<M>", Accent: "<A>"}
 }
 
-
 // upstream: interactive-mode.ts:4504-4515, with theme.fg and theme.bold
 // closing as above.
 func TestPackageUpdateNoticeBodyMatchesUpstreamLayout(t *testing.T) {
@@ -43,9 +42,6 @@ func noticeLayout(t *testing.T, show func(*InteractiveMode), width int) []string
 	}
 	return visible
 }
-
-
-
 
 // upstream: interactive-mode.ts:4504-4520. showPackageUpdateNotification uses
 // Text(..., 1, 0), so its lines carry the same one-column padding.
@@ -80,8 +76,6 @@ func TestShowPackageUpdateNotificationAddsTheNotice(t *testing.T) {
 	}
 }
 
-
-
 // renderNoticeBytes renders a notice in the dark theme on a truecolor terminal
 // without OSC 8 support and returns every row with its escape sequences.
 func renderNoticeBytes(t *testing.T, show func(*InteractiveMode), width int) []string {
@@ -93,7 +87,6 @@ func renderNoticeBytes(t *testing.T, show func(*InteractiveMode), width int) []s
 	show(m)
 	return m.chatContainer.Render(width)
 }
-
 
 // upstream: interactive-mode.ts:4504-4520. Real upstream 0.99.1 output of
 // showPackageUpdateNotification(["alpha", "beta"]) at width 60, rendered as
@@ -116,5 +109,3 @@ func TestPackageUpdateNotificationBytesMatchPi(t *testing.T) {
 		t.Fatalf("notice rows:\n got: %q\nwant: %q", got, want)
 	}
 }
-
-

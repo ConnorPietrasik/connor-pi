@@ -16,7 +16,6 @@ type InteractiveTuiOptions struct {
 	Output             io.Writer
 	// Terminal is the terminal the renderer drives (createInteractiveTui's `terminal`, tui-renderer.ts); nil selects the process terminal. Output, when set, takes precedence: it is the fixed-size paint surface of tests.
 	Terminal               tui.Terminal
-	OnRightClickPaste      func()
 	FullscreenCopyOnSelect *bool
 	// FullscreenWheelScrollLines is the fullscreen renderer's wheel line count; nil is auto (tui-renderer.ts:38).
 	FullscreenWheelScrollLines *tui.WheelScrollLines
@@ -43,7 +42,6 @@ func CreateInteractiveTui(options InteractiveTuiOptions) tui.TUI {
 			openURL = openBrowser
 		}
 		opts.OpenURL = func(url string) { _ = openURL(url) }
-		opts.OnRightClickPaste = options.OnRightClickPaste
 		if options.Output == nil {
 			renderer = tui.NewTuiAltScreen(options.Terminal, nil, options.LogDirectory, opts)
 		} else {

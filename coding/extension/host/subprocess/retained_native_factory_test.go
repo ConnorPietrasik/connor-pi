@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -137,7 +136,7 @@ func Extension() *sdk.Extension {
 
 func pythonFactoryRetainedCases(t *testing.T, name string) {
 	t.Helper()
-	python := toolchain.PythonExecutable(runtime.GOOS, exec.LookPath)
+	python := toolchain.PythonExecutable(exec.LookPath)
 	if _, err := exec.LookPath(python); err != nil {
 		t.Skipf("%s not found: %v", python, err)
 	}

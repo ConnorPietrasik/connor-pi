@@ -27,7 +27,7 @@ func hostUndoKittyInput() string {
 }
 
 // restoreKeybindingsAfterTest returns the global keybinding manager to its current value when the test ends. A test that
-// installs a manager built for the host platform (TUIKeybindingDefinitionsFor(HostKeybindingPlatform())) must call it
+// installs a manager built for the host platform (TUIKeybindingDefinitions()) must call it
 // first: on Windows that manager binds undo to ctrl+z, and leaving it installed fails every later test
 // that sends the default ctrl+- undo key.
 func restoreKeybindingsAfterTest(t testing.TB) {

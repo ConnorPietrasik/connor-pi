@@ -15,7 +15,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -116,29 +115,9 @@ func isReportableProgramResumeText(text string) bool {
 	return true
 }
 
-// isNodeAbsolutePath matches Node node:path isAbsolute on the active platform (win32 accepts leading / or \ and drive roots like C:\ or C:/; POSIX accepts leading /).
+// isNodeAbsolutePath matches Node node:path isAbsolute on POSIX: only a leading slash.
 func isNodeAbsolutePath(p string) bool {
-	return isNodeAbsolutePathForOS(p, runtime.GOOS)
-}
-
-func isNodeAbsolutePathForOS(p, goos string) bool {
-	if p == "" {
-		return false
-	}
-	if p[0] == '/' {
-		return true
-	}
-	if goos != "windows" {
-		return false
-	}
-	if p[0] == '\\' {
-		return true
-	}
-	//portlint:allow utf16units Windows drive prefix checks only ASCII bytes (A-Z, :, / or \\), which are 1 byte in UTF-8 and 1 unit in UTF-16
-	if len(p) >= 3 && ((p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z')) && p[1] == ':' && (p[2] == '\\' || p[2] == '/') {
-		return true
-	}
-	return false
+	return p != "" && p[0] == '/'
 }
 
 func isReportableProgramResumeCommand(command ProgramResumeCommand) bool {

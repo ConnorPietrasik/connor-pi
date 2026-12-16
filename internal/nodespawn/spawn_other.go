@@ -89,13 +89,8 @@ func runWithShell(cmd *exec.Cmd, name string) {
 }
 
 // runsWithShell reports that execve fails with ENOEXEC for name, which the
-// child looks up after it changes to cwd, as execveErrno describes. libuv
-// searches the path itself with posix_spawn on macOS, where this is not
-// applied.
+// child looks up after it changes to cwd, as execveErrno describes.
 func runsWithShell(name, cwd string) bool {
-	if runtime.GOOS == "darwin" {
-		return false
-	}
 	return execveErrno(inDirectory(cwd, startName(name)), cwd, 0) == syscall.ENOEXEC
 }
 

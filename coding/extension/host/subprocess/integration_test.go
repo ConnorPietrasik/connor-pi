@@ -38,7 +38,7 @@ func mustUsePrebuilt(t *testing.T, envKey string) (string, bool) {
 }
 
 func testExtensionBinaryPath(dir, name string) string {
-	return filepath.Join(dir, name+strings.TrimPrefix(extensionArtifactName(runtime.GOOS, "go"), "bin"))
+	return filepath.Join(dir, name+strings.TrimPrefix(extensionArtifactName, "bin"))
 }
 
 // buildFixture returns the package-owned wire fixture, or the caller's prebuilt artifact.

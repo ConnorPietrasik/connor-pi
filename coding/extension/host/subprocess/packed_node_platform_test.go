@@ -75,7 +75,7 @@ func TestPackedNodeLauncherUsesDirectNodeOnEveryPlatform(t *testing.T) {
 	}
 	want := []string{"node", filepath.Join(filepath.Dir(cell.BinaryPath), "runtime", "node-cell.mjs"), filepath.Join(filepath.Dir(cell.BinaryPath), "manifest.json"), exts[0].Entry, exts[1].Entry}
 	for _, platform := range []string{"linux", "darwin", "windows"} {
-		cmd := buildExtCommandForGOOS(t.Context(), cell.BinaryPath, "", platform, func(name string) (string, error) { return name, nil })
+		cmd := buildExtCommandSelected(t.Context(), cell.BinaryPath, "", func(name string) (string, error) { return name, nil }, nodeSelection)
 		if !reflect.DeepEqual(cmd.Args, want) {
 			t.Errorf("%s command = %q, want %q", platform, cmd.Args, want)
 		}

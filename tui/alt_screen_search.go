@@ -2,7 +2,6 @@ package tui
 
 import (
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -17,10 +16,7 @@ import (
 // other, and the one place they become columns (linearColumns spans) holds
 // printable ASCII, where bytes, code units, and cells coincide.
 
-// altScreenPlatform is the platform the search controls label keys for.
 // Tests override it; production reads runtime.GOOS once.
-var altScreenPlatform = runtime.GOOS
-
 type searchSourceSpan struct {
 	textStart     int
 	textEnd       int
@@ -373,17 +369,13 @@ func (c *AltScreenSearchComponent) HandleInput(data string) {
 func (c *AltScreenSearchComponent) Invalidate() { c.input.Invalidate() }
 
 // formatSearchKey labels a key for the navigation buttons: each part
-// capitalized, with alt named Option on macOS; "Unbound" without a key.
+// capitalized, and "Unbound" without a key.
 func formatSearchKey(keys []string) string {
 	if len(keys) == 0 || keys[0] == "" {
 		return "Unbound"
 	}
 	parts := strings.Split(keys[0], "+")
 	for i, part := range parts {
-		if altScreenPlatform == "darwin" && strings.EqualFold(part, "alt") {
-			parts[i] = "Option"
-			continue
-		}
 		parts[i] = jsUpperFirstUnit(part)
 	}
 	return strings.Join(parts, "+")

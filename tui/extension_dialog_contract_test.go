@@ -18,7 +18,7 @@ func runDialogProbes(t *testing.T, probes []dialogProbe) []dialogProbeResult {
 	for i, probe := range probes {
 		SetCapabilities(TerminalCapabilities{TrueColor: probe.TrueColor})
 		SetTheme(probe.Theme)
-		definitions := TUIKeybindingDefinitionsFor(HostKeybindingPlatform())
+		definitions := TUIKeybindingDefinitions()
 		definitions["app.tools.expand"] = TUIKeybindingDef{DefaultKeys: []string{"ctrl+o"}}
 		restoreKeybindingsAfterTest(t)
 		SetKeybindings(NewKeybindingsManager(definitions, probe.Bindings))
@@ -59,7 +59,7 @@ func runDialogProbes(t *testing.T, probes []dialogProbe) []dialogProbeResult {
 // the dialog, with the option or the text, and never for a key that does not complete it.
 func TestExtensionDialogCallbacksFireOncePerCompletingKey(t *testing.T) {
 	restoreKeybindingsAfterTest(t)
-	definitions := TUIKeybindingDefinitionsFor(HostKeybindingPlatform())
+	definitions := TUIKeybindingDefinitions()
 	definitions["app.tools.expand"] = TUIKeybindingDef{DefaultKeys: []string{"ctrl+o"}}
 	SetKeybindings(NewKeybindingsManager(definitions, nil))
 	t.Run("selector select", func(t *testing.T) {

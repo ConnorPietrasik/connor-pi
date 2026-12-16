@@ -34,10 +34,7 @@ func TestUpstreamTerminalNativeShiftEnter(t *testing.T) {
 		name      string
 		normalize func(string, bool, bool) string
 		names     []string
-	}{
-		{"normalizeNativeShiftEnterInput", NormalizeNativeShiftEnterInput, []string{"rewrites Return to CSI-u Shift+Enter when native Shift detection is enabled and Shift is pressed", "leaves Return unchanged when native Shift detection is disabled", "leaves Return unchanged when Shift is not pressed", "leaves non-Return input unchanged"}},
-		{"normalizeAppleTerminalInput", NormalizeAppleTerminalInput, []string{"rewrites Apple Terminal Return to CSI-u Shift+Enter when Shift is pressed", "leaves non-Apple Terminal Return unchanged when Shift is pressed", "leaves Apple Terminal Return unchanged when Shift is not pressed", "leaves non-Return input unchanged"}},
-	} {
+	}{} {
 		t.Run(family.name, func(t *testing.T) {
 			for i, tc := range []struct {
 				inputs        []string

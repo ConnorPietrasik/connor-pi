@@ -65,17 +65,8 @@ func TestNodeColorDepthAboveTwoMatchesNode(t *testing.T) {
 			value, ok := testCase.env[name]
 			return value, ok
 		}
-		if got := nodeColorDepthAboveTwo(lookup, "linux"); got != testCase.want {
+		if got := nodeColorDepthAboveTwo(lookup); got != testCase.want {
 			t.Errorf("getColorDepth(%v) > 2 = %v, want %v", testCase.env, got, testCase.want)
 		}
-	}
-	// Windows reports at least 16 colors unless the environment disables color first.
-	windows := map[string]string{"TERM": "foo"}
-	if !nodeColorDepthAboveTwo(func(name string) (string, bool) { value, ok := windows[name]; return value, ok }, "windows") {
-		t.Error("Windows color depth must be above two")
-	}
-	windows["NO_COLOR"] = "1"
-	if nodeColorDepthAboveTwo(func(name string) (string, bool) { value, ok := windows[name]; return value, ok }, "windows") {
-		t.Error("NO_COLOR must disable Windows color")
 	}
 }

@@ -5,8 +5,8 @@ import "testing"
 func TestUpstreamEditorCharacterJump(t *testing.T) {
 	previous := GetTUIKeybindings()
 	t.Cleanup(func() { SetTUIKeybindings(previous) })
-	// upstream: packages/tui/src/keybindings.ts:142. The standalone TUI uses Ctrl+- for undo, without coding-agent platform overrides.
-	SetTUIKeybindings(NewKeybindingsManager(TUIKeybindingDefinitionsFor(KeybindingPlatformLinux), nil))
+	// upstream: packages/tui/src/keybindings.ts:142. The standalone TUI uses Ctrl+- for undo.
+	SetTUIKeybindings(NewKeybindingsManager(TUIKeybindingDefinitions(), nil))
 
 	// upstream: packages/tui/test/editor.test.ts:3070
 	t.Run("jumps forward to first occurrence of character on same line", func(t *testing.T) {

@@ -204,7 +204,7 @@ func FormatUserAgent(identity *ClientIdentity) string {
 	case userAgentKindShort:
 		return pigidentity.UserAgentProduct
 	}
-	return pigidentity.UserAgentProduct + "/" + GetClientVersion(identity) + " (" + piUserAgentPlatform(runtime.GOOS) + " " + userAgentRelease.get() + "; " + piUserAgentArch(runtime.GOARCH) + ")"
+	return pigidentity.UserAgentProduct + "/" + GetClientVersion(identity) + " (" + runtime.GOOS + " " + userAgentRelease.get() + "; " + piUserAgentArch(runtime.GOARCH) + ")"
 }
 
 // matchesHost is `new URL(baseUrl).hostname === expectedHost`; a URL the WHATWG parser rejects never matches.

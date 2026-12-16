@@ -694,12 +694,12 @@ func TestFilterCyclePreservesCursorWhenRowStillVisible(t *testing.T) {
 }
 
 // treeHelpTestKeybindings installs upstream's default tree app bindings
-// (darwin order) for the tree help tests and restores the previous manager.
+// for the tree help tests and restores the previous manager.
 func treeHelpTestKeybindings(t *testing.T, user map[string][]string) {
 	t.Helper()
 	prev := GetTUIKeybindings()
 	t.Cleanup(func() { SetKeybindings(prev) })
-	defs := TUIKeybindingDefinitionsFor(KeybindingPlatformFor("darwin"))
+	defs := TUIKeybindingDefinitions()
 	for id, keys := range map[string][]string{
 		"app.tree.foldOrUp":             {"alt+left", "ctrl+left"},
 		"app.tree.unfoldOrDown":         {"alt+right", "ctrl+right"},

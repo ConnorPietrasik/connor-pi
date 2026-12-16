@@ -17,7 +17,6 @@ func sessionSelectorInputBindings(t testing.TB) *KeybindingsManager {
 	bindings := &KeybindingsManager{
 		definitions: appKeybindingDefinitions,
 		ordered:     appKeybindingOrder,
-		platform:    tui.HostKeybindingPlatform(),
 	}
 	bindings.rebuild()
 	bindings.syncToTUI()

@@ -99,7 +99,7 @@ func BenchmarkBuiltInHeaderRender(b *testing.B) {
 			name = "expanded"
 		}
 		b.Run(name, func(b *testing.B) {
-			km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+			km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 			km.rebuild()
 			m := &InteractiveMode{
 				opts:        InteractiveModeOptions{LoginVisible: true},
@@ -119,7 +119,7 @@ func BenchmarkBuiltInHeaderRender(b *testing.B) {
 // Upstream shows the pi logo beside the version (interactive-mode.ts:998-1006); D2 replaces the logo with the PiG pig head, changes the onboarding text and shows the composite version. At 120 columns every line fits beside the head.
 func TestBuiltInHeaderMatchesPiStartupHelp(t *testing.T) {
 	isolatePigHome(t)
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	m := &InteractiveMode{
 		opts:        InteractiveModeOptions{LoginVisible: true},

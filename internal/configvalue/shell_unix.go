@@ -4,20 +4,12 @@ import (
 	"context"
 	"errors"
 	"os/exec"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
-// defaultShell is the shell Node's execSync runs: /bin/sh, or /system/bin/sh
-// where Node reports process.platform "android" (Termux has no /bin).
-func defaultShell(goos string) string {
-	if goos == "android" {
-		return "/system/bin/sh"
-	}
-	return "/bin/sh"
-}
+// defaultShell is the shell Node's execSync runs: /bin/sh.
 
 // runShellCommand executes payload via the default shell (defaultShell) with
 // -c, returns trimmed stdout. Matches upstream execSync default-shell behavior
@@ -32,7 +24,7 @@ func configuredShellCommand(ctx context.Context, path string, _ bool, args ...st
 }
 
 func runDefaultShell(ctx context.Context, payload string) (string, bool) {
-	cmd := linkerexec.CommandContext(ctx, defaultShell(runtime.GOOS), "-c", payload)
+	cmd := linkerexec.CommandContext(ctx, "/bin/sh", "-c", payload)
 	cmd.Stdin = nil
 	cmd.Stderr = nil
 	out, err := cmd.Output()

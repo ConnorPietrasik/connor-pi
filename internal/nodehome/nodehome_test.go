@@ -14,25 +14,20 @@ func TestDirIsNodesOSHomedir(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name    string
-		goos    string
 		env     map[string]string
 		current func() (*user.User, error)
 		want    string
 		wantErr bool
 	}{
-		{"HOME set", "linux", map[string]string{"HOME": "/h"}, entry, "/h", false},
-		{"HOME set, no entry", "linux", map[string]string{"HOME": "/h"}, none, "/h", false},
-		{"HOME empty is returned as it is", "linux", map[string]string{"HOME": ""}, entry, "", false},
-		{"HOME empty, no entry", "linux", map[string]string{"HOME": ""}, none, "", false},
-		{"HOME absent, the entry's home", "linux", nil, entry, "/home/entry", false},
-		{"HOME absent, no entry throws", "linux", nil, none, "", true},
-		{"darwin reads HOME too", "darwin", nil, none, "", true},
-		{"USERPROFILE on Windows", "windows", map[string]string{"USERPROFILE": `C:\Users\u`, "HOME": "/ignored"}, none, `C:\Users\u`, false},
-		{"HOME is not Windows's variable", "windows", map[string]string{"HOME": "/ignored"}, entry, "/home/entry", false},
-		{"USERPROFILE absent, no entry throws", "windows", nil, none, "", true},
+		{"HOME set", map[string]string{"HOME": "/h"}, entry, "/h", false},
+		{"HOME set, no entry", map[string]string{"HOME": "/h"}, none, "/h", false},
+		{"HOME empty is returned as it is", map[string]string{"HOME": ""}, entry, "", false},
+		{"HOME empty, no entry", map[string]string{"HOME": ""}, none, "", false},
+		{"HOME absent, the entry's home", nil, entry, "/home/entry", false},
+		{"HOME absent, no entry throws", nil, none, "", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := dir(c.goos, env(c.env), c.current)
+			got, err := dir(env(c.env), c.current)
 			var thrown *Error
 			if c.wantErr != errors.As(err, &thrown) || (err == nil) == c.wantErr {
 				t.Fatalf("dir = %q, %v; want error %v", got, err, c.wantErr)

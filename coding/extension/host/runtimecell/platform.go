@@ -2,16 +2,10 @@ package runtimecell
 
 import "strings"
 
-func packedRunnerName(goos, language string) string {
-	switch strings.ToLower(language) {
-	case "python":
+// packedRunnerName is the file name of a packed cell runner: a Python source runner, or a compiled one.
+func packedRunnerName(language string) string {
+	if strings.EqualFold(language, "python") {
 		return "runner.py"
-	case "go", "rust", "lisp":
-		if goos == "windows" {
-			return "runner.exe"
-		}
-		return "runner"
-	default:
-		return "runner"
 	}
+	return "runner"
 }

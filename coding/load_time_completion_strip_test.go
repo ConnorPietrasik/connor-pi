@@ -42,7 +42,8 @@ func TestLoadTimeCompletionsAnsweredWithAnAPIStrippedAtRunTime(t *testing.T) {
 		requireLoadTimeAnswers(t, answers)
 		return
 	}
-	for _, api := range []string{"bedrock-converse-stream", "google-vertex", "mistral-conversations"} {
+	// The one API a Piglet can strip at runtime, as ai.StrippableAPIs lists it.
+	for _, api := range []string{"mistral-conversations"} {
 		t.Run(api, func(t *testing.T) {
 			t.Parallel()
 			cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestLoadTimeCompletionsAnsweredWithAnAPIStrippedAtRunTime$", "-test.count=1")

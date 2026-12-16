@@ -3,7 +3,6 @@ package tui
 // pi: packages/coding-agent/src/modes/interactive/components/keybinding-hints.ts
 
 import (
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -44,32 +43,19 @@ func TestFormatKeyText(t *testing.T) {
 	}
 }
 
-func TestFormatKeyTextDarwinAltUsesOption(t *testing.T) {
-	want := "alt+enter"
-	if runtime.GOOS == "darwin" {
-		want = "option+enter"
+func TestFormatKeyTextCapitalizesEachPart(t *testing.T) {
+	if got := FormatKeyText("alt+enter", false); got != "alt+enter" {
+		t.Fatalf("FormatKeyText alt mapping = %q, want %q", got, "alt+enter")
 	}
-	if got := FormatKeyText("alt+enter", false); got != want {
-		t.Fatalf("FormatKeyText alt mapping = %q, want %q", got, want)
-	}
-
-	wantDisplay := "Alt+Enter"
-	if runtime.GOOS == "darwin" {
-		wantDisplay = "Option+Enter"
-	}
-	if got := KeyDisplayText("alt+enter"); got != wantDisplay {
-		t.Fatalf("KeyDisplayText alt mapping = %q, want %q", got, wantDisplay)
+	if got := KeyDisplayText("alt+enter"); got != "Alt+Enter" {
+		t.Fatalf("KeyDisplayText alt mapping = %q, want %q", got, "Alt+Enter")
 	}
 }
 
 func TestRawKeyHintFormatsRawKeyText(t *testing.T) {
 	got := RawKeyHint("alt+enter", "follow up")
-	wantKey := "alt+enter"
-	if runtime.GOOS == "darwin" {
-		wantKey = "option+enter"
-	}
-	if !strings.Contains(got, wantKey) || !strings.Contains(got, "follow up") {
-		t.Fatalf("RawKeyHint output = %q, want formatted key %q and description", got, wantKey)
+	if !strings.Contains(got, "alt+enter") || !strings.Contains(got, "follow up") {
+		t.Fatalf("RawKeyHint output = %q, want formatted key %q and description", got, "alt+enter")
 	}
 }
 

@@ -32,10 +32,10 @@ func TestSetupStatusNamesTheSetupCommandForMissingGo(t *testing.T) {
 	}
 }
 
-func TestSetupContainerGuideCoversEachOperatingSystem(t *testing.T) {
-	for goos, want := range map[string]string{"linux": "sudo dnf install podman", "darwin": "podman machine init", "windows": "winget install Docker.DockerDesktop"} {
-		if guide := containerGuide(goos); !strings.Contains(guide, want) || !strings.Contains(guide, "PIG_BUILDERS_FILE") {
-			t.Fatalf("%s guide lacks %q or the builder-image note:\n%s", goos, want, guide)
+func TestSetupContainerGuideCoversLinux(t *testing.T) {
+	for _, want := range []string{"sudo dnf install podman", "PIG_BUILDERS_FILE"} {
+		if guide := containerGuide(); !strings.Contains(guide, want) {
+			t.Fatalf("guide lacks %q:\n%s", want, guide)
 		}
 	}
 }
@@ -182,20 +182,8 @@ func TestVerifyProvenanceWithoutGhNamesTheExactCommand(t *testing.T) {
 	}
 }
 
-func TestSetupGoOnAndroidPointsToTheTermuxPackage(t *testing.T) {
-	message := goSetupUnsupported("android", "arm64")
-	for _, want := range []string{"android/arm64", "pkg install golang", "pig setup status"} {
-		if !strings.Contains(message, want) {
-			t.Fatalf("message lacks %q:\n%s", want, message)
-		}
-	}
-	if got := goSetupUnsupported("linux", "arm64"); got != "" {
-		t.Fatalf("linux message = %q", got)
-	}
-	if got := goRemedy("android"); got != "pkg install golang" {
-		t.Fatalf("android remedy = %q", got)
-	}
-	if got := goRemedy("linux"); got != "pig setup go" {
-		t.Fatalf("linux remedy = %q", got)
+func TestSetupGoRemedy(t *testing.T) {
+	if got := goRemedy(); got != "pig setup go" {
+		t.Fatalf("remedy = %q", got)
 	}
 }

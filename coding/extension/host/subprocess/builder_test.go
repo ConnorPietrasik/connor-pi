@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -172,7 +171,7 @@ func TestBuilderWarmStagedSDKBuildDoesNotWaitForSDKStageLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	entryDir := filepath.Join(cacheDir, "extension-"+hash)
-	artifactName := extensionArtifactName(runtime.GOOS, "go")
+	artifactName := extensionArtifactName
 	binary := []byte("test executable")
 	_, err = runtimecell.PublishArtifact(context.Background(), entryDir, artifactName, hash, "go", func(scratch string) (string, error) {
 		binaryPath := filepath.Join(scratch, artifactName)

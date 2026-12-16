@@ -6,7 +6,6 @@ package nodehome
 import (
 	"os"
 	"os/user"
-	"runtime"
 	"sync/atomic"
 )
 
@@ -18,13 +17,13 @@ func (*Error) Error() string {
 	return "A system error occurred: uv_os_homedir returned ENOENT (no such file or directory)"
 }
 
-// Dir is os.homedir(): the home variable of the platform (HOME, or USERPROFILE on Windows) when it is set, an explicit empty value included, else the
+// Dir is os.homedir(): HOME when it is set, an explicit empty value included, else the
 // home directory of the user database's entry for the process's user. With neither it returns *Error.
 func Dir() (string, error) {
 	if override := overridden.Load(); override != nil {
 		return (*override)()
 	}
-	return dir(runtime.GOOS, os.LookupEnv, user.Current)
+	return dir(os.LookupEnv, user.Current)
 }
 
 var overridden atomic.Pointer[func() (string, error)]
@@ -36,12 +35,8 @@ func Override(lookup func() (string, error)) (restore func()) {
 	return func() { overridden.Store(previous) }
 }
 
-func dir(goos string, lookupEnv func(string) (string, bool), current func() (*user.User, error)) (string, error) {
-	key := "HOME"
-	if goos == "windows" {
-		key = "USERPROFILE"
-	}
-	if home, present := lookupEnv(key); present {
+func dir(lookupEnv func(string) (string, bool), current func() (*user.User, error)) (string, error) {
+	if home, present := lookupEnv("HOME"); present {
 		return home, nil
 	}
 	if account, err := current(); err == nil {

@@ -379,9 +379,9 @@ func TestCtrlVTextFallbackRegularMode(t *testing.T) {
 	}
 }
 
-// Ctrl+V and right-click share the context-owned reader. Both reads are joined
-// by renderer teardown; right-click retains its focus check and bracketed paste.
-func TestClipboardTextCtrlVAndRightClickShareOwnedReader(t *testing.T) {
+// Ctrl+V reads through the context-owned reader; both reads are joined by
+// renderer teardown.
+func TestClipboardTextCtrlVSharesOwnedReader(t *testing.T) {
 	var nativeCalls atomic.Int32
 	useClipboardTextTestSeams(t, "darwin", nil,
 		func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("no image") },
@@ -396,65 +396,23 @@ func TestClipboardTextCtrlVAndRightClickShareOwnedReader(t *testing.T) {
 	m.altScreen.SetFocus(m.editor)
 	m.editor.SetText("before ")
 	m.handleClipboardImagePaste()
-	m.handleRightClickPaste()
 
 	deadline := time.NewTimer(5 * time.Second)
 	defer deadline.Stop()
-	for m.editor.Text() != "before pastepaste" {
+	for m.editor.Text() != "before paste" {
 		select {
 		case task := <-m.uiTaskCh:
 			task()
 		case <-deadline.C:
-			t.Fatalf("editor = %q calls = %d, want both paste paths", m.editor.Text(), nativeCalls.Load())
+			t.Fatalf("editor = %q calls = %d, want the Ctrl+V paste", m.editor.Text(), nativeCalls.Load())
 		}
 	}
 	m.clipboardReads.Wait()
-	if nativeCalls.Load() != 2 {
-		t.Fatalf("native reads = %d, want 2", nativeCalls.Load())
+	if nativeCalls.Load() != 1 {
+		t.Fatalf("native reads = %d, want 1", nativeCalls.Load())
 	}
 }
 
-func TestRightClickPasteDropsResultAfterFocusChange(t *testing.T) {
-	started, release := make(chan struct{}), make(chan struct{})
-	useClipboardTextTestSeams(t, "darwin", nil,
-		func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("unused") },
-		func() *tui.NativeClipboard {
-			return nativeTextHelper(func(ctx context.Context) (*string, error) {
-				close(started)
-				select {
-				case <-release:
-					return new("stale"), nil
-				case <-ctx.Done():
-					return nil, ctx.Err()
-				}
-			})
-		},
-	)
-	m := newFullscreenProbe(t)
-	m.altScreen.SetFocus(m.editor)
-	m.handleRightClickPaste()
-	<-started
-	m.altScreen.SetFocus(tui.NewEditor())
-	close(release)
-
-	deadline := time.NewTimer(5 * time.Second)
-	defer deadline.Stop()
-	for {
-		select {
-		case task := <-m.uiTaskCh:
-			task()
-			m.clipboardReads.Wait()
-			if m.editor.Text() != "" {
-				t.Fatalf("stale paste reached old focus: %q", m.editor.Text())
-			}
-			return
-		case <-deadline.C:
-			t.Fatal("clipboard result was not posted")
-		}
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:93 at upstream's mock boundary: getNativeClipboard returns a helper whose getText supplies the text after every command fails, on every platform.
 func TestReadClipboardTextUsesGetNativeClipboardText(t *testing.T) {
 	for _, goos := range []string{"linux", "darwin", "windows"} {
 		t.Run(goos, func(t *testing.T) {

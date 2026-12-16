@@ -107,7 +107,6 @@ type TuiAltScreen struct {
 	searchCurrentMatchStyle     func(text string) string
 	searchNavigationButtonStyle func(text string, hovered bool) string
 	scrollToEndIndicator        func() string
-	onRightClickPaste           func()
 
 	// activeSearch is the open transcript search (nil when closed); guarded
 	// by t.mu. scrollToEndIndicatorRect is where the last frame painted the
@@ -190,9 +189,6 @@ type TuiAltScreenOptions struct {
 	// the last row of a follow-end primary scroll view while that view is
 	// scrolled away from its end.
 	ScrollToEndIndicator func() string
-	// OnRightClickPaste handles an unmodified secondary-button press for
-	// clipboard paste. Currently enabled on Windows only.
-	OnRightClickPaste func()
 }
 
 // altScreenDocument wraps the base component tree so it can be placed inside the
@@ -240,7 +236,6 @@ func newTuiAltScreen(out io.Writer, showHardwareCursor bool, options TuiAltScree
 		searchCurrentMatchStyle:     options.SearchCurrentMatchStyle,
 		searchNavigationButtonStyle: options.SearchNavigationButtonStyle,
 		scrollToEndIndicator:        options.ScrollToEndIndicator,
-		onRightClickPaste:           options.OnRightClickPaste,
 		selectionGranularity:        selectCharacter,
 	}
 	if t.searchMatchStyle == nil {

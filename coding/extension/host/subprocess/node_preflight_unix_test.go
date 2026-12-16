@@ -15,13 +15,9 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/tsruntime"
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 func TestBuilderBuildContextCancelsAndDrainsNodeRuntimePreflight(t *testing.T) {
-	if testenv.RerunWithoutAsyncPreemption(t) {
-		return
-	}
 	t.Setenv(tsruntime.EnvRuntime, tsruntime.Node) // The Node preflight runs only for the Node runtime.
 	source := filepath.Join(t.TempDir(), "extension.ts")
 	if err := os.WriteFile(source, []byte("export default function () {}\n"), 0o644); err != nil {

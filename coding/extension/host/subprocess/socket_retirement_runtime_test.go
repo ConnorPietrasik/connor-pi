@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -89,7 +88,7 @@ var retirementRows = []retirementRow{
 	{"node/isolated", CellStrategyIsolated, func(t *testing.T) ExtConfig { return retirementNodeConfig(t, "isolated") }},
 	{"node/packed", CellStrategyPackedNode, func(t *testing.T) ExtConfig { return retirementNodeConfig(t, "") }},
 	{"python/isolated", CellStrategyIsolated, func(t *testing.T) ExtConfig {
-		requireTool(t, toolchain.PythonExecutable(runtime.GOOS, exec.LookPath))
+		requireTool(t, toolchain.PythonExecutable(exec.LookPath))
 		dir := t.TempDir()
 		// A script run by path finds the SDK as the python-sdk-fixture does: its own sys.path entry.
 		sdkRoot := filepath.Join(findModuleRoot(t), "extensions", "sdk-py")
@@ -97,7 +96,7 @@ var retirementRows = []retirementRow{
 		return ExtConfig{Name: retirementExtName, Path: filepath.Join(dir, "retire_probe.py"), Enabled: true, RuntimeLanguage: "python"}
 	}},
 	{"python/packed", CellStrategyPackedPython, func(t *testing.T) ExtConfig {
-		requireTool(t, toolchain.PythonExecutable(runtime.GOOS, exec.LookPath))
+		requireTool(t, toolchain.PythonExecutable(exec.LookPath))
 		dir := t.TempDir()
 		writeRetirementFile(t, dir, "retire_probe.py", retirementFixtureSource(t, "python", "retire_probe.py"))
 		return packedPythonFactoryConfig(retirementExtName, dir, "retire_probe", "retire-python")

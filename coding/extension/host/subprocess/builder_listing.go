@@ -2,7 +2,6 @@ package subprocess
 
 import (
 	"os"
-	"runtime"
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
 	"github.com/Pi-in-Go/PiG/internal/toolchain"
@@ -40,6 +39,6 @@ func (b *Builder) WithGoListing(srcDir string, use func(GoListing) error) error 
 	if err != nil {
 		return err
 	}
-	env := toolchain.WorkDirEnv(srcDir, append(goToolchain.Environ(goBuildEnvironment(srcDir, os.Environ())), runtimecell.GoBuildCgoEnv(runtime.GOOS, runtime.GOARCH), "GOWORK=off"))
+	env := toolchain.WorkDirEnv(srcDir, append(goToolchain.Environ(goBuildEnvironment(srcDir, os.Environ())), runtimecell.GoBuildCgoEnv, "GOWORK=off"))
 	return use(GoListing{Command: goToolchain.Command, Flags: flags, Env: env})
 }

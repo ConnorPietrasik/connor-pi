@@ -41,7 +41,7 @@ func runSetupCommand(args []string, stdout, stderr io.Writer) int {
 	case "go":
 		return setupGo(rest, stdout, stderr)
 	case "container":
-		_, _ = io.WriteString(stdout, containerGuide(runtime.GOOS))
+		_, _ = io.WriteString(stdout, containerGuide())
 		return 0
 	case "help", "-h", "--help":
 		_, _ = io.WriteString(stdout, setupUsage)
@@ -69,7 +69,7 @@ func onPath(name string) func() (string, bool) {
 
 func setupTools() []setupTool {
 	return []setupTool{
-		{name: "go", purpose: "Go extension cells and native Piglet builds", remedy: goRemedy(runtime.GOOS), find: func() (string, bool) {
+		{name: "go", purpose: "Go extension cells and native Piglet builds", remedy: goRemedy(), find: func() (string, bool) {
 			path, err := toolchain.Go()
 			return path, err == nil
 		}, problem: func() string {
@@ -91,12 +91,8 @@ func setupTools() []setupTool {
 }
 
 // goRemedy is the next step that status gives for a missing go.
-func goRemedy(goos string) string {
-	if goos == "android" {
-		return "pkg install golang"
-	}
-	return "pig setup go"
-}
+// goRemedy is the remedy `pig setup status` names for a missing go.
+func goRemedy() string { return "pig setup go" }
 
 func sbclName() string { return "sbcl" }
 
@@ -150,10 +146,6 @@ func setupGo(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "pig setup go: %q is not a Go release; pass --version goX.Y.Z\n", version)
 		return 2
 	}
-	if message := goSetupUnsupported(runtime.GOOS, runtime.GOARCH); message != "" {
-		_, _ = fmt.Fprintf(stderr, "pig setup go: %s\n", message)
-		return 1
-	}
 	root, err := configroot.Resolve()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "pig setup go: %v\n", err)
@@ -172,33 +164,11 @@ func setupGo(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// goSetupUnsupported explains why pig setup go cannot install Go on goos, or
-// returns "" when it can. Go publishes no archive for android, which is Termux:
-// the distribution's package is the toolchain there.
-func goSetupUnsupported(goos, goarch string) string {
-	if goos != "android" {
-		return ""
-	}
-	return fmt.Sprintf("Go publishes no archive for %s/%s, so PiG cannot download one on Termux.\nInstall Go with Termux's package manager instead:\n  pkg install golang\nPiG finds the go on your PATH; check it with `pig setup status`.", goos, goarch)
-}
-
-func containerGuide(goos string) string {
+func containerGuide() string {
 	const image = "The built-in container builder (--builder container) pulls a pinned public Go image and installs this PiG release in it. PIG_CONTAINER_ENGINE selects docker or podman. To use your own image, configure a digest-pinned builder image in PIG_BUILDERS_FILE; see `pig docs show piglet-binaries`.\n"
-	switch goos {
-	case "darwin":
-		return "Install one container runtime:\n" +
-			"  Docker Desktop  https://docs.docker.com/desktop/setup/install/mac-install/\n" +
-			"  Podman          brew install podman && podman machine init && podman machine start\n" +
-			"  Colima          brew install colima docker && colima start\n\n" + image
-	case "windows":
-		return "Install one container runtime:\n" +
-			"  Docker Desktop  winget install Docker.DockerDesktop   (uses WSL 2)\n" +
-			"  Podman Desktop  winget install RedHat.Podman-Desktop\n\n" + image
-	default:
-		return "Install one container runtime:\n" +
-			"  Docker Engine   https://docs.docker.com/engine/install/\n" +
-			"  Podman          sudo apt install podman   (Debian, Ubuntu)\n" +
-			"                  sudo dnf install podman   (Fedora, RHEL)\n\n" +
-			"Then confirm it works without sudo: docker info (or podman info).\n\n" + image
-	}
+	return "Install one container runtime:\n" +
+		"  Docker Engine   https://docs.docker.com/engine/install/\n" +
+		"  Podman          sudo apt install podman   (Debian, Ubuntu)\n" +
+		"                  sudo dnf install podman   (Fedora, RHEL)\n\n" +
+		"Then confirm it works without sudo: docker info (or podman info).\n\n" + image
 }

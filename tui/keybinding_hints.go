@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"runtime"
 	"strings"
 	"sync/atomic"
 )
@@ -12,17 +11,13 @@ var appKeyTextResolver atomic.Pointer[func(action string) string]
 
 // FormatKeyText formats a raw key string for UI display.
 // It mirrors upstream formatKeyText by splitting alternate combos on "/"
-// and combo parts on "+", mapping alt → option on macOS, and optionally
-// capitalizing each part.
+// and combo parts on "+", and optionally capitalizing each part.
 func FormatKeyText(key string, capitalize bool) string {
 	variants := strings.Split(key, "/")
 	for i, variant := range variants {
 		parts := strings.Split(variant, "+")
 		for j, part := range parts {
 			displayPart := part
-			if runtime.GOOS == "darwin" && strings.EqualFold(part, "alt") {
-				displayPart = "option"
-			}
 			if capitalize {
 				displayPart = jsUpperFirstUnit(displayPart)
 			}
@@ -82,7 +77,7 @@ func (m *TUIKeybindingsManager) formatActionKeyText(action TUIKeybinding, capita
 	}
 	if len(keys) == 1 {
 		k := keys[0]
-		if !capitalize && (runtime.GOOS != "darwin" || (!strings.Contains(k, "+") && !strings.EqualFold(k, "alt"))) {
+		if !capitalize {
 			return k
 		}
 		return FormatKeyText(k, capitalize)

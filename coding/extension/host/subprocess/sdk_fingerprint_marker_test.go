@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -48,7 +47,7 @@ func TestBuilderRecordsTheSDKFingerprintByReplacingTheMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	entryDir := filepath.Join(cacheDir, "extension-"+hash)
-	artifactName := extensionArtifactName(runtime.GOOS, "go")
+	artifactName := extensionArtifactName
 	// An entry published without a marker, as a peer's build is for the moment between its publication and its marker.
 	if _, err := runtimecell.PublishArtifact(context.Background(), entryDir, artifactName, hash, "go", func(scratch string) (string, error) {
 		binaryPath := filepath.Join(scratch, artifactName)

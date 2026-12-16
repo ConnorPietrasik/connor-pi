@@ -4,7 +4,6 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -54,7 +53,7 @@ func TestBuildExtCommand_PythonFallback(t *testing.T) {
 		}
 		return "", exec.ErrNotFound
 	}
-	cmd := buildExtCommandForGOOS(context.Background(), "/tmp/ext/main.py", "python", "linux", lookPath)
+	cmd := buildExtCommandSelected(context.Background(), "/tmp/ext/main.py", "python", lookPath, nodeSelection)
 	if cmd.Path != "/usr/bin/python3" {
 		t.Errorf("python fallback: want python3, got Path=%q Args=%v", cmd.Path, cmd.Args)
 	}
@@ -63,26 +62,15 @@ func TestBuildExtCommand_PythonFallback(t *testing.T) {
 	}
 }
 
-// Windows cannot execute a script, so a Node script standalone runs through
-// node there, as a Python standalone runs through its interpreter. Elsewhere
-// the script is executed and its shebang selects the interpreter.
+// A Node script that is not a launcher runs itself: its shebang selects the
+// interpreter.
 func TestBuildExtCommand_NodeScriptStandalone(t *testing.T) {
 	dir := t.TempDir()
 	script := filepath.Join(dir, "run.mjs")
-	node := filepath.Join(dir, "node.exe")
-	lookPath := func(name string) (string, error) {
-		if name == "node" {
-			return node, nil
-		}
-		return "", exec.ErrNotFound
-	}
-	cmd := buildExtCommandForGOOS(context.Background(), script, "node", "windows", lookPath)
-	if cmd.Path != node || !slices.Equal(cmd.Args[1:], []string{script}) {
-		t.Fatalf("windows node standalone: Path=%q Args=%q, want %q %q", cmd.Path, cmd.Args, node, script)
-	}
-	cmd = buildExtCommandForGOOS(context.Background(), script, "node", "linux", lookPath)
+	lookPath := func(name string) (string, error) { return "", exec.ErrNotFound }
+	cmd := buildExtCommandSelected(context.Background(), script, "node", lookPath, nodeSelection)
 	if cmd.Path != script || len(cmd.Args) != 1 {
-		t.Fatalf("linux node standalone: Path=%q Args=%q, want the script itself", cmd.Path, cmd.Args)
+		t.Fatalf("node standalone: Path=%q Args=%q, want the script itself", cmd.Path, cmd.Args)
 	}
 }
 
@@ -105,7 +93,7 @@ func TestBuildExtCommand_PySuffixFallback(t *testing.T) {
 		}
 		return "", exec.ErrNotFound
 	}
-	cmd := buildExtCommandForGOOS(context.Background(), "/tmp/ext/runner.py", "", "linux", lookPath)
+	cmd := buildExtCommandSelected(context.Background(), "/tmp/ext/runner.py", "", lookPath, nodeSelection)
 	if cmd.Args[0] == "/tmp/ext/runner.py" {
 		t.Error(".py suffix fallback failed: launched script directly instead of via python3")
 	}

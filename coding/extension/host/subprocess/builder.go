@@ -180,13 +180,13 @@ func (b *Builder) BuildContext(ctx context.Context, name, srcDir string) (*Build
 		// A Node launcher keeps a sibling <bin>.runtime/ tree next to the launcher;
 		// every other build type publishes a single self-contained binary.
 		if reuseOnly {
-			entry, ok := runtimecell.ReusePublishedArtifact(finalDir, runtimecell.EntryIdentity{InputDigest: hash, Artifact: extensionArtifactName(runtime.GOOS, buildType), Language: buildType})
+			entry, ok := runtimecell.ReusePublishedArtifact(finalDir, runtimecell.EntryIdentity{InputDigest: hash, Artifact: extensionArtifactName, Language: buildType})
 			if !ok || !fileExists(filepath.Join(finalDir, sdkFingerprintFile)) {
 				return nil, nil
 			}
 			return &BuildResult{BinaryPath: entry.ArtifactPath, Cached: true, Hash: hash, Language: buildType}, nil
 		}
-		artifactName := extensionArtifactName(runtime.GOOS, buildType)
+		artifactName := extensionArtifactName
 		var keepAlso []string
 		if buildType == "node" {
 			keepAlso = []string{artifactName + ".runtime"}
@@ -842,7 +842,7 @@ func buildGo(ctx context.Context, cacheRoot, srcDir, outPath, stagedSDK string) 
 	buildprogress.Phase(ctx, "Compiling Go member", srcDir+" (module resolution, compile, link)")
 	cmd := linkerexec.CommandContext(ctx, goToolchain.Command, buildprogress.ToolArgs(ctx, "go", args)...)
 	cmd.Dir = srcDir
-	cmd.Env = toolchain.WorkDirEnv(srcDir, append(goToolchain.Environ(goBuildEnvironment(srcDir, os.Environ())), runtimecell.GoBuildCgoEnv(runtime.GOOS, runtime.GOARCH), "GOWORK=off"))
+	cmd.Env = toolchain.WorkDirEnv(srcDir, append(goToolchain.Environ(goBuildEnvironment(srcDir, os.Environ())), runtimecell.GoBuildCgoEnv, "GOWORK=off"))
 	out, err := buildprogress.CombinedOutput(ctx, cmd)
 	if err != nil {
 		_ = os.Remove(tmpPath) // Clean up partial.
@@ -1125,7 +1125,7 @@ func (b *Builder) CurrentCacheEntry(name, srcDir string) (string, bool, error) {
 		}
 	}
 	entry := filepath.Join(b.cacheDir, fileNameComponent(name)+"-"+hash)
-	_, valid := runtimecell.ValidEntry(entry, runtimecell.EntryIdentity{InputDigest: hash, Artifact: extensionArtifactName(runtime.GOOS, buildType), Language: buildType})
+	_, valid := runtimecell.ValidEntry(entry, runtimecell.EntryIdentity{InputDigest: hash, Artifact: extensionArtifactName, Language: buildType})
 	return entry, valid, nil
 }
 

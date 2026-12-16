@@ -165,7 +165,7 @@ func runLlamaOracleScenario(t *testing.T, scenario llamaOracleScenario) llamaOra
 	useOracleTheme(t, scenario.Theme)
 	previousBindings := tui.GetKeybindings()
 	t.Cleanup(func() { tui.SetKeybindings(previousBindings) })
-	tui.SetKeybindings(tui.NewKeybindingsManager(tui.TUIKeybindingDefinitionsFor(tui.HostKeybindingPlatform()), scenario.Bindings))
+	tui.SetKeybindings(tui.NewKeybindingsManager(tui.TUIKeybindingDefinitions(), scenario.Bindings))
 	view := NewLlamaView(func() {})
 	frames := func() [][]string {
 		out := make([][]string, len(scenario.Widths))
@@ -281,7 +281,7 @@ func runLlamaOracleScenario(t *testing.T, scenario llamaOracleScenario) llamaOra
 	case "models", "select", "confirm", "connectionError":
 		// The flow goroutine waits for its list to settle; cancel a list the keys left open so it returns.
 		// Recording is done: restore the default bindings so escape cancels even when the scenario unbound or moved select.cancel.
-		tui.SetKeybindings(tui.NewKeybindingsManager(tui.TUIKeybindingDefinitionsFor(tui.HostKeybindingPlatform()), nil))
+		tui.SetKeybindings(tui.NewKeybindingsManager(tui.TUIKeybindingDefinitions(), nil))
 		for range 8 {
 			select {
 			case <-done:

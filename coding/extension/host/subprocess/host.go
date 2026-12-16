@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -201,14 +200,7 @@ func unresolvedLoadErrors(configs []ExtConfig) []error {
 }
 
 func prependUniquePath(first, existing string) string {
-	return prependUniquePathForGOOS(runtime.GOOS, first, existing)
-}
-
-func prependUniquePathForGOOS(goos, first, existing string) string {
 	separator := os.PathListSeparator
-	if goos == "windows" {
-		separator = ';'
-	}
 	seen := make(map[string]struct{})
 	paths := make([]string, 0)
 	for _, value := range append([]string{first}, strings.Split(existing, string(separator))...) {
@@ -216,9 +208,6 @@ func prependUniquePathForGOOS(goos, first, existing string) string {
 			continue
 		}
 		clean := filepath.Clean(value)
-		if goos == "windows" {
-			clean = strings.ToLower(clean)
-		}
 		if _, duplicate := seen[clean]; duplicate {
 			continue
 		}
@@ -2977,7 +2966,7 @@ func (h *Host) ensureSockRuntimeDirLocked() (string, error) {
 	if h.sockRuntimeDir != "" || h.sockRuntimeErr != nil {
 		return h.sockRuntimeDir, h.sockRuntimeErr
 	}
-	base := socketRuntimeBase(runtime.GOOS, h.socketDir, currentUserID(), os.Getenv("LOCALAPPDATA"))
+	base := socketRuntimeBase(h.socketDir, currentUserID())
 	if err := os.MkdirAll(base, 0o700); err != nil {
 		h.sockRuntimeErr = err
 		return "", err
@@ -3014,7 +3003,7 @@ func (h *Host) newSocketPath() (string, error) {
 		}
 		if h.sockSeq.CompareAndSwap(last, last+1) {
 			path := filepath.Join(dir, socketLeaf(last+1))
-			if err := validateUnixSocketPath(runtime.GOOS, path); err != nil {
+			if err := validateUnixSocketPath(path); err != nil {
 				return "", err
 			}
 			return path, nil
@@ -3645,7 +3634,7 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 		cancel()
 		return nil, newLoadError(me.config.Name, "spawn", "socket_dir_failed", fmt.Errorf("write harness arguments: %w", err))
 	}
-	cmd := buildExtCommandSelected(extCtx, binPath, me.config.RuntimeLanguage, runtime.GOOS, exec.LookPath, tsSelection)
+	cmd := buildExtCommandSelected(extCtx, binPath, me.config.RuntimeLanguage, exec.LookPath, tsSelection)
 	cmd.Env = append(append(os.Environ(), harnessEnv...),
 		fmt.Sprintf("PIG_EXT_SOCKET=%s", address),
 		fmt.Sprintf("PIG_EXT_NAME=%s", me.config.Name),
@@ -5945,12 +5934,9 @@ func (h *Host) attemptRestart(me *managedExt) {
 	// subsequent crash is detected and handled again.
 }
 
-// resolveSocketDir returns the platform-appropriate socket directory. Windows
-// uses its per-user temporary directory without a Unix uid. Unix prefers
-// $XDG_RUNTIME_DIR/pig and otherwise uses $TMPDIR/pig-<uid>.
+// resolveSocketDir returns the socket directory: $XDG_RUNTIME_DIR/pig, and otherwise $TMPDIR/pig-<uid>.
 func resolveSocketDir() string {
-	return resolveSocketDirForGOOS(
-		runtime.GOOS,
+	return socketDirFrom(
 		os.Getenv("XDG_RUNTIME_DIR"),
 		os.Getenv("TMPDIR"),
 		os.TempDir(),
@@ -6007,26 +5993,17 @@ func (c extensionConsole) Write(p []byte) (int, error) {
 // Python extensions are launched via an explicit interpreter rather than
 // relying on the shebang line. When uv is available, "uv run" provides
 // faster startup and deterministic Python resolution; otherwise Pig uses the
-// interpreter toolchain.PythonExecutable resolves: python or python3 on Windows,
-// preferring either over the Microsoft Store alias shim, and python3 on Unix.
-// Go and Rust extensions are
-// compiled binaries and run directly.
+// interpreter toolchain.PythonExecutable resolves. Go and Rust extensions are
+// compiled binaries and run directly. A script that is neither Python nor a
+// launcher runs itself, and its shebang selects the interpreter.
 func buildExtCommand(ctx context.Context, binPath, runtimeLanguage string) *exec.Cmd {
-	return buildExtCommandSelected(ctx, binPath, runtimeLanguage, runtime.GOOS, exec.LookPath, nodeSelection)
+	return buildExtCommandSelected(ctx, binPath, runtimeLanguage, exec.LookPath, nodeSelection)
 }
 
-func buildExtCommandForGOOS(
-	ctx context.Context,
-	binPath, runtimeLanguage, goos string,
-	lookPath func(string) (string, error),
-) *exec.Cmd {
-	return buildExtCommandSelected(ctx, binPath, runtimeLanguage, goos, lookPath, nodeSelection)
-}
-
-// buildExtCommandSelected is buildExtCommandForGOOS for a Node launcher that runs on the selected TypeScript runtime.
+// buildExtCommandSelected is buildExtCommand with the lookPath and the TypeScript runtime selection a caller overrides.
 func buildExtCommandSelected(
 	ctx context.Context,
-	binPath, runtimeLanguage, goos string,
+	binPath, runtimeLanguage string,
 	lookPath func(string) (string, error),
 	sel tsruntime.Selection,
 ) *exec.Cmd {
@@ -6034,19 +6011,10 @@ func buildExtCommandSelected(
 		if uvPath, err := lookPath("uv"); err == nil {
 			return linkerexec.CommandContext(ctx, uvPath, "run", binPath)
 		}
-		return linkerexec.CommandContext(ctx, toolchain.PythonExecutable(goos, lookPath), binPath)
+		return linkerexec.CommandContext(ctx, toolchain.PythonExecutable(lookPath), binPath)
 	}
 	if cmd, ok := nodeLauncherCommand(ctx, binPath, sel); ok {
 		return cmd
-	}
-	// Windows cannot execute a script, so a Node script standalone runs through
-	// node there; elsewhere its shebang selects the interpreter.
-	if runtimeLanguage == "node" && goos == "windows" {
-		node, err := lookPath("node")
-		if err != nil {
-			node = "node"
-		}
-		return linkerexec.CommandContext(ctx, node, binPath)
 	}
 	return linkerexec.CommandContext(ctx, binPath)
 }

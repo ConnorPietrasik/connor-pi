@@ -6,17 +6,10 @@ import (
 	"strconv"
 )
 
-func extensionArtifactName(goos, buildType string) string {
-	if goos == "windows" && (buildType == "go" || buildType == "rust") {
-		return "bin.exe"
-	}
-	return "bin"
-}
+// extensionArtifactName is the file name of a compiled extension artifact.
+const extensionArtifactName = "bin"
 
-func resolveSocketDirForGOOS(goos, xdgRuntimeDir, tmpDir, systemTempDir string, uid int) string {
-	if goos == "windows" {
-		return filepath.Join(systemTempDir, "pig")
-	}
+func socketDirFrom(xdgRuntimeDir, tmpDir, systemTempDir string, uid int) string {
 	if xdgRuntimeDir != "" {
 		return filepath.Join(xdgRuntimeDir, "pig")
 	}
@@ -47,35 +40,24 @@ const lastSocketCount = ^uint32(0)
 // and the longest socket file name.
 const worstRuntimeSocketSuffix = len("/" + socketRuntimeDirPrefix + "4294967295" + "/" + worstRuntimeSocketLeaf)
 
+// unixSocketPathLimit is the AF_UNIX path limit Linux enforces, NUL terminator included.
+const unixSocketPathLimit = 107
+
 // socketRuntimeBase returns the directory below which a Host creates its private runtime directory. It is socketDir
-// unless a socket below it could exceed the platform's Unix socket path limit, as with a deep $TMPDIR or %TEMP%, and
-// then a short per-user directory: /tmp/pig-<uid>, or on Windows <localAppData>\pig\s. Pi's in-process extensions have
-// no such limit, so a deep temp directory must not stop PiG from starting an extension. When Windows has no local
-// application data directory, socketDir stays and newSocketPath reports the over-long path.
-func socketRuntimeBase(goos, socketDir string, uid int, localAppData string) string {
-	if len(socketDir)+worstRuntimeSocketSuffix <= unixSocketPathLimit(goos) {
+// unless a socket below it could exceed unixSocketPathLimit, as with a deep $TMPDIR, and then a short per-user
+// directory: /tmp/pig-<uid>. Pi's in-process extensions have no such limit, so a deep temp directory must not stop
+// PiG from starting an extension. When that directory is itself too deep, socketDir stays and newSocketPath reports
+// the over-long path.
+func socketRuntimeBase(socketDir string, uid int) string {
+	if len(socketDir)+worstRuntimeSocketSuffix <= unixSocketPathLimit {
 		return socketDir
-	}
-	if goos == "windows" {
-		if localAppData == "" {
-			return socketDir
-		}
-		return filepath.Join(localAppData, "pig", "s")
 	}
 	return fmt.Sprintf("/tmp/pig-%d", uid)
 }
 
-func unixSocketPathLimit(goos string) int {
-	if goos == "darwin" {
-		return 103
-	}
-	return 107
-}
-
-func validateUnixSocketPath(goos, path string) error {
-	limit := unixSocketPathLimit(goos)
-	if len([]byte(path)) > limit {
-		return fmt.Errorf("Unix socket path is %d bytes; %s supports at most %d: %s", len([]byte(path)), goos, limit, path)
+func validateUnixSocketPath(path string) error {
+	if len([]byte(path)) > unixSocketPathLimit {
+		return fmt.Errorf("Unix socket path is %d bytes; Linux supports at most %d: %s", len([]byte(path)), unixSocketPathLimit, path)
 	}
 	return nil
 }

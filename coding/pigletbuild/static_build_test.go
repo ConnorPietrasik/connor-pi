@@ -23,8 +23,7 @@ func answer(v bool) func() (bool, error) { return func() (bool, error) { return 
 
 func TestStaticCgoDefaultForCgoFreeBuild(t *testing.T) {
 	t.Parallel()
-	target := Target{OS: "linux", Arch: "amd64"}
-	got, err := withStaticCgoDefault([]string{"PATH=/bin"}, target, answer(false), answer(false))
+	got, err := withStaticCgoDefault([]string{"PATH=/bin"}, answer(false), answer(false))
 	if err != nil || !slices.Equal(got, []string{"PATH=/bin", "CGO_ENABLED=0"}) {
 		t.Fatalf("cgo-free build env = %v, %v; want CGO_ENABLED=0", got, err)
 	}
@@ -32,10 +31,9 @@ func TestStaticCgoDefaultForCgoFreeBuild(t *testing.T) {
 
 func TestStaticCgoDefaultKeepsExplicitEnvironment(t *testing.T) {
 	t.Parallel()
-	target := Target{OS: "linux", Arch: "amd64"}
 	for _, value := range []string{"CGO_ENABLED=1", "CGO_ENABLED=0", "CGO_ENABLED="} {
 		env := []string{"PATH=/bin", value}
-		got, err := withStaticCgoDefault(env, target, neverCalled(t, "go env"), neverCalled(t, "go list"))
+		got, err := withStaticCgoDefault(env, neverCalled(t, "go env"), neverCalled(t, "go list"))
 		if err != nil || !slices.Equal(got, env) {
 			t.Fatalf("explicit %q: env = %v, %v", value, got, err)
 		}
@@ -45,7 +43,7 @@ func TestStaticCgoDefaultKeepsExplicitEnvironment(t *testing.T) {
 func TestStaticCgoDefaultKeepsGoEnvFileSetting(t *testing.T) {
 	t.Parallel()
 	env := []string{"PATH=/bin"}
-	got, err := withStaticCgoDefault(env, Target{OS: "linux", Arch: "amd64"}, answer(true), neverCalled(t, "go list"))
+	got, err := withStaticCgoDefault(env, answer(true), neverCalled(t, "go list"))
 	if err != nil || !slices.Equal(got, env) {
 		t.Fatalf("go env -w CGO_ENABLED: env = %v, %v", got, err)
 	}
@@ -54,17 +52,9 @@ func TestStaticCgoDefaultKeepsGoEnvFileSetting(t *testing.T) {
 func TestStaticCgoDefaultKeepsCgoWhenBuildNeedsIt(t *testing.T) {
 	t.Parallel()
 	env := []string{"PATH=/bin"}
-	got, err := withStaticCgoDefault(env, Target{OS: "linux", Arch: "amd64"}, answer(false), answer(true))
+	got, err := withStaticCgoDefault(env, answer(false), answer(true))
 	if err != nil || !slices.Equal(got, env) {
 		t.Fatalf("cgo build env = %v, %v; want the Go default", got, err)
-	}
-}
-
-func TestStaticCgoDefaultFollowsAndroidLinkerRequirement(t *testing.T) {
-	t.Parallel()
-	got, err := withStaticCgoDefault(nil, Target{OS: "android", Arch: "amd64"}, answer(false), answer(false))
-	if err != nil || !slices.Equal(got, []string{"CGO_ENABLED=1"}) {
-		t.Fatalf("android/amd64 env = %v, %v; want CGO_ENABLED=1", got, err)
 	}
 }
 
@@ -72,11 +62,10 @@ func TestStaticCgoDefaultPropagatesProbeErrors(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("boom")
 	fail := func() (bool, error) { return false, boom }
-	target := Target{OS: "linux", Arch: "amd64"}
-	if _, err := withStaticCgoDefault(nil, target, fail, answer(false)); !errors.Is(err, boom) {
+	if _, err := withStaticCgoDefault(nil, fail, answer(false)); !errors.Is(err, boom) {
 		t.Fatalf("go env error = %v", err)
 	}
-	if _, err := withStaticCgoDefault(nil, target, answer(false), fail); !errors.Is(err, boom) {
+	if _, err := withStaticCgoDefault(nil, answer(false), fail); !errors.Is(err, boom) {
 		t.Fatalf("go list error = %v", err)
 	}
 }

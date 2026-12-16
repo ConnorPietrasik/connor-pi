@@ -84,7 +84,7 @@ func BenchmarkTreeLabelEdit(b *testing.B) {
 		b.Run(fmt.Sprint(size), func(b *testing.B) {
 			old := GetTUIKeybindings()
 			b.Cleanup(func() { SetTUIKeybindings(old) })
-			defs := TUIKeybindingDefinitionsFor(HostKeybindingPlatform())
+			defs := TUIKeybindingDefinitions()
 			defs["app.tree.editLabel"] = TUIKeybindingDef{DefaultKeys: []string{"shift+l"}}
 			SetTUIKeybindings(NewKeybindingsManager(defs, nil))
 			root := &fakeNode{id: "root"}

@@ -525,10 +525,6 @@ func (m *InteractiveMode) stopTerminalInput() error {
 	return owner.err
 }
 
-// normalizeInputSequence applies upstream ProcessTerminal.forwardInputSequence's
-// native Shift+Enter normalization to one complete StdinBuffer sequence.
-var normalizeInputSequence = tui.NormalizeProcessInputSequence
-
 // terminalInputRouter owns the one StdinBuffer for the process input stream and
 // routes only complete sequences, on the goroutine that reads the input.
 // Upstream ProcessTerminal parses input before focus dispatch, so switching
@@ -558,7 +554,7 @@ type terminalInputRouter struct {
 
 func (m *InteractiveMode) newTerminalInputRouter(ctx context.Context, readCh chan<- inputChunk, errCh chan<- error, terminal bool) *terminalInputRouter {
 	r := &terminalInputRouter{m: m, ctx: ctx, readCh: readCh, errCh: errCh, terminal: terminal, settled: make(chan struct{}, 1)}
-	r.input = tui.NewTerminalInput(func(sequence string) { r.held = append(r.held, normalizeInputSequence(sequence)) })
+	r.input = tui.NewTerminalInput(func(sequence string) { r.held = append(r.held, sequence) })
 	r.input.SetSequenceBarrier(r.routeHeld)
 	return r
 }

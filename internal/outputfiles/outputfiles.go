@@ -13,7 +13,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync"
 
 	"github.com/Pi-in-Go/PiG/internal/nodeerrno"
@@ -29,7 +28,7 @@ func newPath(prefix, extension string) string {
 	var id [8]byte
 	// crypto/rand.Read never returns an error.
 	_, _ = rand.Read(id[:])
-	return filepath.Join(nodeTmpdir(runtime.GOOS, os.Getenv), prefix+"-"+hex.EncodeToString(id[:])+extension)
+	return filepath.Join(nodeTmpdir(os.Getenv), prefix+"-"+hex.EncodeToString(id[:])+extension)
 }
 
 // streamTarget is the minimal file surface Stream writes to; *os.File satisfies

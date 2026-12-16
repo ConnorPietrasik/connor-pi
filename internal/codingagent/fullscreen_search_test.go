@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/Pi-in-Go/PiG/tui"
@@ -175,64 +174,7 @@ func TestReadClipboardTextCommandOrder(t *testing.T) {
 	}
 }
 
-// TestRightClickPastesIntoFocusedComponent drives handleRightClickPaste: the
-// clipboard text reaches the focused editor as a bracketed paste on the owner
-// loop.
-func TestRightClickPastesIntoFocusedComponent(t *testing.T) {
-	useClipboardTextTestSeams(t, "darwin", nil,
-		func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("unused") },
-		func() *tui.NativeClipboard {
-			return nativeTextHelper(func(context.Context) (*string, error) { return new("pasted"), nil })
-		},
-	)
-	m := newFullscreenProbe(t)
-	m.altScreen.SetFocus(m.editor)
-	m.handleRightClickPaste()
-	deadline := time.NewTimer(5 * time.Second)
-	defer deadline.Stop()
-	// Renderer callbacks can precede the clipboard callback in the owner queue.
-	for m.editor.Text() == "" {
-		select {
-		case task := <-m.uiTaskCh:
-			task()
-		case <-deadline.C:
-			t.Fatal("the paste was never posted to the owner loop")
-		}
-	}
-	if m.editor.Text() != "pasted" {
-		t.Fatalf("editor text = %q, want pasted", m.editor.Text())
-	}
-}
-
-func TestRightClickPasteStopsWithRenderer(t *testing.T) {
-	started, finished := make(chan struct{}), make(chan struct{})
-	useBlockingClipboardBackend(t, "darwin", nil, false, func(ctx context.Context) error {
-		close(started)
-		<-ctx.Done()
-		close(finished)
-		return ctx.Err()
-	})
-	m := newFullscreenProbe(t)
-	m.altScreen.SetFocus(m.editor)
-	m.handleRightClickPaste()
-	select {
-	case <-started:
-	case <-time.After(5 * time.Second):
-		t.Fatal("clipboard read did not start")
-	}
-	m.teardownCurrentTui()
-	select {
-	case <-finished:
-	default:
-		t.Fatal("renderer cleanup did not join clipboard read")
-	}
-	select {
-	case <-m.uiTaskCh:
-		t.Fatal("cancelled clipboard read posted a paste")
-	default:
-	}
-}
-
+// TestClipboardReadPropagatesCancellation ends a read that is still running when the renderer stops.
 func TestClipboardReadPropagatesCancellation(t *testing.T) {
 	started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	useBlockingClipboardBackend(t, "darwin", nil, false, func(ctx context.Context) error {
@@ -255,46 +197,4 @@ func TestClipboardReadPropagatesCancellation(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("clipboard command ignored renderer cancellation")
 	}
-}
-
-func TestRightClickPasteWaitsForOwnerQueueCapacity(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		useClipboardTextTestSeams(t, "darwin", nil,
-			func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("unused") },
-			func() *tui.NativeClipboard {
-				return nativeTextHelper(func(context.Context) (*string, error) { return new("queued paste"), nil })
-			},
-		)
-		m := newFullscreenProbe(t)
-		m.altScreen.SetFocus(m.editor)
-	fillQueue:
-		for {
-			select {
-			case m.uiTaskCh <- func() {}:
-			default:
-				break fillQueue
-			}
-		}
-		if len(m.uiTaskCh) != cap(m.uiTaskCh) {
-			t.Fatal("owner queue must be full before the clipboard read")
-		}
-		m.handleRightClickPaste()
-		done := make(chan struct{})
-		go func() { m.clipboardReads.Wait(); close(done) }()
-		synctest.Wait()
-		select {
-		case <-done:
-			t.Fatal("paste was dropped when the owner queue was full")
-		default:
-		}
-		<-m.uiTaskCh
-		synctest.Wait()
-		<-done
-		for len(m.uiTaskCh) > 0 {
-			(<-m.uiTaskCh)()
-		}
-		if got := m.editor.Text(); got != "queued paste" {
-			t.Fatalf("editor = %q, want queued paste", got)
-		}
-	})
 }

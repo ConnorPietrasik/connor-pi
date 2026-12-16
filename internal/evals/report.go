@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -655,7 +654,7 @@ var nodeTermEnvs = map[string]bool{
 var teamCityColorVersion = regexp.MustCompile(`^(9\.(0*[1-9]\d*)\.|\d{2,}\.)`)
 
 // nodeColorDepthAboveTwo is getColorDepth(env) > 2 from Node 24's lib/internal/tty.js.
-func nodeColorDepthAboveTwo(lookup func(string) (string, bool), goos string) bool {
+func nodeColorDepthAboveTwo(lookup func(string) (string, bool)) bool {
 	get := func(name string) string {
 		value, _ := lookup(name)
 		return value
@@ -673,10 +672,6 @@ func nodeColorDepthAboveTwo(lookup func(string) (string, bool), goos string) boo
 	}
 	if get("NODE_DISABLE_COLORS") != "" || get("NO_COLOR") != "" || get("TERM") == "dumb" {
 		return false
-	}
-	if goos == "windows" {
-		// Every Windows release reports 16 colors or more.
-		return true
 	}
 	if get("TMUX") != "" || has("TF_BUILD") && has("AGENT_NAME") {
 		return true
@@ -722,7 +717,7 @@ func stdoutShouldColorize() bool {
 	if _, ok := os.LookupEnv("FORCE_COLOR"); !ok && !term.IsTerminal(int(os.Stdout.Fd())) {
 		return false
 	}
-	return nodeColorDepthAboveTwo(os.LookupEnv, runtime.GOOS)
+	return nodeColorDepthAboveTwo(os.LookupEnv)
 }
 
 func bold(text string) string {

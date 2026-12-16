@@ -5,7 +5,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -71,38 +70,30 @@ func TestEverySocketPathIsNewAndFitsTheBudget(t *testing.T) {
 		}
 	}
 
-	for _, goos := range []string{"linux", "darwin", "windows"} {
-		sep := "/"
-		if goos == "windows" {
-			sep = `\`
-		}
-		// The deepest socket directory socketRuntimeBase keeps for the platform.
-		deepest := sep + strings.Repeat("d", unixSocketPathLimit(goos)-worstRuntimeSocketSuffix-1)
-		worst := deepest + sep + socketRuntimeDirPrefix + "4294967295" + sep + worstRuntimeSocketLeaf
-		if err := validateUnixSocketPath(goos, worst); err != nil {
-			t.Fatalf("%s: the longest socket path of the deepest kept directory does not fit: %v", goos, err)
-		}
-		if got := socketRuntimeBase(goos, deepest, 0, `C:\L`); got != deepest {
-			t.Fatalf("%s: the deepest directory was not kept: %q", goos, got)
-		}
+	sep := "/"
+	// The deepest socket directory socketRuntimeBase keeps.
+	deepest := sep + strings.Repeat("d", unixSocketPathLimit-worstRuntimeSocketSuffix-1)
+	worst := deepest + sep + socketRuntimeDirPrefix + "4294967295" + sep + worstRuntimeSocketLeaf
+	if err := validateUnixSocketPath(worst); err != nil {
+		t.Fatalf("the longest socket path of the deepest kept directory does not fit: %v", err)
+	}
+	if got := socketRuntimeBase(deepest, 0); got != deepest {
+		t.Fatalf("the deepest directory was not kept: %q", got)
 	}
 }
 
 // The longest path a Host can make is bound for real: the widest runtime directory name os.MkdirTemp can make (h4294967295) and the widest count a uint32 holds (the last path newSocketPath makes), below the deepest socket directory socketRuntimeBase keeps. Its length is the platform's limit, so the operating system accepts every path the budget allows, and the budget is no looser than it must be (a directory one byte deeper is not kept).
 func TestTheLongestSocketPathOfTheDeepestKeptDirectoryBindsAtTheLimit(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the Windows sun_path limit is bound by platform_windows_test.go, in a directory a Windows runner has")
-	}
 	base := testenv.ShortTempDir(t, "pig-long-")
-	limit := unixSocketPathLimit(runtime.GOOS)
+	limit := unixSocketPathLimit
 	deepest := filepath.Join(base, strings.Repeat("d", limit-worstRuntimeSocketSuffix-len(base)-1))
 	if len(deepest) != limit-worstRuntimeSocketSuffix {
 		t.Fatalf("the deepest kept directory %q has %d bytes, want %d", deepest, len(deepest), limit-worstRuntimeSocketSuffix)
 	}
-	if got := socketRuntimeBase(runtime.GOOS, deepest, 0, ""); got != deepest {
+	if got := socketRuntimeBase(deepest, 0); got != deepest {
 		t.Fatalf("the deepest directory was not kept: %q", got)
 	}
-	if got := socketRuntimeBase(runtime.GOOS, deepest+"d", 0, ""); got == deepest+"d" {
+	if got := socketRuntimeBase(deepest+"d", 0); got == deepest+"d" {
 		t.Fatalf("a directory one byte deeper was kept: %q", got)
 	}
 	runtimeDir := filepath.Join(deepest, socketRuntimeDirPrefix+"4294967295")

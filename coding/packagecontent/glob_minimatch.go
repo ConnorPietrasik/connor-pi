@@ -3,7 +3,6 @@ package packagecontent
 import (
 	"cmp"
 	"errors"
-	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -14,8 +13,8 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 )
 
-// globIgnoresCase is the nocase option of Node's globSync: createMatcher (lib/internal/fs/glob.js) passes minimatch nocase on macOS, with nocaseMagicOnly, so only a segment with magic ignores case.
-var globIgnoresCase = runtime.GOOS == "darwin"
+// globIgnoresCase is the nocase option of Node's globSync: createMatcher (lib/internal/fs/glob.js) passes minimatch nocase on macOS, with nocaseMagicOnly, so only a segment with magic ignores case. Linux is not one of those platforms, so a PiG manifest glob never ignores case; the variable stays so the nocase plumbing the port keeps stays covered.
+var globIgnoresCase = false
 
 // globMaxPatternLength is minimatch's MAX_PATTERN_LENGTH, in UTF-16 code units.
 // upstream: node_modules/minimatch/dist/esm/assert-valid-pattern.js:MAX_PATTERN_LENGTH

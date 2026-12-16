@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -127,7 +126,7 @@ func TestGoPackedCellWarmEntryDoesNotWaitForSDKStageLock(t *testing.T) {
 	}
 	cacheRoot := filepath.Join(configRoot, "cache")
 	hash := goPackedCellHash(cacheRoot, "packed-go", normalized, sdkRoot)
-	artifact := publishTestCellEntry(t, filepath.Join(cacheRoot, "cells", "go", hash), packedRunnerName(runtime.GOOS, "go"))
+	artifact := publishTestCellEntry(t, filepath.Join(cacheRoot, "cells", "go", hash), packedRunnerName("go"))
 	if entry, valid, err := CurrentGoPackedCellEntry(cacheRoot, "packed-go", extensions); err != nil || !valid || entry != filepath.Dir(artifact) {
 		t.Fatalf("current Go cell = %q, %t, %v; want published %s", entry, valid, err, artifact)
 	}

@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// hookedProviders are the providers that hand a before_provider_request hook a map payload and so hold its member order: Google and Vertex (one request path)
-// and pi-messages. Only a request with a hook registered reaches the hold. A build with pig_strip_google_vertex has no Vertex provider and leaves its row out.
+// hookedProviders are the providers that hand a before_provider_request hook a map payload and so hold its member order:
+// Google and pi-messages. Only a request with a hook registered reaches the hold.
 func hookedProviders() map[string]Provider {
 	mapping := ThinkingLevelMap{ThinkingOff: nil, ThinkingMinimal: nil, ThinkingLow: new("low"), ThinkingMedium: new("medium"), ThinkingHigh: new("high")}
 	providers := map[string]Provider{

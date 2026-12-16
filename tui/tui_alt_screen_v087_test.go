@@ -267,37 +267,6 @@ func TestAltScreenUsesButtonMotionTrackingInMultiplexers(t *testing.T) {
 	}
 }
 
-func TestAltScreenRightClickPasteOnlyOnWindowsOutsideVSCode(t *testing.T) {
-	previous := altScreenPlatform
-	t.Cleanup(func() { altScreenPlatform = previous })
-	pastes := 0
-	h := newAltHarness(t, 20, 4, TuiAltScreenOptions{OnRightClickPaste: func() { pastes++ }})
-	altScreenPlatform = "windows"
-	unsetEnvForTest(t, "TERM_PROGRAM")
-	h.start()
-	h.send("\x1b[<2;1;1M", "\x1b[<2;1;1m")
-	if pastes != 1 {
-		t.Fatalf("pastes = %d, want 1", pastes)
-	}
-	t.Setenv("TERM_PROGRAM", "vscode")
-	h.send("\x1b[<2;1;1M")
-	if pastes != 1 {
-		t.Fatal("VS Code handles its own right-click paste")
-	}
-	// Port of Pi main 165c70df953c62e82a2d0ea88f01af5267a39ef2
-	t.Setenv("TERM_PROGRAM", "Tabby")
-	h.send("\x1b[<2;1;1M")
-	if pastes != 1 {
-		t.Fatal("Tabby handles its own right-click paste")
-	}
-	altScreenPlatform = "linux"
-	unsetEnvForTest(t, "TERM_PROGRAM")
-	h.send("\x1b[<2;1;1M")
-	if pastes != 1 {
-		t.Fatal("right-click paste is Windows only")
-	}
-}
-
 func TestAltScreenRevealsHiddenAutoScrollbarOnHover(t *testing.T) {
 	h := newAltHarness(t, 10, 5, TuiAltScreenOptions{})
 	delay := 20

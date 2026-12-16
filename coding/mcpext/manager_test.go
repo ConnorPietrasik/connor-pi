@@ -774,7 +774,7 @@ func TestMcpManagerDisablesAGlobalServerInThisProject(t *testing.T) {
 // .upstream/v1.0.1/packages/coding-agent/test/auth-url-copy.test.ts ("MCP sign-in screen copies the authorization URL"):
 // `app.message.copy` copies the sign-in URL, which often cannot be selected or clicked as a whole when it wraps.
 func TestMcpManagerViewSignInScreenCopiesTheAuthorizationURL(t *testing.T) {
-	defs := tui.TUIKeybindingDefinitionsFor(tui.KeybindingPlatformFor("linux"))
+	defs := tui.TUIKeybindingDefinitions()
 	defs["app.message.copy"] = tui.TUIKeybindingDef{DefaultKeys: []string{"ctrl+x"}}
 	prev := tui.GetTUIKeybindings()
 	tui.SetKeybindings(tui.NewKeybindingsManager(defs, nil))

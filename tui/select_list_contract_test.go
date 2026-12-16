@@ -40,7 +40,7 @@ func compareSelectListProbesWithPi(t *testing.T, probes []selectListProbe) {
 	theme := SelectListTheme{SelectedPrefix: tag("sp"), SelectedText: tag("st"), Description: tag("d"), ScrollInfo: tag("si"), NoMatch: tag("nm")}
 	failures := 0
 	for i, probe := range probes {
-		SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitionsFor(HostKeybindingPlatform()), probe.Bindings))
+		SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitions(), probe.Bindings))
 		var items []SelectItem
 		for _, it := range probe.Items {
 			items = append(items, SelectItem(it))

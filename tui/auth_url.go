@@ -3,7 +3,6 @@ package tui
 // Ports packages/coding-agent/src/modes/interactive/components/auth-url.ts
 
 import (
-	"runtime"
 	"sync"
 )
 
@@ -50,9 +49,6 @@ func (a *AuthURL) Lines() []string {
 func (a *AuthURL) texts() [2]string {
 	t := ActiveTheme()
 	clickHint := "Ctrl+click to open"
-	if runtime.GOOS == "darwin" {
-		clickHint = "Cmd+click to open"
-	}
 	a.mu.Lock()
 	suffix := a.suffix
 	a.mu.Unlock()

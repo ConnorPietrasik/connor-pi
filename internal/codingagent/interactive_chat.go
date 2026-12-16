@@ -332,9 +332,6 @@ func noticeFg(color, text string) string { return color + text + tui.FgClose(col
 
 func noticeBold(text string) string { return tui.ChalkBold(text) }
 
-
-
-
 // packageUpdateNoticeBody builds the body text for the package-update
 // notification, mirroring upstream showPackageUpdateNotification: bold-warning
 // heading, muted instruction with the accent command, a muted "Packages:"

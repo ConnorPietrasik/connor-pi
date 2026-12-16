@@ -384,7 +384,7 @@ func (m *InteractiveMode) createInteractiveTui(ctx context.Context) interactiveT
 	m.tuiInst = CreateInteractiveTui(InteractiveTuiOptions{
 		TuiMode: "fullscreen", Output: m.rendererOut, Terminal: terminal, LogDirectory: m.opts.AgentDir,
 		FullscreenCopyOnSelect: &copyOnSelect, FullscreenWheelScrollLines: &wheelScrollLines, CopySelection: m.effectiveCopyClipboard(),
-		OpenURL: func(url string) error { return m.effectiveOpenURL()(url) }, OnRightClickPaste: m.handleRightClickPaste,
+		OpenURL: func(url string) error { return m.effectiveOpenURL()(url) },
 	})
 	m.altScreen = m.tuiInst.(*tui.TuiAltScreen)
 	m.rememberDrawTerminal()

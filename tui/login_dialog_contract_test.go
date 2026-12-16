@@ -38,7 +38,7 @@ func newRecordedLoginDialog(t *testing.T, bindings map[string][]string) (*LoginD
 	t.Helper()
 	previous := GetKeybindings()
 	t.Cleanup(func() { SetKeybindings(previous) })
-	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitionsFor(HostKeybindingPlatform()), bindings))
+	SetKeybindings(NewKeybindingsManager(TUIKeybindingDefinitions(), bindings))
 	recorder := &loginActionRecorder{}
 	completions := new(int)
 	dialog := NewLoginDialogComponent(nil, "custom-provider", func(bool, string) { *completions++ }, "")

@@ -176,7 +176,7 @@ func buildGoPackedCell(ctx context.Context, cacheRoot, key string, extensions []
 			}
 			cellDir := filepath.Join(cacheRoot, "cells", "go", hash)
 			start := time.Now()
-			artifactName := packedRunnerName(runtime.GOOS, "go")
+			artifactName := packedRunnerName("go")
 			entry, err := publishArtifactWithFailureCache(ctx, cellDir, artifactName, hash, "go", func(scratch string) (string, error) {
 				names := make([]string, len(normalized))
 				for i, ext := range normalized {
@@ -207,7 +207,7 @@ func buildGoPackedCell(ctx context.Context, cacheRoot, key string, extensions []
 				args := append(append([]string{"build"}, goPackedBuildFlags...), "-o", out, ".")
 				cmd := linkerexec.CommandContext(ctx, goToolchain.Command, buildprogress.ToolArgs(ctx, "go", args)...)
 				cmd.Dir = buildDir
-				cmd.Env = toolchain.WorkDirEnv(buildDir, append(goToolchain.Environ(cacheBuildEnvironment(buildDir)), GoBuildCgoEnv(runtime.GOOS, runtime.GOARCH), "GOWORK=off"))
+				cmd.Env = toolchain.WorkDirEnv(buildDir, append(goToolchain.Environ(cacheBuildEnvironment(buildDir)), GoBuildCgoEnv, "GOWORK=off"))
 				if combined, err := buildprogress.CombinedOutput(ctx, cmd); err != nil {
 					invalidateCommandVersion(cacheRoot, goToolchain.Command, "version")
 					if explained, ok := explainMissingToolchain("go", err); ok {
@@ -253,7 +253,7 @@ func reuseGoPackedCell(ctx context.Context, cacheRoot, key string, normalized []
 	if strings.HasPrefix(hash, "error:") {
 		return nil, false
 	}
-	entry, ok := ReusePublishedArtifact(filepath.Join(cacheRoot, "cells", "go", hash), EntryIdentity{InputDigest: hash, Artifact: packedRunnerName(runtime.GOOS, "go"), Language: "go"})
+	entry, ok := ReusePublishedArtifact(filepath.Join(cacheRoot, "cells", "go", hash), EntryIdentity{InputDigest: hash, Artifact: packedRunnerName("go"), Language: "go"})
 	if !ok {
 		return nil, false
 	}
@@ -1355,7 +1355,7 @@ func CurrentGoPackedCellEntry(cacheRoot, key string, extensions []GoExtension) (
 				return "", false, fmt.Errorf("hash Go packed cell: %s", after)
 			}
 			entry := filepath.Join(cacheRoot, "cells", "go", hash)
-			_, valid := validCellEntry(entry, EntryIdentity{InputDigest: hash, Artifact: packedRunnerName(runtime.GOOS, "go"), Language: "go"})
+			_, valid := validCellEntry(entry, EntryIdentity{InputDigest: hash, Artifact: packedRunnerName("go"), Language: "go"})
 			return entry, valid, nil
 		})
 	})

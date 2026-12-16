@@ -2,8 +2,6 @@ package tui
 
 import (
 	"math"
-	"os"
-	"runtime"
 	"testing"
 )
 
@@ -72,20 +70,5 @@ func TestTruncatedTextClampsItsPaddingToTheViewport(t *testing.T) {
 				t.Errorf("width %d row %d = %q, want %q", tc.width, i, got[i], tc.want[i])
 			}
 		}
-	}
-}
-
-// terminal.ts isAppleTerminalSession reads the platform and TERM_PROGRAM of the running process: the exported function answers what the platform test answers for them.
-func TestIsAppleTerminalSessionReadsThePlatformAndTermProgram(t *testing.T) {
-	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
-	if got, want := IsAppleTerminalSession(), runtime.GOOS == "darwin"; got != want {
-		t.Errorf("IsAppleTerminalSession() = %v on %s with TERM_PROGRAM=Apple_Terminal, want %v", got, runtime.GOOS, want)
-	}
-	t.Setenv("TERM_PROGRAM", "iTerm.app")
-	if IsAppleTerminalSession() {
-		t.Error("IsAppleTerminalSession() is true for TERM_PROGRAM=iTerm.app")
-	}
-	if got, want := os.Getenv("TERM_PROGRAM"), "iTerm.app"; got != want {
-		t.Fatalf("TERM_PROGRAM = %q, want %q", got, want)
 	}
 }

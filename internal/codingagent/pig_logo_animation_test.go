@@ -252,7 +252,7 @@ func describeLogoDiff(got, want any) string {
 func newLogoClickMode(t *testing.T, width, height int) (*InteractiveMode, *tui.TuiAltScreen) {
 	t.Helper()
 	isolatePigHome(t)
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	var output synchronizedOutput
 	alt := tui.NewTuiAltScreenWithOutput(&output, width, height, tui.TuiAltScreenOptions{})

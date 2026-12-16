@@ -154,15 +154,8 @@ func TestAltScreenSearchComponentRendersControls(t *testing.T) {
 }
 
 // TestAltScreenSearchComponentFormatsKeys pins upstream's key labels: each
-// part capitalized, alt named Option on macOS, and "Unbound" without keys.
+// part capitalized, and "Unbound" without keys.
 func TestAltScreenSearchComponentFormatsKeys(t *testing.T) {
-	previous := altScreenPlatform
-	t.Cleanup(func() { altScreenPlatform = previous })
-	altScreenPlatform = "darwin"
-	if got := formatSearchKey([]string{"alt+enter"}); got != "Option+Enter" {
-		t.Fatalf("darwin alt label = %q", got)
-	}
-	altScreenPlatform = "linux"
 	if got := formatSearchKey([]string{"alt+enter"}); got != "Alt+Enter" {
 		t.Fatalf("linux alt label = %q", got)
 	}

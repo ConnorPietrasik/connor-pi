@@ -10,7 +10,7 @@ import (
 
 // interactive-mode.ts:996-1059 (Pi 1.0.0): init builds the header once and captures showDetails for the compact onboarding line, so changing quietStartup later in /settings (which refreshes the settings snapshot) does not rewrite the line; restoring the built-in header keeps it too.
 func TestBuiltInHeaderOnboardingKeepsStartupDetailsCapture(t *testing.T) {
-	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder, platform: tui.HostKeybindingPlatform()}
+	km := &KeybindingsManager{definitions: appKeybindingDefinitions, ordered: appKeybindingOrder}
 	km.rebuild()
 	for _, tc := range []struct {
 		startup, later any

@@ -65,7 +65,11 @@ func TestConfiguredShellEnvTransport(t *testing.T) {
 	previous := getShellConfig
 	t.Cleanup(func() { getShellConfig = previous })
 	getShellConfig = func() (shellconfig.Config, error) {
-		return shellconfig.ForBashOn("/bin/bash", "windows"), nil
+		return shellconfig.Config{
+			Path:             "/bin/bash",
+			Args:             []string{"-c", `: "${` + shellconfig.CommandEnvVar + `?pi: the command was not passed in ` + shellconfig.CommandEnvVar + `}"; eval -- "unset ` + shellconfig.CommandEnvVar + `; $` + shellconfig.CommandEnvVar + `"`},
+			CommandTransport: "env",
+		}, nil
 	}
 	t.Cleanup(SetExecutorForTest(runShellCommandWithConfiguredShell))
 

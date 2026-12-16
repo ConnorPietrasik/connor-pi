@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/buildprogress"
@@ -82,9 +81,6 @@ Use --verbose to stream toolchain output. Progress is written to stderr.
 	if err := buildprogress.Run(buildprogress.Member(ctx, "pig"), cmd); err != nil {
 		return fail(fmt.Errorf("go build: %w", err))
 	}
-	if runtime.GOOS == "darwin" {
-		signPigBuild(ctx, progress, target, stderr)
-	}
 	info, err := os.Stat(target)
 	if err != nil {
 		return fail(err)
@@ -94,20 +90,6 @@ Use --verbose to stream toolchain output. Progress is written to stderr.
 	reportActivePigBinary(target, stdout)
 	progress.Success(target, info.Size())
 	return 0
-}
-
-func signPigBuild(ctx context.Context, progress *buildprogress.Reporter, target string, stderr io.Writer) {
-	codesign, err := exec.LookPath("codesign")
-	if err != nil {
-		return
-	}
-	buildprogress.Phase(ctx, "Signing binary", "Ad-hoc codesign: "+target)
-	//nolint:gosec // G204 (class b): program is codesign from exec.LookPath; args are fixed --force --sign - plus the path of the binary pig build just wrote.
-	cmd := exec.CommandContext(ctx, codesign, "--force", "--sign", "-", target)
-	if err := buildprogress.Run(buildprogress.Member(ctx, "pig"), cmd); err != nil {
-		// pig additive (D18): ad-hoc signing remains best-effort, but its failure is visible.
-		_, _ = fmt.Fprintf(stderr, "warning: %v\n", progress.Failure(fmt.Errorf("ad-hoc codesign: %w", err)))
-	}
 }
 
 func reportActivePigBinary(target string, stdout io.Writer) {

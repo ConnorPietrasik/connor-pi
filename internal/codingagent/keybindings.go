@@ -41,7 +41,6 @@ type KeybindingsManager struct {
 	conflicts      []KeybindingConflict
 	configPath     string
 	loadError      string
-	platform       tui.KeybindingPlatform
 	// merged is upstream's single KEYBINDINGS manager: the tui.* and app.*
 	// table with every user override. syncToTUI installs it for tui components.
 	merged *tui.TUIKeybindingsManager
@@ -50,48 +49,39 @@ type KeybindingsManager struct {
 	matchKeys map[string][]string
 }
 
-// appKeybindingRow is one row of the app.* definition table. A row with platform set takes its keys from it; the rest take keys, and a row with
-// neither has no default key (nil).
+// appKeybindingRow is one row of the app.* definition table. A row with neither keys has no default key (nil).
 type appKeybindingRow struct {
 	id          string
 	description string
 	keys        []KeyID
-	platform    *tui.PlatformKeys
 }
 
-func (r *appKeybindingRow) keysFor(platform tui.KeybindingPlatform) []KeyID {
-	if r.platform != nil {
-		return r.platform.For(platform)
-	}
-	return r.keys
-}
-
-// appKeybindingRows are the app.* rows of upstream KEYBINDINGS (core/keybindings.ts), each with its keys by platform column. Like tui's table it is
+// appKeybindingRows are the app.* rows of upstream KEYBINDINGS (core/keybindings.ts). Like tui's table it is
 // a package-level composite of constants, so the linker emits it as data: a map literal of slice literals is code for every row.
 var appKeybindingRows = [...]appKeybindingRow{
 	{id: "app.interrupt", description: "Cancel or abort", keys: []KeyID{"escape"}},
 	{id: "app.clear", description: "Clear editor", keys: []KeyID{"ctrl+c"}},
 	{id: "app.exit", description: "Exit when editor is empty", keys: []KeyID{"ctrl+d"}},
-	{id: "app.suspend", description: "Suspend to background", platform: &tui.PlatformKeys{Other: []KeyID{"ctrl+z"}, Win32: []KeyID{}}},
+	{id: "app.suspend", description: "Suspend to background", keys: []KeyID{"ctrl+z"}},
 	{id: "app.thinking.cycle", description: "Cycle thinking level", keys: []KeyID{"shift+tab"}},
 	{id: "app.thinking.save", description: "Save thinking level", keys: []KeyID{"ctrl+s"}},
 	{id: "app.model.cycleForward", description: "Cycle to next model", keys: []KeyID{"ctrl+p"}},
-	{id: "app.model.cycleBackward", description: "Cycle to previous model", platform: &tui.PlatformKeys{Other: []KeyID{"shift+ctrl+p"}, Windows: []KeyID{"alt+p"}}},
+	{id: "app.model.cycleBackward", description: "Cycle to previous model", keys: []KeyID{"shift+ctrl+p"}},
 	{id: "app.model.select", description: "Open model selector", keys: []KeyID{"ctrl+l"}},
 	{id: "app.tools.expand", description: "Toggle tool output", keys: []KeyID{"ctrl+o"}},
 	{id: "app.thinking.toggle", description: "Toggle thinking blocks", keys: []KeyID{"ctrl+t"}},
 	{id: "app.session.toggleNamedFilter", description: "Toggle named session filter", keys: []KeyID{"ctrl+n"}},
 	{id: "app.editor.external", description: "Open external editor", keys: []KeyID{"ctrl+g"}},
-	{id: "app.message.followUp", description: "Queue follow-up message", platform: &tui.PlatformKeys{Other: []KeyID{"alt+enter"}, Windows: []KeyID{"ctrl+q"}}},
+	{id: "app.message.followUp", description: "Queue follow-up message", keys: []KeyID{"alt+enter"}},
 	{id: "app.message.copy", description: "Copy selection or last assistant message", keys: []KeyID{"ctrl+x"}},
-	{id: "app.message.dequeue", description: "Restore queued messages", platform: &tui.PlatformKeys{Other: []KeyID{"alt+up"}, Windows: []KeyID{"alt+q"}}},
-	{id: "app.clipboard.pasteImage", description: "Paste files on macOS, images, or text from clipboard", platform: &tui.PlatformKeys{Other: []KeyID{"ctrl+v"}, Windows: []KeyID{"alt+v", "ctrl+v"}}},
+	{id: "app.message.dequeue", description: "Restore queued messages", keys: []KeyID{"alt+up"}},
+	{id: "app.clipboard.pasteImage", description: "Paste files on macOS, images, or text from clipboard", keys: []KeyID{"ctrl+v"}},
 	{id: "app.session.new", description: "Start a new session"},
 	{id: "app.session.tree", description: "Open session tree"},
 	{id: "app.session.fork", description: "Fork current session"},
 	{id: "app.session.resume", description: "Resume a session"},
-	{id: "app.tree.foldOrUp", description: "Fold tree branch or move up", platform: &tui.PlatformKeys{Other: []KeyID{"ctrl+left", "alt+left"}, Darwin: []KeyID{"alt+left", "ctrl+left"}}},
-	{id: "app.tree.unfoldOrDown", description: "Unfold tree branch or move down", platform: &tui.PlatformKeys{Other: []KeyID{"ctrl+right", "alt+right"}, Darwin: []KeyID{"alt+right", "ctrl+right"}}},
+	{id: "app.tree.foldOrUp", description: "Fold tree branch or move up", keys: []KeyID{"ctrl+left", "alt+left"}},
+	{id: "app.tree.unfoldOrDown", description: "Unfold tree branch or move down", keys: []KeyID{"ctrl+right", "alt+right"}},
 	{id: "app.tree.editLabel", description: "Edit tree label", keys: []KeyID{"shift+l"}},
 	{id: "app.tree.toggleLabelTimestamp", description: "Toggle tree label timestamps", keys: []KeyID{"shift+t"}},
 	{id: "app.session.togglePath", description: "Toggle session path display", keys: []KeyID{"ctrl+p"}},
@@ -114,20 +104,20 @@ var appKeybindingRows = [...]appKeybindingRow{
 	{id: "app.tree.filter.cycleBackward", description: "Tree filter: cycle backward", keys: []KeyID{"shift+ctrl+o"}},
 }
 
-// appKeybindingDefinitionsFor returns the app.* rows of upstream KEYBINDINGS (core/keybindings.ts) for one platform column. Every call returns a
+// appKeybindingDefinitionsTable returns the app.* rows of upstream KEYBINDINGS (core/keybindings.ts). Every call returns a
 // fresh map. The default keys of all rows are copied into one array, each row owning a capacity-limited slice of it; a row with no key slice has
 // nil, and one whose slice is empty has an empty one, as upstream's `[]`.
-func appKeybindingDefinitionsFor(platform tui.KeybindingPlatform) map[string]KeybindingDefinition {
+func appKeybindingDefinitionsTable() map[string]KeybindingDefinition {
 	total := 0
 	for i := range appKeybindingRows {
-		total += len(appKeybindingRows[i].keysFor(platform))
+		total += len(appKeybindingRows[i].keys)
 	}
 	keys := make([]KeyID, 0, total)
 	definitions := make(map[string]KeybindingDefinition, len(appKeybindingRows))
 	for i := range appKeybindingRows {
 		row := &appKeybindingRows[i]
 		definition := KeybindingDefinition{Description: row.description}
-		if rowKeys := row.keysFor(platform); rowKeys != nil {
+		if rowKeys := row.keys; rowKeys != nil {
 			start := len(keys)
 			keys = append(keys, rowKeys...)
 			definition.DefaultKeys = keys[start:len(keys):len(keys)]
@@ -137,14 +127,13 @@ func appKeybindingDefinitionsFor(platform tui.KeybindingPlatform) map[string]Key
 	return definitions
 }
 
-var appKeybindingDefinitions = appKeybindingDefinitionsFor(tui.HostKeybindingPlatform())
+var appKeybindingDefinitions = appKeybindingDefinitionsTable()
 
-// keybindingDefinitionsFor returns upstream KEYBINDINGS for one platform: the
-// tui.* table with its per-platform defaults plus the app.* table. The TUI
+// keybindingDefinitions returns upstream KEYBINDINGS: the tui.* table plus the app.* table. The TUI
 // manager receives this whole table so components there resolve app actions.
-func keybindingDefinitionsFor(platform tui.KeybindingPlatform) map[string]tui.TUIKeybindingDef {
-	defs := tui.TUIKeybindingDefinitionsFor(platform)
-	for id, def := range appKeybindingDefinitionsFor(platform) {
+func keybindingDefinitions() map[string]tui.TUIKeybindingDef {
+	defs := tui.TUIKeybindingDefinitions()
+	for id, def := range appKeybindingDefinitionsTable() {
 		defs[id] = tui.TUIKeybindingDef{DefaultKeys: def.DefaultKeys, Description: def.Description}
 	}
 	return defs
@@ -293,7 +282,6 @@ func NewKeybindingsManagerFromBindings(userBindings map[string][]KeyID, configPa
 		userBindings: map[string][]KeyID{},
 		resolved:     map[string][]KeyID{},
 		configPath:   configPath,
-		platform:     tui.HostKeybindingPlatform(),
 	}
 	for action, keys := range userBindings {
 		km.userBindings[action] = slices.Clone(keys)
@@ -336,7 +324,7 @@ func normalizeKeys(keys []KeyID) []KeyID {
 func (km *KeybindingsManager) rebuild() {
 	km.resolved = make(map[string][]KeyID, len(km.definitions))
 	km.conflicts = nil
-	definitions := keybindingDefinitionsFor(km.platform)
+	definitions := keybindingDefinitions()
 	userClaims := map[KeyID][]string{}
 	for action, keys := range km.userBindings {
 		// upstream: packages/tui/src/keybindings.ts:KeybindingsManager.rebuild skips a user id that KEYBINDINGS does not define.
@@ -717,12 +705,12 @@ func (km *KeybindingsManager) GetConflicts() []KeybindingConflict {
 	return out
 }
 
-// ExtensionKeybindingTable supplies the platform definitions and user overrides used by extension editor and UI factories. The definitions depend only on the platform, so every table of one platform shares them; the table is encoded for extensions and never modified.
+// ExtensionKeybindingTable supplies the definitions and user overrides used by extension editor and UI factories. The table is shared by every manager, encoded for extensions and never modified.
 func (km *KeybindingsManager) ExtensionKeybindingTable() map[string]any {
 	if km == nil {
 		return nil
 	}
-	definitions := extensionKeybindingDefinitionsFor(km.platform)
+	definitions := extensionKeybindingDefinitions()
 	userBindings := make(map[string][]KeyID, len(km.userBindings))
 	for action, keys := range km.userBindings {
 		userBindings[action] = slices.Clone(keys)
@@ -730,25 +718,19 @@ func (km *KeybindingsManager) ExtensionKeybindingTable() map[string]any {
 	return map[string]any{"definitions": definitions, "userBindings": userBindings}
 }
 
-var extensionKeybindingDefinitions sync.Map // tui.KeybindingPlatform -> map[string]any
-
-func extensionKeybindingDefinitionsFor(platform tui.KeybindingPlatform) map[string]any {
-	if cached, ok := extensionKeybindingDefinitions.Load(platform); ok {
-		return cached.(map[string]any)
-	}
+var extensionKeybindingDefinitions = sync.OnceValue(func() map[string]any {
 	definitions := map[string]any{}
-	for id, def := range keybindingDefinitionsFor(platform) {
+	for id, def := range keybindingDefinitions() {
 		keys := def.DefaultKeys
 		if keys == nil {
 			keys = []string{}
 		}
 		definitions[id] = map[string]any{"defaultKeys": keys, "description": def.Description}
 	}
-	cached, _ := extensionKeybindingDefinitions.LoadOrStore(platform, definitions)
-	return cached.(map[string]any)
-}
+	return definitions
+})
 
-// GetDefinition returns the definition of an action in the merged tui.* and app.* table for the manager's platform, and whether the table has one (keybindings.ts getDefinition over KEYBINDINGS).
+// GetDefinition returns the definition of an action in the merged tui.* and app.* table, and whether the table has one (keybindings.ts getDefinition over KEYBINDINGS).
 func (km *KeybindingsManager) GetDefinition(action string) (KeybindingDefinition, bool) {
 	definition, ok := km.merged.GetDefinition(action)
 	if !ok {

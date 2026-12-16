@@ -68,8 +68,6 @@ func TestStateDirsRejectPathNamespaces(t *testing.T) {
 	}
 }
 
-
-
 func TestMarkPathIgnoredByCloudSync_InvokesPlatformCommand(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cloud-sync-target")
 	if err := os.MkdirAll(path, 0o755); err != nil {

@@ -8,8 +8,8 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
-// strippedAPICatalogCases are the strippable APIs with one catalog model each: bedrock-converse-stream (amazon-bedrock),
-// mistral-conversations (mistral) and google-vertex (google-vertex), each the only API of its provider.
+// strippedAPICatalogCases are the strippable APIs with one catalog model each: mistral-conversations (mistral), the only
+// API of its provider. It matches ai.StrippableAPIs.
 var strippedAPICatalogCases = []struct {
 	api             API
 	provider, model string
