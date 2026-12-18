@@ -6,15 +6,6 @@ import (
 	"testing"
 )
 
-func upstreamSkillsFixture(t *testing.T, subdir string) string {
-	t.Helper()
-	root, err := filepath.Abs(filepath.Join("..", "..", ".upstream", "current", "packages", "coding-agent", "test", "fixtures", subdir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
 func TestCoreSkillMetadataUsesYAMLTypes(t *testing.T) {
 	for _, tc := range []struct {
 		name, metadata string

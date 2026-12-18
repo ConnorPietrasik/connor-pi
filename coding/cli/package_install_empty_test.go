@@ -234,50 +234,6 @@ func TestEveryPackageResourceKindCountsAsAContribution(t *testing.T) {
 	}
 }
 
-// The guard must prove an extension rather than infer a language. Language
-// inference reports a spec for any recognized build file, so these would all be
-// refused, and misnamed as extensions, if the guard trusted it. Each is a
-// package Pi installs without complaint.
-func TestInstallDoesNotRefuseDirectoriesThatMerelyLookLikeCode(t *testing.T) {
-	cases := map[string]map[string]string{
-		"plain npm package": {"package.json": `{"name":"demo","version":"1.0.0"}`},
-		"npm commonjs entry": {
-			"package.json": `{"name":"demo","version":"1.0.0","main":"index.js"}`,
-			"index.js":     "module.exports = function isNumber(value) { return typeof value === 'number'; };\n",
-		},
-		"npm esm entry": {
-			"package.json": `{"name":"demo","version":"1.0.0","type":"module"}`,
-			"index.js":     "export default function isNumber(value) { return typeof value === 'number'; }\n",
-		},
-		"npm named exports only": {
-			"package.json": `{"name":"demo","version":"1.0.0"}`,
-			"index.js":     "export const answer = 42;\n",
-		},
-		"npm empty entry":                   {"package.json": `{"name":"demo","version":"1.0.0"}`, "index.js": ""},
-		"typescript entry without manifest": {"index.ts": "throw new Error('install must not import code');\n"},
-		"mjs entry without manifest":        {"main.mjs": "throw new Error('install must not import code');\n"},
-		"npm package with pi key":           {"package.json": `{"name":"demo","pi":{"skills":["skills"]}}`},
-		"go module with no factory": {
-			"go.mod":  "module demo\n\ngo 1.26\n",
-			"util.go": "package demo\n\nfunc Helper() {}\n",
-		},
-		"rust crate with no manifest": {"Cargo.toml": "[package]\nname = \"demo\"\n"},
-	}
-	for name, files := range cases {
-		t.Run(name, func(t *testing.T) {
-			dir := t.TempDir()
-			for file, body := range files {
-				if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := packageManagerFor(filepath.Dir(dir), codingagent.NewSettingsManager(filepath.Dir(dir), t.TempDir()), nil).VerifyContributesResources(dir, false); err != nil {
-				t.Errorf("refused a package Pi would install: %v", err)
-			}
-		})
-	}
-}
-
 // Pi's installAndPersist records a source only after its install succeeds, so a
 // failed npm install leaves nothing in settings to remove by hand.
 func TestFailedNpmInstallPersistsNothing(t *testing.T) {

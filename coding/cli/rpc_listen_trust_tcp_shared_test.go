@@ -7,7 +7,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"syscall"
 	"testing"
@@ -34,36 +33,6 @@ func listenCommandNames(p *rpcProcess, id string) []string {
 		}
 	}
 	return names
-}
-
-// A connection has no project-trust prompt of its own: its build takes the decision the server's startup build resolved for the working directory, so a client cannot widen
-// it (D232). The server runs in a project whose .pig/extensions holds an extension. Started with --approve, every connection (the first, served by the startup build, and a
-// later one, built by the connection factory) lists the extension's command; started with --no-approve, none does.
-func TestListenConnectionTakesTheServersProjectTrustDecision(t *testing.T) {
-	for _, tc := range []struct {
-		flag   string
-		loaded bool
-	}{{"--approve", true}, {"--no-approve", false}} {
-		t.Run(tc.flag, func(t *testing.T) {
-			dir := listenTempDir(t)
-			project := filepath.Join(dir, "project")
-			if err := os.MkdirAll(filepath.Join(project, ".pig", "extensions", "trust-probe"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(project, ".pig", "extensions", "trust-probe", "index.js"), []byte(trustProbeExtension), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			path := filepath.Join(dir, "pig.sock")
-			server := startListenServerBinaryAt(t, project, listenTestBinary(t), listenEnv(t, dir), "--mode", "rpc", "--listen", path, "--model", "test-faux/faux-1", "--no-session", tc.flag)
-			server.path = path
-			for i, name := range []string{"first", "second"} {
-				got := slices.Contains(listenCommandNames(server.dial(), name), "trust-probe")
-				if got != tc.loaded {
-					t.Fatalf("connection %d: the project extension's command listed = %v, want %v under %s\n%s", i+1, got, tc.loaded, tc.flag, server.stderr())
-				}
-			}
-		})
-	}
 }
 
 // --listen never opens a network socket: its value is a path. A value that looks like host:port names a Unix socket file of that name in the working directory, and no
@@ -113,33 +82,4 @@ func TestListenNeverOpensATCPSocket(t *testing.T) {
 		}
 		requireRefused(t, server)
 	})
-}
-
-// A session replacement in a --listen-share-extensions server keeps the shared extension processes and answers: the response succeeds, no cell process is added or ended,
-// and the replacement session's extensions are the same processes (their module-level counters go on counting) (D232).
-func TestListenNewSessionKeepsTheSharedProcessesAndAnswers(t *testing.T) {
-	s, _ := listenExtensionServer(t, shareExtensions)
-	first, second := s.dial(), s.dial()
-	for i, p := range []*rpcProcess{first, second} {
-		for _, tool := range []string{"node_module_counter", "go_module_counter"} {
-			if got := callTool(p, tool); got != strconv.Itoa(i+1) {
-				t.Fatalf("connection %d %s = %q, want %d\n%s", i+1, tool, got, i+1, s.stderr())
-			}
-		}
-	}
-	requireCellCounts(t, s, 1, 1, "before the replacement")
-	response := requestResponse(first, "new", "new_session")
-	if response["success"] != true {
-		t.Fatalf("new_session answered %v, want success\n%s", response, s.stderr())
-	}
-	requireCellCounts(t, s, 1, 1, "after the replacement")
-	for _, tool := range []string{"node_module_counter", "go_module_counter"} {
-		if got := callTool(first, tool); got != "3" {
-			t.Fatalf("after new_session %s = %q, want 3: the replacement session runs in the shared process\n%s", tool, got, s.stderr())
-		}
-	}
-	s.signal(syscall.SIGTERM)
-	if code := s.waitForExit(); code != 128+int(syscall.SIGTERM) {
-		t.Fatalf("exit %d, want %d\n%s", code, 128+int(syscall.SIGTERM), s.stderr())
-	}
 }

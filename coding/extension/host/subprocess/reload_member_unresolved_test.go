@@ -8,35 +8,6 @@ import (
 	"testing"
 )
 
-// Pi loads each extension on its own: an extension whose entry point does not resolve is that extension's load error (loader.ts loadExtensions collects one error
-// per path), and the others load. Packed mode is observationally identical to isolated mode, so a Node cell that holds three extensions, one of whose entry points
-// is gone, loads the other two and reports the missing one alone, at startup and at a reload.
-func TestNodeCellLoadsItsOtherMembersWhenOneEntryPointIsGone(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	nodeCellRequireNode(t)
-	for _, entry := range []string{"file", "package"} {
-		for _, phase := range []string{"startup", "reload"} {
-			t.Run(entry+"/"+phase, func(t *testing.T) {
-				var texts []string
-				for _, isolation := range []string{"shared-ok", "isolated"} {
-					loaded, failures, root := loadWithMissingMiddleEntry(t, entry, phase, isolation)
-					if !slices.Equal(loaded, []string{"first", "last"}) {
-						t.Errorf("%s: loaded %v, want first and last", isolation, loaded)
-					}
-					if len(failures) != 1 || !strings.Contains(failures[0], `"middle"`) || strings.Contains(failures[0], `"first"`) || strings.Contains(failures[0], `"last"`) {
-						t.Errorf("%s: failures %q, want the middle extension's alone", isolation, failures)
-					}
-					texts = append(texts, strings.ReplaceAll(strings.Join(failures, "\n"), root, "<root>"))
-				}
-				// A member of a shared cell reports its missing entry point as the same extension loaded isolated does.
-				if texts[0] != texts[1] {
-					t.Errorf("shared-ok reports %q, isolated reports %q: want the same text", texts[0], texts[1])
-				}
-			})
-		}
-	}
-}
-
 // loadWithMissingMiddleEntry loads three Node extensions whose configs were resolved while their files existed, with the middle one's entry point removed before the
 // load (startup) or between a load and a reload (reload). It returns the loaded extensions' names in order, the failure messages the load reported and the directory the extensions were written to.
 func loadWithMissingMiddleEntry(t *testing.T, entry, phase, isolation string) (loaded, failures []string, root string) {

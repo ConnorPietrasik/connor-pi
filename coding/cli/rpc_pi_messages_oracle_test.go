@@ -14,12 +14,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
 // The pi-messages row of the D82 multi-provider oracle. coding/testdata/rpc33-observation/providers/pi-messages/pi.json is the raw
@@ -36,19 +33,6 @@ type piMessagesOracle struct {
 		Delivery string            `json:"delivery"`
 		RPC      []json.RawMessage `json:"rpc"`
 	} `json:"cases"`
-}
-
-func loadPiMessagesOracle(t *testing.T) piMessagesOracle {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(fixtureSourceRoot, filepath.FromSlash(piMessagesOracleDir), "pi.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var oracle piMessagesOracle
-	if err := json.Unmarshal(data, &oracle); err != nil {
-		t.Fatal(err)
-	}
-	return oracle
 }
 
 // servePiMessages answers POST /messages the way probe.mjs's serve() does: odd requests get the fixture, even requests the follow-up reply.
@@ -269,72 +253,6 @@ func runPiMessagesRPC(ctx context.Context, bin, dir, baseURL string, recorded ch
 		return records, fmt.Errorf("read RPC output: %w\nstderr: %s", err, stderrText())
 	}
 	return records, fmt.Errorf("no completed first assistant turn\nstderr: %s", stderrText())
-}
-
-// TestRPCPiMessagesMatchesPi is the D82 pi-messages row: the first assistant turn's RPC records equal Pi's for every fixture and
-// delivery shape, in every one of the runs. -pi-messages-runs raises the run count (the D82 evidence uses 200).
-func TestRPCPiMessagesMatchesPi(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds and runs the pig binary")
-	}
-	t.Parallel()
-	runs := 3
-	if value := os.Getenv("PIG_D82_RUNS"); value != "" {
-		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed < 1 {
-			t.Fatalf("PIG_D82_RUNS=%q", value)
-		}
-		runs = parsed
-	}
-	bin := buildPigBinaryForSignalTest(t)
-	oracle := loadPiMessagesOracle(t)
-	for _, c := range oracle.Cases {
-		t.Run(c.Fixture+"/"+c.Delivery, func(t *testing.T) {
-			var want []string
-			for _, raw := range c.RPC {
-				var value any
-				if err := json.Unmarshal(raw, &value); err != nil {
-					t.Fatal(err)
-				}
-				encoded, err := json.Marshal(withoutKnownGaps(withoutTimestamps(value).(map[string]any)))
-				if err != nil {
-					t.Fatal(err)
-				}
-				want = append(want, string(encoded))
-			}
-			ctx := testbudget.Context(t)
-			dirs := make([]string, runs)
-			for i := range dirs {
-				dirs[i] = t.TempDir()
-			}
-			var failures atomic.Int64
-			var mu sync.Mutex
-			var first string
-			sem := make(chan struct{}, 4)
-			var group sync.WaitGroup
-			for run := range runs {
-				sem <- struct{}{}
-				group.Go(func() {
-					defer func() { <-sem }()
-					baseURL, recorded := servePiMessages(t, oracle.Bodies[c.Fixture], oracle.Reply, c.Delivery)
-					got, err := runPiMessagesRPC(ctx, bin, dirs[run], baseURL, recorded)
-					if err == nil && strings.Join(got, "\n") == strings.Join(want, "\n") {
-						return
-					}
-					failures.Add(1)
-					mu.Lock()
-					if first == "" {
-						first = fmt.Sprintf("run %d (error %v):\n%s", run, err, firstRecordDifference(got, want))
-					}
-					mu.Unlock()
-				})
-			}
-			group.Wait()
-			if failures.Load() != 0 {
-				t.Fatalf("%d/%d runs differ from Pi\n%s", failures.Load(), runs, first)
-			}
-		})
-	}
 }
 
 // firstRecordDifference names the first record where the two RPC transcripts differ.

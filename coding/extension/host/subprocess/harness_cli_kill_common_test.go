@@ -104,17 +104,6 @@ func parseHarnessHelperExitCode() int {
 	return code
 }
 
-func startHarnessEntry(t *testing.T, cmd *exec.Cmd) {
-	t.Helper()
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-	})
-}
-
 // harnessPublishedPID is the pid in what a stub wrote to its pid file with echo, accepted only on a complete line: echo creates the file and then writes "pid\n", so a reader can find it empty, or with the digits and not yet the newline, and must try again.
 func harnessPublishedPID(raw []byte) (int, bool) {
 	line, complete := bytes.CutSuffix(raw, []byte("\n"))

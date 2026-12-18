@@ -2,7 +2,6 @@ package cli
 
 import (
 	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -137,63 +136,6 @@ func BenchmarkRPCResponseTurn(b *testing.B) {
 		write(rpcSuccess(rpcStringID("abort-retry"), "abort_retry", nil))
 		turn.End()
 	}
-}
-
-// Pi agent-session.ts:2178-2238 applies each cycle's model before awaiting model_select. One blocked listener must not serialize another cycle's mutation or completion.
-func TestRPCSecondCycleFinishesWhileFirstListenerWaits(t *testing.T) {
-	home := t.TempDir()
-	dir := filepath.Join(home, "agent")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	models := `{"providers":{"fixture":{"baseUrl":"http://127.0.0.1:1/v1","apiKey":"fixture-key","api":"openai-completions","models":[{"id":"model-one","name":"One"},{"id":"model-two","name":"Two"},{"id":"model-three","name":"Three"}]}}}`
-	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(models), 0600); err != nil {
-		t.Fatal(err)
-	}
-	p := startRPCUIFixture(t, []string{"PIG_HOME=" + home, "PIG_CODING_AGENT_DIR=" + dir}, "--offline", "--no-session", "--model", "fixture/model-one", "--models", "fixture/model-one,fixture/model-two,fixture/model-three")
-	p.send(`{"id":"arm","type":"prompt","message":"/block-model-select"}`)
-	p.await("armed", func(r rpcRecord) bool { return isSuccessResponse(r, "arm") })
-	p.send(`{"id":"one","type":"cycle_model"}`)
-	var requestID string
-	p.await("first model_select waiting", func(r rpcRecord) bool {
-		if isUISelect(r, "Model selected") {
-			requestID, _ = r["id"].(string)
-		}
-		return requestID != ""
-	})
-	p.send("{\"id\":\"two\",\"type\":\"cycle_model\"}\n{\"id\":\"state\",\"type\":\"get_state\"}")
-	var ids []any
-	p.await("second cycle and state", func(r rpcRecord) bool {
-		if r["type"] != "response" {
-			return false
-		}
-		if r["id"] == "one" {
-			t.Fatalf("blocked first cycle completed early: %v", r)
-		}
-		ids = append(ids, r["id"])
-		data, _ := r["data"].(map[string]any)
-		model, _ := data["model"].(map[string]any)
-		if r["success"] != true || model["id"] != "model-three" {
-			t.Fatalf("next model not applied: %v", r)
-		}
-		return len(ids) == 2
-	})
-	if !reflect.DeepEqual(ids, []any{"state", "two"}) {
-		t.Fatalf("responses=%v", ids)
-	}
-	p.sendJSON(map[string]any{"type": "extension_ui_response", "id": requestID, "value": "continue"})
-	p.await("first cycle completes after release", func(r rpcRecord) bool {
-		if r["type"] != "response" || r["id"] != "one" {
-			return false
-		}
-		data, _ := r["data"].(map[string]any)
-		model, _ := data["model"].(map[string]any)
-		if r["success"] != true || model["id"] != "model-two" {
-			t.Fatal(r)
-		}
-		return true
-	})
-	p.closeAndWait("after model_select release")
 }
 
 // Node delivers the completion of work that ran elsewhere (set_model's auth check) as an event-loop task, after the

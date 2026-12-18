@@ -40,41 +40,6 @@ type shortcutOracleResult struct {
 	Steps     []shortcutOracleStep `json:"steps"`
 }
 
-func shortcutOracleProbes() []shortcutOracleProbe {
-	ok := shortcutOracleBehavior{Kind: "ok"}
-	reject := func(message string) shortcutOracleBehavior {
-		return shortcutOracleBehavior{Kind: "reject", Message: message}
-	}
-	thrownValue := shortcutOracleBehavior{Kind: "rejectValue", Message: "a thrown string, not an Error"}
-	return []shortcutOracleProbe{
-		// Two registered keys that match one input: the first registered runs, the second never does.
-		{
-			Shortcuts: []shortcutOracleShortcut{{"ctrl+shift+x", ok}, {"shift+ctrl+x", reject("second never runs")}},
-			Inputs:    []string{"\x1b[120;6u", "\x1b[120;5u", "x", "\x1b[120;6u"},
-		},
-		{
-			Shortcuts: []shortcutOracleShortcut{{"shift+ctrl+x", reject("first registered fails")}, {"ctrl+shift+x", ok}},
-			Inputs:    []string{"\x1b[120;6u", "\x1b[120;6u"},
-		},
-		// Rejection forms, a key that is not registered, a modifier variant, a release event and the same key twice.
-		{
-			Shortcuts: []shortcutOracleShortcut{{"f5", reject("boom: f5")}, {"alt+j", ok}, {"ctrl+alt+k", thrownValue}, {"shift+f5", ok}},
-			Inputs:    []string{"\x1b[15~", "\x1bj", "\x1b[107;7u", "\x1b[15;2~", "\x1b[15~", "\x1b[15;5~", "\x1b[120;6:3u", "\x1b[15;1:3~", "j", ""},
-		},
-		{
-			Shortcuts: []shortcutOracleShortcut{{"ctrl+shift+a", reject("a failed")}, {"ctrl+shift+b", ok}, {"alt+shift+c", reject("c failed")}, {"ctrl+alt+shift+d", ok}},
-			Inputs:    []string{"\x1b[97;6u", "\x1b[98;6u", "\x1b[99;4u", "\x1b[100;8u", "\x1b[65;6u", "A", "\x1b[97;5u", "\x1b[97;6:2u", "\x1b[97;6:3u"},
-		},
-		// Function and navigation keys, and a message with a newline-free colon.
-		{
-			Shortcuts: []shortcutOracleShortcut{{"f1", ok}, {"f12", reject("f12: down")}, {"pageup", ok}, {"ctrl+home", reject("home")}, {"shift+tab", ok}},
-			Inputs:    []string{"\x1bOP", "\x1b[24~", "\x1b[5~", "\x1b[1;5H", "\x1b[Z", "\x1b[6~", "\x1b[1;5F"},
-		},
-		// No shortcut: Pi installs no handler at all.
-		{Shortcuts: []shortcutOracleShortcut{}, Inputs: []string{"a"}},
-	}
-}
-
 // shortcutRun records which handlers ran.
 type shortcutRun struct {
 	mu     sync.Mutex

@@ -4,7 +4,6 @@ package cli
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -72,30 +71,4 @@ func runAuditDispatchPrint(t *testing.T, calls [][2]string) []string {
 		t.Fatalf("the model saw %d requests, want the tool results in a second one", len(requests))
 	}
 	return requests[1].Results
-}
-
-func TestAuditNodeExtensionToolCallsReachTheToolLikePi(t *testing.T) {
-	t.Run("prepareArguments_runs_before_validation", func(t *testing.T) {
-		results := runAuditDispatchPrint(t, [][2]string{{"audit_prepared", `{"legacy":"hello"}`}})
-		if len(results) != 1 || results[0] != "prepared:hello" {
-			t.Fatalf("tool results = %q, want [\"prepared:hello\"]: the host validates the raw arguments before the extension's prepareArguments can rewrite them", results)
-		}
-	})
-
-	t.Run("parallel_batch_starts_in_source_order", func(t *testing.T) {
-		const n = 8
-		calls := make([][2]string, n)
-		for i := range n {
-			calls[i] = [2]string{"audit_order", fmt.Sprintf(`{"zeta":"%d"}`, i+1)}
-		}
-		results := runAuditDispatchPrint(t, calls)
-		if len(results) != n {
-			t.Fatalf("tool results = %q, want %d", results, n)
-		}
-		for i, result := range results {
-			if want := fmt.Sprintf(`start#%d {"zeta":"%d"}`, i+1, i+1); result != want {
-				t.Fatalf("tool results = %q: call %d started as %q, want %q (Pi starts a parallel batch in source order)", results, i+1, result, want)
-			}
-		}
-	})
 }

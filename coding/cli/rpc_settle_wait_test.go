@@ -170,10 +170,6 @@ func rpcWaitLabels(p *rpcProcess, what string, done func(rpcRecord) bool) []stri
 	return labels
 }
 
-func rpcResponseTo(id string) func(rpcRecord) bool {
-	return func(r rpcRecord) bool { return r["type"] == "response" && r["id"] == id }
-}
-
 // A Go handler that computes for longer than HandlerWaitQuantum without waiting is taken to wait (D86), so a get_state sent meanwhile is answered during it and the command's own response follows when it returns. Pi's loop, which the computation would block, answers it afterwards; the runtime cannot tell the two, which D86 records. The command busy-loops on a flag that the peer's line sets, so the test, not a clock, ends the computation; the control is TestRPCCommandAfterAgentEndAnswersAfterFastSettleHandlerAcrossSDKs, where a handler that answers within the quantum holds stdin.
 func TestRPCCommandDuringGoHandlerComputationAnswersDuringIt(t *testing.T) {
 	peer := newRPCSettlePeer(t)

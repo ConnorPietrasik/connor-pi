@@ -7,16 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding"
-	"github.com/Pi-in-Go/PiG/internal/nodeurl"
 )
 
 const rpcUsageProbeDir = "testdata/d82-w7"
@@ -136,107 +132,4 @@ func rpcUsageModel(t *testing.T, server *httptest.Server) (*coding.AgentSessionS
 	}
 	t.Cleanup(func() { _ = model.Provider.Close() })
 	return services, model
-}
-
-func runRPCUsageThroughSubscribers(t *testing.T, backpressure bool) []map[string]any {
-	t.Helper()
-	server := rpcUsageServer(t)
-	defer server.Close()
-	services, model := rpcUsageModel(t, server)
-	session, err := coding.NewSession(services, coding.SessionOptions{Model: model, SkipBuiltinTools: true, SessionDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := session.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	var frames []any
-	unsubscribe := subscribeRPCEvents(session, func(frame any) { frames = append(frames, frame) }, func(err error) { t.Error(err) })
-	defer unsubscribe()
-	if backpressure {
-		defer subscribeStdoutBackpressure(session.Agent(), func() {})()
-	}
-	if _, err := session.Send(t.Context(), "hi"); err != nil {
-		t.Fatal(err)
-	}
-	return rpcUsageFrames(t, frames)
-}
-
-func readRPCUsageGolden(t *testing.T) []map[string]any {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(rpcUsageProbeDir, "rpc-usage-pi.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var golden []map[string]any
-	if err := json.Unmarshal(raw, &golden); err != nil {
-		t.Fatal(err)
-	}
-	return golden
-}
-
-// The probe has no wall-clock bound: a slow start of Pi is not a result, and one that exits without writing a frame must be an error, not an empty frame list that reads as a stale golden.
-func TestRPCUsageProbeFailsWhenTheCLIWritesNoFrame(t *testing.T) {
-	t.Parallel()
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is required for the Pi differential probe: %v", err)
-	}
-	dir := t.TempDir()
-	cli := filepath.Join(dir, "cli.js")
-	if err := os.WriteFile(cli, []byte("require('node:fs').closeSync(0)\nconsole.log('up')\nsetTimeout(() => process.exit(0), 300)\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out := filepath.Join(dir, "rpc-usage.json")
-	deferWritePath, err := filepath.Abs(filepath.Join(rpcUsageProbeDir, "defer-stdin-write.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// --import takes a module specifier, not a path: Node reads D:\... as a URL with scheme "d:" and refuses it, so it needs a file:// URL.
-	deferWrite := nodeurl.PathToFileURL(deferWritePath, runtime.GOOS == "windows")
-	// This CLI closes stdin and then writes a line; the preload holds the probe's prompt until that line, so the write fails with EPIPE; the probe must still report that the CLI wrote no frame.
-	output, err := exec.CommandContext(t.Context(), node, "--import", deferWrite, filepath.Join(rpcUsageProbeDir, "rpc-usage-probe.mjs"), node, cli, out).CombinedOutput()
-	if err == nil {
-		t.Fatalf("the probe succeeded for a CLI that wrote no frame; output:\n%s", output)
-	}
-	if _, statErr := os.Stat(out); statErr == nil {
-		t.Fatal("the probe wrote an output file for a CLI that wrote no frame")
-	}
-	if !strings.Contains(string(output), "wrote no assistant message frame") {
-		t.Fatalf("the probe failed without saying why:\n%s", output)
-	}
-}
-
-// rpc-mode.ts:354-363 serializes each event in the Session subscriber and then, in an Agent listener registered after the Session's, awaits waitForRawStdoutBackpressure (output-guard.ts:95-101). The write callback runs after every promise reaction, so the provider finishes its buffered body before the next event is copied and serialized. Real Pi shows the final usage on the first message_update.
-func TestRPCStdoutBackpressureLetsProviderFinishBufferedBody(t *testing.T) {
-	want := readRPCUsageGolden(t)
-	for run := range 5 {
-		if got := runRPCUsageThroughSubscribers(t, true); !reflect.DeepEqual(got, want) {
-			t.Fatalf("run %d frames differ from Pi\n got: %v\nwant: %v", run, got, want)
-		}
-	}
-}
-
-// print-mode.ts:108-118 gives JSON mode the same Session subscriber and Agent backpressure listener as RPC. Real Pi's --mode json output for the same body is the golden.
-func TestJSONModeStdoutBackpressureMatchesPi(t *testing.T) {
-	want := readRPCUsageGolden(t)
-	for run := range 5 {
-		server := rpcUsageServer(t)
-		services, model := rpcUsageModel(t, server)
-		host := printModeRuntime{Services: services, Session: coding.SessionStartOptions{Model: model, SkipBuiltinTools: true, SessionDir: t.TempDir()}}
-		result := runPrintModeForTest(t, host, printModeOptions{Mode: "json", InitialMessage: "hi"})
-		server.Close()
-		if result.err != nil || result.stderr != "" {
-			t.Fatalf("run %d: %v, stderr=%q", run, result.err, result.stderr)
-		}
-		var frames []any
-		for line := range strings.SplitSeq(strings.TrimSpace(result.stdout), "\n") {
-			frames = append(frames, json.RawMessage(line))
-		}
-		if got := rpcUsageFrames(t, frames); !reflect.DeepEqual(got, want) {
-			t.Fatalf("run %d frames differ from Pi\n got: %v\nwant: %v", run, got, want)
-		}
-	}
 }

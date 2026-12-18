@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -71,41 +69,12 @@ func writePackageCommandSettings(t *testing.T, path string, value any) {
 	writeStartupFixtureFile(t, path, string(data))
 }
 
-func readPackageCommandPackages(t *testing.T, path string) []string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	var settings struct {
-		Packages []string `json:"packages"`
-	}
-	require.NoError(t, json.Unmarshal(data, &settings))
-	return settings.Packages
-}
-
-// Unlike canonicalTestPath, upstream realpathSync rejects a missing path rather than returning a cleaned spelling.
-func packageCommandRealpath(t *testing.T, path string) string {
-	t.Helper()
-	resolved, err := filepath.EvalSymlinks(path)
-	require.NoError(t, err)
-	return resolved
-}
-
 // runPackageCommand is main.go's production dispatch for the upstream main/handlePackageCommand calls.
 func capturePackageCommand(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	stdout, stderr, code = captureStdoutStderr(t, func() int { return runPackageCommand(args) })
 	require.NotEqual(t, -1, code, "package command %q was not handled", args)
 	return stdout, stderr, code
-}
-
-// Resolve the executable behind a tool-manager shim before replacing HOME, as upstream retains process.execPath.
-func nodeExecutableForPackageCommand(t *testing.T) string {
-	t.Helper()
-	node, err := exec.LookPath("node")
-	require.NoError(t, err)
-	output, err := exec.CommandContext(t.Context(), node, "-p", "process.execPath").Output()
-	require.NoError(t, err)
-	return strings.TrimSpace(string(output))
 }
 
 type packageRefreshSpy struct {

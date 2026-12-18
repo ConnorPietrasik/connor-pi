@@ -1,7 +1,6 @@
 package subprocess
 
 import (
-	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -11,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
@@ -96,31 +94,6 @@ func copySDKSource(t *testing.T, src, dst string, edit func(rel string, data []b
 	if err != nil {
 		t.Fatalf("copy SDK %s: %v", src, err)
 	}
-}
-
-func reloadIssues(t *testing.T, h *Host, configs []ExtConfig) []string {
-	t.Helper()
-	h.SetConfigLoader(func() ([]ExtConfig, error) { return configs, nil })
-	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
-	defer cancel()
-	if _, err := h.Reload(ctx); err != nil {
-		t.Fatalf("reload: %v", err)
-	}
-	rep := h.LastReloadReport()
-	if rep == nil {
-		t.Fatal("no reload report")
-	}
-	return rep.Issues
-}
-
-func requireOneIssueContaining(t *testing.T, issues []string, wants ...string) {
-	t.Helper()
-	for _, want := range wants {
-		if len(issues) != 1 || !strings.Contains(issues[0], want) {
-			t.Fatalf("reload issues = %q, want one containing %q", issues, want)
-		}
-	}
-	t.Logf("reload issue: %s", issues[0])
 }
 
 // A registration this host cannot decode fails the load with the decode error,

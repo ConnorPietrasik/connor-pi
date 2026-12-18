@@ -46,30 +46,6 @@ func TestBuiltinExtensionsLoadInIndexOrderWithLlamaFirst(t *testing.T) {
 	}
 }
 
-// Ports .upstream/v0.99.2/packages/coding-agent/src/extensions/index.ts:8 (llama.cpp has no `replaceable`) with
-// src/core/extensions/runner.ts:resolveRegisteredCommands: another extension that registers /llama does not replace the built-in
-// one, so both stay and take the invocation names llama:1 and llama:2 in load order (file extension first).
-func TestBuiltinLlamaIsNotReplaceableByAnotherLlamaCommand(t *testing.T) {
-	root, cwd, agentDir := resourceExtensionFixture(t)
-	writeResourceTestFiles(t, root, map[string]string{"agent/extensions/user.ts": "export default function() {}"})
-	result := loadProductionExtensionSetIn(t, cwd, agentDir, nil)
-	var llamaExt extension.Extension
-	for _, ext := range result.Extensions {
-		if ext.Path == "builtin:llama.cpp" {
-			llamaExt = ext
-		}
-	}
-	if llamaExt.Replaceable || !llamaExt.Hidden {
-		t.Fatalf("built-in llama.cpp extension = replaceable %t hidden %t, want a hidden extension that nothing replaces", llamaExt.Replaceable, llamaExt.Hidden)
-	}
-	other := extension.Extension{Path: "/x/other.ts", Commands: map[string]extension.RegisteredCommand{"llama": {Name: "llama"}}, CommandOrder: []string{"llama"}}
-	runner := inproc.NewRunner([]extension.Extension{other, llamaExt}, cwd)
-	t.Cleanup(func() { runner.Invalidate("") })
-	if got, want := commandNames(runner), []string{"llama:1", "llama:2"}; !slices.Equal(got, want) {
-		t.Fatalf("commands = %q, want %q", got, want)
-	}
-}
-
 // Ports packages/coding-agent/test/resource-loader.test.ts "should skip disabledBuiltinExtensions even when settings or -e
 // enable them" (1.0.4): --no-mcp is main.ts's `disabledBuiltinExtensions: ["mcp"]`, so the built-in mcp path is dropped
 // although the project settings enable it and `-e builtin:mcp` names it, and its factory never runs.

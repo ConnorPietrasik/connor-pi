@@ -101,15 +101,3 @@ func TestEmptySessionFileStartsInThePhysicalWorkingDirectory(t *testing.T) {
 		t.Fatalf("session header cwd = %q, want the physical %q", cwd, real)
 	}
 }
-
-// package-manager-cli.ts:951 resolves project packages against process.cwd(), so `list` prints a project-local package's installed
-// path through the physical directory.
-func TestPackageListNamesProjectPackagesThroughThePhysicalWorkingDirectory(t *testing.T) {
-	real, stdout := runPigThroughLink(t, func(real string) {
-		writeTestFile(t, filepath.Join(real, ".pig", "settings.json"), `{"packages":["../ext"]}`)
-		writeTestFile(t, filepath.Join(real, "ext", "extensions", "a.ts"), "export default function () {}\n")
-	}, "list", "--approve")
-	if want := "    " + filepath.Join(real, "ext") + "\n"; !strings.Contains(stdout, want) {
-		t.Fatalf("list output does not name %q:\n%s", want, stdout)
-	}
-}

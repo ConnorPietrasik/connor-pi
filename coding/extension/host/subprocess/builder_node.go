@@ -30,7 +30,7 @@ const nodeEntryFile = "entry"
 
 var nodeRuntimeDigest = func() []byte { return []byte(nodeRuntimeHash) }
 
-// pig additive (D92): the embedded Node runtime (nodeRuntimeFS, ensureNodeRuntime) lives in node_runtime_on.go, which a Piglet Binary compiles out with pig_strip_node_extensions.
+// pig additive (D92): PiG carries no Node runtime, so node_runtime.go reports this for every TypeScript and JavaScript extension.
 func errNodeExtensionsStripped() error {
 	return pigstrip.Error("The TypeScript and JavaScript extension runtime", pigstrip.ListFeatures, pigstrip.NodeExtensions)
 }

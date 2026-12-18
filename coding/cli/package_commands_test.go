@@ -767,62 +767,6 @@ func TestPackageManagerContainsNoBranchLayoutMigration(t *testing.T) {
 	}
 }
 
-func TestPigletPackageOriginUsesCoreMaterializerWithoutSettings(t *testing.T) {
-	workspace := t.TempDir()
-	home := t.TempDir()
-	agentDir := filepath.Join(home, "agent")
-	t.Setenv("PIG_HOME", home)
-	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
-	original, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(workspace); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Chdir(original) }()
-
-	packageRoot := filepath.Join(workspace, "packages", "base")
-	extensionDir := filepath.Join(packageRoot, "extensions", "trace")
-	if err := os.MkdirAll(extensionDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(extensionDir, "index.js"), []byte("export default function extension(pi) {}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(packageRoot, "package.json"), []byte(`{"name":"base"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	pigletDir := filepath.Join(workspace, ".pig", "piglets")
-	if err := os.MkdirAll(pigletDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pigletPath := filepath.Join(pigletDir, "research.yaml")
-	pigletYAML := `name: research
-packages:
-  base: local:../../packages/base
-extensions:
-  - name: trace
-    origins: [package:base]
-`
-	if err := os.WriteFile(pigletPath, []byte(pigletYAML), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	parsed, err := piglet.Parse(pigletPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolved, resolveErrs := piglet.ResolveExtensions(parsed)
-	if len(resolveErrs) != 0 || len(resolved) != 1 || resolved[0].Path != canonicalTestPath(t, filepath.Join(extensionDir, "index.js")) {
-		t.Fatalf("resolved=%+v errors=%v", resolved, resolveErrs)
-	}
-	sm := codingagent.NewSettingsManager(workspace, agentDir)
-	if len(sm.GetGlobalSettings().Packages) != 0 || len(sm.GetProjectSettings().Packages) != 0 {
-		t.Fatalf("Piglet dependency mutated settings: global=%v project=%v", sm.GetGlobalSettings().Packages, sm.GetProjectSettings().Packages)
-	}
-}
-
 func canonicalTestPath(t *testing.T, path string) string {
 	t.Helper()
 	absolute, err := filepath.Abs(path)

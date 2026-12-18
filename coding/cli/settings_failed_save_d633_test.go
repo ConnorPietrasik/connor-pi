@@ -85,38 +85,6 @@ func TestRPCQueueModeSettersAnswerAFailedSave(t *testing.T) {
 	}
 }
 
-// D633. `pig install` prints the error of a package list that could not be saved and exits 1 after the package was installed, where Pi prints Installed and exits 0 (package-manager-cli.ts:1061-1063 over core/package-manager.ts:902). `pig remove` reports what RemoveAndPersist returns in the same way, and RemoveAndPersist returns the failed save (:933). A lock held when the command starts also refuses the read of the list, so the command finds no package to remove; the removal is therefore made on a manager that read the list before the lock was taken.
-func TestPackageInstallAndRemoveReportAFailedSave(t *testing.T) {
-	home, cwd := t.TempDir(), t.TempDir()
-	agentDir := filepath.Join(home, "agent")
-	t.Setenv("PIG_HOME", home)
-	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
-	t.Chdir(cwd)
-	first, second := filepath.Join(cwd, "first-pkg"), filepath.Join(cwd, "second-pkg")
-	for _, pkg := range []string{first, second} {
-		writePackageResource(t, filepath.Join(pkg, "extensions", "index.ts"), "export default function() {}")
-	}
-	if stdout, stderr, code := captureStdoutStderr(t, func() int { return runPackageCommand([]string{"install", first}) }); code != 0 {
-		t.Fatalf("install before the lock is held: code=%d stdout=%q stderr=%q", code, stdout, stderr)
-	}
-	loaded := codingagent.NewSettingsManager(cwd, agentDir)
-	if packages := loaded.GetGlobalSettings().Packages; len(packages) != 1 {
-		t.Fatalf("packages after the first install = %+v, want the first package", packages)
-	}
-	holdSettingsLock(t, agentDir)
-	stdout, stderr, code := captureStdoutStderr(t, func() int { return runPackageCommand([]string{"install", second}) })
-	if code != 1 || !strings.Contains(stderr, pilock.ErrLocked.Error()) || strings.Contains(stdout, "Installed") {
-		t.Errorf("install with the settings lock held: code=%d stdout=%q stderr=%q, want exit 1, %q and no Installed line", code, stdout, stderr, pilock.ErrLocked)
-	}
-	if removed, err := packageManagerFor(cwd, loaded, nil).RemoveAndPersist(first, false); err == nil || err.Error() != pilock.ErrLocked.Error() {
-		t.Errorf("RemoveAndPersist with the settings lock held = %t, %v; want %q", removed, err, pilock.ErrLocked)
-	}
-	data, err := os.ReadFile(filepath.Join(agentDir, "settings.json"))
-	if err != nil || !strings.Contains(string(data), "first-pkg") || strings.Contains(string(data), "second-pkg") {
-		t.Errorf("settings.json = %s (%v), want the first package alone", data, err)
-	}
-}
-
 // D633. The config selector reports a toggle that could not be saved and shows the entry in its previous state, where Pi's selector keeps the toggle (config-selector.ts:552-564, :626-628).
 func TestConfigSelectorReportsAToggleThatCouldNotBeSaved(t *testing.T) {
 	toggle := func(t *testing.T, selector interface {

@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -13,10 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/agent"
-	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/rpcclient"
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
@@ -308,10 +304,6 @@ func isSuccessResponse(record rpcRecord, id string) bool {
 	return record["type"] == "response" && record["id"] == id && record["success"] == true
 }
 
-func isUISelect(record rpcRecord, title string) bool {
-	return record["type"] == "extension_ui_request" && record["method"] == "select" && record["title"] == title
-}
-
 func TestRPCModeStartsWithUnknownModelAndRejectsPromptBeforeAcceptance(t *testing.T) {
 	home := t.TempDir()
 	p := startRPCProcess(t, []string{"PIG_HOME=" + home, "PIG_CODING_AGENT_DIR=" + filepath.Join(home, "agent")}, "--no-session")
@@ -352,241 +344,6 @@ func TestRPCModeStartsWithUnknownModelAndRejectsPromptBeforeAcceptance(t *testin
 	})
 
 	p.closeAndWait("after the prompt preflight error")
-}
-
-func TestRPCModeEOFStopsSessionTransitionWaitingOnExtensionUI(t *testing.T) {
-	p := startRPCUIFixture(t, []string{"PIG_HOME=" + t.TempDir()}, "--model", "test-faux/faux-1", "--no-session")
-
-	p.send(`{"id":"arm","type":"prompt","message":"/block-session-switch"}`)
-	p.await("session-switch arm response", func(record rpcRecord) bool { return isSuccessResponse(record, "arm") })
-
-	p.send(`{"id":"new","type":"new_session"}`)
-	p.await("blocked Session transition", func(record rpcRecord) bool { return isUISelect(record, "Session switching") })
-
-	p.closeAndWait("while a Session transition waited on extension UI")
-}
-
-func TestRPCModePromptRejectsWhileCompactionWaitsOnExtensionUI(t *testing.T) {
-	home := t.TempDir()
-	sessionDir := filepath.Join(home, "sessions")
-	manager := codingagent.NewSessionManagerWithDir(home, sessionDir)
-	session, err := manager.Create("rpc-compaction", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range 3 {
-		if _, err := session.AppendMessage(agent.AgentMessage{User: &agent.UserMessage{
-			Role: agent.RoleUser, Content: ai.UserContentBlocks{ai.TextContent{Text: fmt.Sprintf("question %d", i)}}, Timestamp: int64(i*2 + 1),
-		}}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := session.AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{
-			Role: agent.RoleAssistant, Content: []ai.AssistantContentBlock{ai.TextContent{Text: fmt.Sprintf("answer %d", i)}},
-			Usage: &ai.Usage{Input: 100, Output: 10}, StopReason: "stop", Timestamp: int64(i*2 + 2),
-		}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.MkdirAll(filepath.Join(home, "agent"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "agent", "settings.json"), []byte(`{"compaction":{"enabled":true,"reserveTokens":100,"keepRecentTokens":1}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	p := startRPCUIFixture(t, []string{"PIG_HOME=" + home},
-		"--model", "test-faux/faux-1", "--session", session.Path(), "--session-dir", sessionDir,
-	)
-
-	p.send(`{"id":"arm","type":"prompt","message":"/block-compaction"}`)
-	p.await("compaction arm response", func(record rpcRecord) bool { return isSuccessResponse(record, "arm") })
-
-	p.send(`{"id":"compact","type":"compact"}`)
-	var requestID string
-	p.await("blocked compaction", func(record rpcRecord) bool {
-		if isUISelect(record, "Compacting") {
-			requestID, _ = record["id"].(string)
-		}
-		return requestID != ""
-	})
-
-	p.send(`{"id":"prompt","type":"prompt","message":"must reject"}`)
-	p.await("compaction prompt error", func(record rpcRecord) bool {
-		if record["type"] != "response" || record["id"] != "prompt" {
-			return false
-		}
-		message, _ := record["error"].(string)
-		if record["success"] != false || message != "Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry." {
-			t.Fatalf("prompt during compaction = %#v", record)
-		}
-		return true
-	})
-
-	p.sendJSON(map[string]any{"type": "extension_ui_response", "id": requestID, "value": "continue"})
-	p.await("compaction response", func(record rpcRecord) bool {
-		if record["type"] != "response" || record["id"] != "compact" {
-			return false
-		}
-		if record["success"] != true {
-			t.Fatalf("compact response = %#v", record)
-		}
-		return true
-	})
-
-	p.closeAndWait("after compaction completed")
-}
-
-func TestRPCModeExtensionUIRoundTrip(t *testing.T) {
-	p := startRPCUIFixture(t, []string{"PIG_HOME=" + t.TempDir()}, "--model", "test-faux/faux-1", "--no-session")
-
-	p.send(`{"id":"ask","type":"prompt","message":"/ask"}`)
-	var requestID string
-	p.await("UI request", func(record rpcRecord) bool {
-		if record["type"] == "extension_ui_request" && record["method"] == "select" {
-			requestID, _ = record["id"].(string)
-		}
-		return requestID != ""
-	})
-	p.sendJSON(map[string]any{"type": "extension_ui_response", "id": requestID, "value": "B"})
-
-	gotNotify, gotWidget, gotSuccess := false, false, false
-	p.awaitProgress(func() string {
-		return fmt.Sprintf("UI completion: notify=%v widget=%v success=%v", gotNotify, gotWidget, gotSuccess)
-	}, func(record rpcRecord) bool {
-		if record["type"] == "extension_ui_request" && record["method"] == "notify" && record["message"] == "selected:B" {
-			gotNotify = true
-		}
-		if record["type"] == "extension_ui_request" && record["method"] == "setWidget" && record["widgetKey"] == "choice" && record["widgetPlacement"] == "belowEditor" {
-			gotWidget = true
-		}
-		if isSuccessResponse(record, "ask") {
-			gotSuccess = true
-		}
-		return gotNotify && gotWidget && gotSuccess
-	})
-
-	p.send(`{"id":"handled","type":"prompt","message":"handled input"}`)
-	gotInputNotify, gotInputSuccess := false, false
-	p.awaitProgress(func() string {
-		return fmt.Sprintf("handled input completion: notify=%v success=%v", gotInputNotify, gotInputSuccess)
-	}, func(record rpcRecord) bool {
-		if record["type"] == "agent_start" {
-			t.Fatal("handled RPC input started the agent")
-		}
-		if record["type"] == "extension_ui_request" && record["method"] == "notify" && record["message"] == "input:rpc:idle" {
-			gotInputNotify = true
-		}
-		if isSuccessResponse(record, "handled") {
-			gotInputSuccess = true
-		}
-		return gotInputNotify && gotInputSuccess
-	})
-
-	p.send(`{"id":"session-events","type":"prompt","message":"/session-events"}`)
-	var appendedEntry map[string]any
-	gotSessionName, gotSessionEventsSuccess := false, false
-	p.awaitProgress(func() string {
-		return fmt.Sprintf("session events: entry=%v name=%v success=%v", appendedEntry != nil, gotSessionName, gotSessionEventsSuccess)
-	}, func(record rpcRecord) bool {
-		switch record["type"] {
-		case "entry_appended":
-			appendedEntry, _ = record["entry"].(map[string]any)
-		case "session_info_changed":
-			if record["name"] == "extension-name" {
-				gotSessionName = true
-			}
-		case "response":
-			if record["id"] == "session-events" && record["success"] == true {
-				if appendedEntry == nil || !gotSessionName {
-					t.Fatal("session event response preceded its entry or name event")
-				}
-				gotSessionEventsSuccess = true
-			}
-		}
-		return gotSessionName && gotSessionEventsSuccess && appendedEntry != nil
-	})
-	if appendedEntry["type"] != "custom" || appendedEntry["customType"] != "rpc-entry" {
-		t.Fatalf("entry_appended entry = %#v", appendedEntry)
-	}
-	data, _ := appendedEntry["data"].(map[string]any)
-	if data["value"] != "hello" {
-		t.Fatalf("entry_appended data = %#v", data)
-	}
-
-	p.send(`{"id":"entries","type":"get_entries"}`)
-	p.await("persisted entry query", func(record rpcRecord) bool {
-		if record["type"] != "response" || record["id"] != "entries" {
-			return false
-		}
-		responseData, _ := record["data"].(map[string]any)
-		entries, _ := responseData["entries"].([]any)
-		for _, value := range entries {
-			entry, _ := value.(map[string]any)
-			if entry["type"] == "custom" && entry["customType"] == "rpc-entry" {
-				return true
-			}
-		}
-		return false
-	})
-
-	p.send(`{"id":"clear-name","type":"prompt","message":"/clear-session-name"}`)
-	gotClearedName, gotClearSuccess := false, false
-	p.awaitProgress(func() string {
-		return fmt.Sprintf("name clear: event=%v success=%v", gotClearedName, gotClearSuccess)
-	}, func(record rpcRecord) bool {
-		if record["type"] == "session_info_changed" {
-			if _, hasName := record["name"]; !hasName {
-				gotClearedName = true
-			}
-		}
-		if isSuccessResponse(record, "clear-name") {
-			if !gotClearedName {
-				t.Fatal("clear-name response preceded session_info_changed")
-			}
-			gotClearSuccess = true
-		}
-		return gotClearedName && gotClearSuccess
-	})
-
-	p.send(`{"id":"direct-name","type":"set_session_name","name":"  direct-name  "}`)
-	gotDirectName, gotDirectNameSuccess := false, false
-	p.awaitProgress(func() string {
-		return fmt.Sprintf("direct name change: event=%v success=%v", gotDirectName, gotDirectNameSuccess)
-	}, func(record rpcRecord) bool {
-		if record["type"] == "session_info_changed" && record["name"] == "direct-name" {
-			gotDirectName = true
-		}
-		if isSuccessResponse(record, "direct-name") {
-			if !gotDirectName {
-				t.Fatal("set_session_name response preceded session_info_changed")
-			}
-			gotDirectNameSuccess = true
-		}
-		return gotDirectName && gotDirectNameSuccess
-	})
-
-	p.closeAndWait("after the UI round trip")
-}
-
-func TestRPCModeEOFStopsModelSelectionWaitingOnExtensionUI(t *testing.T) {
-	home := t.TempDir()
-	agentDir := filepath.Join(home, "agent")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	models := `{"providers":{"fixture":{"baseUrl":"http://127.0.0.1:1/v1","apiKey":"fixture-key","api":"openai-completions","models":[{"id":"model-one","name":"Model One"},{"id":"model-two","name":"Model Two"}]}}}`
-	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(models), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	p := startRPCUIFixture(t, []string{"PIG_HOME=" + home}, "--model", "fixture/model-one", "--no-session")
-
-	p.send(`{"id":"arm","type":"prompt","message":"/block-model-select"}`)
-	p.await("model-select arm response", func(record rpcRecord) bool { return isSuccessResponse(record, "arm") })
-
-	p.send(`{"id":"cycle","type":"cycle_model"}`)
-	p.await("blocked model selection", func(record rpcRecord) bool { return isUISelect(record, "Model selected") })
-
-	p.closeAndWait("while model selection waited on extension UI")
 }
 
 // upstream: rpc-mode.ts get_state reports session.steeringMode, session.followUpMode and session.autoCompactionEnabled;

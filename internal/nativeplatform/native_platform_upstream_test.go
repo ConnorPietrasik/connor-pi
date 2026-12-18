@@ -2,9 +2,7 @@ package nativeplatform
 
 import (
 	"context"
-	"debug/elf"
 	"os"
-	"path/filepath"
 	"runtime"
 	"testing"
 )
@@ -65,29 +63,6 @@ func TestUpstreamNativePlatformLinuxRechecksDisplay(t *testing.T) {
 	display = ":1"
 	if get() != clipboard {
 		t.Fatal("helper identity changed after DISPLAY returned")
-	}
-}
-
-// packages/tui/test/native-platform.test.ts:8. PiG ships this same Node helper to extensions; its PT_LOAD segments must also load on 64 KB ARM64 hosts.
-func TestUpstreamNativePlatformARM64PageAlignment(t *testing.T) {
-	path := filepath.Join("..", "..", "coding", "extension", "host", "subprocess", "runtime-node", "shims", "pi-dist", "pi-tui", "native", "linux", "prebuilds", "linux-arm64", "linux-platform-x11.node")
-	binary, err := elf.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = binary.Close() }()
-	loads := 0
-	for _, segment := range binary.Progs {
-		if segment.Type != elf.PT_LOAD {
-			continue
-		}
-		loads++
-		if segment.Vaddr%65536 != segment.Off%65536 || segment.Align < 65536 {
-			t.Errorf("PT_LOAD address=%#x offset=%#x alignment=%#x does not support 64 KB pages", segment.Vaddr, segment.Off, segment.Align)
-		}
-	}
-	if loads == 0 {
-		t.Fatal("ELF has no load segments")
 	}
 }
 

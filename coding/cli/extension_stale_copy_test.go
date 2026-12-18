@@ -1,10 +1,7 @@
 package cli
 
 import (
-	"encoding/json"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -72,53 +69,6 @@ func TestStaleCopyDiagnosticIgnoresDifferentExtensions(t *testing.T) {
 	// A conflict inside one directory is not a pair of copies.
 	if got := staleCopyDiagnostics([]codingagent.ToolConflict{conflictBetween(first, first)}, configs); len(got) != 0 {
 		t.Fatalf("diagnostics = %+v", got)
-	}
-}
-
-// Startup prints the stale-copy warning next to Pi's conflict error, and the
-// exit status and the error line stay as Pi's.
-func TestStartupNamesTheStaleCopyOfADuplicatedExtension(t *testing.T) {
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Fatalf("node is required for the extension fixture: %v", err)
-	}
-	binary := buildPigBinaryForSignalTest(t)
-	home := t.TempDir()
-	agentDir, cwd := filepath.Join(home, "agent"), filepath.Join(home, "cwd")
-	if err := os.MkdirAll(cwd, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	const body = `pi.registerTool({ name: "ask_user", label: "Ask", description: "ask", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [{ type: "text", text: "ok" }] }) });`
-	var roots []string
-	for name, modified := range map[string]time.Time{"ask-new": time.Date(2026, 10, 8, 0, 0, 0, 0, time.UTC), "ask-old": time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)} {
-		pkg := filepath.Join(home, name)
-		writeCopy(t, pkg, map[string]string{
-			"package.json":       `{"name":"ask","pi":{"extensions":["extensions/ask.mjs"]}}`,
-			"extensions/ask.mjs": "export default function (pi) { " + body + " }\n",
-		}, modified)
-		roots = append(roots, pkg)
-	}
-	// json.Marshal escapes the backslashes of a Windows path; interpolating the path would write invalid JSON there.
-	settings, err := json.Marshal(map[string]any{"packages": roots})
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeStartupFixtureFile(t, filepath.Join(agentDir, "settings.json"), string(settings))
-	run := runRPCStartup(t, binary, home, agentDir, cwd)
-	if exitErr, ok := errors.AsType[*exec.ExitError](run.err); !ok || exitErr.ExitCode() != 1 {
-		t.Fatalf("startup error = %v\n%s", run.err, run.stderr)
-	}
-	var newer, older string
-	for _, root := range roots {
-		if strings.HasSuffix(root, "ask-new") {
-			newer = root
-		} else {
-			older = root
-		}
-	}
-	for _, want := range []string{"are copies of one extension", "Remove the stale copy, " + older + ", and keep " + newer + ".", `Tool "ask_user" conflicts with`, `Hint: Start without extensions using "pig -ne".`} {
-		if !strings.Contains(run.stderr, want) {
-			t.Errorf("stderr lacks %q:\n%s", want, run.stderr)
-		}
 	}
 }
 

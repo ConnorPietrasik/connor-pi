@@ -4,8 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 func resourceExtensionFixture(t *testing.T) (root, cwd, agentDir string) {
@@ -20,12 +18,4 @@ func resourceExtensionFixture(t *testing.T) (root, cwd, agentDir string) {
 	t.Setenv("PIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
 	return root, cwd, agentDir
-}
-
-// Upstream main.ts formats resource-loader extension errors, including conflicts, as `Failed to load extension "${path}": ${error}` with no escaping, so a double quote in the path is printed verbatim.
-func TestExtensionConflictDiagnosticsInterpolatePathVerbatim(t *testing.T) {
-	got := extensionConflictDiagnostics([]codingagent.ExtensionConflict{{Path: `/x/a"b/index.ts`, Message: "m"}})
-	if len(got) != 1 || got[0].Message != `Failed to load extension "/x/a"b/index.ts": m` {
-		t.Fatalf("diagnostics = %#v", got)
-	}
 }

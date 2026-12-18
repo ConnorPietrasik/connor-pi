@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"net"
-	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -344,22 +343,5 @@ func TestFailedTerminalInputVerdictDeliversInputInOrder(t *testing.T) {
 	expectSeen(t, seen, "b")
 	if got := runOnQueueLoop(t, q.InteractiveMode, func() string { return q.editor.Text() }); got != "jb" {
 		t.Fatalf("editor = %q, want %q", got, "jb")
-	}
-}
-
-func waitTerminalInputListeners(t *testing.T, m *InteractiveMode, want int) {
-	t.Helper()
-	deadline := time.Now().Add(testbudget.Wait(t))
-	for {
-		m.terminalInputMu.Lock()
-		got := len(m.terminalInputListeners)
-		m.terminalInputMu.Unlock()
-		if got == want {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("%d terminal-input listeners registered, want %d", got, want)
-		}
-		runtime.Gosched()
 	}
 }

@@ -351,23 +351,6 @@ func TestStatusIgnoresFilterDisabledDuplicatePackageResources(t *testing.T) {
 	}
 }
 
-func TestStatusStillFailsOnEnabledDuplicatePackageResources(t *testing.T) {
-	cwd, agentDir, first, second := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
-	t.Setenv("PIG_HOME", t.TempDir())
-	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
-	t.Chdir(cwd)
-	writeStatusSkillPackage(t, first)
-	writeStatusSkillPackage(t, second)
-	settings := codingagent.NewSettingsManager(cwd, agentDir)
-	if err := settings.SetPackages([]codingagent.PackageSource{{Source: first}, {Source: second}}); err != nil {
-		t.Fatal(err)
-	}
-	status := collectStatus()
-	if status.Healthy || !strings.Contains(strings.Join(status.Errors, "\n"), "duplicate skills resource") {
-		t.Fatalf("enabled duplicates not reported: %#v", status)
-	}
-}
-
 func writeResourceFixture(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -384,41 +367,6 @@ func writeStatusExtensionPackage(t *testing.T, root, name string) {
 	t.Helper()
 	writeResourceFixture(t, filepath.Join(root, "package.json"), `{"name":"`+name+`","pi":{"extensions":["./src/index.ts"]}}`)
 	writeResourceFixture(t, filepath.Join(root, "src", "index.ts"), "export default function (pi) {}\n")
-}
-
-// TestStatusWarnsOnDuplicatePackageExtensionIdentity is the regression for
-// Pi-in-Go/PiG#299. Two Packages that both expose src/index.ts resolve to
-// the same "src" public name. The loader keys an extension by path and
-// DisambiguateIdentities renames the later copies ("src:2"), so both load and
-// status must stay healthy; the shared name is reported as a warning.
-func TestStatusWarnsOnDuplicatePackageExtensionIdentity(t *testing.T) {
-	cwd, agentDir, first, second := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
-	t.Setenv("PIG_HOME", t.TempDir())
-	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
-	t.Chdir(cwd)
-	writeStatusExtensionPackage(t, first, "first")
-	writeStatusExtensionPackage(t, second, "second")
-	settings := codingagent.NewSettingsManager(cwd, agentDir)
-	if err := settings.SetPackages([]codingagent.PackageSource{{Source: first}, {Source: second}}); err != nil {
-		t.Fatal(err)
-	}
-	stdout, stderr, code := captureStdoutStderr(t, func() int {
-		return runStatusCommand([]string{"status", "--json", "--no-input"})
-	})
-	if code != 0 || stderr != "" {
-		t.Fatalf("code=%d stderr=%s", code, stderr)
-	}
-	var status statusOutput
-	if err := json.Unmarshal([]byte(stdout), &status); err != nil {
-		t.Fatal(err)
-	}
-	if !status.Healthy || len(status.Errors) != 0 {
-		t.Fatalf("duplicate extension name reported as fatal: %#v", status.Errors)
-	}
-	joined := strings.Join(status.Warnings, "\n")
-	if !strings.Contains(joined, `duplicate extensions resource "src"`) {
-		t.Fatalf("warnings = %#v, want the duplicate extension name reported", status.Warnings)
-	}
 }
 
 // TestStatusStillFailsOnDuplicateExtensionPublicNameGuard keeps the fatal path

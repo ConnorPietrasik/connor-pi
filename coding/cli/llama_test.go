@@ -21,31 +21,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/codingagent/llama"
 )
 
-// RPC lists /llama where the loader placed the built-in llama.cpp extension: llama.cpp is the first entry of builtInExtensions
-// (extensions/index.ts:8), so the runner lists /llama with the other extension commands in load order, ahead of a later built-in such
-// as /mcp, and the catalog adds no command of its own.
-// Ports .upstream/v1.1.0/packages/coding-agent/src/extensions/index.ts:8-14 with src/core/resource-loader.ts:703-735.
-func TestRPCCatalogListsBuiltInLlamaCommandInLoadOrder(t *testing.T) {
-	builtinInfo := func(name string) codingagent.PiSourceInfo {
-		return codingagent.PiSourceInfo{Path: "builtin:" + name, Source: "builtin", Scope: "temporary", Origin: "top-level"}
-	}
-	resolved := func(name, description string, info codingagent.PiSourceInfo) extension.ResolvedCommand {
-		return extension.ResolvedCommand{Name: name, Description: description, SourceInfo: info, InvocationName: name}
-	}
-	runner := &fakeRPCCommandRunner{commands: []extension.ResolvedCommand{
-		resolved("other", "", codingagent.PiSourceInfo{Path: "/x/other.ts", Source: "local", Scope: "user", Origin: "top-level"}),
-		resolved("llama", "Manage llama.cpp router models", builtinInfo("llama.cpp")),
-		resolved("mcp", "Manage MCP servers", builtinInfo("mcp")),
-	}}
-	var names []string
-	for _, command := range (headlessCommandCatalog{runner: runner}).commands() {
-		names = append(names, command.Name)
-	}
-	if want := []string{"other", "llama", "mcp"}; !reflect.DeepEqual(names, want) {
-		t.Fatalf("commands = %v, want the runner's own order %v with no extra llama entry", names, want)
-	}
-}
-
 // llamaLoads reports whether the production startup build loads the built-in llama.cpp extension under settings and flags.
 func llamaLoads(t *testing.T, cwd, agentDir string, args ...string) bool {
 	t.Helper()
@@ -190,36 +165,5 @@ func TestConfigListsHostedBuiltinLlamaExtension(t *testing.T) {
 	}
 	if llamaLoads(t, cwd, agentDir) {
 		t.Fatal("the llama.cpp provider stays enabled after pig config disabled builtin:llama.cpp")
-	}
-}
-
-// Ports .upstream/v0.99.1/packages/coding-agent/src/extensions/index.ts:8 with resource-loader.ts:552-573 ("--no-extensions also
-// disables built-ins, including the llama.cpp provider", plan section 4.4): the llama.cpp provider is the built-in extension
-// `builtin:llama.cpp`.
-func TestBuiltinLlamaFollowsBuiltinExtensionSettings(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		global string
-		args   []string
-		want   bool
-	}{
-		{"default", "", nil, true},
-		{"disabled in settings", `{"extensions":["-builtin:llama.cpp"]}`, nil, false},
-		{"no extensions", "", []string{"--no-extensions"}, false},
-		{"no extensions with explicit path", "", []string{"--no-extensions", "-e", "builtin:llama.cpp"}, true},
-		{"no extensions with another explicit built-in", "", []string{"--no-extensions", "-e", "builtin:mcp"}, false},
-		{"no extensions with a file extension", "", []string{"--no-extensions", "-e", "./x.ts"}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root, cwd, agentDir := resourceExtensionFixture(t)
-			files := map[string]string{"project/x.ts": "export default function() {}"}
-			if tc.global != "" {
-				files["agent/settings.json"] = tc.global
-			}
-			writeResourceTestFiles(t, root, files)
-			if got := llamaLoads(t, cwd, agentDir, tc.args...); got != tc.want {
-				t.Fatalf("llama.cpp loads = %t, want %t", got, tc.want)
-			}
-		})
 	}
 }

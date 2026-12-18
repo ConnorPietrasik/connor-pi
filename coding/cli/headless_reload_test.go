@@ -1,17 +1,9 @@
 package cli
 
 import (
-	"context"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
-	"github.com/Pi-in-Go/PiG/internal/testbudget"
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 // print-mode.ts:97-99 and rpc-mode.ts:341-343 bind the command context's reload to session.reload() (agent-session.ts:3575-3625 in 0.99.2), so
@@ -139,35 +131,6 @@ var wantReloadLog = []string{
 	"shutdown:quit",
 }
 
-func writeReloadProbe(t *testing.T, language string) string {
-	t.Helper()
-	dir := t.TempDir()
-	switch language {
-	case "node":
-		path := filepath.Join(dir, "reload-probe.mjs")
-		if err := os.WriteFile(path, []byte(reloadProbeNode), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	case "go":
-		root := filepath.Join(dir, "reloadprobe")
-		if err := os.MkdirAll(root, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		for name, content := range map[string]string{
-			"go.mod":       "module example.test/reloadprobe\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\n",
-			"extension.go": reloadProbeGo,
-		} {
-			if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-		return root
-	}
-	t.Fatalf("unknown language %q", language)
-	return ""
-}
-
 func readReloadLog(t *testing.T, path string) []string {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -175,63 +138,6 @@ func readReloadLog(t *testing.T, path string) []string {
 		t.Fatalf("the extension logged nothing: %v", err)
 	}
 	return strings.Split(strings.TrimRight(string(data), "\n"), "\n")
-}
-
-func TestExtensionReloadIsWiredInEveryHeadlessMode(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and extensions")
-	}
-	binary := buildPigBinaryForSignalTest(t)
-	for _, language := range []string{"node", "go"} {
-		for _, mode := range []string{"print", "json", "rpc"} {
-			t.Run(language+"/"+mode, func(t *testing.T) {
-				extension := writeReloadProbe(t, language)
-				home, cwd, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()
-				testenv.DisableGoTelemetryForChild(t, home)
-				agentDir := filepath.Join(home, "pig")
-				if err := os.MkdirAll(agentDir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(`{"quietStartup":true}`), 0o600); err != nil {
-					t.Fatal(err)
-				}
-				logPath := filepath.Join(t.TempDir(), "reload.log")
-				env := []string{rustHome("CARGO_HOME", ".cargo"), rustHome("RUSTUP_HOME", ".rustup"), "HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1", "RELOAD_PROBE_LOG=" + logPath}
-				args := []string{"--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", extension}
-				switch mode {
-				case "rpc":
-					process := startRPCProcessAt(t, cwd, env, args...)
-					process.sendJSON(map[string]any{"id": "reload", "type": "prompt", "message": "/reloadme"})
-					process.await("the prompt response", func(r rpcRecord) bool { return isSuccessResponse(r, "reload") })
-					deadline := time.Now().Add(testbudget.Wait(t))
-					for !strings.Contains(string(mustReadFile(logPath)), "returned") {
-						if time.Now().After(deadline) {
-							t.Fatalf("the command did not return from ctx.reload(); log:\n%s", mustReadFile(logPath))
-						}
-						time.Sleep(25 * time.Millisecond)
-					}
-					process.closeAndWait("reload probe")
-				default:
-					if mode == "print" {
-						args = append(args, "--print")
-					} else {
-						args = append(args, "--mode", "json")
-					}
-					ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
-					defer cancel()
-					cmd := exec.CommandContext(ctx, binary, append(args, "/reloadme")...)
-					cmd.Dir, cmd.Env = cwd, append(os.Environ(), env...)
-					if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "Extension error") {
-						t.Fatalf("%s: %v\n%s", mode, err, out)
-					}
-				}
-				got := readReloadLog(t, logPath)
-				if strings.Join(got, "\n") != strings.Join(wantReloadLog, "\n") {
-					t.Fatalf("extension log:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(wantReloadLog, "\n"))
-				}
-			})
-		}
-	}
 }
 
 func mustReadFile(path string) []byte {
@@ -259,38 +165,6 @@ export default function (pi) {
 }
 `
 
-// agent-session.ts:3598 awaits resourceLoader.reload(), which throws for the file: URL below (resource-loader.ts); the throw rejects session.reload(), and with it the extension's `await ctx.reload()`.
-func TestExtensionReloadFailureRejectsTheExtensionCall(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and extensions")
-	}
-	binary := buildPigBinaryForSignalTest(t)
-	extension := filepath.Join(t.TempDir(), "reload-fail.mjs")
-	if err := os.WriteFile(extension, []byte(reloadFailureProbeNode), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	home, cwd, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()
-	testenv.DisableGoTelemetryForChild(t, home)
-	agentDir := filepath.Join(home, "pig")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	logPath := filepath.Join(t.TempDir(), "reload.log")
-	env := []string{"HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1", "RELOAD_PROBE_LOG=" + logPath}
-	ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
-	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", extension, "--print", "/reloadfail")
-	cmd.Dir, cmd.Env = cwd, append(os.Environ(), env...)
-	if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "Extension error") {
-		t.Fatalf("print: %v\n%s", err, out)
-	}
-	got := strings.Join(readReloadLog(t, logPath), "\n")
-	want := "shutdown:reload\nrejected:" + invalidFileURLMessage() + "\nshutdown:quit"
-	if got != want {
-		t.Fatalf("extension log:\n%s\nwant:\n%s", got, want)
-	}
-}
-
 const reloadStaleProbeNode = `import { appendFileSync } from "node:fs";
 export default function (pi) {
   const log = (line) => appendFileSync(process.env.RELOAD_PROBE_LOG, line + "\n");
@@ -309,38 +183,6 @@ export default function (pi) {
   });
 }
 `
-
-// agent-session.ts:3580 invalidates the old runner, so a pi the old instance captured throws runner.ts invalidate's message after `await ctx.reload()` (probed with Pi 0.99.2: "stale:This extension ctx is stale ..."). The old Node generation keeps running until its command returns; its synchronous host call must get that error, not block the command, and with it the run, forever.
-func TestExtensionCallAfterReloadFailsAsStale(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and extensions")
-	}
-	binary := buildPigBinaryForSignalTest(t)
-	extension := filepath.Join(t.TempDir(), "reload-stale.mjs")
-	if err := os.WriteFile(extension, []byte(reloadStaleProbeNode), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	home, cwd, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()
-	testenv.DisableGoTelemetryForChild(t, home)
-	agentDir := filepath.Join(home, "pig")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	logPath := filepath.Join(t.TempDir(), "reload.log")
-	env := []string{"HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1", "RELOAD_PROBE_LOG=" + logPath}
-	ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
-	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", extension, "--print", "/reloadstale")
-	cmd.Dir, cmd.Env = cwd, append(os.Environ(), env...)
-	if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "Extension error") {
-		t.Fatalf("print: %v\n%s\nlog:\n%s", err, out, mustReadFile(logPath))
-	}
-	got := strings.Join(readReloadLog(t, logPath), "\n")
-	want := "returned\nstale:" + (&inproc.StaleError{}).Error()
-	if got != want {
-		t.Fatalf("extension log:\n%s\nwant:\n%s", got, want)
-	}
-}
 
 const reloadFailureStaleProbeNode = `import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -367,56 +209,6 @@ export default function (pi) {
   });
 }
 `
-
-// agent-session.ts:3663-3664 invalidates the old runner before the step that throws, and nothing replaces it, so after a rejected reload the old instance's captured pi throws the stale message while session_shutdown(quit) still reaches it. Probed with Pi 0.99.2 in print mode and Pi 1.1.0 in RPC mode (rpc-mode.ts:341-343 binds the same session.reload()): "shutdown:reload", "rejected:File URL path must not include encoded / characters", "stale:This extension ctx is stale ...", "shutdown:quit".
-// mutation-checked: dropping the extension host invalidation after a failed reload in RPC mode (rpc_mode.go SetReload) logs "live" instead of the stale message.
-func TestFailedExtensionReloadLeavesTheOldInstanceStale(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and extensions")
-	}
-	binary := buildPigBinaryForSignalTest(t)
-	extension := filepath.Join(t.TempDir(), "reload-fail-stale.mjs")
-	if err := os.WriteFile(extension, []byte(reloadFailureStaleProbeNode), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for _, mode := range []string{"print", "rpc"} {
-		t.Run(mode, func(t *testing.T) {
-			home, cwd, sessionDir := t.TempDir(), t.TempDir(), t.TempDir()
-			testenv.DisableGoTelemetryForChild(t, home)
-			agentDir := filepath.Join(home, "pig")
-			if err := os.MkdirAll(agentDir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			logPath := filepath.Join(t.TempDir(), "reload.log")
-			env := []string{"HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1", "RELOAD_PROBE_LOG=" + logPath}
-			args := []string{"--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", extension}
-			if mode == "rpc" {
-				p := startRPCProcessAt(t, cwd, env, args...)
-				p.send(`{"id":"reload","type":"prompt","message":"/reloadfail"}`)
-				p.await("the reload command's response", func(record rpcRecord) bool {
-					if record["type"] == "extension_error" {
-						t.Fatalf("extension_error: %v", record)
-					}
-					return record["type"] == "response" && record["id"] == "reload"
-				})
-				p.closeAndWait("the reload command answered")
-			} else {
-				ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
-				defer cancel()
-				cmd := exec.CommandContext(ctx, binary, append(args, "--print", "/reloadfail")...)
-				cmd.Dir, cmd.Env = cwd, append(os.Environ(), env...)
-				if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "Extension error") {
-					t.Fatalf("print: %v\n%s", err, out)
-				}
-			}
-			got := strings.Join(readReloadLog(t, logPath), "\n")
-			want := "shutdown:reload\nrejected:" + invalidFileURLMessage() + "\nstale:" + (&inproc.StaleError{}).Error() + "\nshutdown:quit"
-			if got != want {
-				t.Fatalf("extension log:\n%s\nwant:\n%s", got, want)
-			}
-		})
-	}
-}
 
 const reloadBusyProbeNode = `import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -464,59 +256,3 @@ export default function (pi) {
   });
 }
 `
-
-// Ports the "command" case of packages/coding-agent/test/suite/regressions/9221-reload-during-tool.test.ts (Pi c3b938e3e): a reload refused while a tool
-// runs must leave the tool's context and the command's captured pi live and the tool's result successful. The refusal touched nothing, so the print and RPC
-// reload closures must not invalidate the extension host.
-func TestRefusedReloadDuringARunningToolKeepsTheExtensionHostLive(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and extensions")
-	}
-	binary := buildPigBinaryForSignalTest(t)
-	extension := filepath.Join(t.TempDir(), "reload-busy.mjs")
-	if err := os.WriteFile(extension, []byte(reloadBusyProbeNode), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	const refusal = "Wait for the current response to finish before reloading."
-	want := "rejected:" + refusal + "\ncommand pi live\ntool:ctx live\nshutdown:quit"
-	for _, mode := range []string{"print", "rpc"} {
-		t.Run(mode, func(t *testing.T) {
-			home, cwd, sessionDir, busyDir := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
-			agentDir := filepath.Join(home, "pig")
-			if err := os.MkdirAll(agentDir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			env := []string{"HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1", "RELOAD_BUSY_DIR=" + busyDir}
-			args := []string{"--no-extensions", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", extension}
-			if mode == "rpc" {
-				p := startRPCProcessAt(t, cwd, env, args...)
-				p.send(`{"id":"busy","type":"prompt","message":"/reloadbusy"}`)
-				toolFailed := false
-				p.await("the tool's result", func(record rpcRecord) bool {
-					if record["type"] == "extension_error" {
-						t.Fatalf("extension_error: %v", record)
-					}
-					if record["type"] == "tool_execution_end" && record["isError"] == true {
-						toolFailed = true
-					}
-					return record["type"] == "agent_end"
-				})
-				if toolFailed {
-					t.Fatal("the tool result is an error")
-				}
-				p.closeAndWait("the tool finished")
-			} else {
-				ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
-				defer cancel()
-				cmd := exec.CommandContext(ctx, binary, append(args, "--print", "/reloadbusy")...)
-				cmd.Dir, cmd.Env = cwd, append(os.Environ(), env...)
-				if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "Extension error") || strings.Contains(string(out), "stale") {
-					t.Fatalf("print: %v\n%s\nlog:\n%s", err, out, mustReadFile(filepath.Join(busyDir, "log")))
-				}
-			}
-			if got := strings.Join(readReloadLog(t, filepath.Join(busyDir, "log")), "\n"); got != want {
-				t.Fatalf("extension log:\n%s\nwant:\n%s", got, want)
-			}
-		})
-	}
-}

@@ -48,11 +48,6 @@ type interactivePig struct {
 	cmd *exec.Cmd
 }
 
-func startInteractivePig(t *testing.T) *interactivePig {
-	t.Helper()
-	return startInteractivePigWith(t, sessionReplaceFixture(t))
-}
-
 func startInteractivePigWith(t *testing.T, fixture string) *interactivePig {
 	t.Helper()
 	return startInteractivePigPrepared(t, fixture, nil)
@@ -130,105 +125,6 @@ func (p *interactivePig) quit() {
 	case <-p.exited:
 	case <-time.After(testbudget.Wait(p.t)):
 		p.t.Fatalf("/quit did not exit; screen tail: %q", tail(p.output.since(0), 1500))
-	}
-}
-
-// Pi's interactive mode runs /new, /resume, /clone and /fork through runtimeHost, so each builds the replacement Session and its extensions through the Session factory and rebinds once (setRebindSession). The extension processes are fresh instances: A to E below.
-func TestInteractiveSessionCommandsReplaceThroughTheRuntimeFactory(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts the pig binary and extension processes")
-	}
-	t.Parallel()
-	p := startInteractivePig(t)
-	// Persist the first Session: only a Session with an assistant reply exists on disk, so only it can be resumed, cloned or forked.
-	p.send("reply with exactly: first\r")
-	p.output.waitQuiet(0, []byte("first"), 300*time.Millisecond, testbudget.Wait(t))
-	time.Sleep(500 * time.Millisecond)
-
-	p.command("/new")
-	waitReplaceLog(t, p.log, 3, "/new")
-	// /resume and /fork open a picker; Enter selects the first entry, which is the first Session and its user message.
-	p.command("/resume")
-	time.Sleep(700 * time.Millisecond)
-	p.send("\r")
-	waitReplaceLog(t, p.log, 5, "/resume")
-	time.Sleep(500 * time.Millisecond)
-	p.command("/clone")
-	waitReplaceLog(t, p.log, 7, "/clone")
-	time.Sleep(500 * time.Millisecond)
-	p.command("/fork")
-	time.Sleep(700 * time.Millisecond)
-	p.send("\r")
-	waitReplaceLog(t, p.log, 9, "/fork")
-	p.quit()
-
-	got := replaceLogLines(t, p.log)
-	want := []string{
-		"session_start reason=startup instance=A previous=no",
-		"session_shutdown reason=new instance=A target=yes",
-		"session_start reason=new instance=B previous=yes",
-		"session_shutdown reason=resume instance=B target=yes",
-		"session_start reason=resume instance=C previous=yes",
-		"session_shutdown reason=fork instance=C target=yes",
-		"session_start reason=fork instance=D previous=yes",
-		"session_shutdown reason=fork instance=D target=yes",
-		"session_start reason=fork instance=E previous=yes",
-		"session_shutdown reason=quit instance=E target=no",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("interactive lifecycle:\n got %q\nwant %q\nscreen tail: %q", got, want, tail(p.output.since(0), 600))
-	}
-}
-
-// An extension command that awaits ctx.newSession() is still running while the replacement retires its Session. Its extension process must stay up until the command returns, then exit; the replacement runs in a fresh instance.
-func TestInteractiveExtensionNewSessionKeepsTheCallerAliveUntilItReturns(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts the pig binary and extension processes")
-	}
-	t.Parallel()
-	p := startInteractivePig(t)
-	p.command("/replace-new")
-	waitReplaceLog(t, p.log, 4, "/replace-new")
-	p.quit()
-
-	got := replaceLogLines(t, p.log)
-	want := []string{
-		"session_start reason=startup instance=A previous=no",
-		"session_shutdown reason=new instance=A target=yes",
-		"session_start reason=new instance=B previous=yes",
-		"replace-new cancelled=false instance=A",
-		"session_shutdown reason=quit instance=B target=no",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("interactive extension replacement:\n got %q\nwant %q\nscreen tail: %q", got, want, tail(p.output.since(0), 600))
-	}
-}
-
-// Pi agent-session.ts:2941 discovers resources with reason "startup" for every Session start that is not a reload, so /new reports "startup" to resources_discover handlers.
-func TestInteractiveReplacementDiscoversResourcesWithStartupReason(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts the pig binary and an extension process")
-	}
-	t.Parallel()
-	fixture, err := filepath.Abs(filepath.Join("testdata", "session-resources.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := startInteractivePigWith(t, fixture)
-	waitReplaceLog(t, p.log, 2, "startup resources_discover")
-	p.command("/new")
-	waitReplaceLog(t, p.log, 4, "/new")
-	p.quit()
-
-	got := replaceLogLines(t, p.log)
-	want := []string{
-		"session_start reason=startup",
-		"resources_discover reason=startup",
-		"session_start reason=new",
-		"resources_discover reason=startup",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("resources_discover reasons:\n got %q\nwant %q\nscreen tail: %q", got, want, tail(p.output.since(0), 600))
 	}
 }
 

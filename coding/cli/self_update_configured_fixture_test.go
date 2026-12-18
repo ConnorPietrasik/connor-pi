@@ -70,16 +70,3 @@ func prepareSelfUpdateCommand(t *testing.T, pigVersion string, exitCode int) (wr
 	t.Setenv("PIG_SELF_UPDATE_COMMAND", "")
 	return wrapper, record
 }
-
-func readSelfUpdateRecord(t *testing.T, record string) []string {
-	t.Helper()
-	data, err := os.ReadFile(record)
-	if err != nil {
-		t.Fatalf("the update command did not run: %v", err)
-	}
-	var args []string
-	if err := json.Unmarshal(data, &args); err != nil {
-		t.Fatal(err)
-	}
-	return args
-}

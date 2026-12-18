@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/source"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 func packageQueryFixture(t *testing.T, reply string) (packageResourceFixture, string) {
@@ -61,92 +59,6 @@ func TestPackageUpdateLookupPrefixesOriginal(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestPackageOfflineResolutionOriginal(t *testing.T) {
-	// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:2503
-	t.Run("should skip installing missing package sources when offline", func(t *testing.T) {
-		f, log := packageQueryFixture(t, "")
-		t.Setenv("PI_OFFLINE", "1")
-		if err := f.settings.SetProjectPackages([]codingagent.PackageSource{{Source: "npm:missing-package"}, {Source: "git:github.com/example/missing-repo"}}); err != nil {
-			t.Fatal(err)
-		}
-		installed, _ := ensureConfiguredPackagesInstalled(f.cwd, f.settings.AgentDir(), f.settings)
-		if len(installed) != 0 {
-			t.Fatalf("installed=%v", installed)
-		}
-		for _, item := range f.items(t) {
-			if item.Origin == "package" {
-				t.Fatalf("unexpected package resource=%+v", item)
-			}
-		}
-		requireNoPackageQuery(t, log)
-	})
-	// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:2515
-	t.Run("should skip refreshing temporary git sources when offline", func(t *testing.T) {
-		f, log := packageQueryFixture(t, "")
-		t.Setenv("PI_OFFLINE", "1")
-		digest := sha256.Sum256([]byte("git-github.com-example/repo"))
-		path := filepath.Join(f.agent, "tmp", "extensions", "git-github.com", fmt.Sprintf("%x", digest)[:8], "example", "repo")
-		file := filepath.Join(path, "extensions", "index.ts")
-		writePackageResource(t, file, "export default function() {};")
-		flags, err := resolveCLIResourceFlags(Args{Extensions: []string{"git:github.com/example/repo"}, NoExtensions: true}, f.cwd)
-		if err != nil {
-			t.Fatal(err)
-		}
-		configs := collectExtensionConfigs(f.cwd, f.agent, f.settings, flags, nil)
-		found := false
-		for _, config := range configs {
-			if config.Source == file && config.Enabled {
-				found = true
-			}
-		}
-		if !found {
-			t.Fatalf("extension absent: %+v", configs)
-		}
-		requireNoPackageQuery(t, log)
-	})
-	// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:2531
-	t.Run("should not run npm view during resolve for installed unpinned packages", func(t *testing.T) {
-		f, log := packageQueryFixture(t, "")
-		t.Setenv("PI_OFFLINE", "1")
-		path := filepath.Join(f.cwd, codingagent.CONFIG_DIR_NAME, "npm", "node_modules", "example")
-		writePackageResource(t, filepath.Join(path, "package.json"), `{"name":"example","version":"1.0.0"}`)
-		file := filepath.Join(path, "extensions", "index.ts")
-		writePackageResource(t, file, "export default function() {};")
-		if err := f.settings.SetProjectPackages([]codingagent.PackageSource{{Source: "npm:example@^1.0.0"}}); err != nil {
-			t.Fatal(err)
-		}
-		requirePackageResource(t, f.items(t), file, tui.ResourceExtensions, true)
-		requireNoPackageQuery(t, log)
-	})
-	// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:2546
-	t.Run("should reinstall pinned npm packages when installed version does not match", func(t *testing.T) {
-		f, log := packageQueryFixture(t, "")
-		path := filepath.Join(f.cwd, codingagent.CONFIG_DIR_NAME, "npm", "node_modules", "example")
-		writePackageResource(t, filepath.Join(path, "package.json"), `{"name":"example","version":"1.0.0"}`)
-		if err := f.settings.SetProjectPackages([]codingagent.PackageSource{{Source: "npm:example@2.0.0"}}); err != nil {
-			t.Fatal(err)
-		}
-		_, missing := ensureConfiguredPackagesInstalled(f.cwd, f.settings.AgentDir(), f.settings)
-		if len(missing) != 0 {
-			t.Fatalf("missing=%v", missing)
-		}
-		data, err := os.ReadFile(log)
-		if err != nil {
-			t.Fatal("configured version mismatch did not reinstall")
-		}
-		installs := 0
-		for line := range strings.SplitSeq(string(data), "\n") {
-			if strings.Contains(line, "|install ") {
-				installs++
-			}
-		}
-		if installs != 1 {
-			t.Fatalf("install calls=%d, commands=%s", installs, data)
-		}
-		fmt.Printf("RESOLVE_PINNED %d\n", installs)
-	})
 }
 
 func TestPackageAvailableUpdatesOriginal(t *testing.T) {

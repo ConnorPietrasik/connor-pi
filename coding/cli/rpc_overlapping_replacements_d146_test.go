@@ -472,34 +472,3 @@ func TestD146PiOrderFromEntryEvents(t *testing.T) {
 		t.Fatalf("shutdownAfterBothExits shape = %+v, want ShutdownInHeldStart=false", got)
 	}
 }
-
-// D146, pig. The same pairs, written the same two ways, are answered in the order they were sent and every Session gets its session_shutdown once: the source by the
-// first command, the first replacement's Session by the second, after its session_start handlers returned; each replacement's Session binds once and no extension_error is
-// written, because the second replacement starts when the first applied (the <-previous wait of awaitReplacement), not while the first replacement's handler runs.
-// mutation-checked: the select on previous before replace (the start-after-previous wait) removed; see D146's Evidence for what the run does then.
-func TestRPCOverlappingReplacementsRunOneAfterTheOtherD146(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary")
-	}
-	for _, pair := range d146Pairs {
-		for _, g := range d146Gaps {
-			for _, touch := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/%s/touch=%v", pair.name, g.name, touch), func(t *testing.T) {
-					out := runD146(t, "pig", pair, g.during, touch)
-					requireD146Final(t, pair, out)
-					want := d146Shape{
-						Order:     "a,b",
-						Shutdowns: map[string]string{"source": pair.reasons[0] + ",", "first": pair.reasons[1] + ","},
-						// One rebind per replacement, the runtime's callback (rpcHost.bind), so each Session gets one session_start: the second rebind of each command
-						// (rpcHost.rebindAgain, `err = host.rebindAgain(ctx)` in awaitReplacement's replace functions) was deleted by the follow of Pi beffcde92dea
-						// (4da149a979), which made it two per Session.
-						Starts: map[string]int{"first": 1, "final": 1},
-					}
-					if got := out.shape(); !reflect.DeepEqual(got, want) {
-						t.Fatalf("pig's run of %s, %s, touch=%v:\n got %+v\nwant %+v\nevents %+v", pair.name, g.name, touch, got, want, out.events)
-					}
-				})
-			}
-		}
-	}
-}

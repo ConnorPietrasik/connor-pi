@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -49,33 +48,6 @@ func runPigMCP(t *testing.T, agentDir, cwd string, args ...string) mcpCLIRun {
 		t.Fatal(err)
 	}
 	return mcpCLIRun{stdout.String(), stderr.String(), code}
-}
-
-func TestPigMcpRunsBeforeSessionStartup(t *testing.T) {
-	agentDir, cwd := filepath.Join(t.TempDir(), "agent"), t.TempDir()
-	if err := os.MkdirAll(agentDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	list := runPigMCP(t, agentDir, cwd, "mcp", "list", "--json")
-	if list.exitCode != 0 || list.stderr != "" {
-		t.Fatalf("mcp list --json = %+v", list)
-	}
-	var empty map[string]any
-	if err := json.Unmarshal([]byte(list.stdout), &empty); err != nil || !reflect.DeepEqual(empty, map[string]any{"servers": []any{}, "errors": []any{}}) {
-		t.Fatalf("mcp list --json printed %q (%v)", list.stdout, err)
-	}
-
-	added := runPigMCP(t, agentDir, cwd, "mcp", "add", "files", "--", "node", "server.js")
-	if added.exitCode != 0 || !strings.Contains(added.stdout, `Added global MCP server "files" in `+filepath.Join(agentDir, "mcp.json")) {
-		t.Fatalf("mcp add = %+v", added)
-	}
-	if !strings.Contains(added.stdout, "Check it with: pig mcp list") {
-		t.Fatalf("mcp add does not name its own command: %q", added.stdout)
-	}
-	unknown := runPigMCP(t, agentDir, cwd, "mcp", "frobnicate")
-	if unknown.exitCode != 1 || !strings.Contains(unknown.stderr, `Unknown mcp command "frobnicate".`) || !strings.Contains(unknown.stderr, `Use "pig mcp --help" for usage.`) {
-		t.Fatalf("mcp frobnicate = %+v", unknown)
-	}
 }
 
 func TestPigMcpHelpIsPisHelpWithPiGsIdentity(t *testing.T) {

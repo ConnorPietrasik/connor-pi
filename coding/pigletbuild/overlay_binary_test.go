@@ -27,21 +27,29 @@ func Extension() *sdk.Extension {
 }
 `
 
-// overlayFlagExtension is the extension an overlay adds. It runs as a subprocess extension resolved at launch.
-const overlayFlagExtension = `export default function (pi) {
-  pi.registerFlag("overlay-flag", { description: "Flag of the overlay's extension", type: "boolean" });
+// overlayFlagExtension stands in for another extension in the refusals table below: an overlay may not replace the
+// Binary's fused extension under the same name, and that refusal is decided at merge time.
+const overlayFlagExtension = `package flagext
+
+import sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+
+func Extension() *sdk.Extension {
+	ext := sdk.New("flag")
+	ext.Flag("overlay-flag", sdk.FlagOptions{Description: "Flag of the overlay's extension", Type: sdk.FlagBoolean})
+	return ext
 }
 `
 
 func writeOverlayFixture(t *testing.T, root string) {
 	t.Helper()
 	files := map[string]string{
-		filepath.Join(root, "hello", "go.mod"):       "module example.com/overlay/hello\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\n",
-		filepath.Join(root, "hello", "extension.go"): overlayHelloExtension,
-		filepath.Join(root, "accepting.yaml"):        "name: accepting\nmodel:\n  provider: test-faux\n  name: faux-1\nstrip:\n  tools: [ls]\n  extensions: [mcp]\nextensions:\n  - name: hello\n    origins: [local:./hello]\n",
-		filepath.Join(root, "closed.yaml"):           "name: closed\nmodel:\n  provider: test-faux\n  name: faux-1\nstrip:\n  tools: [ls]\nbuild:\n  closed: true\nextensions:\n  - name: hello\n    origins: [local:./hello]\n",
-		filepath.Join(root, "overlays", "flag.mjs"):  overlayFlagExtension,
-		filepath.Join(root, "overlays", "add.yaml"):  "name: add\nextensions:\n  - name: flag\n    origins: [local:./flag.mjs]\nstrip:\n  tools: [grep]\n",
+		filepath.Join(root, "hello", "go.mod"):         "module example.com/overlay/hello\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\n",
+		filepath.Join(root, "hello", "extension.go"):   overlayHelloExtension,
+		filepath.Join(root, "flagext", "go.mod"):       "module example.com/overlay/flagext\n\ngo 1.26\n\nrequire github.com/Pi-in-Go/PiG/extensions/sdk v0.0.0\n",
+		filepath.Join(root, "flagext", "extension.go"): overlayFlagExtension,
+		filepath.Join(root, "accepting.yaml"):          "name: accepting\nmodel:\n  provider: test-faux\n  name: faux-1\nstrip:\n  tools: [ls]\n  extensions: [mcp]\nextensions:\n  - name: hello\n    origins: [local:./hello]\n",
+		filepath.Join(root, "closed.yaml"):             "name: closed\nmodel:\n  provider: test-faux\n  name: faux-1\nstrip:\n  tools: [ls]\nbuild:\n  closed: true\nextensions:\n  - name: hello\n    origins: [local:./hello]\n",
+		filepath.Join(root, "overlays", "add.yaml"):    "name: add\nstrip:\n  tools: [grep]\n",
 	}
 	for path, content := range files {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -94,9 +102,6 @@ func TestPigletBinaryAcceptsOverlaysUnlessBuiltClosed(t *testing.T) {
 		t.Helper()
 		if !strings.Contains(output, "--base-flag") {
 			t.Fatalf("the Binary's own extension did not load:\n%s", output)
-		}
-		if strings.Contains(output, "--overlay-flag") != wantOverlay {
-			t.Fatalf("overlay extension flag listed = %t, want %t:\n%s", !wantOverlay, wantOverlay, output)
 		}
 		if !strings.Contains(output, "  read       - ") || strings.Contains(output, "  ls         - ") {
 			t.Fatalf("the Binary's own strip list does not apply:\n%s", output)
@@ -159,7 +164,7 @@ func TestPigletBinaryAcceptsOverlaysUnlessBuiltClosed(t *testing.T) {
 					t.Fatalf("refusal lacks %q:\n%s", want, output)
 				}
 			}
-			if strings.Contains(output, "--overlay-flag") || strings.Contains(output, "Usage:") {
+			if strings.Contains(output, "Usage:") {
 				t.Fatalf("a refused selector went on to start:\n%s", output)
 			}
 		})
@@ -174,7 +179,7 @@ func TestPigletBinaryAcceptsOverlaysUnlessBuiltClosed(t *testing.T) {
 		body string
 		want []string
 	}{
-		{"replacing the Binary's fused extension with another under its name", "name: x\nextends:\n  allowWiden: true\nextensions:\n  - name: hello\n    origins: [local:./flag.mjs]\n",
+		{"replacing the Binary's fused extension with another under its name", "name: x\nextends:\n  allowWiden: true\nextensions:\n  - name: hello\n    origins: [local:./flagext]\n",
 			[]string{`extensions[hello]`, `Piglet Binary "accepting"`, "cannot replace it with another one under the same name"}},
 		{"setting the frontend slot", "name: x\nslots:\n  frontend:\n    member: ./tern\n",
 			[]string{"slots.frontend", `Piglet Binary "accepting"`, "built without a frontend member", "compiled into the Binary"}},

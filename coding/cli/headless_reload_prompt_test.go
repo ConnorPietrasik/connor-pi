@@ -137,28 +137,6 @@ func reloadPromptInstanceLog(g string, live bool) []string {
 	return lines
 }
 
-// A reload that throws leaves the session on the runner session.reload() invalidated (agent-session.ts:3825-3826, :3844), and no emit of Pi's runner looks at staleness
-// (runner.ts:1135-1560): the next prompts still run the old instance's input, before_agent_start, tool_call and tool_result handlers and its tools, and the handlers that read their ctx
-// fail with the stale message, reported as extension errors while the prompt goes on. A reload that loaded replaces the runner, so the next prompts reach only the new instance.
-// Probed with Pi 1.5.2 in print and RPC mode: the logs, the six extension errors and the final answers below are Pi's.
-//
-// mutation-checked: restoring the assertActive entry guard of EmitInput (coding/extension/host/inproc/runner.go) drops every old-instance line after the failed reload and answers
-// the first prompt with the stale error; dispatching on the old runner after a loaded reload puts g1 lines into the second test's log.
-func TestPromptsAfterAFailedReloadRunOnTheOldInstance(t *testing.T) {
-	want := append([]string{"g1 load", "g1 start:startup", "g1 shutdown:reload", "g1 reload rejected " + invalidFileURLMessage()}, reloadPromptInstanceLog("g1", false)...)
-	want = append(want, "g1 shutdown:quit")
-	// Each prompt's input and before_agent_start handlers that read ctx fail; the final prompt's tool_call handler blocks the call, whose result is the stale message.
-	failed := []string{"input", "before_agent_start", "input", "before_agent_start", "input", "before_agent_start"}
-	runReloadPromptProbe(t, "/reloadfail", want, failed, "ext-tool-error: "+(&inproc.StaleError{}).Error())
-}
-
-func TestPromptsAfterASuccessfulReloadRunOnTheNewInstanceOnly(t *testing.T) {
-	want := []string{"g1 load", "g1 start:startup", "g1 shutdown:reload", "g2 load", "g2 start:reload", "g1 reload resolved"}
-	want = append(want, reloadPromptInstanceLog("g2", true)...)
-	want = append(want, "g2 shutdown:quit")
-	runReloadPromptProbe(t, "/reloadok", want, nil, "ext-tool-done: throw tool ran g2")
-}
-
 // runReloadPromptProbe runs the extension through print mode and RPC mode: the reload command, then one prompt per tool. wantErrors are the events whose handlers the runner reported
 // as extension errors, each with the stale message (RPC names the event; print mode's "Extension error (<path>): <message>" line does not, so it is counted); wantAnswer is the final
 // text print mode writes.

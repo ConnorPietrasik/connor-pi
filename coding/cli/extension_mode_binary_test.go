@@ -4,17 +4,9 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
-	"strings"
-	"syscall"
 	"testing"
-	"time"
-
-	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
 // Public issue #360: an extension's ctx.Mode() read "print" in the interactive TUI because the host never told the extension the run mode. Pi's ctx.mode is "tui" in the interactive UI and "rpc", "json" and "print" in those runs. These tests run the real binary in every mode with a real Go, Python and Rust extension and the Node fixture, each reporting its ctx mode from session_start.
@@ -76,101 +68,4 @@ func writeModeProbes(t *testing.T) []string {
 		paths = append(paths, root)
 	}
 	return paths
-}
-
-func modeProbeEnv(t *testing.T, report string, extra ...string) []string {
-	t.Helper()
-	home := t.TempDir()
-	return append(append(os.Environ(), "PIG_HOME="+filepath.Join(home, ".pig"), "MODE_REPORT="+report), extra...)
-}
-
-func readModeReport(t *testing.T, report string) []string {
-	t.Helper()
-	data, err := os.ReadFile(report)
-	if err != nil {
-		return nil
-	}
-	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-	slices.Sort(lines)
-	return lines
-}
-
-// TestExtensionCtxModeMatchesRunMode proves every loaded language sees the run mode as Pi reports it in print, JSON and RPC mode.
-func TestExtensionCtxModeMatchesRunMode(t *testing.T) {
-	binary := buildPigBinaryForSignalTest(t)
-	probes := writeModeProbes(t)
-	pigHome := t.TempDir()
-	for _, mode := range []string{"print", "json", "rpc"} {
-		t.Run(mode, func(t *testing.T) {
-			report := filepath.Join(t.TempDir(), "report")
-			args := []string{"--no-extensions", "--no-skills", "--no-prompt-templates", "--session-dir", t.TempDir()}
-			for _, p := range probes {
-				args = append(args, "-e", p)
-			}
-			if mode == "print" {
-				args = append(args, "--print")
-			} else {
-				args = append(args, "--mode", mode)
-			}
-			cmd := exec.CommandContext(t.Context(), binary, args...)
-			cmd.Dir = t.TempDir()
-			cmd.Env = append(modeProbeEnv(t, report, "PIG_CODING_AGENT_DIR="+seededAgentDir(t)), "PIG_HOME="+pigHome)
-			cmd.Stdin = strings.NewReader("")
-			if out, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("%s: %v\n%s", mode, err, out)
-			}
-			want := []string{"go=" + mode, "node=" + mode}
-			if got := readModeReport(t, report); strings.Join(got, ",") != strings.Join(want, ",") {
-				t.Fatalf("ctx modes = %v, want %v", got, want)
-			}
-		})
-	}
-}
-
-// TestExtensionCtxModeIsTUIInInteractiveMode proves every loaded language sees "tui" in the interactive TUI, not the SDK's "print" default.
-func TestExtensionCtxModeIsTUIInInteractiveMode(t *testing.T) {
-	binary := buildPigBinaryForSignalTest(t)
-	probes := writeModeProbes(t)
-	report := filepath.Join(t.TempDir(), "report")
-	master, slave := openPTY(t, 30, 128)
-	defer func() { _ = master.Close() }()
-	args := []string{"--no-extensions", "--model", "test-faux/faux-1", "--tui-mode", "regular"}
-	for _, p := range probes {
-		args = append(args, "-e", p)
-	}
-	cmd := exec.Command(binary, args...)
-	cmd.Dir = t.TempDir()
-	cmd.Env = modeProbeEnv(t, report, "PIG_CODING_AGENT_DIR="+seededAgentDir(t), "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "TERM=xterm-256color")
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("start pig: %v", err)
-	}
-	_ = slave.Close()
-	exited := make(chan struct{})
-	go func() { _ = cmd.Wait(); close(exited) }()
-	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		<-exited
-	})
-	output := &ptyOutput{}
-	go func() { _, _ = io.Copy(output, master) }()
-	want := "go=tui,node=tui"
-	deadline := time.Now().Add(testbudget.Wait(t))
-	for time.Now().Before(deadline) {
-		got := readModeReport(t, report)
-		if len(got) >= 2 {
-			if strings.Join(got, ",") != want {
-				t.Fatalf("ctx modes = %v, want %s", got, want)
-			}
-			return
-		}
-		select {
-		case <-exited:
-			t.Fatalf("pig exited early; ctx modes = %v; output: %q", got, output.since(0))
-		default:
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	t.Fatalf("extensions never reported; ctx modes = %v", readModeReport(t, report))
 }

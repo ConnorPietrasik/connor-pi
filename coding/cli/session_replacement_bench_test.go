@@ -145,39 +145,3 @@ func BenchmarkSessionReplacementPhases(b *testing.B) {
 		})
 	}
 }
-
-// The factory hands the build's diagnostics to the Runtime, which keeps them for the process as Pi's AgentSessionRuntime does (agent-session-runtime.ts apply); a model fallback is one more warning in them (Pi c8c456c85c6e, main.ts createRuntime), and the option message stays only for the no-model guidance.
-// Pi: packages/coding-agent/src/main.ts:917-918 (the fallback warning pushed into the diagnostics); packages/coding-agent/src/core/agent-session-runtime.ts:109 (Runtime.diagnostics); packages/coding-agent/src/core/agent-session-runtime.ts:113 (Runtime.modelFallbackMessage).
-func TestSessionFactoryCarriesDiagnosticsAndModelFallbackToTheRuntime(t *testing.T) {
-	// The subject, the diagnostics and the model fallback, needs no extension; one would add its own load diagnostic in a build that strips the Node extensions.
-	builder, cwd, agentDir := benchReplacementBuilder(t, 0)
-	ctx := context.Background()
-	build, err := builder.buildResources(ctx, cliBuildInput{CWD: cwd})
-	if err != nil {
-		t.Fatal(err)
-	}
-	manager, err := coding.NewInMemorySessionManager(cwd)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := builder.buildSession(ctx, build, cliBuildInput{CWD: cwd, Manager: manager}); err != nil {
-		t.Fatal(err)
-	}
-	// The build holds a startup warning and the message of a fallback to another model; its host's inputs carry both as the diagnostics.
-	build.StartupDiagnostics = []codingagent.AgentSessionRuntimeDiagnostic{{Type: "warning", Message: "startup warning"}}
-	build.ModelFallbackMessage = "Could not restore model a/b. Using c/d"
-	inputs := builder.printHost(ctx, build, &printStartup{Manager: manager}).inputs()
-	factory := newCLISessionFactory(ctx, inputs, struct{}{}, nil)
-	defer factory.Close()
-	rt, err := coding.CreateAgentSessionRuntime(ctx, factory.Factory(), coding.CreateAgentSessionRuntimeOptions{CWD: cwd, AgentDir: agentDir, SessionManager: manager})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = rt.Close() }()
-	if got := rt.Diagnostics(); len(got) != 2 || got[0].Message != "startup warning" || got[1].Type != "warning" || got[1].Message != "Could not restore model a/b. Using c/d" {
-		t.Fatalf("diagnostics=%v", got)
-	}
-	if got := rt.ModelFallbackMessage(); got != "Could not restore model a/b. Using c/d" {
-		t.Fatalf("model fallback=%q", got)
-	}
-}

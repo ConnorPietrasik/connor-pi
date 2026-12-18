@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 
@@ -78,42 +77,8 @@ func xrefFixtureObserved(t testing.TB, observe func(*Host), isolation []string, 
 	return h, byName
 }
 
-func xrefRunTool(t *testing.T, ext extension.Extension, tool string) string {
-	t.Helper()
-	registered, ok := ext.Tools[tool]
-	if !ok {
-		t.Fatalf("%s has no tool %s", ext.Name, tool)
-	}
-	result, err := registered.Definition.Execute(t.Context(), "xref-"+tool, json.RawMessage(`{}`), nil)
-	if err != nil {
-		t.Fatalf("%s: %v", tool, err)
-	}
-	text, ok := result, true
-	if !ok {
-		t.Fatalf("%s result %T", tool, result)
-	}
-	return text.Text()
-}
-
 func xrefTool(name, body string) string {
 	return fmt.Sprintf(`pi.registerTool({name:%q,description:%q,parameters:{type:"object",properties:{}},async execute(){%s}});`, name, name, body)
-}
-
-// Pi event-bus.ts:15-27: emit passes the same object to each listener and runs each synchronous prefix before emit returns, so the emitter observes a foreign listener's increment. Strict isolation joins the shared bus (owner decision Q1 = B).
-func TestXrefEventBusForeignPrefixMutationMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	for _, isolation := range [][]string{{"isolated", "isolated"}, {"", "isolated"}, {"isolated", ""}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation,
-				`export default pi=>{`+xrefTool("remote_payload", `const data={n:0};pi.events.emit("increment",data);return {content:[{type:"text",text:JSON.stringify(data)}]};`)+`};`,
-				`export default pi=>{pi.events.on("increment",data=>{data.n++;});};`,
-			)
-			if got := xrefRunTool(t, exts["xref-0"], "remote_payload"); got != `{"n":1}` {
-				t.Fatalf("emitter observed %s, Pi observes {\"n\":1}", got)
-			}
-		})
-	}
 }
 
 // piEventBusOracle runs factories against Pi's own createEventBus (the verbatim vendored module) in one heap, as Pi's resource loader does, and returns the named tool's text.
@@ -202,21 +167,6 @@ var xrefBusScenario = []string{
 };`,
 }
 
-// Pi event-bus.ts:12-33 with one heap: identity, synchronous prefixes, reentrant emit, post-await and retained mutations, and non-JSON contents (private fields, accessors, Map/Date methods, symbols, non-configurable properties, callbacks with receivers). Every realm topology must produce Pi's exact observation.
-func TestXrefEventBusMatchesPiAcrossRealms(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "probe", xrefBusScenario...)
-	for _, isolation := range [][]string{{"", "", ""}, {"isolated", "isolated", "isolated"}, {"", "isolated", ""}, {"isolated", "", ""}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "probe"); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
-}
-
 var xrefBusOrderScenario = []string{
 	`export default pi => {
   pi.registerTool({ name: "order", description: "order", parameters: { type: "object", properties: {} }, async execute() {
@@ -249,21 +199,6 @@ var xrefBusOrderScenario = []string{
 };`,
 }
 
-// EventEmitter semantics behind Pi's bus: newListener before adding, removeListener after removing, a per-emit listener snapshot (a listener removed during an emit is still called by it), idempotent unsubscribe and the unhandled "error" rule, across realms.
-func TestXrefEventBusListenerOrderMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "order", xrefBusOrderScenario...)
-	for _, isolation := range [][]string{{"", "", ""}, {"isolated", "isolated", "isolated"}, {"", "isolated", ""}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusOrderScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "order"); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
-}
-
 const xrefForceGC = `import v8 from "node:v8"; import vm from "node:vm"; v8.setFlagsFromString("--expose-gc"); const gc = vm.runInNewContext("gc");`
 
 var xrefBusLifetimeScenario = []string{
@@ -292,27 +227,6 @@ export default pi => {
   pi.events.on("gc", () => { gc(); if (saved) saved.n++; });
   pi.events.on("drop", () => { saved = undefined; });
 };`,
-}
-
-// A retained foreign alias keeps the emitter's original alive and live; once every realm drops it, the owner's export, the Host lease and the Node proxy are all collectable, as the object is in Pi's single heap.
-func TestXrefEventBusPayloadLifetimeMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "lifetime", xrefBusLifetimeScenario...)
-	if want != `{"alive":true,"seen":5,"collected":true}` {
-		t.Fatalf("oracle = %s", want)
-	}
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}, {"", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			h, exts := xrefFixture(t, isolation, xrefBusLifetimeScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "lifetime"); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-			if stats := h.xref.stats(); stats.Leases != 0 || stats.Holds != 0 || stats.Expected != 0 {
-				t.Fatalf("Host xref ledger retained %+v", stats)
-			}
-		})
-	}
 }
 
 var xrefBusSymbolLifetimeScenario = []string{
@@ -346,27 +260,6 @@ export default pi => {
 };`,
 }
 
-// A unique symbol crossing realms follows an object's lifetime: a retained foreign alias keeps the owner's symbol alive and identical, and once every realm drops it the owner's export, the Host lease and the importer's symbol are all collectable, as in Pi's single heap.
-func TestXrefEventBusSymbolLifetimeMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "symlife", xrefBusSymbolLifetimeScenario...)
-	if want != `{"alive":true,"seen":5,"collected":true}` {
-		t.Fatalf("oracle = %s", want)
-	}
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}, {"", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			h, exts := xrefFixture(t, isolation, xrefBusSymbolLifetimeScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "symlife"); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-			if stats := h.xref.stats(); stats.Leases != 0 || stats.Holds != 0 || stats.Expected != 0 {
-				t.Fatalf("Host xref ledger retained %+v", stats)
-			}
-		})
-	}
-}
-
 var xrefBusReentrantScenario = []string{
 	`export default pi => {
   pi.events.on("p2", d => { d.trace.push("A2:" + d.depth); d.depth++; pi.events.emit("p3", d); d.trace.push("A2-after:" + d.depth); });
@@ -384,162 +277,6 @@ var xrefBusReentrantScenario = []string{
   pi.events.on("p1", d => { d.trace.push("B1:" + d.depth); d.depth++; d.bFn = n => "b" + n + ":" + d.depth; pi.events.emit("p2", d); d.trace.push("B1-after:" + d.depth); });
   pi.events.on("p3", d => { d.trace.push("B3:" + d.depth); d.depth++; pi.events.emit("p4", d); d.fromB = d.depth; });
 };`,
-}
-
-// Nested emits alternate between two realms four levels deep while each realm waits in its own emit; every level reads and writes the same original object, and a callback crosses back into its owner.
-func TestXrefEventBusReentrantDispatchMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "reentrant", xrefBusReentrantScenario...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}, {"", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusReentrantScenario...)
-			for range 3 {
-				if got := xrefRunTool(t, exts["xref-0"], "reentrant"); got != want {
-					t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-				}
-			}
-		})
-	}
-}
-
-// Two realms emit into each other concurrently from independent tool calls. Each realm services the other's dispatches and property operations while it waits in its own emit, so neither deadlocks and every write lands.
-func TestXrefEventBusCrossingEmittersDoNotDeadlock(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	source := func(self, other string) string {
-		return `export default pi => {
-  pi.events.on("` + other + `", d => { d.hits++; });
-  pi.registerTool({ name: "` + self + `", description: "run", parameters: { type: "object", properties: {} }, async execute() {
-    const data = { hits: 0 };
-    for (let i = 0; i < 200; i++) { pi.events.emit("` + self + `", data); if (i % 20 === 0) await new Promise(setImmediate); }
-    return { content: [{ type: "text", text: String(data.hits) }] };
-  } });
-};`
-	}
-	_, exts := xrefFixture(t, []string{"isolated", "isolated"}, source("a", "b"), source("b", "a"))
-	results := make(chan string, 2)
-	for _, run := range []struct{ ext, tool string }{{"xref-0", "a"}, {"xref-1", "b"}} {
-		go func() {
-			registered := exts[run.ext].Tools[run.tool]
-			result, err := registered.Definition.Execute(t.Context(), "cross-"+run.tool, json.RawMessage(`{}`), nil)
-			if err != nil {
-				results <- err.Error()
-				return
-			}
-			results <- result.Text()
-		}()
-	}
-	for range 2 {
-		if got := <-results; got != "200" {
-			t.Fatalf("hits = %s, want 200", got)
-		}
-	}
-}
-
-// A foreign alias whose owning process has exited fails loudly instead of returning a stale value; the Host drops the dead realm's leases.
-func TestXrefOwnerExitFailsRetainedAlias(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	h, exts := xrefFixture(t, []string{"isolated", "isolated"},
-		`export default pi => {`+xrefTool("share", `pi.events.emit("share", { n: 7 });return {content:[{type:"text",text:"shared"}]};`)+`};`,
-		`export default pi => { let saved; pi.events.on("share", d => { saved = d; });`+xrefTool("read", `try { return {content:[{type:"text",text:String(saved.n)}]}; } catch (error) { return {content:[{type:"text",text:"threw:" + error.message}]}; }`)+`};`,
-	)
-	xrefRunTool(t, exts["xref-0"], "share")
-	if got := xrefRunTool(t, exts["xref-1"], "read"); got != "7" {
-		t.Fatalf("live read = %s", got)
-	}
-	h.mu.Lock()
-	owner := h.exts["xref-0"]
-	h.mu.Unlock()
-	realms := h.xref.stats().Realms
-	if err := owner.proc.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	for h.xref.stats().Realms >= realms {
-		select {
-		case <-t.Context().Done():
-			t.Fatal("owner realm was not retired")
-		case <-time.After(5 * time.Millisecond):
-		}
-	}
-	if got := xrefRunTool(t, exts["xref-1"], "read"); got != "threw:cross-process reference owner exited" {
-		t.Fatalf("read after owner exit = %s", got)
-	}
-	if stats := h.xref.stats(); stats.Leases != 0 || stats.Holds != 0 {
-		t.Fatalf("Host kept dead-owner leases %+v", stats)
-	}
-}
-
-// Pi resource-loader.ts:258 gives every extension of a loader one bus. The project-trust preload and the final extension set are loaded by two LoadAll calls; the preloaded realm keeps its in-heap listeners until the second realm arrives, then hands them to the Host registry in EventEmitter order, including listeners added after load.
-func TestXrefEventBusFinalSetJoinsPreloadedRealm(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	nodeCellRequireNode(t)
-	root := t.TempDir()
-	write := func(name, source string) ExtConfig {
-		path := filepath.Join(root, name+".mjs")
-		if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return ExtConfig{Name: name, Source: path, Enabled: true}
-	}
-	emitTool := func(name string) string {
-		return xrefTool(name, `const x = []; pi.events.emit("ch", x); return {content:[{type:"text",text:JSON.stringify(x)}]};`)
-	}
-	a := write("a", `export default pi => { pi.events.on("ch", d => d.push("a-load"));`+xrefTool("late", `pi.events.on("ch", d => d.push("a-late")); return {content:[{type:"text",text:"ok"}]};`)+emitTool("emitA")+`};`)
-	a2 := write("a2", `export default pi => { pi.events.on("ch", d => d.push("a2-load")); };`)
-	b := write("b", `export default pi => { pi.events.on("ch", d => d.push("b-load"));`+emitTool("emitB")+`};`)
-	h := NewHost(t.TempDir())
-	t.Cleanup(func() { h.Shutdown("test done") })
-	preloaded, errs := h.LoadAll(t.Context(), []ExtConfig{a, a2})
-	if len(errs) != 0 {
-		t.Fatal(errs)
-	}
-	byName := map[string]extension.Extension{}
-	for _, ext := range preloaded {
-		byName[ext.Name] = ext
-	}
-	xrefRunTool(t, byName["a"], "late")
-	if got := xrefRunTool(t, byName["a"], "emitA"); got != `["a-load","a2-load","a-late"]` {
-		t.Fatalf("preloaded realm = %s", got)
-	}
-	final, errs := h.LoadFinalExtensionSet(t.Context(), []ExtConfig{a, a2, b}, []ExtConfig{a, a2})
-	if len(errs) != 0 {
-		t.Fatal(errs)
-	}
-	for _, ext := range final {
-		byName[ext.Name] = ext
-	}
-	const want = `["a-load","a2-load","a-late","b-load"]`
-	for _, run := range []struct{ ext, tool string }{{"a", "emitA"}, {"b", "emitB"}} {
-		if got := xrefRunTool(t, byName[run.ext], run.tool); got != want {
-			t.Fatalf("%s = %s, Pi's one bus gives %s", run.tool, got, want)
-		}
-	}
-}
-
-// Host.Load adds one extension to the running set. Pi gives it the same bus as the extensions already loaded, so a second Node realm switches the first to the Host registry before it starts.
-func TestXrefEventBusLoadJoinsRunningRealm(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	nodeCellRequireNode(t)
-	root := t.TempDir()
-	write := func(name, source string) ExtConfig {
-		path := filepath.Join(root, name+".mjs")
-		if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return ExtConfig{Name: name, Source: path, Enabled: true}
-	}
-	h := NewHost(t.TempDir())
-	t.Cleanup(func() { h.Shutdown("test done") })
-	a, err := h.Load(t.Context(), write("a", `export default pi => { pi.events.on("ch", d => d.push("a"));`+xrefTool("emitA", `const x = []; pi.events.emit("ch", x); return {content:[{type:"text",text:JSON.stringify(x)}]};`)+`};`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.Load(t.Context(), write("b", `export default pi => { pi.events.on("ch", d => d.push("b")); };`)); err != nil {
-		t.Fatal(err)
-	}
-	if got := xrefRunTool(t, *a, "emitA"); got != `["a","b"]` {
-		t.Fatalf("emitA = %s, Pi's one bus gives [\"a\",\"b\"]", got)
-	}
 }
 
 var xrefBusIntegrityScenario = []string{
@@ -573,20 +310,6 @@ var xrefBusIntegrityScenario = []string{
     r("preventExtensions", () => { Object.preventExtensions(open.nested); open.nested.c = 3; return Object.keys(open.nested).join(","); });
   });
 };`,
-}
-
-// Object integrity levels apply to the one object, as in Pi's single heap: a foreign listener can inspect and use a frozen or sealed payload, and Object.freeze, Object.seal and Object.preventExtensions on a foreign payload change the emitter's object and keep the proxy invariants V8 checks.
-func TestXrefEventBusIntegrityLevelsMatchPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	want := withoutEngineMessages(piEventBusOracle(t, "integrity", xrefBusIntegrityScenario...))
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusIntegrityScenario...)
-			if got := withoutEngineMessages(xrefRunTool(t, exts["xref-0"], "integrity")); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
 }
 
 var xrefBusRejectedWriteScenario = []string{
@@ -642,20 +365,6 @@ var xrefBusRejectedWriteScenario = []string{
     r("unchanged", () => JSON.stringify([frozen, sealed, closed, list, readOnly]));
   });
 };`,
-}
-
-// A rejected write, delete or property add on a frozen, sealed or non-extensible payload throws V8's message for the object itself, and only in a strict caller; a sloppy caller and the Reflect functions see the false result silently, as in Pi's single heap.
-func TestXrefEventBusRejectedWritesMatchPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	want := withoutEngineMessages(piEventBusOracle(t, "rejected", xrefBusRejectedWriteScenario...))
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusRejectedWriteScenario...)
-			if got := withoutEngineMessages(xrefRunTool(t, exts["xref-0"], "rejected")); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
 }
 
 // xrefBusInspectScenario prints every payload value. The frozen, sealed and non-extensible ones are never queried for their extensibility: a program that asks makes Node print them as Proxy(...) (TestXrefEventBusInspectProxyBoundaryIsStated).
@@ -779,44 +488,6 @@ export default pi => {
 	return sources
 }
 
-// util.inspect and console.log of a foreign payload print exactly what Pi prints for the object in its own heap: Map, Set, Date, functions, classes, frozen and non-extensible objects, cycles, accessors, Promises, typed arrays, custom inspect hooks, with the caller's inspect options.
-func TestXrefEventBusInspectMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	skipUnlessV8Runtime(t)
-	t.Parallel()
-	xrefInspectMatchesPi(t)
-}
-
-func xrefInspectMatchesPi(t *testing.T) {
-	t.Helper()
-	sources := xrefBusInspectScenario()
-	want := piEventBusOracle(t, "inspected", sources...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, sources...)
-			got := xrefRunTool(t, exts["xref-0"], "inspected")
-			if got != want {
-				var wantLines, gotLines []string
-				_ = json.Unmarshal([]byte(want), &wantLines)
-				_ = json.Unmarshal([]byte(got), &gotLines)
-				for i := range max(len(wantLines), len(gotLines)) {
-					var w, g string
-					if i < len(wantLines) {
-						w = wantLines[i]
-					}
-					if i < len(gotLines) {
-						g = gotLines[i]
-					}
-					if w != g {
-						t.Errorf("line %d differs from Pi\n got: %q\nwant: %q", i, g, w)
-					}
-				}
-				t.Fatalf("PiG inspect output differs from Pi (%d vs %d lines)", len(gotLines), len(wantLines))
-			}
-		})
-	}
-}
-
 var xrefBusCloneScenario = []string{
 	`export default pi => {
   pi.registerTool({ name: "cloned", description: "cloned", parameters: { type: "object", properties: {} }, async execute() {
@@ -893,38 +564,6 @@ export default pi => {
 };`,
 }
 
-// A foreign listener that clones, serializes or posts a payload gets what Pi's listener gets from the object in its own heap: structuredClone, v8.serialize, v8.Serializer and MessagePort or Worker postMessage all succeed on it, keep sharing and cycles, and fail with the same DataCloneError where Pi fails.
-func TestXrefEventBusCloneMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	skipUnlessV8Runtime(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "cloned", xrefBusCloneScenario...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusCloneScenario...)
-			got := xrefRunTool(t, exts["xref-0"], "cloned")
-			if got != want {
-				var wantLines, gotLines []string
-				_ = json.Unmarshal([]byte(want), &wantLines)
-				_ = json.Unmarshal([]byte(got), &gotLines)
-				for i := range max(len(wantLines), len(gotLines)) {
-					var w, g string
-					if i < len(wantLines) {
-						w = wantLines[i]
-					}
-					if i < len(gotLines) {
-						g = gotLines[i]
-					}
-					if w != g {
-						t.Errorf("line %d differs from Pi\n got: %q\nwant: %q", i, g, w)
-					}
-				}
-				t.Fatalf("PiG observation differs from Pi (%d vs %d lines)", len(gotLines), len(wantLines))
-			}
-		})
-	}
-}
-
 var xrefBusMaxListenersScenario = []string{
 	`export default pi => {
   const log = [];
@@ -957,22 +596,6 @@ var xrefBusMaxListenersScenario = []string{
   pi.events.on("addListeners", count => { for (let i = 0; i < count; i++) unsubscribe.push(pi.events.on("probe", () => {})); });
   pi.events.on("dropListeners", () => { for (const off of unsubscribe) off(); unsubscribe = []; });
 };`,
-}
-
-// EventEmitter warns when more than ten listeners are added to one channel, but Pi's setupCli replaces process.emitWarning with a no-op before any extension loads (cli/setup.ts:8), so no extension observes MaxListenersExceededWarning in Pi. The Host registry counts listeners across realms and adds no warning of its own: neither a process 'warning' handler nor a stderr line appears, in one realm or several, while listeners come and go across the limit.
-func TestXrefEventBusMaxListenersWarningIsSilentLikePi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "warnings", xrefBusMaxListenersScenario...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusMaxListenersScenario...)
-			got := xrefRunTool(t, exts["xref-0"], "warnings")
-			if got != want {
-				t.Fatalf("PiG warnings differ from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
 }
 
 var xrefBusCloneLocalScenario = []string{
@@ -1039,21 +662,6 @@ export default pi => {
 };`,
 }
 
-// Only the local objects that hold a foreign payload are rebuilt for the native clone: a local graph serializes exactly as in Pi, host objects such as MessagePort and BlockList keep Pi's clone rules next to a foreign payload, each getter runs once, and a rejected clone transfers nothing.
-func TestXrefEventBusCloneLocalGraphsMatchPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	skipUnlessV8Runtime(t)
-	want := piEventBusOracle(t, "clonedLocal", xrefBusCloneLocalScenario...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusCloneLocalScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "clonedLocal"); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
-}
-
 var xrefBusInspectNestedScenario = []string{
 	`export default pi => {
   pi.registerTool({ name: "inspectedNested", description: "inspectedNested", parameters: { type: "object", properties: {} }, async execute() {
@@ -1072,21 +680,6 @@ export default pi => {
     out.push(inspect(local, { depth: 4 }));
   });
 };`,
-}
-
-// A foreign object printed inside a local value is laid out at the caller's indentation, and a cycle through a foreign object prints as [Circular], as in Pi's one heap. The owner formats its object into a string, and Node's custom inspection receives neither the caller's indentation nor its seen list, so PiG breaks lines as if the object started at column 0 and expands a cross-realm cycle to the depth limit. This test states Pi's output and stays skipped until the owner approves D83 boundary 4 wording or a design that hands Node a local view.
-func TestXrefEventBusInspectNestedLayoutMatchesPi(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-
-	want := piEventBusOracle(t, "inspectedNested", xrefBusInspectNestedScenario...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusInspectNestedScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "inspectedNested"); got != want {
-				t.Fatalf("PiG inspect output differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
 }
 
 // Pi's one inspect pass prints these values without a wrapper. A foreign object is a proxy (D83 boundary 4): Node formats a non-extensible shadow, and any object formatted without custom inspection, instead of the owner's object; Node 26.0.0 and later wrap that output in Proxy(...). A Promise is formatted by its owner. The last line shows the payload arrives by reference: the listener's write is visible to the emitter.
@@ -1113,45 +706,6 @@ export default pi => {
     open.seen = true;
   });
 };`,
-}
-
-// D83 boundary 4 approves the non-extensible and customInspect:false prints, the showProxy:true print and util.types.isProxy() being true for a foreign payload; the Promise layout row pins an open defect (R3 b, target 0.3.1) that D83 does not cover, and the others match Pi line for line. Node 26.0.0 added the Proxy(...) wrapper (nodejs/node#61029, SEMVER-MAJOR, CHANGELOG_V26 26.0.0): before it, a non-extensible foreign payload prints exactly as in Pi, and customInspect:false prints the shadow unwrapped.
-func TestXrefEventBusInspectProxyBoundaryIsStated(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	var want, got []string
-	if err := json.Unmarshal([]byte(piEventBusOracle(t, "inspectedBoundary", xrefBusInspectBoundaryScenario...)), &want); err != nil {
-		t.Fatal(err)
-	}
-	_, exts := xrefFixture(t, []string{"isolated", "isolated"}, xrefBusInspectBoundaryScenario...)
-	if err := json.Unmarshal([]byte(xrefRunTool(t, exts["xref-0"], "inspectedBoundary")), &got); err != nil {
-		t.Fatal(err)
-	}
-	wrapped := func(line string) string { return line }
-	if major := nodeMajorVersion(t); major >= 26 {
-		wrapped = func(line string) string { return "Proxy(" + line + ")" }
-	}
-	expect := []string{
-		want[0],                   // inspect(untouched)
-		want[1], want[2], want[3], // Object.isFrozen, isSealed, isExtensible
-		wrapped(want[4]), wrapped(want[5]), wrapped(want[6]), // frozen, sealed, closed after the query
-		"{ inner: " + wrapped("{ k: 1 }") + " }",
-		wrapped("Object <[Object: null prototype] {}> {}"), // customInspect:false formats the shadow
-		"Proxy [",                            // approved in D83 boundary 4: showProxy:true prints the Proxy wrapper of a foreign payload
-		"{ a: { b: { c: Promise { 1 } } } }", // open defect, not in D83: Pi lays this out on three lines
-		"true",                               // approved in D83 boundary 4: util.types.isProxy() is true for a foreign payload (Pi prints false)
-		want[12],                             // the listener's write reaches the emitter's object
-	}
-	if len(got) != len(expect) || len(want) != len(expect) {
-		t.Fatalf("observations: got %d, want %d, expected %d", len(got), len(want), len(expect))
-	}
-	for i := range expect {
-		if got[i] != expect[i] {
-			t.Errorf("line %d\n got: %q\nwant: %q (Pi prints %q)", i, got[i], expect[i], want[i])
-		}
-	}
-	if want[10] != "{\n  a: { b: { c: Promise { 1 } } }\n}" || want[8] != "{ k: 1 }" || want[11] != "false" || want[12] != "true" {
-		t.Errorf("Pi's output changed: %q %q %q %q", want[8], want[10], want[11], want[12])
-	}
 }
 
 // nodeMajorVersion reports the major version of the node on PATH, which runs both Pi's oracle and PiG's Node realms.
@@ -1191,25 +745,6 @@ export default pi => {
 };`,
 }
 
-// Node reads at most maxArrayLength entries of an array, Map or Set, so the owner describes no more, and the output matches Pi for the sparse, long and padded cases.
-func TestXrefEventBusInspectReadsOnlyWhatNodePrints(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	t.Parallel()
-	want := piEventBusOracle(t, "inspectedBounded", xrefBusInspectBoundedScenario...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			h, exts := xrefFixture(t, isolation, xrefBusInspectBoundedScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "inspectedBounded"); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-			// Each of the 4000 elements is a separate owner object; 400 leases cover the payload, the four containers and the printed entries only.
-			if stats := h.xref.stats(); stats.Leases > 400 {
-				t.Fatalf("inspect transferred %+v: the owner described entries Node does not print", stats)
-			}
-		})
-	}
-}
-
 var xrefBusFormatToStringScenario = []string{
 	`export default pi => {
   pi.registerTool({ name: "formatted", description: "formatted", parameters: { type: "object", properties: {} }, async execute() {
@@ -1233,18 +768,4 @@ export default pi => {
   pi.events.on("formatted", data => { saved = data; data.out.push(format("%s|%s", data.payload, data.prim)); });
   pi.events.on("print", () => saved.out.push(format("%s|%s", saved.payload, saved.prim)));
 };`,
-}
-
-// util.format("%s") follows the owner's toString and Symbol.toPrimitive as they change after the object was first sent (Node's hasBuiltInToString runs on the object in Pi's one heap).
-func TestXrefEventBusFormatFollowsToStringChanges(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	want := piEventBusOracle(t, "formatted", xrefBusFormatToStringScenario...)
-	for _, isolation := range [][]string{{"", ""}, {"isolated", "isolated"}} {
-		t.Run(fmt.Sprintf("%q", isolation), func(t *testing.T) {
-			_, exts := xrefFixture(t, isolation, xrefBusFormatToStringScenario...)
-			if got := xrefRunTool(t, exts["xref-0"], "formatted"); got != want {
-				t.Fatalf("PiG observation differs from Pi\n got: %s\nwant: %s", got, want)
-			}
-		})
-	}
 }

@@ -4,12 +4,9 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -261,94 +258,6 @@ func wiredEnvironment(t *testing.T) (env []string, cwd, sessionDir string) {
 
 // The scripted provider answers "Run: extension echo hello" with a call of echo_bridge.
 const wiredPrompt = "Run: extension echo hello"
-
-func readWiredProbe(t *testing.T, cwd string) wiredProbe {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(cwd, "probe.json"))
-	if err != nil {
-		t.Fatalf("the extension's tool did not run: %v", err)
-	}
-	var probe wiredProbe
-	if err := json.Unmarshal(data, &probe); err != nil {
-		t.Fatalf("probe %s: %v", data, err)
-	}
-	return probe
-}
-
-func assertWiredProbe(t *testing.T, probe wiredProbe) {
-	t.Helper()
-	if len(probe.Errors) != 0 {
-		t.Errorf("the extension's calls failed: %v", probe.Errors)
-	}
-	if probe.QuietStartup == nil || !*probe.QuietStartup {
-		t.Errorf("getSettings().quietStartup = %v, want true from the agent directory's settings.json", probe.QuietStartup)
-	}
-	for _, name := range []string{"echo_bridge", "wired_helper"} {
-		if !slices.Contains(probe.Tools, name) {
-			t.Errorf("ctx.tools = %v, want it to list %s", probe.Tools, name)
-		}
-	}
-	if probe.CallerID == "" || probe.NestedID != probe.CallerID+"/1" {
-		t.Errorf("nested call id = %q, want %q", probe.NestedID, probe.CallerID+"/1")
-	}
-	if probe.NestedText != "helper saw hello" || probe.NestedIsError {
-		t.Errorf("nested outcome = %q (isError %v), want the helper's result", probe.NestedText, probe.NestedIsError)
-	}
-	// nested-tool-calls.ts:219-248 and agent-loop.ts:820-849: a throw from onUpdate rejects the nested call. Both partial results still reached the callback; the first one raised no tool_execution_update, and the rejected call reached neither afterToolCall (tool_result) nor tool_execution_end.
-	if !slices.Equal(probe.ProgressSeen, []string{"one", "two"}) {
-		t.Errorf("onUpdate saw %v, want both partial results", probe.ProgressSeen)
-	}
-	if probe.ProgressRejection != "callback boom" {
-		t.Errorf("the nested call settled with %q, want the callback's error", probe.ProgressRejection)
-	}
-	if want := []string{"update:" + probe.CallerID + "/2"}; !slices.Equal(probe.NestedEvents, want) {
-		t.Errorf("events of the rejected nested call = %v, want only the second update's %v", probe.NestedEvents, want)
-	}
-	// runner.ts:958-961: ctx.tools is live, so it reflects setActiveTools called in the same handler.
-	if !slices.Equal(probe.ToolsAfterSetActive, []string{"echo_bridge"}) {
-		t.Errorf("ctx.tools after setActiveTools = %v, want only the active tool", probe.ToolsAfterSetActive)
-	}
-}
-
-func TestExtensionToolContextIsWiredInEveryMode(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and extensions")
-	}
-	t.Parallel()
-	binary := buildPigBinaryForSignalTest(t)
-	for _, language := range []string{"node", "go"} {
-		for _, mode := range []string{"print", "json", "rpc", "interactive"} {
-			t.Run(language+"/"+mode, func(t *testing.T) {
-				extension := writeWiredExtension(t, language)
-				env, cwd, sessionDir := wiredEnvironment(t)
-				args := []string{"--no-extensions", "--no-skills", "--no-prompt-templates", "--model", "test-faux/faux-1", "--session-dir", sessionDir, "-e", extension}
-				switch mode {
-				case "rpc":
-					process := startRPCProcessAt(t, cwd, env, args...)
-					process.sendJSON(map[string]any{"id": "prompt", "type": "prompt", "message": wiredPrompt})
-					process.await("agent_end", func(r rpcRecord) bool { return r["type"] == "agent_end" })
-					process.closeAndWait("wired probe")
-				case "print", "json":
-					if mode == "print" {
-						args = append(args, "--print")
-					} else {
-						args = append(args, "--mode", "json")
-					}
-					ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
-					defer cancel()
-					cmd := exec.CommandContext(ctx, binary, append(args, wiredPrompt)...)
-					cmd.Dir, cmd.Env = cwd, append(os.Environ(), env...)
-					if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "Extension error") {
-						t.Fatalf("%s: %v\n%s", mode, err, out)
-					}
-				case "interactive":
-					runWiredInteractive(t, binary, cwd, env, args)
-				}
-				assertWiredProbe(t, readWiredProbe(t, cwd))
-			})
-		}
-	}
-}
 
 // runWiredInteractive types the prompt into the TUI of the real binary and waits for the extension's tool to write its probe.
 func runWiredInteractive(t *testing.T, binary, cwd string, env, args []string) {

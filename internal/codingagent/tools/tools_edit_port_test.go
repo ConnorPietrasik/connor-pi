@@ -3,40 +3,13 @@ package tools
 // pi: packages/coding-agent/src/core/tools/edit-diff.ts
 
 import (
-	"bytes"
-	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
 )
-
-func assertApplicablePatch(t *testing.T, original, patch, want string) {
-	t.Helper()
-	// Use Pi's unchanged diff dependency as the upstream tests do, rather than
-	// validate GenerateUnifiedPatch with another implementation of itself.
-	root, err := filepath.EvalSymlinks("../../../extensions/sdk-ts/node_modules/@earendil-works/pi-coding-agent")
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := json.Marshal([]string{original, patch})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), "node", "-e", `const fs=require("node:fs"); const {applyPatch}=require(require.resolve("diff",{paths:[process.argv[1]]})); const [original,patch]=JSON.parse(fs.readFileSync(0,"utf8")); process.stdout.write(JSON.stringify(applyPatch(original,patch)));`, root)
-	cmd.Stdin = bytes.NewReader(input)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("applyPatch: %v: %s", err, out)
-	}
-	var got string
-	if err := json.Unmarshal(out, &got); err != nil || got != want {
-		t.Fatalf("applyPatch = %s, %v; want %q", out, err, want)
-	}
-}
 
 func TestToolsWritePort(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/tools.test.ts:253

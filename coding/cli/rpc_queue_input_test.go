@@ -8,44 +8,6 @@ import (
 	"testing"
 )
 
-// TestRPCSteerAndFollowUpRunInputHandlers pins upstream rpc-mode steer and
-// follow_up, which call session.steer/followUp and so _queueUserInput: the
-// extension input handlers run (source "rpc", no streaming behavior while
-// idle) before the message is queued, and a handled message is not queued.
-// Pig queued steer and follow_up text directly.
-func TestRPCSteerAndFollowUpRunInputHandlers(t *testing.T) {
-	p := startRPCUIFixture(t, []string{"PIG_HOME=" + t.TempDir()}, "--model", "test-faux/faux-1", "--no-session")
-	for _, command := range []string{"steer", "follow_up"} {
-		id := "queue-" + command
-		p.send(fmt.Sprintf(`{"id":%q,"type":%q,"message":"handled input"}`, id, command))
-		gotNotify := false
-		p.awaitProgress(func() string { return fmt.Sprintf("%s input handler: notify=%v", command, gotNotify) }, func(record rpcRecord) bool {
-			if record["type"] == "extension_ui_request" && record["method"] == "notify" && record["message"] == "input:rpc:idle" {
-				gotNotify = true
-			}
-			if record["type"] == "response" && record["id"] == id {
-				if record["success"] != true || !gotNotify {
-					t.Fatalf("%s response %v before the input handler ran (notify=%v)", command, record, gotNotify)
-				}
-				return true
-			}
-			return false
-		})
-	}
-	p.send(`{"id":"state","type":"get_state"}`)
-	p.await("state after handled queue input", func(record rpcRecord) bool {
-		if record["type"] != "response" || record["id"] != "state" {
-			return false
-		}
-		data, _ := record["data"].(map[string]any)
-		if data["pendingMessageCount"] != float64(0) {
-			t.Fatalf("pendingMessageCount = %v, want 0: a handled message was queued", data["pendingMessageCount"])
-		}
-		return true
-	})
-	p.closeAndWait("after handled queue input")
-}
-
 // TestRPCReadsCommandLinesWithoutALengthCap pins upstream jsonl.ts
 // attachJsonlLineReader, which buffers until "\n" with no line cap. Pig's
 // scanner stopped at 16 MiB and ended the session with a read error, so a

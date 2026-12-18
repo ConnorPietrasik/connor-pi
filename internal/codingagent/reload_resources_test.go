@@ -201,35 +201,6 @@ func waitShortcutCall(t *testing.T, calls <-chan struct{}, label string) {
 	}
 }
 
-func writeNodeShortcutExtension(t *testing.T, source, marker string) {
-	t.Helper()
-	content := `import fs from "node:fs";
-export default function register(pi) {
-  pi.registerShortcut("ctrl+shift+right", {
-    description: "reload probe",
-    handler: () => fs.appendFileSync(process.env.PIG_SHORTCUT_TEST_OUTPUT, ` + fmt.Sprintf("%q", marker+"\n") + `),
-  });
-}
-`
-	if err := os.WriteFile(filepath.Join(source, "main.ts"), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func waitFileContains(t *testing.T, path, want string) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		data, err := os.ReadFile(path)
-		if err == nil && strings.Contains(string(data), want) {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	data, _ := os.ReadFile(path)
-	t.Fatalf("%s = %q, want to contain %q", path, data, want)
-}
-
 func TestReloadSkillsUsesStartupValidationAndKeepsValidSiblings(t *testing.T) {
 	m, _ := newExtensionDialogProbe(t)
 	root := t.TempDir()

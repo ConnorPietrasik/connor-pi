@@ -439,47 +439,6 @@ func TestListenHostsForgetsAClosedConnectionsHost(t *testing.T) {
 	}
 }
 
-func TestListenASecondSIGTERMEndsAServerWhoseSessionDisposeHangs(t *testing.T) {
-	dir := listenTempDir(t)
-	report := filepath.Join(dir, "report")
-	fixture, err := filepath.Abs(filepath.Join("testdata", "listen-hang-shutdown.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "pig.sock")
-	server := startListenServer(t, append(listenEnv(t, dir), "LISTEN_SHUTDOWN_REPORT="+report),
-		"--mode", "rpc", "--listen", path, "--model", "test-faux/echo", "--no-session", "-e", fixture)
-	server.path = path
-	conn := server.dial()
-	requestResponse(conn, "ready", "get_state")
-	server.signal(syscall.SIGTERM)
-	// The handler's report proves the first signal's dispose is the one hanging.
-	deadline := time.Now().Add(server.budget)
-	for {
-		if data, _ := os.ReadFile(report); strings.Contains(string(data), "session_shutdown") {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("session_shutdown never reached the handler\n%s", server.stderr())
-		}
-		select {
-		case <-server.exited:
-			t.Fatalf("the server exited before the second signal: %d\n%s", server.code, server.stderr())
-		case <-time.After(20 * time.Millisecond):
-		}
-	}
-	select {
-	case <-server.exited:
-		t.Fatalf("the server exited with a hung dispose and one signal: %d", server.code)
-	default:
-	}
-	server.signal(syscall.SIGTERM)
-	if code := server.waitForExit(); code != 128+int(syscall.SIGTERM) {
-		t.Fatalf("exit %d, want %d\n%s", code, 128+int(syscall.SIGTERM), server.stderr())
-	}
-	server.requireSocketGone()
-}
-
 // waitForEOF consumes records until the server closes the connection.
 func (p *rpcProcess) waitForEOF() {
 	p.t.Helper()
@@ -581,60 +540,6 @@ func (s *listenServer) waitForFile(path, what string) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-}
-
-// The second connection's build runs an extension factory that never returns; its marker proves the build is in flight when the signal lands. The shutdown cancels the build, so the first signal ends the server.
-func TestListenExitsOnSIGTERMDuringABuild(t *testing.T) {
-	dir := listenTempDir(t)
-	marker := filepath.Join(dir, "building")
-	fixture, err := filepath.Abs(filepath.Join("testdata", "listen-hang-build.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "pig.sock")
-	server := startListenServer(t, append(listenEnv(t, dir), "LISTEN_BUILD_COUNT="+filepath.Join(dir, "count"), "LISTEN_BUILD_MARKER="+marker),
-		"--mode", "rpc", "--listen", path, "--model", "test-faux/echo", "--no-session", "-e", fixture)
-	server.path = path
-	first := server.dial()
-	requestResponse(first, "ready", "get_state")
-	conn, err := net.Dial("unix", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	server.waitForFile(marker, "the second connection's build")
-	server.signal(syscall.SIGTERM)
-	if code := server.waitForExit(); code != 128+int(syscall.SIGTERM) {
-		t.Fatalf("exit %d, want %d\n%s", code, 128+int(syscall.SIGTERM), server.stderr())
-	}
-	server.requireSocketGone()
-}
-
-// The second connection's first bind waits in a session_start handler that never returns (an extension awaiting a dialog the dying client will never answer); its marker proves the handler is pending when the signal lands. Pi's shutdown() does not wait for a pending session_start handler, so the first signal ends the server.
-func TestListenExitsOnSIGTERMDuringAHungSessionStart(t *testing.T) {
-	dir := listenTempDir(t)
-	marker := filepath.Join(dir, "starting")
-	fixture, err := filepath.Abs(filepath.Join("testdata", "listen-hang-start.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "pig.sock")
-	server := startListenServer(t, append(listenEnv(t, dir), "LISTEN_BUILD_COUNT="+filepath.Join(dir, "count"), "LISTEN_BUILD_MARKER="+marker),
-		"--mode", "rpc", "--listen", path, "--model", "test-faux/echo", "--no-session", "-e", fixture)
-	server.path = path
-	first := server.dial()
-	requestResponse(first, "ready", "get_state")
-	conn, err := net.Dial("unix", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	server.waitForFile(marker, "the second connection's session_start")
-	server.signal(syscall.SIGTERM)
-	if code := server.waitForExit(); code != 128+int(syscall.SIGTERM) {
-		t.Fatalf("exit %d, want %d\n%s", code, 128+int(syscall.SIGTERM), server.stderr())
-	}
-	server.requireSocketGone()
 }
 
 // Ctrl+C is a termination signal under --listen: the sessions shut down and the socket file is removed.

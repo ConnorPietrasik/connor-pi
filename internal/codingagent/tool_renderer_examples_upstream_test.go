@@ -16,10 +16,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
-// examplesDir is the vendored copy of .upstream/v0.99.2/packages/coding-agent/examples/extensions
-// (tool-renderer-examples.test.ts:13), which vendor-pi-dist.sh keeps byte-identical to the pinned package.
-var examplesDir = filepath.Join("..", "..", "coding", "extension", "host", "subprocess", "runtime-node", "shims", "pi-dist", "pi-coding-agent", "examples", "extensions")
-
 // rendererExampleState ports getSessionState (tool-renderer-examples.test.ts:34-62): a session over an empty
 // agent directory with no skills, prompt templates or context files, optionally loading one extension, with the
 // given tools active. tempDir is the test's working directory (beforeEach, :23-27), shared by the baseline and the

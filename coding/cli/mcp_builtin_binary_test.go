@@ -324,59 +324,6 @@ func lastToolResult(results []string) string {
 	return results[len(results)-1]
 }
 
-// With a server of the default (`codemode`) exposure tool_search is active and the server's tools are never declared to
-// the model; the `mcp_servers` section of the system prompt lists the server; tool_search finds the tool and the model
-// calls it; and a server that never answers `initialize` neither holds the first prompt nor keeps a search that does not
-// name it waiting. The expectations follow Pi 0.99.2: extensions/mcp/index.ts (before_agent_start, tool_call,
-// waitForDirectServers), mcp-servers.ts (renderServersSection) and the extensions list in extensions/index.ts.
-func TestBuiltinMCPExtensionServesDefaultExposureServersInEveryMode(t *testing.T) {
-	for _, mode := range []string{"print", "json", "rpc", "interactive"} {
-		t.Run(mode, func(t *testing.T) {
-			result := runPigWithMCP(t, mcpBinaryRun{
-				mode:   mode,
-				prompt: "go",
-				servers: []mcpBinaryServer{
-					{name: "docs", env: map[string]string{"MCP_FIXTURE_INSTRUCTIONS": "Docs search.\nLong guidance."}},
-					{name: "slow", env: map[string]string{"MCP_FIXTURE_INITIALIZE_DELAY_MS": "-1"}},
-				},
-				steps: []chatStep{
-					chatCall("tool_search", map[string]any{"query": "search the docs", "limit": 1}),
-					chatCall("mcp__docs__search", map[string]any{"query": "q"}),
-					chatText("done"),
-				},
-			})
-			requests := result.chat.recorded()
-			if len(requests) != 3 {
-				t.Fatalf("requests = %d, want 3\n%s", len(requests), result.output)
-			}
-			first := requests[0]
-			if !slices.Contains(first.Tools, "tool_search") {
-				t.Errorf("tools = %v, want tool_search declared: a server of this exposure activates it", first.Tools)
-			}
-			for _, tool := range first.Tools {
-				if strings.HasPrefix(tool, "mcp__") {
-					t.Errorf("tools = %v, want no MCP tool declared to the model", first.Tools)
-				}
-			}
-			// The slow server never connects, so it stays in `<mcp_servers>` by name.
-			// In Pi v1.9.0 (extensions/mcp/index.ts), a server of this exposure appears in `<mcp_servers>` until it
-			// connects, then carries the first line of its instructions (`- mcp__docs: Docs search.`).
-			if !strings.Contains(first.System, "- mcp__slow (tool_search)\n") {
-				t.Errorf("system prompt lacks the slow server:\n%s", first.System)
-			}
-			if !strings.Contains(first.System, "mcp__docs (tool_search)") && !strings.Contains(first.System, "- mcp__docs: Docs search.\n") {
-				t.Errorf("system prompt lacks the docs server:\n%s", first.System)
-			}
-			if last := lastToolResult(requests[2].Results); !strings.Contains(last, "q guide") {
-				t.Errorf("tool results = %q, want the server's result %q", requests[2].Results, "q guide")
-			}
-			if !slices.Equal(result.log, []string{`docs:search:{"query":"q"}`}) {
-				t.Errorf("server calls = %q", result.log)
-			}
-		})
-	}
-}
-
 // With a `deferred` server tool_search is active, waits for the servers, and loads the matching tool, which the model
 // calls on its next request (extensions/mcp/index.ts tool_call, tool-search/tool.ts).
 func TestBuiltinMCPExtensionServesDeferredServersThroughToolSearch(t *testing.T) {
@@ -461,39 +408,6 @@ func TestBuiltinMCPExtensionUpdatesTheServersSectionWithTheNextPrompt(t *testing
 	}
 	if !strings.Contains(requests[2].System, "- mcp__docs (tool_search): Docs search.\n") || strings.Contains(requests[2].System, "Long guidance") {
 		t.Errorf("second prompt's system messages lack the server summary:\n%s", requests[2].System)
-	}
-}
-
-// A server a loaded extension registers reaches the built-in MCP extension in every mode: the Session's runner shares the
-// extension host's registrations, so mcp_servers_change fires for it and tool_search finds its tool (Pi's runner and
-// the extension runtime are one object, runner.ts registerMcpServer / emit mcp_servers_change).
-func TestBuiltinMCPExtensionConnectsServersRegisteredByExtensions(t *testing.T) {
-	for _, mode := range []string{"print", "json", "rpc", "interactive"} {
-		t.Run(mode, func(t *testing.T) {
-			result := runPigWithMCP(t, mcpBinaryRun{
-				mode:       mode,
-				prompt:     "go",
-				extensions: []string{"testdata/mcp/register-stdio.mjs"},
-				steps: []chatStep{
-					chatCall("tool_search", map[string]any{"query": "search", "limit": 1}),
-					chatCall("mcp__bundled__search", map[string]any{"query": "q"}),
-					chatText("done"),
-				},
-			})
-			requests := result.chat.recorded()
-			if len(requests) != 3 {
-				t.Fatalf("requests = %d, want 3\n%s", len(requests), result.output)
-			}
-			if !strings.Contains(requests[0].System, "mcp__bundled (tool_search)") && !strings.Contains(requests[0].System, "- mcp__bundled\n") {
-				t.Errorf("system prompt lacks the registered server:\n%s", requests[0].System)
-			}
-			if last := lastToolResult(requests[2].Results); !strings.Contains(last, "q guide") {
-				t.Errorf("tool results = %q, want the registered server's result", requests[2].Results)
-			}
-			if !slices.Equal(result.log, []string{`bundled:search:{"query":"q"}`}) {
-				t.Errorf("server calls = %q", result.log)
-			}
-		})
 	}
 }
 

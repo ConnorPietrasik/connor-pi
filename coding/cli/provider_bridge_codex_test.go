@@ -5,15 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/gorilla/websocket"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
@@ -43,49 +40,6 @@ func (s *codexWireServer) currentMode() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.mode
-}
-
-func newCodexWireServer(t *testing.T) *codexWireServer {
-	t.Helper()
-	wire := &codexWireServer{}
-	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
-	wire.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			wire.posts.Add(1)
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(w, "data: {\"type\":\"response.done\",\"response\":{\"id\":\"resp_sse\",\"status\":\"completed\"}}\n\n")
-			return
-		}
-		conn, err := upgrader.Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		wire.upgrades.Add(1)
-		defer func() { _ = conn.Close() }()
-		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				return
-			}
-			wire.messages.Add(1)
-			if wire.currentMode() == "drop" {
-				_ = conn.WriteJSON(map[string]any{"type": "response.output_item.added", "output_index": 0, "item": map[string]any{"type": "message", "id": "msg_x", "status": "in_progress"}})
-				_ = conn.WriteJSON(map[string]any{"type": "response.output_text.delta", "output_index": 0, "delta": "partial"})
-				return
-			}
-			for _, event := range []map[string]any{
-				{"type": "response.output_item.added", "output_index": 0, "item": map[string]any{"type": "message", "id": "msg_ok", "status": "in_progress"}},
-				{"type": "response.output_text.delta", "output_index": 0, "delta": "ok"},
-				{"type": "response.output_item.done", "output_index": 0, "item": map[string]any{"type": "message", "id": "msg_ok", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": "ok"}}}},
-				{"type": "response.completed", "response": map[string]any{"id": "resp_ok", "status": "completed"}},
-			} {
-				if err := conn.WriteJSON(event); err != nil {
-					return
-				}
-			}
-		}
-	}))
-	t.Cleanup(wire.Close)
-	return wire
 }
 
 func codexBridgeLine(id, baseURL, sessionID string) string {

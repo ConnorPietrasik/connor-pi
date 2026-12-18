@@ -6,83 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/coding"
 	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
-
-func newModelRegistryTestSession(t *testing.T, services *coding.AgentSessionServices) *coding.Session {
-	t.Helper()
-	model, err := coding.BuildModel("openai/gpt-5.4", services)
-	if err != nil {
-		t.Fatal(err)
-	}
-	runtime, err := coding.NewRuntime(coding.RuntimeOptions{Services: services})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runtime.Close() })
-	session, err := runtime.New(coding.SessionStartOptions{Model: model, NoSession: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
-	return session
-}
-
-func TestModelOperationsThroughPrintJSONAndRPCEntrypoints(t *testing.T) {
-	t.Parallel()
-	binary := buildPigBinaryForSignalTest(t)
-	fixture, err := filepath.Abs(filepath.Join("testdata", "model-operations-entrypoint.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, mode := range []string{"print", "json", "rpc"} {
-		t.Run(mode, func(t *testing.T) {
-			home := t.TempDir()
-			agentDir := filepath.Join(home, "agent")
-			if err := os.MkdirAll(agentDir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			config := `{"providers":{"test-faux":{"baseUrl":"http://localhost:0","api":"test-faux","authHeader":false,"models":[{"id":"faux-1","name":"Test Faux","api":"test-faux","input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":128000,"maxTokens":4096}]}}}`
-			if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			marker := filepath.Join(home, "model-operations.marker")
-			args := []string{"--model", "test-faux/faux-1", "--no-session", "-e", fixture}
-			switch mode {
-			case "print":
-				args = append(args, "--print", "What is 20+22?")
-			case "json":
-				args = append(args, "--mode", "json", "--print", "What is 20+22?")
-			case "rpc":
-				args = append(args, "--mode", "rpc")
-			}
-			ctx := testbudget.Context(t)
-			command := exec.CommandContext(ctx, binary, args...)
-			command.Env = append(os.Environ(), "PIG_HOME="+home, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_MODEL_OPERATIONS_MARKER="+marker, "PIG_QUIET_STARTUP=1")
-			if mode == "rpc" {
-				command.Stdin = strings.NewReader("{\"id\":\"prompt\",\"type\":\"prompt\",\"message\":\"What is 20+22?\"}\n")
-			}
-			var output bytes.Buffer
-			command.Stdout = &output
-			command.Stderr = &output
-			if err := command.Run(); err != nil {
-				t.Fatalf("%s entrypoint: %v\n%s", mode, err, output.String())
-			}
-			observed, err := os.ReadFile(marker)
-			if err != nil {
-				t.Fatalf("%s marker: %v\n%s", mode, err, output.String())
-			}
-			if string(observed) != mode {
-				t.Fatalf("%s extension mode = %q", mode, observed)
-			}
-		})
-	}
-}
 
 // piModelRegistryObjects runs a model registry program through the installed Pi 1.2.0's ModelRuntime, the runtime behind an
 // extension's ctx.modelRegistry (testdata/model-registry-oracle.mjs), and returns, for each find step, JSON.stringify of each

@@ -163,34 +163,6 @@ func TestStartupRejectsInvalidSettingsFileURL(t *testing.T) {
 	}
 }
 
-// resource-loader.ts:382-385,549-560 resolves settings before loading even the pre-trust extension factories.
-func TestInvalidSettingsFileURLStopsPreTrustFactories(t *testing.T) {
-	root := t.TempDir()
-	cwd, agentDir := filepath.Join(root, "project"), filepath.Join(root, "agent")
-	marker := filepath.Join(root, "factory-ran")
-	quoted, err := json.Marshal(marker)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeResourceLoaderFixture(t, filepath.Join(codingagent.ProjectConfigDir(cwd), "settings.json"), `{}`)
-	writeResourceLoaderFixture(t, filepath.Join(agentDir, "settings.json"), `{"skills":["file:///a%2Fb"]}`)
-	writeResourceLoaderFixture(t, filepath.Join(agentDir, "extensions", "probe.js"), `import {writeFileSync} from "node:fs"; export default function() { writeFileSync(`+string(quoted)+`, "ran"); }`)
-	binary := buildPigBinaryForSignalTest(t)
-	run := runPigStartup(t, binary, root, agentDir, cwd, "", "--no-session", "--print", "hello")
-	if _, err := os.Stat(marker); !os.IsNotExist(err) {
-		t.Fatalf("pre-trust factory ran before settings validation: %v", err)
-	}
-	var exitErr *exec.ExitError
-	if !errors.As(run.err, &exitErr) || exitErr.ExitCode() != 1 || run.stdout != "" || run.stderr != "Error: "+invalidFileURLMessage()+"\n" {
-		t.Fatalf("startup = %v, stdout %q, stderr %q", run.err, run.stdout, run.stderr)
-	}
-	writeResourceLoaderFixture(t, filepath.Join(agentDir, "settings.json"), `{}`)
-	run = runPigStartup(t, binary, root, agentDir, cwd, "", "--no-session", "--print", "hello")
-	if data, err := os.ReadFile(marker); err != nil || string(data) != "ran" {
-		t.Fatalf("valid settings did not load the fixture factory: %v, %q; stderr %q", err, data, run.stderr)
-	}
-}
-
 // interactive-mode.ts:6222-6255: /reload runs resourceLoader.reload(); its throw
 // for an invalid settings file: URL becomes `Reload failed: <message>`. The
 // snapshot provider carries that error to the reload step.

@@ -109,8 +109,6 @@ func parse(t *testing.T, document string) any {
 	return value
 }
 
-func schemaOf(t *testing.T, path string) any { return renderedJSON(t, path) }
-
 // "matches the four committed artifacts"
 func TestCommittedSchemasMatchTheRenderedArtifacts(t *testing.T) {
 	want := []string{"schemas/models.schema.json", "schemas/settings.schema.json", "schemas/keybindings.schema.json", "schemas/theme.schema.json", "schemas/mcp.schema.json"}

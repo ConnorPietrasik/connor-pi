@@ -125,29 +125,6 @@ func TestProviderBridgeStreamsEventsThenTheResultInOrder(t *testing.T) {
 	}
 }
 
-func TestProviderBridgeCancelEndsTheStreamWithAnAbortedTerminalEvent(t *testing.T) {
-	hold := make(chan struct{})
-	defer close(hold)
-	server := bridgeServer(t, hold)
-	run := startBridge(t)
-	writeBridge(t, run.stdin, bridgeLine("a", "stream", true, server.URL))
-	run.until(t, "a", "event")
-	writeBridge(t, run.stdin, `{"id":"a","type":"cancel"}`+"\n")
-	got := run.until(t, "a", "result")
-	raw, _ := json.Marshal(got[len(got)-1].Result)
-	if !strings.Contains(string(raw), `"stopReason":"aborted"`) {
-		t.Fatalf("a cancelled stream ends aborted, got %s", raw)
-	}
-	// The caller's stream (shims/provider-bridge-client.mjs) resolves its result only from a terminal event, so the provider's aborted error event must precede the result line.
-	if len(got) < 2 || got[len(got)-2].Type != "event" {
-		t.Fatalf("a cancelled stream delivers its terminal event before the result, got %v", got)
-	}
-	terminal, _ := json.Marshal(got[len(got)-2].Event)
-	if !strings.Contains(string(terminal), `"type":"error"`) || !strings.Contains(string(terminal), `"reason":"aborted"`) {
-		t.Fatalf("a cancelled stream's last event is the provider's aborted error event, got %s", terminal)
-	}
-}
-
 func TestProviderBridgeAnInvalidRequestAnswersOnTheSameID(t *testing.T) {
 	run := startBridge(t)
 	writeBridge(t, run.stdin, `{"id":"bad","type":"stream","model":{"provider":"x"},"request":{}}`+"\n")

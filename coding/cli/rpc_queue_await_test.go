@@ -44,25 +44,6 @@ func TestRPCBashCompletesWhileProviderIsPending(t *testing.T) {
 	f.finish()
 }
 
-// Rejections from the awaited queue APIs yield too; they cannot escape inside the admitting input callback.
-func TestRPCQueueErrorsYieldToInputBatch(t *testing.T) {
-	home := t.TempDir()
-	p := startRPCUIFixture(t, []string{"PIG_HOME=" + home, "PIG_CODING_AGENT_DIR=" + filepath.Join(home, "agent")}, "--offline", "--no-session", "--model", "test-faux/faux-1")
-	p.send("{\"id\":\"steer\",\"type\":\"steer\",\"message\":\"/block-model-select\"}\n{\"id\":\"follow\",\"type\":\"follow_up\",\"message\":\"/block-model-select\"}\n{\"id\":\"sync\",\"type\":\"abort_retry\"}")
-	var records []rpcRecord
-	p.await("queue rejections", func(r rpcRecord) bool { records = append(records, r); return len(records) == 3 })
-	message := `Extension command "/block-model-select" cannot be queued. Use prompt() or execute the command when not streaming.`
-	want := []rpcRecord{
-		{"id": "sync", "type": "response", "command": "abort_retry", "success": true},
-		{"id": "steer", "type": "response", "command": "steer", "success": false, "error": message},
-		{"id": "follow", "type": "response", "command": "follow_up", "success": false, "error": message},
-	}
-	if !reflect.DeepEqual(records, want) {
-		t.Fatalf("records=%v want=%v", records, want)
-	}
-	p.closeAndWait("after queue rejections")
-}
-
 // Pi rpc-mode.ts:417-425 awaits both Session queue APIs and answers with their dispositions (agent-session.ts:2093,2130). Their nested fulfilled Promises do not publish a response inside jsonl.ts:onData's input batch.
 func TestRPCQueueRepliesYieldToInputBatch(t *testing.T) {
 	home := t.TempDir()

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -9,33 +8,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
-
-// D92: a Binary without the Node runtime reports a TypeScript extension as
-// stripped through Pi's extension load failure (exit 1 with the `-ne` hint),
-// whether the extension is discovered or named with -e; without it the run
-// completes with the faux model.
-func TestStrippedBinaryReportsTypeScriptExtensionStripped(t *testing.T) {
-	project := t.TempDir()
-	extensions := filepath.Join(project, ".pig", "extensions")
-	if err := os.MkdirAll(extensions, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(extensions, "hello.ts"), []byte("export default function (pi: any) {}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	want := pigstrip.Error("The TypeScript and JavaScript extension runtime", pigstrip.ListFeatures, pigstrip.NodeExtensions).Error()
-	for _, args := range [][]string{{"--approve"}, {"-ne", "-e", "./.pig/extensions/hello.ts"}} {
-		args = append(append([]string{"-p", "--model", "test-faux/faux-1"}, args...), "reply with exactly: done")
-		stdout, stderr, code := runStrippedPig(t, project, args...)
-		if code != 1 || !strings.Contains(stderr, `Failed to load extension "`) || !strings.Contains(stderr, want) || !strings.Contains(stderr, "-ne") {
-			t.Fatalf("pig %v: exit %d\nstdout: %q\nstderr: %q\nwant a load failure naming %q", args, code, stdout, stderr, want)
-		}
-	}
-	stdout, stderr, code := runStrippedPig(t, project, "-p", "--approve", "-ne", "--model", "test-faux/faux-1", "reply with exactly: done")
-	if code != 0 || strings.TrimSpace(stdout) != "done" {
-		t.Fatalf("pig -ne: exit %d\nstdout: %q\nstderr: %q", code, stdout, stderr)
-	}
-}
 
 // D92: a Binary without the extension SDKs answers `pig reload --sdk-path
 // <lang>` and `pig extension init --lang <lang>` with the strip, not an

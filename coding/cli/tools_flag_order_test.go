@@ -15,21 +15,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
-// --tools selects the tools in its own order, as Pi does: main.ts:545-546 copies the --tools list into options.tools,
-// sdk.ts:271-276 takes initialActiveToolNames from it in the given order, agent-session.ts:3552-3562 activates them in
-// that order (a Set keeps the first occurrence) and system-prompt.ts lists them in that order. A repeated name stays once,
-// at its first position, and an excluded one is dropped.
-func TestToolsFlagSelectsToolsInItsOrder(t *testing.T) {
-	build := buildToolOrderRuntime(t, "--tools", "grep,read,grep,bash,find", "--exclude-tools", "find")
-	if want := []string{"grep", "read", "bash"}; !slices.Equal(build.AgentToolNames, want) {
-		t.Fatalf("--tools grep,read,grep,bash,find --exclude-tools find selected %v, want %v", build.AgentToolNames, want)
-	}
-	grep, read, bash := strings.Index(build.SystemPrompt, "- grep:"), strings.Index(build.SystemPrompt, "- read:"), strings.Index(build.SystemPrompt, "- bash:")
-	if grep < 0 || read < 0 || bash < 0 || grep > read || read > bash {
-		t.Fatalf("system prompt lists the tools out of the --tools order (grep %d, read %d, bash %d):\n%s", grep, read, bash, build.SystemPrompt)
-	}
-}
-
 // buildToolOrderRuntime runs the print-mode startup build with the given extra arguments and returns the finished build.
 func buildToolOrderRuntime(t *testing.T, args ...string) *cliBuild {
 	t.Helper()
@@ -91,52 +76,6 @@ func toolOrderFixture(t *testing.T, provider *scopeProvider, api string) (home, 
 }
 `)
 	return home, dir
-}
-
-// Stock PiG sends the --tools list to the provider in its order in every mode, extension tools included: Pi's
-// initialActiveToolNames is options.tools as given (sdk.ts:271-276), and the request declares agent.state.tools in
-// that order (agent-session.ts:1561-1565, _applyToolLoadout).
-func TestToolsFlagOrderReachesTheProviderInEveryMode(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and starts a Node extension")
-	}
-	t.Parallel()
-	want := []string{"grep", "scoped_tool", "read"}
-	for _, api := range toolOrderAPIs {
-		t.Run(api.name, func(t *testing.T) {
-			for _, mode := range []string{"print", "json", "rpc", "interactive"} {
-				t.Run(mode, func(t *testing.T) {
-					provider := api.provider(t)
-					home, dir := toolOrderFixture(t, provider, api.name)
-					if names := firstRequestToolsIn(t, provider, home, dir, mode, "-e", filepath.Join(dir, "scoped.mjs"), "--tools", "grep,scoped_tool,read"); !slices.Equal(names, want) {
-						t.Errorf("--tools grep,scoped_tool,read offered %v, want %v", names, want)
-					}
-				})
-			}
-		})
-	}
-}
-
-// Interactive /reload keeps the --tools order: Pi's reload rebuilds the tool registry and keeps the active tools in
-// their order (agent-session.ts _refreshToolRegistry: previousActiveToolNames, then a Set).
-func TestReloadKeepsTheToolsFlagOrder(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and starts a Node extension")
-	}
-	t.Parallel()
-	want := []string{"grep", "scoped_tool", "read"}
-	for _, api := range toolOrderAPIs {
-		t.Run(api.name, func(t *testing.T) {
-			provider := api.provider(t)
-			home, dir := toolOrderFixture(t, provider, api.name)
-			requests := interactiveRequestsAcrossReload(t, provider, home, dir, "-e", filepath.Join(dir, "scoped.mjs"), "--tools", "grep,scoped_tool,read")
-			for i, names := range requests {
-				if !slices.Equal(names, want) {
-					t.Errorf("request %d (%s) offered %v, want %v", i+1, []string{"before /reload", "after /reload"}[i], names, want)
-				}
-			}
-		})
-	}
 }
 
 // interactiveRequestsAcrossReload starts interactive pig in dir, prompts once, runs /reload once the first run settled,

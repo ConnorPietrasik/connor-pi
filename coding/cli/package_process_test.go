@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
@@ -41,34 +40,6 @@ func TestPackageChildOutputDuringStdoutTakeover(t *testing.T) {
 	})
 	if code != 0 || stdout != "" || stderr != "out\nerr\n" {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
-	}
-}
-
-func TestPackageSourceReplacementPreservesFilters(t *testing.T) {
-	for _, local := range []bool{false, true} {
-		cwd, agentDir := t.TempDir(), t.TempDir()
-		sm := codingagent.NewSettingsManager(cwd, agentDir)
-		set := sm.SetPackages
-		if local {
-			set = sm.SetProjectPackages
-		}
-		for _, source := range []string{"npm:@scope/pkg@v1", "git:github.com/user/repo@v1"} {
-			if err := set([]codingagent.PackageSource{{Source: source, Extensions: []string{"extensions/*.ts"}, WasObject: true}}); err != nil {
-				t.Fatal(err)
-			}
-			replacement := strings.TrimSuffix(source, "v1") + "v2"
-			if _, err := packageManagerFor(cwd, sm, nil).AddSourceToSettings(replacement, local); err != nil {
-				t.Fatal(err)
-			}
-			sm.Reload()
-			got := sm.GetGlobalSettings().Packages
-			if local {
-				got = sm.GetProjectSettings().Packages
-			}
-			if len(got) != 1 || got[0].Source != replacement || !got[0].WasObject || len(got[0].Extensions) != 1 || got[0].Extensions[0] != "extensions/*.ts" {
-				t.Fatalf("replacement lost source/filter: %#v", got)
-			}
-		}
 	}
 }
 

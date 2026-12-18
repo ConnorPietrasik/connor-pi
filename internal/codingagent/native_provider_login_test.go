@@ -1,16 +1,13 @@
 package codingagent
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 	"github.com/Pi-in-Go/PiG/tui"
@@ -190,51 +187,6 @@ func goFactoryFixtureConfig(t *testing.T, dir, name, module, source string) subp
 	return subprocess.ExtConfig{Name: name, Enabled: true, Source: dir, RuntimeKind: "subprocess", RuntimeLanguage: "go",
 		SDKName: "github.com/Pi-in-Go/PiG/extensions/sdk", Isolation: "isolated", EntrypointKind: "factory",
 		ModulePath: module, Package: module, Factory: "Extension", ContentHash: name}
-}
-
-func newNativeLoginMode(t *testing.T, language string) *InteractiveMode {
-	t.Helper()
-	m := newPostLoginTestMode(t)
-	m.runCtx = t.Context()
-	m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-	loadNativeLoginFixture(t, m, language)
-	return m
-}
-
-func nativeLoginOptions(m *InteractiveMode, id string) []tui.OAuthProvider {
-	return slices.DeleteFunc(m.getLoginProviderOptions(false), func(option tui.OAuthProvider) bool { return option.ID != id })
-}
-
-func dispatchLogin(t *testing.T, m *InteractiveMode, args string) <-chan error {
-	t.Helper()
-	done := make(chan error, 1)
-	go func() { done <- NewSlashRegistry().Dispatch(m.buildSlashContext(t.Context()), "/login "+args, nil) }()
-	return done
-}
-
-func awaitLogin(t *testing.T, done <-chan error) {
-	t.Helper()
-	select {
-	case err := <-done:
-		if err != nil && !errors.Is(err, errLoginCancelled) {
-			t.Fatal(err)
-		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("/login did not return")
-	}
-}
-
-func storedNativeCredential(t *testing.T, m *InteractiveMode, id string) (ai.Credential, bool) {
-	t.Helper()
-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	credential, ok, err := auth.GetRaw(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return credential, ok
 }
 
 // renderOnLoop renders component on the goroutine that runs the login's modal loop, which draws every frame in production: the loop runs

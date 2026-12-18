@@ -91,34 +91,6 @@ func fauxRPCComparable(t testing.TB, value any) []byte {
 	return append(out, '\n')
 }
 
-func fauxRPCRecords(t testing.TB, fixture fauxRPCFixture) []json.RawMessage {
-	t.Helper()
-	var records []json.RawMessage
-	fauxRPCRun(t, fixture, func(frame any) {
-		raw, err := json.Marshal(frame)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		var head struct {
-			Type    string `json:"type"`
-			Message *struct {
-				Role string `json:"role"`
-			} `json:"message"`
-			AssistantMessageEvent json.RawMessage `json:"assistantMessageEvent"`
-		}
-		if err := json.Unmarshal(raw, &head); err != nil {
-			t.Error(err)
-			return
-		}
-		// probe.mjs `extension.mjs` records assistant message_start/message_end and message_update.
-		if (head.Type == "message_start" || head.Type == "message_end") && head.Message != nil && head.Message.Role == "assistant" || head.Type == "message_update" {
-			records = append(records, raw)
-		}
-	})
-	return records
-}
-
 // fauxRPCRun drives one faux fixture through a Session and hands every frame subscribeRPCEvents converts to onFrame.
 func fauxRPCRun(t testing.TB, fixture fauxRPCFixture, onFrame func(any)) {
 	t.Helper()

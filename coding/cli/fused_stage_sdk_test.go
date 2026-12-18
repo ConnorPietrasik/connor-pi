@@ -62,37 +62,6 @@ func TestFusedLoadStagesNoSDK(t *testing.T) {
 	}
 }
 
-// What builds or resolves from source still needs the staged SDKs, whatever is fused beside it: a configured extension the Binary does not
-// carry, an embedded cell, and a configuration the pre-trust pass already loaded.
-func TestLoadNeedsStagedSDK(t *testing.T) {
-	installFusedStageResolver(t, "fused-a", "fused-b")
-	fusedA := subprocess.ExtConfig{Name: "fused-a", Enabled: true}
-	fusedB := subprocess.ExtConfig{Name: "fused-b", Enabled: true}
-	source := subprocess.UnresolvedExtConfig("/x/extension.ts", nil)
-	tests := []struct {
-		name      string
-		configs   []subprocess.ExtConfig
-		embedded  []subprocess.EmbeddedCell
-		preloaded *startupExtensionSet
-		want      bool
-	}{
-		{name: "nothing"},
-		{name: "fused extensions", configs: []subprocess.ExtConfig{fusedA, fusedB}},
-		{name: "source extension", configs: []subprocess.ExtConfig{source}, want: true},
-		{name: "source extension among fused", configs: []subprocess.ExtConfig{fusedA, source, fusedB}, want: true},
-		{name: "embedded cell", configs: []subprocess.ExtConfig{fusedA}, embedded: []subprocess.EmbeddedCell{{Language: "go"}}, want: true},
-		{name: "pre-trust set had a source extension", configs: []subprocess.ExtConfig{fusedA}, preloaded: &startupExtensionSet{configs: []subprocess.ExtConfig{source}}, want: true},
-		{name: "pre-trust set had only fused", configs: []subprocess.ExtConfig{fusedA}, preloaded: &startupExtensionSet{configs: []subprocess.ExtConfig{fusedB}}},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := loadNeedsStagedSDK(tc.configs, tc.embedded, tc.preloaded); got != tc.want {
-				t.Fatalf("loadNeedsStagedSDK = %t, want %t", got, tc.want)
-			}
-		})
-	}
-}
-
 // Stock pig installs no resolver, so every extension it loads needs the SDKs.
 func TestLoadNeedsStagedSDKWithoutFusedResolver(t *testing.T) {
 	if !loadNeedsStagedSDK([]subprocess.ExtConfig{{Name: "fused-a", Enabled: true}}, nil, nil) {

@@ -7,8 +7,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -269,85 +267,6 @@ func writeEnvelope(c net.Conn, env *Envelope) error {
 	}
 	_, err = c.Write(payload)
 	return err
-}
-
-// TestTerminalInputNodeShimEndToEnd drives a pi-shaped TypeScript extension
-// through the real node runtime: subscribe, consume a sentinel, pass an
-// ordinary key, then unsubscribe. The node shim previously threw on
-// onTerminalInput, so every pi extension reading raw input was dead under pig.
-func TestTerminalInputNodeShimEndToEnd(t *testing.T) {
-	skipWithoutNodeExtensions(t)
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
-	shortSockDir(t)
-
-	h := newTestHost(t)
-	bridge := NewUIBridge(func() {})
-	fakeUI := newTestUIContext()
-	bridge.SetUIContext(fakeUI)
-	h.SetUIBridge(bridge)
-	defer h.Shutdown("test done")
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	ext, err := h.Load(ctx, ExtConfig{
-		Name:    "terminal-input",
-		Source:  filepath.Join("testdata", "terminal-input.mjs"),
-		Enabled: true,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, ok := fakeUI.sendTerminalInput("\x1b[99~"); ok {
-		t.Fatal("host forwarded input before the extension subscribed")
-	}
-	if err := ext.Commands["term_subscribe"].Handler(context.Background(), ""); err != nil {
-		t.Fatal(err)
-	}
-
-	// Subscription crosses the wire: the command returns once the extension has
-	// sent ui.onTerminalInput, which the host may not have processed yet. Poll
-	// for registration, then assert the verdict on that same delivery.
-	var consumed bool
-	pollUntil(t, 5*time.Second, "extension subscribed but the host registered no input handler", func() bool {
-		c, ok := fakeUI.sendTerminalInput("\x1b[99~")
-		if !ok {
-			return false
-		}
-		consumed = c
-		return true
-	})
-	if !consumed {
-		t.Error("sentinel chunk was not consumed by the node extension")
-	}
-	if consumed, _ := fakeUI.sendTerminalInput("a"); consumed {
-		t.Error("ordinary keystroke was consumed; the editor would never see it")
-	}
-
-	// Pi's tui.ts does not catch a throwing input listener. The out-of-process
-	// handler cannot throw into the host, so the runtime reports the throw in
-	// the extension log, as the Go, Rust and Python SDKs do, and yields no
-	// verdict.
-	if err := ext.Commands["term_throw"].Handler(context.Background(), ""); err != nil {
-		t.Fatal(err)
-	}
-	pollUntil(t, 5*time.Second, "the throwing handler never received input", func() bool {
-		consumed, ok := fakeUI.sendTerminalInput("\x1b[99~")
-		if consumed {
-			t.Fatal("a throwing handler consumed the keystroke")
-		}
-		return ok && strings.Contains(readExtensionStderr(t, h, "terminal-input"), "terminal input handler exploded")
-	})
-
-	if err := ext.Commands["term_unsubscribe"].Handler(context.Background(), ""); err != nil {
-		t.Fatal(err)
-	}
-	pollUntil(t, 5*time.Second, "host kept forwarding input after unsubscribe", func() bool {
-		_, ok := fakeUI.sendTerminalInput("\x1b[99~")
-		return !ok
-	})
 }
 
 // readExtensionStderr returns the extension log the host captured for name.

@@ -194,42 +194,6 @@ func TestPrintModeSendsEveryPositionalMessage(t *testing.T) {
 	})
 }
 
-// TestPrintModeWaitsForExtensionPromptFromAgentSettled pins upstream print
-// mode, which binds the session to extensions: a prompt an agent_settled
-// handler sends runs before the initial prompt resolves, so the printed
-// answer is that run's. Pig bound no session actions in print mode, so
-// sendUserMessage failed and the first answer was printed.
-func TestPrintModeWaitsForExtensionPromptFromAgentSettled(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary")
-	}
-	bin := buildPigBinaryForSignalTest(t)
-	fixture, err := filepath.Abs(filepath.Join("testdata", "session-actions.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	devNull, err := os.Open(os.DevNull)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = devNull.Close() }()
-	ctx, cancel := context.WithTimeout(context.Background(), testbudget.Wait(t))
-	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "--model", "test-faux/faux-1", "-e", fixture, "-p", "reply with exactly: loop-start")
-	cmd.Dir = t.TempDir()
-	home := t.TempDir()
-	cmd.Env = append(os.Environ(), "PIG_HOME="+home, "PIG_CODING_AGENT_DIR="+filepath.Join(home, "agent"), "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic")
-	cmd.Stdin = devNull
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("pig: %v\nstderr: %s", err, stderr.String())
-	}
-	if stdout.String() != "loop-done\n" {
-		t.Fatalf("stdout = %q, want the extension-sent prompt's answer %q\nstderr: %s", stdout.String(), "loop-done\n", stderr.String())
-	}
-}
-
 // pig --fork <id> --no-session exits 1 with Pi's error before any session
 // work (main.ts validateForkFlags).
 func TestForkWithNoSessionExitsWithUpstreamError(t *testing.T) {

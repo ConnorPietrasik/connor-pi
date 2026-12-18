@@ -2,14 +2,10 @@ package cli
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding"
 	"github.com/Pi-in-Go/PiG/coding/extension"
-	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
 )
 
 // modelObjectMembers decodes a model object's members.
@@ -68,45 +64,6 @@ func TestModelObjectPreservesPiModelShape(t *testing.T) {
 		}
 	}
 	if cost, ok := got["cost"].(map[string]any); !ok || len(cost["tiers"].([]any)) != 1 {
-		t.Errorf("serialized cost = %#v", got["cost"])
-	}
-}
-
-func TestHeadlessModelCatalogUsesCompleteProjection(t *testing.T) {
-	agentDir := t.TempDir()
-	config := `{"providers":{"custom":{"baseUrl":"https://proxy.invalid/v1","api":"openai-responses","authHeader":false,"models":[{"id":"org/model/name","name":"Configured slash model","reasoning":false,"input":[],"cost":{"input":0,"output":7,"cacheRead":0.5,"cacheWrite":1.5,"tiers":[{"inputTokensAbove":1000,"input":1,"output":2,"cacheRead":0,"cacheWrite":0}]},"promptCache":{"short":120,"long":3600},"contextWindow":321000,"maxTokens":1234,"samplingParams":{"temperature":0},"headers":{"X-Test":"value"},"compat":{"supportsStrictMode":false}}]}}}`
-	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	services, err := coding.CreateAgentSessionServices(coding.CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: agentDir})
-	if err != nil {
-		t.Fatal(err)
-	}
-	bridge := subprocess.NewUIBridge(func() {})
-	session := newModelRegistryTestSession(t, services)
-	detach := coding.BindSessionModelOperations(bridge, session, services)
-	defer detach()
-	var got map[string]any
-	for _, object := range bridge.ModelCatalog() {
-		model := modelObjectMembers(t, object)
-		if model["provider"] == "custom" && model["id"] == "org/model/name" {
-			got = model
-			break
-		}
-	}
-	if got == nil {
-		t.Fatal("slash-containing model is absent from headless catalog")
-	}
-	for _, field := range []string{"baseUrl", "input", "cost", "samplingParams", "promptCache", "compat"} {
-		if _, ok := got[field]; !ok {
-			t.Errorf("serialized model is missing %q: %#v", field, got)
-		}
-	}
-	if input, ok := got["input"].([]any); !ok || len(input) != 0 {
-		t.Errorf("serialized input = %#v, want explicit empty array", got["input"])
-	}
-	cost, ok := got["cost"].(map[string]any)
-	if !ok || cost["input"] != float64(0) || cost["output"] != float64(7) || len(cost["tiers"].([]any)) != 1 {
 		t.Errorf("serialized cost = %#v", got["cost"])
 	}
 }

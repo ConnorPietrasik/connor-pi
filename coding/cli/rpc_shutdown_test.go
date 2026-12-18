@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"syscall"
@@ -237,21 +236,6 @@ var (
 	// The fixture's session_shutdown handler notifies; the aborted run's events are not forwarded.
 	rpcMidPromptInputEndStdout = []rpcRecord{rpcShutdownStartedNotify}
 )
-
-// After stdin ends mid-prompt, pig settles the aborted run first, as Pi's
-// dispose() does, and then delivers session_shutdown. Stdout gets only the
-// session_shutdown notification; the extension sees the whole aborted run
-// before session_shutdown.
-func TestRPCInputEndMidPromptDeliversPiShutdownSequence(t *testing.T) {
-	p, report := startRPCShutdownFixture(t)
-	afterEOF, events := endInputMidPrompt(p, report)
-	if !reflect.DeepEqual(afterEOF, rpcMidPromptInputEndStdout) {
-		t.Fatalf("stdout after stdin ended = %v, want %v", afterEOF, rpcMidPromptInputEndStdout)
-	}
-	if !slices.Equal(events, rpcMidPromptInputEndExtensionEvents) {
-		t.Fatalf("extension events = %v, want %v", events, rpcMidPromptInputEndExtensionEvents)
-	}
-}
 
 // startRPCShutdownFixtureWithSibling loads a second Node extension beside the
 // fixture, so both share one runtime process.

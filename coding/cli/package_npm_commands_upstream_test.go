@@ -13,7 +13,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/noderealpath"
 	"github.com/Pi-in-Go/PiG/internal/packagemanager"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // realPathSync is Node's realpathSync, which Pi's package-manager tests wrap around the install root they expect as --prefix (Pi 5f960a0e2): the directory
@@ -174,93 +173,6 @@ func TestPackageNpmRootCommandChangesOriginal(t *testing.T) {
 		}
 	}
 	fmt.Println("NPM_ROOT_CHANGE node20 found; node22 missing")
-}
-
-// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:1069
-func TestPackagePnpmManagedResolutionOriginal(t *testing.T) {
-	f := newPackageProcessFixture(t, `if(args[0]!=='install')process.exit(7);const root=args[args.indexOf('--prefix')+1],pkg=path.join(root,'node_modules','pnpm-pkg');fs.mkdirSync(path.join(pkg,'extensions'),{recursive:true});fs.writeFileSync(path.join(pkg,'package.json'),JSON.stringify({name:'pnpm-pkg',version:'1.0.0'}));fs.writeFileSync(path.join(pkg,'extensions/index.ts'),'export default function() {};');`)
-	if err := f.settings.SetNpmCommand([]string{"pnpm"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.settings.SetPackages([]codingagent.PackageSource{{Source: "npm:pnpm-pkg"}}); err != nil {
-		t.Fatal(err)
-	}
-	pkg := filepath.Join(f.agent, "npm", "node_modules", "pnpm-pkg")
-	for range 2 {
-		_, missing := ensureConfiguredPackagesInstalled(f.cwd, f.settings.AgentDir(), f.settings)
-		if len(missing) > 0 {
-			t.Fatal(missing)
-		}
-		requirePackageResource(t, f.items(t), filepath.Join(pkg, "extensions/index.ts"), tui.ResourceExtensions, true)
-	}
-	var installs []packageProcessCall
-	for _, c := range f.calls(t) {
-		if len(c.Args) > 0 && c.Args[0] == "install" {
-			installs = append(installs, c)
-		}
-	}
-	if len(installs) != 1 {
-		t.Fatalf("installs=%+v", installs)
-	}
-	requirePackageProcessCall(t, installs, "pnpm", []string{"install", "pnpm-pkg", "--prefix", realPathSync(t, filepath.Join(f.agent, "npm")), "--config.auto-install-peers=false", "--config.strict-peer-dependencies=false", "--config.strict-dep-builds=false"}, "")
-	if got := packagemanager.InstalledPathForSource(f.cwd, f.settings.AgentDir(), f.settings, "npm:pnpm-pkg", false); got != pkg {
-		t.Fatalf("installed=%s want=%s", got, pkg)
-	}
-}
-
-func TestPackagePnpmLegacyResolutionOriginal(t *testing.T) {
-	for _, tc := range []struct {
-		name               string
-		command            []string
-		malformed, resolve bool
-	}{
-		// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:1116
-		{"should load legacy pnpm global package paths from pnpm list output", []string{"pnpm"}, false, true},
-		// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:1159
-		{"should resolve wrapped pnpm global package paths from pnpm list output", []string{"mise", "exec", "node@20", "--", "pnpm"}, false, false},
-		// .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:1185
-		{"should ignore malformed legacy pnpm global package lists", []string{"pnpm"}, true, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newPackageProcessFixture(t, `if(args.slice(-5).join(' ')!=='list -g --depth 0 --json')throw new Error('unexpected command');console.log(process.env.PIG_TEST_PACKAGE_LIST);`)
-			root := filepath.Join(f.cwd, "pnpm", "global", "v11")
-			pkg := filepath.Join(root, "20-hash", "node_modules", "pnpm-pkg")
-			output := "not json"
-			if !tc.malformed {
-				writePackageResource(t, filepath.Join(pkg, "package.json"), `{"name":"pnpm-pkg","version":"1.0.0"}`)
-				writePackageResource(t, filepath.Join(pkg, "extensions/index.ts"), "export default function() {};")
-				data, _ := json.Marshal([]any{map[string]any{"path": root, "dependencies": map[string]any{"pnpm-pkg": map[string]string{"version": "1.0.0", "path": pkg}}}})
-				output = string(data)
-			}
-			t.Setenv("PIG_TEST_PACKAGE_LIST", output)
-			if err := f.settings.SetNpmCommand(tc.command); err != nil {
-				t.Fatal(err)
-			}
-			if tc.resolve {
-				if err := f.settings.SetPackages([]codingagent.PackageSource{{Source: "npm:pnpm-pkg"}}); err != nil {
-					t.Fatal(err)
-				}
-				_, missing := ensureConfiguredPackagesInstalled(f.cwd, f.settings.AgentDir(), f.settings)
-				if len(missing) > 0 {
-					t.Fatal(missing)
-				}
-				requirePackageResource(t, f.items(t), filepath.Join(pkg, "extensions/index.ts"), tui.ResourceExtensions, true)
-			}
-			want := pkg
-			if tc.malformed {
-				want = ""
-			}
-			if got := packagemanager.InstalledPathForSource(f.cwd, f.settings.AgentDir(), f.settings, "npm:pnpm-pkg", false); got != want {
-				t.Fatalf("installed=%s want=%s", got, want)
-			}
-			expected := append(append([]string{}, tc.command[1:]...), "list", "-g", "--depth", "0", "--json")
-			for _, call := range f.calls(t) {
-				if call.Command != tc.command[0] || !reflect.DeepEqual(call.Args, expected) {
-					t.Fatalf("unexpected process: %+v", call)
-				}
-			}
-		})
-	}
 }
 
 // .upstream/v0.87.1/packages/coding-agent/test/package-manager.test.ts:2328

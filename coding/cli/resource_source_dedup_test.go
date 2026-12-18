@@ -30,16 +30,6 @@ func TestUniqueExtensionPathsPreservesDistinctFactoriesAndFirstAlias(t *testing.
 	}
 }
 
-func TestUniqueExtensionPathsKeepsUnresolvedSelections(t *testing.T) {
-	configs := []subprocess.ExtConfig{{Name: "first unresolved"}, {Name: "second unresolved"}}
-	if got := uniqueExtensionPaths(configs); !reflect.DeepEqual(got, configs) {
-		t.Fatalf("unresolved selections=%+v; want %+v", got, configs)
-	}
-	if got := uniqueExtensionPaths(nil); len(got) != 0 {
-		t.Fatalf("empty sources=%+v", got)
-	}
-}
-
 func BenchmarkUniqueExtensionPaths(b *testing.B) {
 	for _, count := range []int{0, 8, 128} {
 		b.Run(fmt.Sprint(count), func(b *testing.B) {

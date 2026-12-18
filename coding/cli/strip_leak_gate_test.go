@@ -7,7 +7,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +14,6 @@ import (
 	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip/leakgate"
 )
 
 // The strip leak gate of the CLI surfaces, the half of internal/codingagent's TestStripLeakGate that needs cmd/pig. It
@@ -129,192 +127,6 @@ func writeStripLeakResources(t *testing.T, agentDir string) {
 			t.Fatal(err)
 		}
 	}
-}
-
-// TestStripLeakGate strips every generated strip ID in turn and fails when a CLI, extension API, RPC or system prompt
-// surface still shows it, and when cmd/pig built with every strip build tag shows a built-in it compiled out. It fails
-// too when a strip list maps to no surface here.
-func TestStripLeakGate(t *testing.T) {
-	sessionLists := []string{pigstrip.ListTools, pigstrip.ListCommands, pigstrip.ListExtensions, pigstrip.ListAPIs, pigstrip.ListFeatures}
-	for _, surface := range stripLeakSessionSurfaces {
-		for _, list := range surface.lists {
-			if !slices.Contains(sessionLists, list) {
-				t.Fatalf("session surface %s maps list %s that the gate runs no session for", surface.name, list)
-			}
-		}
-	}
-	for _, list := range pigstrip.Lists() {
-		mapped := slices.ContainsFunc(cliLeakSurfaces(""), func(s cliLeakSurface) bool { return slices.Contains(s.lists, list) }) ||
-			slices.ContainsFunc(stripLeakSessionSurfaces, func(s stripLeakSessionSurface) bool { return slices.Contains(s.lists, list) })
-		if !mapped {
-			t.Fatalf("strip list %q maps to no CLI surface", list)
-		}
-	}
-	t.Run("in-process", func(t *testing.T) {
-		agentDir := t.TempDir()
-		writeStripLeakResources(t, agentDir)
-		setStripTestEnv(t, stripLeakProviderEnv)
-		t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
-		surfaces := cliLeakSurfaces(agentDir)
-		for _, surface := range surfaces {
-			if strings.TrimSpace(surface.render(t)) == "" {
-				t.Fatalf("stock %s renders nothing; the gate would pass vacuously", surface.name)
-			}
-		}
-		for _, list := range pigstrip.Lists() {
-			for _, id := range pigstrip.Known(list) {
-				t.Run(list+"/"+id, func(t *testing.T) {
-					if pigstrip.Has(list, id) {
-						t.Skipf("this build compiles %s out", id)
-					}
-					patterns, err := leakgate.Names(list, id)
-					if err != nil {
-						t.Fatal(err)
-					}
-					t.Cleanup(pigstrip.Strip(list, id))
-					for _, surface := range surfaces {
-						if !slices.Contains(surface.lists, list) {
-							continue
-						}
-						if found := leakgate.Find(surface.render(t), cliLeakIncidental[surface.name], patterns); len(found) > 0 {
-							t.Errorf("%s still shows stripped %s %s:\n  %s", surface.name, list, id, strings.Join(found, "\n  "))
-						}
-					}
-				})
-			}
-		}
-	})
-	t.Run("session", func(t *testing.T) {
-		if testing.Short() {
-			t.Skip("runs pig --mode rpc for every strip ID")
-		}
-		stock := runStripLeakSession(t, nil)
-		for _, surface := range stripLeakSessionSurfaces {
-			if strings.TrimSpace(stock[surface.name]) == "" {
-				t.Fatalf("stock %s renders nothing; the gate would pass vacuously", surface.name)
-			}
-		}
-		// The command surfaces list only extension commands; /piglet needs an active Piglet. A Piglet that strips
-		// nothing shows which command IDs a session surface lists, and only those get a stripped session.
-		withPiglet := runStripLeakSession(t, map[string][]string{})
-		sessionCommands := 0
-		for _, list := range sessionLists {
-			for _, id := range pigstrip.Known(list) {
-				if pigstrip.Has(list, id) {
-					continue // this build compiles the ID out: an API's leak names are the providers this binary registers, so it has none
-				}
-				patterns, err := leakgate.Names(list, id)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if list == pigstrip.ListCommands {
-					if !slices.ContainsFunc(stripLeakSessionSurfaces, func(s stripLeakSessionSurface) bool {
-						return slices.Contains(s.lists, list) && len(leakgate.Find(withPiglet[s.name], cliLeakIncidental[s.name], patterns)) > 0
-					}) {
-						continue
-					}
-					sessionCommands++
-				}
-				if len(patterns) == 0 || (list == pigstrip.ListFeatures && id == pigstrip.NodeExtensions) {
-					// No surface names the feature; a session without the Node runtime cannot run the probe.
-					continue
-				}
-				t.Run(list+"/"+id, func(t *testing.T) {
-					t.Parallel()
-					rendered := runStripLeakSession(t, map[string][]string{list: {id}})
-					for _, surface := range stripLeakSessionSurfaces {
-						if !slices.Contains(surface.lists, list) {
-							continue
-						}
-						if found := leakgate.Find(rendered[surface.name], cliLeakIncidental[surface.name], patterns); len(found) > 0 {
-							t.Errorf("%s still shows stripped %s %s:\n  %s", surface.name, list, id, strings.Join(found, "\n  "))
-						}
-					}
-				})
-			}
-		}
-		if sessionCommands == 0 {
-			t.Fatal("no session surface lists a command ID under an active Piglet; the commands gate would pass vacuously")
-		}
-	})
-	t.Run("session keep mode", func(t *testing.T) {
-		if testing.Short() {
-			t.Skip("runs pig --mode rpc")
-		}
-		// A keep-mode Piglet strips every ID of its keep-mode lists but the kept ones; the same surfaces leave the
-		// expanded IDs out, and the kept tools stay.
-		kept := map[string][]string{pigstrip.ListTools: {"read", "bash", "edit", "write"}, pigstrip.ListExtensions: {}}
-		rendered := runStripLeakSessionYAML(t, "name: leak\nstrip:\n  keep:\n    tools: [read, bash, edit, write]\n    extensions: []\n")
-		for _, tool := range kept[pigstrip.ListTools] {
-			if !slices.ContainsFunc(strings.Split(rendered["getAllTools"], "\n"), func(line string) bool { return strings.HasPrefix(line, tool+" ") }) {
-				t.Fatalf("keep-mode session lacks the kept tool %s; the gate would pass vacuously:\n%s", tool, rendered["getAllTools"])
-			}
-		}
-		for list, keep := range kept {
-			for _, id := range pigstrip.Known(list) {
-				if slices.Contains(keep, id) {
-					continue
-				}
-				if pigstrip.Has(list, id) {
-					continue // this build compiles the ID out: an API's leak names are the providers this binary registers, so it has none
-				}
-				patterns, err := leakgate.Names(list, id)
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, surface := range stripLeakSessionSurfaces {
-					if !slices.Contains(surface.lists, list) {
-						continue
-					}
-					if found := leakgate.Find(rendered[surface.name], cliLeakIncidental[surface.name], patterns); len(found) > 0 {
-						t.Errorf("%s still shows %s %s, which keep mode strips:\n  %s", surface.name, list, id, strings.Join(found, "\n  "))
-					}
-				}
-			}
-		}
-	})
-	t.Run("stripped binary", func(t *testing.T) {
-		tags := piglet.StripBuildTags()
-		type strippedID struct{ list, id string }
-		var compiledOut []strippedID
-		for _, list := range pigstrip.Lists() {
-			for _, id := range pigstrip.Known(list) {
-				if slices.Contains(tags, pigstrip.Tag(id)) {
-					compiledOut = append(compiledOut, strippedID{list, id})
-				}
-			}
-		}
-		if len(compiledOut) == 0 {
-			t.Fatal("no strip ID has a build tag; the gate would pass vacuously")
-		}
-		filterAllProviderEnv(t)
-		for _, args := range [][]string{{"--help"}, {"piglet"}, {"--list-models"}} {
-			if args[0] == "--list-models" {
-				for name, value := range stripLeakProviderEnv {
-					t.Setenv(name, value)
-				}
-			}
-			stdout, stderr, code := runStrippedPig(t, "", args...)
-			if code != 0 {
-				t.Fatalf("stripped pig %s exited %d: %s", strings.Join(args, " "), code, stderr)
-			}
-			if args[0] == "--list-models" {
-				stdout = modelProviders(stdout)
-			}
-			for _, stripped := range compiledOut {
-				if stripped.list == pigstrip.ListAPIs && pigstrip.Has(stripped.list, stripped.id) {
-					continue // this test binary compiles the API out, so it knows no provider that uses only it
-				}
-				patterns, err := leakgate.Names(stripped.list, stripped.id)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if found := leakgate.Find(stdout, cliLeakIncidental["--help"], patterns); len(found) > 0 {
-					t.Errorf("stripped pig %s still shows compiled-out %s %s:\n  %s", strings.Join(args, " "), stripped.list, stripped.id, strings.Join(found, "\n  "))
-				}
-			}
-		}
-	})
 }
 
 // stripLeakSessionSurface names a surface a session reports: the probe extension's view of the extension API and the

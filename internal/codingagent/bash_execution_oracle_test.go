@@ -61,28 +61,3 @@ func randomBashProbes() []bashProbe {
 	}
 	return probes
 }
-
-func firstBashFrameDifference(got, want [][]string) string {
-	for frame := range min(len(got), len(want)) {
-		for row := range max(len(got[frame]), len(want[frame])) {
-			var g, w string
-			if row < len(got[frame]) {
-				g = got[frame][row]
-			}
-			if row < len(want[frame]) {
-				w = want[frame][row]
-			}
-			if g != w {
-				return fmt.Sprintf("frame %d row %d: Pig %q, Pi %q (%d vs %d rows)", frame, row, g, w, len(got[frame]), len(want[frame]))
-			}
-		}
-	}
-	return "frames equal"
-}
-
-func clipBashOutput(s string) string {
-	if len(s) > 40 {
-		return s[:40] + "..."
-	}
-	return s
-}

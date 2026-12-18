@@ -6,7 +6,6 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
@@ -144,99 +143,4 @@ func (s *docsHeroTerminal) reload(ends ...string) string {
 	screen := s.screen(mark)
 	s.t.Logf("/reload took %s; screen:\n%s", time.Since(started).Round(time.Millisecond), screen)
 	return screen
-}
-
-// TestDocsGoHotReloadPage follows the page's steps in an interactive session: load the page's Go extension, edit its
-// source, enter /reload and read the changed output. It then pins the page's rules: what a reload keeps when the source
-// did not change, what a source that does not compile shows, and the repair.
-func TestDocsGoHotReloadPage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary and a Go extension")
-	}
-	page, examples := docsHeroExamples(t, docsGoHotReloadPagePath, "greeter/extension.go")
-	// What the page says the screen shows is what the steps below wait for.
-	for _, shown := range []string{"Building extensions [0/1] (first run, will be cached): greeter", "Building extensions [1/1] (first run, will be cached)", docsHeroReloading, docsHeroReloaded, docsHeroBusy, "hello from v1 (call 2)", "hello from v2 (call 1)", "tool: hello from v2", "Failed to load extension: parse "} {
-		if !strings.Contains(page, shown) {
-			t.Fatalf("%s does not show %q", docsGoHotReloadPagePath, shown)
-		}
-	}
-	binary := buildPigBinaryForSignalTest(t)
-	home, cwd, dir := t.TempDir(), t.TempDir(), t.TempDir()
-	agentDir := filepath.Join(home, "pig")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(`{"quietStartup":true}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"HOME=" + home, "PIG_HOME=" + filepath.Join(home, ".pig"), "PIG_CODING_AGENT_DIR=" + agentDir, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1", "TERM=xterm-256color"}
-	extension := docsHeroGoExtension(t, binary, env, dir, "greeter", examples["greeter/extension.go"])
-	source := filepath.Join(extension, "extension.go")
-	edit := func(t *testing.T, old, replacement string) {
-		t.Helper()
-		text := string(mustReadFile(source))
-		if !strings.Contains(text, old) {
-			t.Fatalf("%s does not contain %q", source, old)
-		}
-		if err := os.WriteFile(source, []byte(strings.Replace(text, old, replacement, 1)), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	start := func(t *testing.T, extensions ...string) *docsHeroTerminal {
-		t.Helper()
-		args := []string{"--no-extensions", "--model", "test-faux/faux-1", "--no-session", "--approve"}
-		for _, path := range extensions {
-			args = append(args, "-e", path)
-		}
-		return startDocsHeroTerminal(t, binary, cwd, env, args...)
-	}
-
-	t.Run("the steps of the page", func(t *testing.T) {
-		terminal := start(t, extension)
-		terminal.command("/greet", "hello from v1 (call 1)")
-		terminal.command("/greet", "hello from v1 (call 2)")
-		// The test model calls the tool an "ext tool" prompt names.
-		terminal.command("Run: ext tool greet", "tool: hello from v1")
-
-		// An edit and /reload: the new source runs in a new process, so the package variable starts again.
-		edit(t, `"hello from v1"`, `"hello from v2"`)
-		screen := terminal.reload(docsHeroReloaded)
-		for _, line := range []string{"Building extensions [0/1] (first run, will be cached): greeter", "Building extensions [1/1] (first run, will be cached)"} {
-			if !strings.Contains(screen, line) {
-				t.Fatalf("the reload of the edited source did not show %q:\n%s", line, screen)
-			}
-		}
-		terminal.command("/greet", "hello from v2 (call 1)")
-		terminal.command("Run: ext tool greet", "tool: hello from v2")
-
-		// /reload with no edit: the process stays and Extension() runs again, so the package variable keeps its value.
-		terminal.reload(docsHeroReloaded)
-		if got := terminal.command("/greet", "hello from v2 (call 1)", "hello from v2 (call 2)"); got != "hello from v2 (call 2)" {
-			t.Fatalf("/greet after a reload with no edit shows %q, want the kept count (call 2)", got)
-		}
-
-		// A source that does not compile: the reload reports it and the extension is not loaded, so /greet is no command
-		// and reaches the model.
-		edit(t, "return ext\n", "return ext +\n")
-		terminal.reload("Failed to load extension: parse ")
-		terminal.command("/greet", `unhandled request "/greet"`)
-
-		// The repair.
-		edit(t, "return ext +\n", "return ext\n")
-		terminal.reload(docsHeroReloaded)
-		terminal.command("/greet", "hello from v2 (call 1)")
-	})
-
-	t.Run("a failed build leaves the other extension loaded", func(t *testing.T) {
-		other := filepath.Join(dir, "other.mjs")
-		if err := os.WriteFile(other, []byte("export default function (pi) {\n  pi.registerCommand(\"other\", { description: \"Report\", handler: async (_args, ctx) => { ctx.ui.notify(\"the other extension is loaded\", \"info\"); } });\n}\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		terminal := start(t, extension, other)
-		terminal.command("/greet", "hello from v2 (call 1)")
-		edit(t, "return ext\n", "return ext +\n")
-		terminal.reload("Failed to load extension: parse ")
-		terminal.command("/other", "the other extension is loaded")
-		terminal.command("/greet", `unhandled request "/greet"`)
-	})
 }

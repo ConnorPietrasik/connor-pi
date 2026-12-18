@@ -25,11 +25,3 @@ func TestCachedSessionSearchReadsAChangedSession(t *testing.T) {
 		}
 	}
 }
-
-func sessionPaths(sessions []SessionInfo) []string {
-	paths := make([]string, len(sessions))
-	for i, s := range sessions {
-		paths[i] = s.Path
-	}
-	return paths
-}

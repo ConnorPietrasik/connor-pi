@@ -13,9 +13,7 @@ import (
 
 // literalDeadlineAllowed lists, by file and enclosing function, the test sites where a literal duration is the behavior under test or the bound on a build, not the bound on a hang.
 var literalDeadlineAllowed = map[string]string{
-	"session_extension_actions_exec_test.go:buildGoSDKFixture":                                          "bounds one go build of the exec fixture",
-	"interactive_signal_lifetime_test.go:TestInteractiveSignalsRetainHandlersThroughDisposalAndDrain":   "negative window: the process must stay alive for 1.5s after the second signal",
-	"rpc_held_quit_native_command_signal_test.go:TestRPCHeldQuitOfANativeCommandEndsOnTheSignalsPiEnds": "negative window: the connection of the command in flight must stay silent for one second while pig holds the quit",
+	"session_extension_actions_exec_test.go:buildGoSDKFixture": "bounds one go build of the exec fixture",
 }
 
 // hangBoundArgument maps a call that bounds a wait to the index of its duration argument. A package-qualified key is `pkg.Func`; an unqualified key matches a method or package-local function of that name.

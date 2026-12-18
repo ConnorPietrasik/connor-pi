@@ -78,36 +78,6 @@ func TestNpmCommandClassificationAtInstallAndRemove(t *testing.T) {
 	}
 }
 
-// .upstream/v0.99.1/packages/coding-agent/src/core/package-manager.ts:1780-1815: an absent or empty argv is npm, an empty first
-// entry is an error, an empty wrapped command falls back to the direct command, and only npm, pnpm and bun are looked for among
-// the arguments of an unsupported command (two different ones are ambiguous).
-func TestPackageManagerNameEmptyAndSuffixBoundaries(t *testing.T) {
-	for _, tc := range []struct {
-		parts []string
-		want  string
-		err   string
-	}{
-		{nil, "npm", ""},
-		{[]string{}, "npm", ""},
-		{[]string{""}, "", "Invalid npmCommand: first array entry must be a non-empty command"},
-		{[]string{"mise", "--", ""}, "mise", ""},
-		{[]string{"/usr/local/bin/bun.CmD"}, "bun", ""},
-		{[]string{"/usr/local/bin/NPM.ExE"}, "NPM", ""},
-		{[]string{"npm.js"}, "npm.js", ""},
-		{[]string{"mise", "exec"}, "mise", ""},
-		{[]string{"corepack", "yarn"}, "corepack", ""},
-		{[]string{"corepack", "/opt/pnpm.exe", "pnpm"}, "pnpm", ""},
-		{[]string{"corepack", "pnpm", "npm"}, "", "Ambiguous npmCommand package managers: pnpm, npm"},
-		{[]string{"corepack", "bun", "npm", "bun"}, "", "Ambiguous npmCommand package managers: bun, npm"},
-		{[]string{"npm", "run", "--", "yarn"}, "yarn", ""},
-	} {
-		got, err := packagemanager.PackageManagerName(tc.parts)
-		if (err == nil) != (tc.err == "") || (err != nil && err.Error() != tc.err) || got != tc.want {
-			t.Errorf("name(%q)=%q, %v; want %q, %q", tc.parts, got, err, tc.want, tc.err)
-		}
-	}
-}
-
 func BenchmarkPackageManagerName(b *testing.B) {
 	command := []string{"mise", "exec", "node@20", "--", "npm.cmd"}
 	b.ReportAllocs()

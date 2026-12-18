@@ -47,14 +47,6 @@ type localNpmRegistry struct {
 	requests []string
 }
 
-func newLocalNpmRegistry(t *testing.T) *localNpmRegistry {
-	t.Helper()
-	r := &localNpmRegistry{packages: map[string]map[string]any{}, tarballs: map[string][]byte{}}
-	r.server = httptest.NewServer(http.HandlerFunc(r.serve))
-	t.Cleanup(r.server.Close)
-	return r
-}
-
 func (r *localNpmRegistry) serve(w http.ResponseWriter, req *http.Request) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -289,51 +281,3 @@ func isolatedNpmBin(t *testing.T, nodeExec, work string) string {
 }
 
 func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'" }
-
-// A version manager wraps npm in bin/npm and puts its own hook on PATH; the test toolchain must run npm's CLI script
-// directly and keep the wrapper off PATH (the reshim of mise's wrapper failed with "mise: command not found").
-func TestIsolatedNpmBinBypassesVersionManagerWrapper(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the npm toolchain of the real-npm test is POSIX only")
-	}
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is unavailable")
-	}
-	// A node on PATH may be a script that finds the real node through PATH (a version manager's or a harness's shim), which the isolated PATH
-	// below does not carry; the toolchain links the executable itself, as the real-npm test does.
-	execPath, err := exec.Command(node, "-p", "process.execPath").Output()
-	if err != nil {
-		t.Fatalf("node cannot report its executable: %v", err)
-	}
-	node = strings.TrimSpace(string(execPath))
-	root := t.TempDir()
-	bin := filepath.Join(root, "bin")
-	cli := filepath.Join(root, "lib", "node_modules", "npm", "bin")
-	for _, dir := range []string{bin, cli} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	testenv.Symlink(t, node, filepath.Join(bin, "node"))
-	if err := os.WriteFile(filepath.Join(bin, "npm"), []byte("#!/bin/sh\necho 'mise: command not found' >&2\nexit 127\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cli, "npm-cli.js"), []byte("process.stdout.write('npm-cli ' + process.argv.slice(2).join(' '))\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	isolated := isolatedNpmBin(t, filepath.Join(bin, "node"), t.TempDir())
-	if isolated == bin {
-		t.Fatalf("the isolated toolchain is the version manager's bin directory %s", bin)
-	}
-	command := exec.Command(filepath.Join(isolated, "npm"), "install", "-g", "package")
-	command.Env = []string{"PATH=" + isolated + string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin"}
-	output, err := command.CombinedOutput()
-	if err != nil || string(output) != "npm-cli install -g package" {
-		t.Fatalf("isolated npm = %q, %v", output, err)
-	}
-	node2, err := exec.Command(filepath.Join(isolated, "node"), "-p", "1+1").Output()
-	if err != nil || strings.TrimSpace(string(node2)) != "2" {
-		t.Fatalf("isolated node = %q, %v", node2, err)
-	}
-}

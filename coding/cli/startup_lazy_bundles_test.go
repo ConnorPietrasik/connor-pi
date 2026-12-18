@@ -1,22 +1,16 @@
 package cli
 
 import (
-	"bufio"
-	"bytes"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/configroot"
 	"github.com/Pi-in-Go/PiG/internal/pigdocs"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
@@ -83,46 +77,6 @@ func TestPrintRunWithoutAReaderWritesNeitherBundle(t *testing.T) {
 	}
 }
 
-// The system prompt names the documentation bundle, and a tool call is how the model reads a file. The tool sees the complete bundle, with the
-// embedded pages' bytes, before it runs.
-func TestPrintToolCallSeesTheDocsBundle(t *testing.T) {
-	t.Parallel()
-	home := lazyBundleHome(t)
-	stdout := runLazyBundlePig(t, home, home, "--tools", "ls", "--mode", "json", "Run: ls here")
-	var listing string
-	scanner := bufio.NewScanner(strings.NewReader(stdout))
-	scanner.Buffer(nil, 1<<20)
-	for scanner.Scan() {
-		var event struct {
-			Type     string `json:"type"`
-			ToolName string `json:"toolName"`
-			Result   struct {
-				Content []struct {
-					Text string `json:"text"`
-				} `json:"content"`
-			} `json:"result"`
-		}
-		if json.Unmarshal(scanner.Bytes(), &event) == nil && event.Type == "tool_execution_end" && event.ToolName == "ls" {
-			for _, content := range event.Result.Content {
-				listing += content.Text
-			}
-		}
-	}
-	if !slices.Contains(strings.Split(listing, "\n"), "docs/") {
-		t.Fatalf("the ls tool did not see the docs bundle in %s:\n%q", home, listing)
-	}
-	dir := pigdocs.DocsDir(home)
-	for _, name := range pigdocs.List() {
-		want, err := pigdocs.Read(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, err := os.ReadFile(filepath.Join(dir, name)); err != nil || !bytes.Equal(got, want) {
-			t.Fatalf("bundle page %s differs from the embedded page (err %v)", name, err)
-		}
-	}
-}
-
 // tryLazyBundleBuild runs one production build with the given flags in a fresh project, counting the SDK stages; startup selects the startup
 // build, which reports a stage failure on stderr, over a replacement build, which reports it as a diagnostic.
 func tryLazyBundleBuild(t *testing.T, args []string, startup bool, stage func() error) (*cliBuild, int) {
@@ -177,37 +131,6 @@ func lazyBundleExtension(t *testing.T) string {
 	return path
 }
 
-// The extension SDKs are read only by extension builds and runtimes, so a build stages them once per process before it starts its first
-// extension, and a build that starts none stages nothing.
-func TestBuildStagesSDKsOnlyBeforeItStartsAnExtension(t *testing.T) {
-	if _, stages := tryLazyBundleBuild(t, nil, true, func() error { return nil }); stages != 0 {
-		t.Errorf("a build without extensions staged the SDKs %d times, want 0", stages)
-	}
-	if _, stages := tryLazyBundleBuild(t, []string{"-e", lazyBundleExtension(t)}, true, func() error { return nil }); stages != 1 {
-		t.Errorf("a process whose builds load an extension staged the SDKs %d times, want 1", stages)
-	}
-}
-
-// A replacement build stages while the mode owns the terminal, so its stage failure is a warning diagnostic of the build; the startup build
-// prints the startup warning.
-func TestReplacementBuildReportsSDKStageFailureAsADiagnostic(t *testing.T) {
-	failure := errors.New("disk full")
-	build, _ := tryLazyBundleBuild(t, []string{"-e", lazyBundleExtension(t)}, false, func() error { return failure })
-	want := "extension SDK staging failed: disk full; extensions that need the SDK may fail to build; run 'pig diagnose' for detail"
-	if !slices.ContainsFunc(build.ExtensionDiagnostics, func(d codingagent.AgentSessionRuntimeDiagnostic) bool {
-		return d.Type == "warning" && d.Message == want
-	}) {
-		t.Fatalf("diagnostics %+v lack the stage failure %q", build.ExtensionDiagnostics, want)
-	}
-	_, stderr, _ := captureStdoutStderr(t, func() int {
-		tryLazyBundleBuild(t, []string{"-e", lazyBundleExtension(t)}, true, func() error { return failure })
-		return 0
-	})
-	if !strings.Contains(stderr, "pig: warning: extension SDK staging failed: disk full\n") {
-		t.Fatalf("the startup build did not print the stage failure; stderr:\n%s", stderr)
-	}
-}
-
 // A `!` command and an RPC bash command read files with no tool call before them, so interactive and RPC start write the documentation bundle.
 func TestRPCStartWritesTheDocsBundle(t *testing.T) {
 	t.Parallel()
@@ -215,36 +138,5 @@ func TestRPCStartWritesTheDocsBundle(t *testing.T) {
 	runLazyBundlePig(t, home, t.TempDir(), "--mode", "rpc")
 	if _, err := os.Stat(filepath.Join(pigdocs.DocsDir(home), "README.md")); err != nil {
 		t.Fatalf("RPC start did not write the docs bundle: %v; tree: %v", err, fileTreeOf(t, home))
-	}
-}
-
-// An extension process may read any file the system prompt names, so a build writes the documentation bundle before it starts an extension,
-// and a build that starts none writes nothing.
-func TestBuildWritesTheDocsBundleBeforeItStartsAnExtension(t *testing.T) {
-	for _, test := range []struct {
-		name  string
-		args  []string
-		wrote bool
-	}{
-		{"no extension", nil, false},
-		// pig additive (D92): a build that strips docs has no bundle to write.
-		{"extension", []string{"-e", lazyBundleExtension(t)}, !pigstrip.Has(pigstrip.ListFeatures, pigstrip.Docs)},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			home := t.TempDir()
-			t.Setenv("PIG_HOME", home)
-			t.Cleanup(func() { configroot.SetDocsWriter(nil); configroot.SetDocsPresent(true) })
-			t.Cleanup(releaseDocsLeases)
-			prepareDocsBundle()
-			if !configroot.DocsPresent() {
-				t.Fatal("a writable config root names no docs bundle")
-			}
-			tryLazyBundleBuild(t, test.args, true, func() error { return nil })
-			// The deferred write resolves the config root when it runs, under the build's PIG_HOME.
-			_, err := os.Stat(filepath.Join(pigdocs.DocsDir(codingagent.ConfigRoot()), "README.md"))
-			if wrote := err == nil; wrote != test.wrote {
-				t.Fatalf("docs bundle written = %v, want %v (err %v)", wrote, test.wrote, err)
-			}
-		})
 	}
 }

@@ -162,24 +162,6 @@ func TestPlanCellsSeparatesExplicitGoSDKOverrides(t *testing.T) {
 	}
 }
 
-func packablePythonConfig(name, hash string) ExtConfig {
-	cfg := packableConfig(name, hash)
-	cfg.RuntimeLanguage = "python"
-	cfg.SDKName = "pig-sdk-py"
-	cfg.Package = "example_" + name
-	cfg.Factory = "new_extension"
-	return cfg
-}
-
-func packableRustConfig(name, hash string) ExtConfig {
-	cfg := packableConfig(name, hash)
-	cfg.RuntimeLanguage = "rust"
-	cfg.SDKName = "pig-sdk"
-	cfg.Package = "example_" + name
-	cfg.Factory = "new_extension"
-	return cfg
-}
-
 func packableNodeConfig(name, hash string) ExtConfig {
 	return ExtConfig{
 		Name:            name,

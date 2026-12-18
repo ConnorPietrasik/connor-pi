@@ -50,8 +50,9 @@ const (
 	// PromptTemplates disables prompt template discovery and --prompt-template
 	// paths (Pi --no-prompt-templates).
 	PromptTemplates = "prompt-templates"
-	// NodeExtensions is the embedded Node runtime that runs TypeScript and
-	// JavaScript extensions.
+	// NodeExtensions names the TypeScript and JavaScript extension runtime.
+	// PiG embeds no runtime, so every build reports this feature stripped; the
+	// build tag behind it still selects ai's raw zstd fallback.
 	NodeExtensions = "node-extensions"
 	// ExtensionSDKGo, ExtensionSDKRust, ExtensionSDKPython and ExtensionSDKLisp
 	// are the embedded SDK sources PiG stages to build Go and Rust source

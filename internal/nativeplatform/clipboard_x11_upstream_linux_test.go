@@ -60,34 +60,6 @@ type nativeReaderResult struct {
 	Error       string          `json:"error,omitempty"`
 }
 
-func readNativeTestClipboard(t *testing.T, method string, env []string) nativeReaderResult {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
-	defer cancel()
-	result, err := invokeNativeTestClipboard(ctx, method, env)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return result
-}
-func invokeNativeTestClipboard(ctx context.Context, method string, env []string) (nativeReaderResult, error) {
-	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestNativeX11ReaderFixture$")
-	// Race instrumentation's process-exit grace sleep is not clipboard transfer time and must not consume Pi's 3500ms assertion budget.
-	command.Env = append(append([]string{}, env...), "PIG_NATIVE_X11_READER="+method, "GORACE="+os.Getenv("GORACE")+" atexit_sleep_ms=0")
-	output, err := command.CombinedOutput()
-	if err != nil {
-		return nativeReaderResult{}, fmt.Errorf("native reader: %w\n%s", err, output)
-	}
-	line, rest, ok := bytes.Cut(output, []byte{'\n'})
-	if !ok || string(rest) != "PASS\n" {
-		return nativeReaderResult{}, fmt.Errorf("unexpected native reader output %q", output)
-	}
-	var result nativeReaderResult
-	if err = json.Unmarshal(line, &result); err != nil {
-		return result, err
-	}
-	return result, nil
-}
 func writeXclipTest(t testing.TB, env []string, target string, data []byte) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

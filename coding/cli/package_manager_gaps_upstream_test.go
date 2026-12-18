@@ -77,23 +77,3 @@ func TestUpstreamInstallProgressAndGitURLWithoutPrefix(t *testing.T) {
 		})
 	}
 }
-
-// Ports packages/coding-agent/test/package-manager.test.ts:670 ("should emit
-// progress events"): resolving a local extension path starts no install, so
-// nothing runs and no progress can be reported.
-func TestUpstreamLocalExtensionResolutionStartsNoInstall(t *testing.T) {
-	f := newPackageProcessFixture(t, `throw new Error('a local path must not start a process');`)
-	extension := filepath.Join(f.cwd, "ext.ts")
-	writePackageResource(t, extension, "export default function() {}")
-	var events []packagemanager.ProgressEvent
-	root, err := resolveCLIExtensionSource(f.cwd, f.agent, f.settings, extension, func(event packagemanager.ProgressEvent) { events = append(events, event) })
-	if err != nil || root != extension {
-		t.Fatalf("resolveCLIExtensionSource = %q, %v", root, err)
-	}
-	if len(events) != 0 {
-		t.Fatalf("unexpected progress: %+v", events)
-	}
-	if calls := f.calls(t); len(calls) != 0 {
-		t.Fatalf("processes started: %+v", calls)
-	}
-}

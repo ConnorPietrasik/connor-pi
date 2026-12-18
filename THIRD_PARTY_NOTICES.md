@@ -879,24 +879,6 @@ Source: <https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.29.0/src
 
 `mcp/oauth` translates, through upstream's `packages/mcp/src/oauth`, the SDK's OAuth client subset (discovery, PKCE authorization code flow, dynamic client registration, token refresh) into Go. It retains the notice Copyright (c) 2024 Anthropic, PBC, under the MIT license reproduced in `LICENSES/MIT.txt`.
 
-## santhosh-tekuri/jsonschema v6.0.2 (JSON Schema validator, PiG fork)
-
-Source: <https://github.com/santhosh-tekuri/jsonschema/tree/v6.0.2>
-
-Distributed files: `third_party/jsonschema/`, a package of the root module. The directory is v6.0.2 as published, with the changes listed in `third_party/jsonschema/FORK.md` (the metaschemas compile on first use instead of at package initialisation).
-
-- Copyright the santhosh-tekuri/jsonschema authors.
-- License: Apache-2.0, in `third_party/jsonschema/LICENSE` and `LICENSES/Apache-2.0.txt`.
-
-## yuin/goldmark v1.8.5 (Markdown parser, PiG fork)
-
-Source: <https://github.com/yuin/goldmark/tree/v1.8.5>
-
-Distributed files: `third_party/goldmark/{ast,parser,text,util}`, packages of the root module. The directories are the non-test sources of v1.8.5 with the changes listed in `third_party/goldmark/FORK.md` (the regular expressions compile on first use).
-
-- Copyright (c) 2019 Yusuke Inuzuka.
-- License: MIT, in `third_party/goldmark/LICENSE` and `LICENSES/MIT.txt`.
-
 ## Masterminds/semver v3.5.0 (semantic versioning, PiG fork)
 
 Source: <https://github.com/Masterminds/semver/tree/v3.5.0>

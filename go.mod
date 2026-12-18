@@ -21,7 +21,6 @@ require (
 	github.com/mattn/go-runewidth v0.0.23
 	github.com/rivo/uniseg v0.4.7
 	github.com/stretchr/testify v1.12.1
-	github.com/yuin/goldmark v1.8.5
 	go.yaml.in/yaml/v3 v3.0.5 // direct
 	golang.org/x/exp v0.0.0-20261106112924-d498a4c2cc9a
 	golang.org/x/image v0.45.0

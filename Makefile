@@ -31,9 +31,6 @@ install: ## Install a stripped pig to PIG_BIN (default ~/.local/bin/pig)
 	CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags "-s -w -X github.com/Pi-in-Go/PiG/coding/cli.Build=$$(git rev-parse --short HEAD 2>/dev/null || echo dev)" -o $(PIG_BIN) ./cmd/pig
 	@echo "installed: $$($(PIG_BIN) version | sed -n 1p) → $(PIG_BIN)"
 
-node-runtime: ## Regenerate the embedded Node runtime archive and content digest
-	go generate ./coding/extension/host/subprocess
-
 sdk-bundles: ## Repack the Go extension SDK bundle internal/gosdkbundle embeds
 	go run ./automation/gen/packsdk
 
@@ -68,4 +65,4 @@ go-fix: ## Fail when go fix would change any file of the root module or a nested
 help: ## List targets by group
 	@awk '$(HELP_AWK)' Makefile
 
-.PHONY: build pig install node-runtime sdk-bundles clean test vet vet-stripped tidy go-fix help
+.PHONY: build pig install sdk-bundles clean test vet vet-stripped tidy go-fix help

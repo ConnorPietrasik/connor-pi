@@ -6,8 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -100,31 +98,5 @@ func TestProviderBridgeRequestCarriesOnlyTheIdentityUserAgent(t *testing.T) {
 				requireDirectCallHeaders(t, api, server.snapshot())
 			})
 		}
-	}
-}
-
-// Through the compat entry: a Node extension's pi-ai completeSimple reaches the host's provider with the same header set.
-func TestNodeCompatCompletionRequestCarriesOnlyTheIdentityUserAgent(t *testing.T) {
-	nodeDir := realNodeDir(t)
-	fixture, err := filepath.Abs(filepath.Join("testdata", "node-identity-probe.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// One API suffices: the header set of a direct call differs from the compat path's for openai-responses, which
-	// TestProviderBridgeRequestCarriesOnlyTheIdentityUserAgent covers on its own path.
-	for _, tc := range []struct{ api, provider string }{{"openai-completions", "gateway"}} {
-		t.Run(tc.api, func(t *testing.T) {
-			server := newHeaderSetServer(t, tc.api)
-			home := t.TempDir()
-			env := []string{
-				"HOME=" + home, "PIG_HOME=" + filepath.Join(home, "pig"), "PIG_CODING_AGENT_DIR=" + filepath.Join(home, "agent"),
-				"PIG_OFFLINE=1", "FORCE_COLOR=0", "PI_TELEMETRY=1", "PATH=" + nodeDir + string(os.PathListSeparator) + os.Getenv("PATH"),
-			}
-			p := startRPCProcessAt(t, t.TempDir(), env, "--no-extensions", "-e", fixture, "--no-session")
-			p.send(fmt.Sprintf(`{"id":"probe","type":"prompt","message":"/probe stream %s %s/v1 %s"}`, tc.provider, server.URL, tc.api))
-			p.await("probe prompt response", func(record rpcRecord) bool { return record["type"] == "response" && record["id"] == "probe" })
-			requireDirectCallHeaders(t, tc.api, server.snapshot())
-			p.closeAndWait("after the probe")
-		})
 	}
 }

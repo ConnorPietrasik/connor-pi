@@ -75,15 +75,6 @@ var modelAfterReplacementRows = []modelAfterReplacementRow{
 	{name: "reload", replace: func(p *interactivePig) string { p.command("/reload"); return "reload" }},
 }
 
-func modelAfterReplacementRowNamed(name string) modelAfterReplacementRow {
-	for _, row := range modelAfterReplacementRows {
-		if row.name == name {
-			return row
-		}
-	}
-	panic("no replacement row " + name)
-}
-
 // modelAfterReplacementShape is one way an extension declares its provider and a Session starts on it.
 type modelAfterReplacementShape struct {
 	name string
@@ -208,77 +199,6 @@ func runModelAfterReplacement(t *testing.T, fixture string, shape modelAfterRepl
 		}
 	}
 	p.quit()
-}
-
-// Pi's /model selects a model object of the Session's ModelRuntime, which carries what the provider registered: its window, output limit, costs, input kinds and reasoning
-// (model-selector.ts, interactive-mode.ts selectModel, agent-session.ts setModel, which clamps the thinking level to the model). A Session replacement (/new, /resume, /clone, /fork)
-// builds the next Session's extensions and registry, and the next /model must select from that registry: the model the extension sees has the registered metadata, the footer shows its
-// window, and the thinking level stays where it was. Issue #522: interactive mode kept the startup build's model builder, whose registry no longer held the provider, so every
-// model of an extension provider came back with window 0 and no thinking.
-func TestInteractiveModelAfterSessionReplacementKeepsRegisteredMetadata(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts the pig binary and extension processes")
-	}
-	fixture, err := filepath.Abs(filepath.Join("testdata", "model-after-new.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range modelAfterReplacementRows {
-		t.Run(row.name, func(t *testing.T) {
-			t.Parallel()
-			runModelAfterReplacement(t, fixture, shapeAPIKey, row)
-		})
-	}
-}
-
-// The provider's declaration decides what the extension registered, not what happens after a replacement: an OAuth provider and a provider the Session did not start on get the same models.
-func TestInteractiveModelAfterSessionReplacementProviderShapes(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts the pig binary and extension processes")
-	}
-	fixture, err := filepath.Abs(filepath.Join("testdata", "model-after-new.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, shape := range []modelAfterReplacementShape{shapeOAuth, shapeNoDefaultModel} {
-		for _, rowName := range []string{"new", "resume"} {
-			t.Run(shape.name+"/"+rowName, func(t *testing.T) {
-				t.Parallel()
-				runModelAfterReplacement(t, fixture, shape, modelAfterReplacementRowNamed(rowName))
-			})
-		}
-	}
-}
-
-// An extension's setModel (pi.setModel) selects through the Session's model runtime as /model does: after a replacement the model the extension sees has what its provider registered.
-func TestInteractiveExtensionSetModelAfterNewKeepsRegisteredMetadata(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts the pig binary and extension processes")
-	}
-	fixture, err := filepath.Abs(filepath.Join("testdata", "model-after-new.mjs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, rowName := range []string{"startup (no replacement)", "new", "resume"} {
-		t.Run(rowName, func(t *testing.T) {
-			t.Parallel()
-			row := modelAfterReplacementRowNamed(rowName)
-			p := startInteractivePigOptions(t, fixture, interactivePigOptions{args: shapeAPIKey.args, env: []string{"PIG_TEST_MODEL_AFTER_NEW_URL=" + modelAfterReplacementServer(t)}})
-			if row.persist {
-				p.send("reply with exactly: first\r")
-				p.output.waitQuiet(0, []byte("done"), 300*time.Millisecond, testbudget.Wait(t))
-				time.Sleep(500 * time.Millisecond)
-			}
-			if reason := row.replace(p); reason != "" {
-				waitModelAfterReplacementRecords(t, p, "the replacement's session_start ("+reason+")", func(records []modelAfterReplacementRecord) bool {
-					return slices.ContainsFunc(records, func(r modelAfterReplacementRecord) bool { return r.Event == "session_start" && r.Reason == reason })
-				})
-				time.Sleep(700 * time.Millisecond)
-			}
-			expectModelSelected(t, p, shapeAPIKey, "metaprov/model-b", "x", func() { p.command("\x15/pick") })
-			p.quit()
-		})
-	}
 }
 
 // readSessionEntries returns every entry of every Session file under dir.

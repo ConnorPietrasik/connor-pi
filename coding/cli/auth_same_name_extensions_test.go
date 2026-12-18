@@ -1,9 +1,6 @@
 package cli
 
-import (
-	"path/filepath"
-	"testing"
-)
+import ()
 
 // A Package's conventional entry ./src/index.ts names its extension "src", so
 // two unrelated Packages routinely share one extension name. The authentication
@@ -38,11 +35,3 @@ const otherSrcExtension = `export default function (pi: any): void {
   pi.registerCommand("other-hello", { description: "other", handler: async () => {} });
 }
 `
-
-func writeSrcIndexPackage(t *testing.T, root, name, source string) string {
-	t.Helper()
-	pkg := filepath.Join(root, name)
-	writeStartupFixtureFile(t, filepath.Join(pkg, "package.json"), `{"name":"`+name+`","type":"module","pi":{"extensions":["./src/index.ts"]}}`)
-	writeStartupFixtureFile(t, filepath.Join(pkg, "src", "index.ts"), source)
-	return pkg
-}
