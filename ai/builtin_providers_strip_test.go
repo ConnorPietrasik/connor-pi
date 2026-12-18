@@ -20,6 +20,16 @@ func resetCompatModels(t *testing.T) {
 	t.Cleanup(reset)
 }
 
+// offeredProviders is the catalog minus the providers this fork strips and minus
+// the one provider that has no catalog of its own: what BuiltinProviders builds,
+// in catalog order. Deriving it from ProviderStripped rather than from a hand
+// kept list keeps the expectation right when the strip set changes.
+func offeredProviders() []string {
+	return slices.DeleteFunc(slices.Clone(ListProviders()), func(id string) bool {
+		return ProviderStripped(id)
+	})
+}
+
 // A stripped provider is absent from BuiltinProviders, BuiltinModels and the collection the compat streams consult, for each strippable API alone and for all of them together. The other providers are built in catalog order, a compat stream of a model on a stripped API ends with the strip error, and a compat stream of another API runs.
 func TestStrippedProvidersAreNotBuilt(t *testing.T) {
 	apis := pigstrip.Known(pigstrip.ListAPIs)
@@ -29,13 +39,17 @@ func TestStrippedProvidersAreNotBuilt(t *testing.T) {
 	}
 	for _, set := range append(sets, apis) {
 		t.Run(strings.Join(set, "+"), func(t *testing.T) {
-			absent := BuiltStrippedProviders()
+			// The providers this subtest records as stripped, so the assertion below
+			// can name them.
+			var absent []string
 			for _, api := range set {
 				t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, api))
-				absent = append(absent, strippedAPIProviders[api])
+				if id := strippedAPIProviders[api]; id != "" {
+					absent = append(absent, id)
+				}
 			}
 			resetCompatModels(t)
-			want := slices.DeleteFunc(builtCatalogProviders(), func(id string) bool { return slices.Contains(absent, id) })
+			want := offeredProviders()
 			var built []string
 			for _, provider := range BuiltinProviders() {
 				built = append(built, provider.ID)
@@ -45,7 +59,7 @@ func TestStrippedProvidersAreNotBuilt(t *testing.T) {
 			}
 			models := BuiltinModels()
 			for _, id := range absent {
-				if !panics(func() { builtinProviderConstructors[id]() }) {
+				if construct, ok := builtinProviderConstructors[id]; ok && !panics(func() { construct() }) {
 					t.Errorf("the constructor of stripped provider %s built a provider", id)
 				}
 				if models.GetProvider(id) != nil || len(models.GetAllModels(id)) != 0 {
@@ -71,14 +85,10 @@ func TestStrippedProvidersAreNotBuilt(t *testing.T) {
 					t.Errorf("Complete(%s/%s) failed with %q, want %q", modelProviderID(model), model.ModelID(), got, wantError)
 				}
 			}
-			anthropic := mustGeneratedModel(t, "anthropic", "claude-haiku-4-5").ToModel()
-			if provider := builtinProviderForModel(anthropic); provider == nil || provider.ID != "anthropic" {
-				t.Errorf("the compat streams found no built-in provider for an Anthropic model: %v", provider)
-			}
 		})
 	}
-	if len(BuiltinProviders()) != len(builtCatalogProviders()) {
-		t.Fatalf("after the strips are undone BuiltinProviders() = %d providers, want %d", len(BuiltinProviders()), len(builtCatalogProviders()))
+	if got, want := len(BuiltinProviders()), len(offeredProviders()); got != want {
+		t.Fatalf("after the strips are undone BuiltinProviders() = %d providers, want %d", got, want)
 	}
 }
 

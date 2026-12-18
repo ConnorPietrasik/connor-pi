@@ -112,7 +112,8 @@ func TestCompatRegistryOrderReplacementAndReset(t *testing.T) {
 		}
 		return out
 	}
-	builtin := []API{APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIGoogleGenerativeAI, APIMistralConversations, APIPiMessages}
+	// The built-in APIs of compat.go builtinAPIs: this fork registers no mistral-conversations implementation.
+	builtin := []API{APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIGoogleGenerativeAI, APIPiMessages}
 	resetCompatRegistry(t)
 	if got := apis(); !slices.Equal(got, builtin) {
 		t.Fatalf("built-in order = %v", got)
@@ -225,11 +226,18 @@ func TestAPIStreamsSendPlainAndSimpleOptions(t *testing.T) {
 }
 
 func TestGetBuiltinModelReadsOneCatalogModel(t *testing.T) {
-	first := GetBuiltinModels("anthropic")[0]
-	if got := GetBuiltinModel("anthropic", first.ID); got == nil || got.ID != first.ID || got.ProviderMeta.ProviderID != "anthropic" {
+	// A provider whose catalog this fork still offers: the cloud providers whose
+	// APIs are stripped hold no models, so GetBuiltinModels would be empty for them.
+	const provider = "openai"
+	models := GetBuiltinModels(provider)
+	if len(models) == 0 {
+		t.Fatalf("%s offers no catalog model", provider)
+	}
+	first := models[0]
+	if got := GetBuiltinModel(provider, first.ID); got == nil || got.ID != first.ID || got.ProviderMeta.ProviderID != provider {
 		t.Fatalf("GetBuiltinModel = %+v", got)
 	}
-	for _, missing := range [][2]string{{"anthropic", "no-such-model"}, {"no-such-provider", first.ID}, {"", first.ID}} {
+	for _, missing := range [][2]string{{provider, "no-such-model"}, {"no-such-provider", first.ID}, {"", first.ID}} {
 		if got := GetBuiltinModel(missing[0], missing[1]); got != nil {
 			t.Fatalf("GetBuiltinModel(%q, %q) = %+v", missing[0], missing[1], got)
 		}
@@ -254,7 +262,6 @@ func TestLegacyAPIAliasesSendTheirAPIsRequestWhateverTheModelsApi(t *testing.T) 
 		stream       APIStreamFunction
 		streamSimple APIStreamSimpleFunction
 	}{
-		{"streamAnthropic", "/messages", StreamAnthropic, StreamSimpleAnthropic},
 		{"streamOpenAICompletions", "/chat/completions", StreamOpenAICompletions, StreamSimpleOpenAICompletions},
 		{"streamOpenAIResponses", "/responses", StreamOpenAIResponses, StreamSimpleOpenAIResponses},
 	}
@@ -358,7 +365,6 @@ func TestEveryLegacyAPIAliasReturnsAStreamThatEndsWithTheRequestFailure(t *testi
 	}{
 		{"streamAnthropic", APIAnthropicMessages, StreamAnthropic, StreamSimpleAnthropic},
 		{"streamGoogle", APIGoogleGenerativeAI, StreamGoogle, StreamSimpleGoogle},
-		{"streamMistral", APIMistralConversations, StreamMistral, StreamSimpleMistral},
 		{"streamOpenAICodexResponses", APIOpenAICodexResponses, StreamOpenAICodexResponses, StreamSimpleOpenAICodexResponses},
 		{"streamOpenAICompletions", APIOpenAICompletions, StreamOpenAICompletions, StreamSimpleOpenAICompletions},
 		{"streamOpenAIResponses", APIOpenAIResponses, StreamOpenAIResponses, StreamSimpleOpenAIResponses},
@@ -424,7 +430,6 @@ func TestLegacyAPIAliasesStampTheReplyLikeTheirModule(t *testing.T) {
 		want         API
 	}{
 		{"streamAnthropic", StreamAnthropic, StreamSimpleAnthropic, "other-api"},
-		{"streamMistral", StreamMistral, StreamSimpleMistral, "other-api"},
 		{"streamOpenAICompletions", StreamOpenAICompletions, StreamSimpleOpenAICompletions, "other-api"},
 		{"streamOpenAIResponses", StreamOpenAIResponses, StreamSimpleOpenAIResponses, "other-api"},
 		{"streamGoogle", StreamGoogle, StreamSimpleGoogle, APIGoogleGenerativeAI},

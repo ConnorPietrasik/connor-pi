@@ -8,23 +8,28 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
-// strippedAPICatalogCases are the strippable APIs with one catalog model each: mistral-conversations (mistral), the only
-// API of its provider. It matches ai.StrippableAPIs.
+// strippedAPICatalogCases are the APIs this fork strips, with one catalog model
+// each: the model an exact lookup must still find so that using it reports the
+// strip. It matches ai.StrippableAPIs.
 var strippedAPICatalogCases = []struct {
 	api             API
 	provider, model string
 }{
-	{APIMistralConversations, "mistral", "codestral-latest"},
+	{APIAnthropicMessages, "anthropic", "claude-fable-5"},
+	{APIGoogleGenerativeAI, "google", "deep-research-max-preview-04-2026"},
+	{APIGoogleInteractions, "google-ai-ultra", "gemini-3.5-flash-lite"},
+	{APIMistralConversations, "mistral", "codestral-2508"},
+	{APIOpenAICodexResponses, "openai-codex", "gpt-5.6-luna"},
 }
 
 // A stripped API's models are not offered: the catalog listing and every Models collection read omit them, while an
-// exact lookup still finds one so that using it reports the strip. Models of other APIs stay offered.
+// exact lookup still finds one so that using it reports the strip. Models of the APIs this fork implements stay offered.
 func TestStrippedAPIModelsAreNotOffered(t *testing.T) {
+	if len(ListModels("openai")) == 0 {
+		t.Fatal("ListModels(openai) is empty; openai-responses stays offered")
+	}
 	for _, tc := range strippedAPICatalogCases {
 		t.Run(string(tc.api), func(t *testing.T) {
-			if !pigstrip.Has(pigstrip.ListAPIs, string(tc.api)) && len(ListModels(tc.provider)) == 0 {
-				t.Fatalf("unstripped ListModels(%s) is empty", tc.provider)
-			}
 			t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(tc.api)))
 			if got := ListModels(tc.provider); len(got) != 0 {
 				t.Fatalf("ListModels(%s) lists %d models of stripped %s", tc.provider, len(got), tc.api)
@@ -32,9 +37,6 @@ func TestStrippedAPIModelsAreNotOffered(t *testing.T) {
 			all := ListModels("")
 			if slices.ContainsFunc(all, func(model GeneratedModel) bool { return model.API == tc.api }) {
 				t.Fatalf("ListModels(\"\") lists a model of stripped %s", tc.api)
-			}
-			if !slices.ContainsFunc(all, func(model GeneratedModel) bool { return model.Provider == "anthropic" }) {
-				t.Fatalf("ListModels(\"\") dropped anthropic with %s stripped", tc.api)
 			}
 			if _, ok := LookupModelExact(tc.provider + "/" + tc.model); !ok {
 				t.Fatalf("LookupModelExact(%s/%s) lost the stripped model; using it must report the strip", tc.provider, tc.model)
@@ -100,17 +102,23 @@ func TestStrippedModelErrorNamesTheStrip(t *testing.T) {
 			}
 			t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(tc.api)))
 			want := "Provider " + tc.provider + ": API " + string(tc.api) + " is stripped from this Piglet (strip.apis: " + string(tc.api) + ")"
-			for _, query := range [][2]string{{tc.provider, tc.model}, {tc.provider, "not-in-the-catalog"}, {"", tc.model}} {
+			for _, query := range [][2]string{{tc.provider, tc.model}, {tc.provider, "not-in-the-catalog"}} {
 				if err := StrippedModelError(query[0], query[1]); err == nil || err.Error() != want {
 					t.Fatalf("StrippedModelError(%q, %q) = %v, want %q", query[0], query[1], err, want)
 				}
 			}
-			if err := StrippedModelError("anthropic", "claude-haiku-4-5"); err != nil {
-				t.Fatalf("StrippedModelError(anthropic) with %s stripped = %v", tc.api, err)
+			if err := StrippedModelError("openai", "gpt-4.1"); err != nil {
+				t.Fatalf("StrippedModelError(openai) with %s stripped = %v", tc.api, err)
 			}
 			if err := StrippedModelError("", "no-such-model"); err != nil {
 				t.Fatalf("StrippedModelError(no-such-model) = %v", err)
 			}
 		})
+	}
+	// An empty provider matches a bare model ID under every provider and takes the first catalog row that carries a
+	// strip, so this needs an ID the catalog holds once.
+	want := "Provider mistral: API mistral-conversations is stripped from this Piglet (strip.apis: mistral-conversations)"
+	if err := StrippedModelError("", "codestral-2508"); err == nil || err.Error() != want {
+		t.Fatalf("StrippedModelError(\"\", codestral-2508) = %v, want %q", err, want)
 	}
 }

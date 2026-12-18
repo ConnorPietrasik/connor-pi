@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
 // A model PiG used to build for an id its registry does not list had no api and no base URL, and a request of it went to the default OpenAI host as chat completions with the provider key. Pi
@@ -31,10 +30,18 @@ import (
 // signed by the test CA this binary trusts, test_ca_test.go) and counts what arrives on every row: zero connections and zero requests, so no Authorization header, whichever side refuses.
 // BuildModel is the builder an extension set-model and resolve-model use (session_extension_host.go, ModelBuilder), so the library row is the extension row.
 func TestBareModelSendsNothingToTheDefaultOpenAIHost(t *testing.T) {
-	for _, provider := range []string{"groq", "anthropic", "google", "openrouter", "mistral", "xai"} {
-		if provider == "mistral" && pigstrip.Has(pigstrip.ListAPIs, "mistral-conversations") {
-			continue // a Piglet that strips the Mistral API has no mistral provider to build
+	// Every provider the catalog still lists a model for: a stripped provider has no models to control against,
+	// and the listed-model-control row below needs one.
+	var providers []string
+	for _, provider := range []string{"groq", "openrouter", "xai", "nvidia", "together", "deepseek"} {
+		if len(ai.ListModels(provider)) > 0 {
+			providers = append(providers, provider)
 		}
+	}
+	if len(providers) == 0 {
+		t.Fatal("no provider lists a model")
+	}
+	for _, provider := range providers {
 		for _, via := range []string{"BuildModel", "buildModel-explicit-key", "request-model-object", "listed-model-control"} {
 			t.Run(provider+"/"+via, func(t *testing.T) {
 				proxy := newDefaultHostProxy(t)

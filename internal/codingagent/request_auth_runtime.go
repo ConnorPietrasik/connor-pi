@@ -212,26 +212,6 @@ func (r *RequestAuthRuntime) composeProvider(providerID string) *RuntimeProvider
 		base, hasBase, baseModels = radius.Auth(), true, radiusRuntimeModels(radius)
 		baseName = radius.Name()
 	}
-	if providerID == ai.GoogleAIUltraProviderID {
-		if ultra, ok := googleAIUltraCodingAgentProvider(); ok {
-			base, hasBase, baseName = ultra.Auth, true, ultra.Name
-			if models, err := ultra.GetModels(); err == nil {
-				baseModels = make([]RuntimeModel, 0, len(models))
-				for _, m := range models {
-					baseModels = append(baseModels, RuntimeModel{
-						NativeModel: m,
-						Provider:    m.ProviderMeta.ProviderID,
-						ID:          m.ID,
-						Name:        m.DisplayName,
-						Reasoning:   m.ProviderMeta.Reasoning,
-						Headers:     ai.ProviderHeadersFromStrings(m.ProviderMeta.Headers),
-					})
-				}
-			}
-		} else {
-			hasBase = false
-		}
-	}
 	config, hasConfig := r.configProvider(providerID)
 	if !hasBase && !hasConfig {
 		return nil

@@ -72,27 +72,6 @@ func TestMessageTextSanitizesLoneSurrogatesOnTheWire(t *testing.T) {
 	}
 }
 
-func TestAnthropicSanitizesBeforeOrAfterBlankChecksLikeUpstream(t *testing.T) {
-	// anthropic-messages.ts:1274-1300: a string user message is trimmed before sanitizing, but block text is sanitized and then filtered. 1316-1351: assistant text is trimmed first; thinking is sanitized on both wire shapes.
-	converted, err := anthConvertMessagesDetailed([]Message{
-		UserMessage{Content: UserText(" " + loneHigh)},
-		UserMessage{Content: UserContentBlocks{TextContent{Text: " " + loneHigh}, TextContent{Text: "b" + loneHigh}}},
-		AssistantMessage{Content: []AssistantContentBlock{TextContent{Text: loneHigh}, ThinkingContent{Thinking: "t" + loneHigh, ThinkingSignature: "sig"}, ThinkingContent{Thinking: "u" + loneHigh}}},
-	}, false, false, "", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := converted.messages
-	want := []anthMessage{
-		{Role: "user", Content: " "},
-		{Role: "user", Content: []anthContentBlock{{Type: "text", Text: "b"}}},
-		{Role: "assistant", Content: []anthContentBlock{{Type: "text", Text: ""}, {Type: "thinking", Thinking: "t", Signature: "sig"}, {Type: "text", Text: "u"}}},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("messages=%#v\nwant %#v", got, want)
-	}
-}
-
 func TestOpenAICompletionsSanitizesTextButNotReasoningFields(t *testing.T) {
 	// openai-completions.ts:1260-1266 filters user parts by raw length before sanitizing; 1316-1319 sanitizes thinking sent as text, while 1338-1339 copies reasoning fields unchanged.
 	messages := []Message{
@@ -112,26 +91,5 @@ func TestOpenAICompletionsSanitizesTextButNotReasoningFields(t *testing.T) {
 	}
 	if want := []oaiContentPart{{Type: "text", Text: new("r")}, {Type: "text", Text: new("a")}}; len(asText) != 1 || !reflect.DeepEqual(asText[0].Content, want) {
 		t.Fatalf("thinking-as-text=%#v, want %#v", asText, want)
-	}
-}
-
-func TestGoogleSanitizesMessageText(t *testing.T) {
-	// google-shared.ts:207,212,242,255,262.
-	got := geminiConvertMessages([]Message{
-		UserMessage{Content: UserText("u" + loneHigh)},
-		UserMessage{Content: UserContentBlocks{TextContent{Text: "b" + loneHigh}}},
-		AssistantMessage{Provider: "google", Model: "gemini-2.5-flash", Content: []AssistantContentBlock{TextContent{Text: "a" + loneHigh}, ThinkingContent{Thinking: "t" + loneHigh}}},
-		AssistantMessage{Provider: "openai", Model: "gpt", Content: []AssistantContentBlock{ThinkingContent{Thinking: "x" + loneHigh}}},
-	}, "google", "gemini-2.5-flash", true)
-	var texts []string
-	for _, content := range got {
-		for _, part := range content.Parts {
-			if part.Text != nil {
-				texts = append(texts, *part.Text)
-			}
-		}
-	}
-	if want := []string{"u", "b", "a", "t", "x"}; !reflect.DeepEqual(texts, want) {
-		t.Fatalf("texts=%q, want %q", texts, want)
 	}
 }

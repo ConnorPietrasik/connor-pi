@@ -24,18 +24,15 @@ func TestBuildModelUsesGeneratedProviderAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// strip names the strippable API of a row's provider. A Piglet that strips it builds no provider for the row's model: the row then holds
-	// the error that names the strip instead of the provider type.
+	// Every row names a provider this fork builds and the provider type BuildModel must hand back. The
+	// anthropic, google, mistral and codex rows went with those APIs; the two the fork serves stay.
 	cases := []struct {
 		spec       string
 		providerTy string
 		strip      string
 	}{
 		{"openai/gpt-4.1", "*ai.openAIResponsesProvider", ""},
-		{"openai-codex/gpt-5.6-sol", "*ai.openAIResponsesProvider", ""},
-		{"anthropic/claude-haiku-4-5", "*ai.anthropicProvider", ""},
-		{"google/gemini-3-flash-preview", "*ai.googleProvider", ""},
-		{"mistral/codestral-latest", "*ai.mistralProvider", "mistral-conversations"},
+		{"groq/openai/gpt-oss-120b", "*ai.openAIProvider", ""},
 		{"xai/grok-4.3", "*ai.openAIResponsesProvider", ""},
 	}
 

@@ -10,9 +10,10 @@ import (
 // The resolve functions of Pi's API-key auth providers (providers/{amazon-bedrock,anthropic,cloudflare-auth,google-vertex}.ts) await ctx.env and check the
 // signal around every lookup (`signal.throwIfAborted(); await ctx.env(name); signal.throwIfAborted()`), so a cancellation that arrives while any one lookup
 // runs rejects the resolution with the cancellation, whether or not the lookup found a value. The lookups are enumerated from an uncancelled run, then each
-// one in turn cancels the context from inside Env.
+// one in turn cancels the context from inside Env. qwen-token-plan is the provider whose resolver reads the most environment variables, so cancelling inside
+// any one of them is the widest case this fork still has.
 func TestAPIKeyAuthResolveObservesACancellationDuringAnyEnvLookup(t *testing.T) {
-	for _, providerID := range []string{"anthropic"} {
+	for _, providerID := range []string{"qwen-token-plan"} {
 		t.Run(providerID, func(t *testing.T) {
 			auth, err := BuiltinProviderAuth(providerID)
 			if err != nil || auth.APIKey == nil {
@@ -28,11 +29,11 @@ func TestAPIKeyAuthResolveObservesACancellationDuringAnyEnvLookup(t *testing.T) 
 			if len(lookups) == 0 {
 				t.Fatal("the resolution made no environment lookup")
 			}
-			// A signal that is already aborted rejects the resolution; every resolver but Anthropic's checks the signal before its first lookup, so those look nothing up.
+			// A signal that is already aborted rejects the resolution; every resolver checks the signal before its first lookup, so it looks nothing up.
 			aborted, abort := context.WithCancel(t.Context())
 			abort()
 			preLookups := 0
-			if _, err := resolve(aborted, func(string) (string, bool) { preLookups++; return "", false }); !errors.Is(err, context.Canceled) || (providerID != "anthropic" && preLookups != 0) {
+			if _, err := resolve(aborted, func(string) (string, bool) { preLookups++; return "", false }); !errors.Is(err, context.Canceled) || preLookups != 0 {
 				t.Fatalf("an aborted signal resolved with error %v after %d lookups", err, preLookups)
 			}
 			for index, name := range lookups {

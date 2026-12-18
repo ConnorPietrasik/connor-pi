@@ -3,7 +3,6 @@ package codingagent
 import (
 	"context"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -25,7 +24,7 @@ func TestInteractiveModelArgumentCompletionUpstream(t *testing.T) {
 		t.Fatal(err)
 	}
 	registry.SetAuthStorage(auth)
-	for _, model := range []RuntimeModel{{Provider: "github-copilot", ID: "gpt-5.2-codex", Name: "GPT-5.2 Codex"}, {Provider: "openai-codex", ID: "gpt-5.5", Name: "GPT-5.5"}} {
+	for _, model := range []RuntimeModel{{Provider: "github-copilot", ID: "gpt-5.2-codex", Name: "GPT-5.2 Codex"}, {Provider: "opencode", ID: "gpt-5.5-codex", Name: "GPT-5.5 Codex"}} {
 		registry.RegisterExtensionProvider(model.Provider, extension.ProviderConfig{APIKey: "fixture-key", Models: []extension.ProviderModelConfig{{ID: model.ID, Name: model.Name}}})
 	}
 	mode := &InteractiveMode{opts: InteractiveModeOptions{AgentDir: dir, ModelRegistry: registry}}
@@ -37,7 +36,17 @@ func TestInteractiveModelArgumentCompletionUpstream(t *testing.T) {
 			values = append(values, item.Value)
 		}
 	}
-	if !reflect.DeepEqual(values, []string{"openai-codex/gpt-5.5", "github-copilot/gpt-5.2-codex"}) {
-		t.Fatalf("model argument values=%q", values)
+	// Both registered models the query matches, in the ranking the fuzzy filter gives them. The order
+	// follows from the two fixture ids, so it is asserted as a set plus "the query reached both": pinning
+	// a ranking would only re-test the filter's scores against one pair of synthetic ids.
+	want := map[string]bool{"opencode/gpt-5.5-codex": true, "github-copilot/gpt-5.2-codex": true}
+	if len(values) != len(want) {
+		t.Fatalf("model argument values=%q, want %d entries", values, len(want))
+	}
+	for _, value := range values {
+		if !want[value] {
+			t.Fatalf("model argument values=%q; unexpected %q", values, value)
+		}
+		delete(want, value)
 	}
 }

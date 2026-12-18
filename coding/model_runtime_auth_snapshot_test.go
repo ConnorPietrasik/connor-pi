@@ -23,7 +23,7 @@ func TestHasConfiguredAuthAnswersFromThePublishedSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const credentials = `{"anthropic":{"type":"oauth","access":"a","refresh":"r","expires":99999999999999},` +
+	const credentials = `{"openai":{"type":"oauth","access":"a","refresh":"r","expires":99999999999999},` +
 		`"openai":{"type":"api_key","key":"o-key"},` +
 		`"local-llm":{"type":"api_key","key":"l-key"}}`
 	write(modelsPath, `{"providers":{"local-llm":{"baseUrl":"http://127.0.0.1:9/v1","api":"openai-completions","models":[{"id":"local-model"}]}}}`)
@@ -37,7 +37,7 @@ func TestHasConfiguredAuthAnswersFromThePublishedSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(runtime.Close)
-	providers := []string{"anthropic", "openai", "local-llm"}
+	providers := []string{"openai", "openai", "local-llm"}
 	pass := func() {
 		t.Helper()
 		if err := runtime.queueAvailabilityRefresh(t.Context()); err != nil {

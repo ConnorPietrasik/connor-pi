@@ -62,9 +62,9 @@ func TestModelRegistryCustomModelsUpstream(t *testing.T) {
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:291
 	t.Run("custom provider with same name as built-in merges with built-in models", func(t *testing.T) {
-		s := registryTestServices(t, "", map[string]any{"anthropic": registryProviderConfig("https://my-proxy.example.com/v1", "anthropic-messages", "claude-custom")})
-		models := registryModelsForProvider(s.Registry(), "anthropic")
-		if len(models) <= 1 || s.Registry().Find("anthropic", "claude-custom") == nil {
+		s := registryTestServices(t, "", map[string]any{"openrouter": registryProviderConfig("https://my-proxy.example.com/v1", "openai-completions", "gpt-custom")})
+		models := registryModelsForProvider(s.Registry(), "openrouter")
+		if len(models) <= 1 || s.Registry().Find("openrouter", "gpt-custom") == nil {
 			t.Fatal("custom merge lost models")
 		}
 		found := false
@@ -77,10 +77,10 @@ func TestModelRegistryCustomModelsUpstream(t *testing.T) {
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:304
 	t.Run("custom model with same id replaces built-in model by id", func(t *testing.T) {
-		s := registryTestServices(t, "", map[string]any{"openrouter": registryProviderConfig("https://my-proxy.example.com/v1", "openai-completions", "anthropic/claude-sonnet-4.5")})
+		s := registryTestServices(t, "", map[string]any{"openrouter": registryProviderConfig("https://my-proxy.example.com/v1", "openai-completions", "moonshotai/kimi-k2.7-code")})
 		count := 0
 		for _, m := range registryModelsForProvider(s.Registry(), "openrouter") {
-			if m.ModelID == "anthropic/claude-sonnet-4.5" {
+			if m.ModelID == "moonshotai/kimi-k2.7-code" {
 				count++
 				if m.BaseURL != "https://my-proxy.example.com/v1" {
 					t.Errorf("URL=%s", m.BaseURL)
@@ -93,8 +93,8 @@ func TestModelRegistryCustomModelsUpstream(t *testing.T) {
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:321
 	t.Run("custom provider with same name as built-in does not affect other built-in providers", func(t *testing.T) {
-		s := registryTestServices(t, "", map[string]any{"anthropic": registryProviderConfig("https://my-proxy.example.com/v1", "anthropic-messages", "claude-custom")})
-		for _, id := range []string{"google", "openai"} {
+		s := registryTestServices(t, "", map[string]any{"openrouter": registryProviderConfig("https://my-proxy.example.com/v1", "openai-completions", "gpt-custom")})
+		for _, id := range []string{"openai", "xai"} {
 			if len(registryModelsForProvider(s.Registry(), id)) == 0 {
 				t.Errorf("missing provider %s", id)
 			}
@@ -102,8 +102,8 @@ func TestModelRegistryCustomModelsUpstream(t *testing.T) {
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:332
 	t.Run("provider-level baseUrl applies to both built-in and custom models", func(t *testing.T) {
-		s := registryTestServices(t, "", map[string]any{"anthropic": registryProviderConfig("https://merged-proxy.example.com/v1", "anthropic-messages", "claude-custom")})
-		for _, m := range registryModelsForProvider(s.Registry(), "anthropic") {
+		s := registryTestServices(t, "", map[string]any{"openrouter": registryProviderConfig("https://merged-proxy.example.com/v1", "openai-completions", "gpt-custom")})
+		for _, m := range registryModelsForProvider(s.Registry(), "openrouter") {
 			if m.BaseURL != "https://merged-proxy.example.com/v1" {
 				t.Errorf("URL=%s", m.BaseURL)
 			}
@@ -166,7 +166,7 @@ func TestModelRegistryCustomModelsUpstream(t *testing.T) {
 		{"compat schema accepts long cache retention flag", "supportsLongCacheRetention"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			config := registryProviderConfig("https://example.com", "anthropic-messages", "demo-model")
+			config := registryProviderConfig("https://example.com", "openai-completions", "demo-model")
 			config["apiKey"] = "DEMO_KEY"
 			config["compat"] = map[string]any{tc.flag: false}
 			config["models"] = []any{map[string]any{"id": "demo-model", "reasoning": true, "input": []string{"text"}, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}, "contextWindow": 1000, "maxTokens": 100}}
@@ -188,16 +188,16 @@ func TestModelRegistryCustomModelsUpstream(t *testing.T) {
 	}
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:581
 	t.Run("model-level baseUrl overrides provider-level baseUrl for custom models", func(t *testing.T) {
-		s := registryFromJSON(t, `{"opencode-go":{"baseUrl":"https://opencode.ai/zen/go/v1","apiKey":"TEST_KEY","models":[{"id":"minimax-m2.5","api":"anthropic-messages","baseUrl":"https://opencode.ai/zen/go","reasoning":true,"input":["text"],"cost":{"input":0.3,"output":1.2,"cacheRead":0.03,"cacheWrite":0},"contextWindow":204800,"maxTokens":131072},{"id":"glm-5","api":"openai-completions","reasoning":true,"input":["text"],"cost":{"input":1,"output":3.2,"cacheRead":0.2,"cacheWrite":0},"contextWindow":204800,"maxTokens":131072}]}}`)
+		s := registryFromJSON(t, `{"opencode-go":{"baseUrl":"https://opencode.ai/zen/go/v1","apiKey":"TEST_KEY","models":[{"id":"minimax-m2.5","api":"openai-completions","baseUrl":"https://opencode.ai/zen/go","reasoning":true,"input":["text"],"cost":{"input":0.3,"output":1.2,"cacheRead":0.03,"cacheWrite":0},"contextWindow":204800,"maxTokens":131072},{"id":"glm-5","api":"openai-completions","reasoning":true,"input":["text"],"cost":{"input":1,"output":3.2,"cacheRead":0.2,"cacheWrite":0},"contextWindow":204800,"maxTokens":131072}]}}`)
 		if mustRegistryModel(t, s, "opencode-go", "minimax-m2.5").ProviderMeta.BaseURL != "https://opencode.ai/zen/go" || mustRegistryModel(t, s, "opencode-go", "glm-5").ProviderMeta.BaseURL != "https://opencode.ai/zen/go/v1" {
 			t.Fatal("model/provider URL precedence lost")
 		}
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:618
 	t.Run("modelOverrides still apply when provider also defines models", func(t *testing.T) {
-		s := registryFromJSON(t, `{"openrouter":{"baseUrl":"https://my-proxy.example.com/v1","apiKey":"OPENROUTER_API_KEY","api":"openai-completions","models":[{"id":"custom/openrouter-model","name":"Custom OpenRouter Model","reasoning":false,"input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":128000,"maxTokens":16384}],"modelOverrides":{"anthropic/claude-sonnet-4.5":{"name":"Overridden Built-in Sonnet"}}}}`)
+		s := registryFromJSON(t, `{"openrouter":{"baseUrl":"https://my-proxy.example.com/v1","apiKey":"OPENROUTER_API_KEY","api":"openai-completions","models":[{"id":"custom/openrouter-model","name":"Custom OpenRouter Model","reasoning":false,"input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":128000,"maxTokens":16384}],"modelOverrides":{"moonshotai/kimi-k2.7-code":{"name":"Overridden Built-in Sonnet"}}}}`)
 		mustRegistryModel(t, s, "openrouter", "custom/openrouter-model")
-		if mustRegistryModel(t, s, "openrouter", "anthropic/claude-sonnet-4.5").DisplayName != "Overridden Built-in Sonnet" {
+		if mustRegistryModel(t, s, "openrouter", "moonshotai/kimi-k2.7-code").DisplayName != "Overridden Built-in Sonnet" {
 			t.Fatal("builtin override missing")
 		}
 	})
@@ -211,25 +211,25 @@ func TestModelRegistryCustomModelsUpstream(t *testing.T) {
 		{"removing custom models from models.json keeps built-in provider models", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := registryTestServices(t, "", map[string]any{"anthropic": registryProviderConfig("https://first-proxy.example.com/v1", "anthropic-messages", "claude-custom")})
-			mustRegistryModel(t, s, "anthropic", "claude-custom")
+			s := registryTestServices(t, "", map[string]any{"openrouter": registryProviderConfig("https://first-proxy.example.com/v1", "openai-completions", "gpt-custom")})
+			mustRegistryModel(t, s, "openrouter", "gpt-custom")
 			next := map[string]any{}
 			if !tc.remove {
-				next["anthropic"] = registryProviderConfig("https://second-proxy.example.com/v1", "anthropic-messages", "claude-custom-2")
+				next["openrouter"] = registryProviderConfig("https://second-proxy.example.com/v1", "openai-completions", "gpt-custom-2")
 			}
 			writeRegistryModels(t, s, next)
 			result := s.ModelRuntime().Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(false)})
 			if result.Aborted || len(result.Errors) > 0 {
 				t.Fatal(result)
 			}
-			if s.Registry().Find("anthropic", "claude-custom") != nil {
+			if s.Registry().Find("openrouter", "gpt-custom") != nil {
 				t.Fatal("old custom model retained")
 			}
 			if !tc.remove {
-				mustRegistryModel(t, s, "anthropic", "claude-custom-2")
+				mustRegistryModel(t, s, "openrouter", "gpt-custom-2")
 			}
 			found := false
-			for _, m := range registryModelsForProvider(s.Registry(), "anthropic") {
+			for _, m := range registryModelsForProvider(s.Registry(), "openrouter") {
 				found = found || strings.Contains(m.ModelID, "claude")
 			}
 			if !found {

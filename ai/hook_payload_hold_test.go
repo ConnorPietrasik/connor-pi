@@ -9,18 +9,16 @@ import (
 )
 
 // hookedProviders are the providers that hand a before_provider_request hook a map payload and so hold its member order:
-// Google and pi-messages. Only a request with a hook registered reaches the hold.
+// pi-messages. Only a request with a hook registered reaches the hold.
 func hookedProviders() map[string]Provider {
-	mapping := ThinkingLevelMap{ThinkingOff: nil, ThinkingMinimal: nil, ThinkingLow: new("low"), ThinkingMedium: new("medium"), ThinkingHigh: new("high")}
 	providers := map[string]Provider{
-		"google":      NewGoogleProvider(GoogleConfig{APIKey: "test", Model: "gemini-3.8-flash", ProviderID: "test-google", ThinkingLevelMap: mapping}),
 		"pi-messages": NewPiMessagesProvider(PiMessagesConfig{BaseURL: "https://example.invalid", APIKey: "test", Model: "auto", ProviderID: "radius"}),
 	}
 	return providers
 }
 
-// requestToHook builds the request of provider up to its onPayload hook and returns what the request returned there. Google builds it before Stream returns;
-// pi-messages builds it in the goroutine of its stream, so its payload builder is the call that runs the hook.
+// requestToHook builds the request of provider up to its onPayload hook and returns what the request returned there. pi-messages builds it in the
+// goroutine of its stream, so its payload builder is the call that runs the hook.
 func requestToHook(ctx context.Context, provider Provider, transcript TranscriptContext, options StreamOptions) error {
 	if piMessages, ok := provider.(*piMessagesProvider); ok {
 		_, err := piMessages.payload(transcript, options)

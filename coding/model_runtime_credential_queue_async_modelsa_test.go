@@ -15,7 +15,7 @@ import (
 // model-runtime.ts:580-597 enqueueCredentialOperation chains every credential operation of one provider (login, logout, setRuntimeApiKey, removeRuntimeApiKey) on one FIFO tail whose predecessor failure is swallowed, races an abort against the start only, and keeps other providers' chains apart.
 func TestModelRuntimeCredentialOperationsShareOneFIFOQueuePerProvider(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const blocked, other = "anthropic", "openai"
+		const blocked, other = "openrouter", "groq"
 		runtime, _ := loginTestRuntime(t, "")
 		release := make(chan struct{})
 		loginFailure := errors.New("login prompt failed")

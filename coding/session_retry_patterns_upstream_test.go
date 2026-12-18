@@ -92,35 +92,3 @@ func TestApiErrorOverlapContextOverflowAnd413NotRetryableByPredicate(t *testing.
 		})
 	}
 }
-
-// Real Anthropic provider path (Pi a00a5048d): an Anthropic streaming api_error event whose
-// message text matches no other pattern is retried through ai.NewAnthropicProvider and the session loop.
-func TestSessionRetriesAnthropicStreamingAPIErrorThroughRealProvider(t *testing.T) {
-	const apiErrorEvent = `{"type":"error","error":{"details":null,"type":"api_error","message":"Unable to complete this request right now. Please try again."},"request_id":"req_011CgfE1bTgPTDsor4TsApFv"}`
-	api := closedConnectionAPI{
-		name: "anthropic API key streaming api_error",
-		provider: func(u string) ai.Provider {
-			return ai.NewAnthropicProvider(ai.AnthropicConfig{BaseURL: u, APIKey: "test-key", Model: "claude-sonnet-4-20250514"})
-		},
-		dropBody:  "event: error\ndata: " + apiErrorEvent + "\n\n",
-		wantError: apiErrorEvent,
-		okBody:    closedAnthropicOK,
-	}
-	server, requests := closedConnectionServer(t, api, 1)
-	h := closedConnectionHarness(t, api, server, retryEventsSettings)
-	log := recordSessionEvents(h.session)
-	retryPrompt(t, h, "hello")
-
-	if got := requests.Load(); got != 2 {
-		t.Fatalf("server requests = %d, want 2 (one api_error failure, one retry)", got)
-	}
-	if got := retrySummary(log); !slices.Equal(got, []string{"start:1", "end:true"}) {
-		t.Fatalf("retry events = %v, want [start:1 end:true]", got)
-	}
-	if starts := eventsOf[agent.AutoRetryStartEvent](log); len(starts) != 1 || starts[0].ErrorMessage != apiErrorEvent {
-		t.Fatalf("auto_retry_start = %#v, want error %q", starts, apiErrorEvent)
-	}
-	if text := h.session.LastAssistantText(); text == nil || *text != "recovered after retry" {
-		t.Fatalf("last assistant text = %v, want recovered after retry", text)
-	}
-}

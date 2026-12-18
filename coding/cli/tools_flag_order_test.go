@@ -74,7 +74,6 @@ var toolOrderAPIs = []struct {
 	provider func(*testing.T) *scopeProvider
 }{
 	{"openai-completions", newScopeProvider},
-	{"anthropic-messages", newAnthropicScopeProvider},
 }
 
 // toolOrderFixture writes a Stock PiG home whose models.json points the fake model at provider with api, and an

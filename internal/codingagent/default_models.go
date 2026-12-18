@@ -5,7 +5,6 @@ package codingagent
 // DefaultModelPerProviderOrder preserves the declaration order used by findInitialModel.
 var DefaultModelPerProviderOrder = []struct{ Provider, ModelID string }{
 	{"ant-ling", "Ling-3.1-flash"},
-	{"anthropic", "claude-opus-5-5"},
 	{"openai", "gpt-6.2-sol"},
 	{"openai-codex", "gpt-6.2-sol"},
 	{"radius", "balanced"},
@@ -15,13 +14,11 @@ var DefaultModelPerProviderOrder = []struct{ Provider, ModelID string }{
 	{"google-ai-ultra", "gemini-4-hydrogen"},
 	{"github-copilot", "gpt-6.1-sol"},
 	{"openrouter", "moonshotai/kimi-k2.7-code"},
-	{"vercel-ai-gateway", "zai/glm-5.3"},
 	{"xai", "grok-4.7"},
 	{"groq", "openai/gpt-oss-120b"},
 	{"cerebras", "gpt-oss-120b"},
 	{"zai", "glm-5.3"},
 	{"zai-coding-cn", "glm-5.3"},
-	{"mistral", "mistral-medium-latest"},
 	{"minimax", "MiniMax-M3"},
 	{"minimax-cn", "MiniMax-M3"},
 	{"moonshotai", "kimi-k2.7-code"},

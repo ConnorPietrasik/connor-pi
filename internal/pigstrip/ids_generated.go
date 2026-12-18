@@ -48,7 +48,11 @@ var knownIDs = map[string][]string{
 		"tool-search",
 	},
 	ListAPIs: {
+		"anthropic-messages",
+		"google-generative-ai",
+		"google-interactions",
 		"mistral-conversations",
+		"openai-codex-responses",
 	},
 	ListFeatures: {
 		"changelog",

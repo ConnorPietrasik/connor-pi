@@ -11,7 +11,6 @@ import (
 // builtInOAuthProviders mirrors upstream utils/oauth/index.ts provider registry,
 // limited to the providers pig has actually ported in Go.
 var builtInOAuthProviders = map[string]OAuthProviderInterface{
-	"anthropic":      AnthropicOAuthProvider{},
 	"github-copilot": copilotOAuthRegistryProvider{},
 	"kimi-coding":    newKimiOAuthProvider(),
 	"meta":           newMetaOAuthProvider(),

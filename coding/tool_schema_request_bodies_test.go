@@ -46,13 +46,6 @@ type requestShape struct {
 const (
 	chatReply      = "data: {\"id\":\"c\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}\n\ndata: [DONE]\n\n"
 	responsesReply = "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"m\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ok\"}]}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1,\"total_tokens\":2}}}\n\n"
-	anthropicReply = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"m\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n" +
-		"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n" +
-		"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}\n\n" +
-		"event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n" +
-		"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n" +
-		"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-	googleReply = "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ok\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":1,\"candidatesTokenCount\":1,\"totalTokenCount\":2}}\n\n"
 )
 
 func fakeCodexToken() string {
@@ -63,6 +56,20 @@ func fakeCodexToken() string {
 // strippableRequestShapes holds the rows of the providers a Piglet strip tag leaves out of the build; the file with that
 // tag's constraint adds its row (tool_schema_request_bodies_mistral_test.go).
 var strippableRequestShapes []requestShape
+
+// requestToolDefinition is an extension tool; the schema of "ext_norm" needs normalisation for strict providers: an untyped
+// items node, a nullable type list, a union and a const.
+func requestToolDefinition(name string, schema string) extension.RegisteredTool {
+	definition := registryTool(name, name, "extension tool "+name, "Run "+name)
+	definition.Parameters = []byte(schema)
+	return extension.RegisteredTool{Definition: definition}
+}
+
+const (
+	normSchema    = `{"type":"object","properties":{"list":{"type":"array","items":{}},"maybe":{"type":["string","null"],"description":"nullable"},"either":{"anyOf":[{"type":"string"},{"type":"number"}]},"fixed":{"const":"x"},"nested":{"type":"object","properties":{"a":{"type":"integer","minimum":1}},"additionalProperties":true}},"required":["list"]}`
+	plainSchema   = `{"type":"object","properties":{"path":{"type":"string","description":"a path"},"count":{"type":"integer"}},"required":["path"]}`
+	changedSchema = `{"type":"object","properties":{"path":{"type":"string","description":"a path, changed since the transcript"},"count":{"type":"integer"},"extra":{"type":"boolean"}},"required":["path"]}`
+)
 
 func requestShapes() []requestShape {
 	return append([]requestShape{
@@ -78,28 +85,8 @@ func requestShapes() []requestShape {
 		{name: "openai-codex-responses", reply: responsesReply, path: "", provider: func(base string) ai.Provider {
 			return ai.NewOpenAICodexResponsesProvider(ai.OpenAICodexResponsesConfig{BaseURL: base, APIKey: fakeCodexToken(), Model: "model-a"})
 		}},
-		{name: "anthropic-messages", reply: anthropicReply, path: "", provider: func(base string) ai.Provider {
-			return ai.NewAnthropicProvider(ai.AnthropicConfig{BaseURL: base, APIKey: "k", Model: "model-a"})
-		}},
-		{name: "google", reply: googleReply, path: "", provider: func(base string) ai.Provider {
-			return ai.NewGoogleProvider(ai.GoogleConfig{BaseURL: base, APIKey: "k", Model: "model-a"})
-		}},
 	}, strippableRequestShapes...)
 }
-
-// requestToolDefinition is an extension tool; the schema of "ext_norm" needs normalisation for strict providers: an untyped
-// items node, a nullable type list, a union and a const.
-func requestToolDefinition(name string, schema string) extension.RegisteredTool {
-	definition := registryTool(name, name, "extension tool "+name, "Run "+name)
-	definition.Parameters = []byte(schema)
-	return extension.RegisteredTool{Definition: definition}
-}
-
-const (
-	normSchema    = `{"type":"object","properties":{"list":{"type":"array","items":{}},"maybe":{"type":["string","null"],"description":"nullable"},"either":{"anyOf":[{"type":"string"},{"type":"number"}]},"fixed":{"const":"x"},"nested":{"type":"object","properties":{"a":{"type":"integer","minimum":1}},"additionalProperties":true}},"required":["list"]}`
-	plainSchema   = `{"type":"object","properties":{"path":{"type":"string","description":"a path"},"count":{"type":"integer"}},"required":["path"]}`
-	changedSchema = `{"type":"object","properties":{"path":{"type":"string","description":"a path, changed since the transcript"},"count":{"type":"integer"},"extra":{"type":"boolean"}},"required":["path"]}`
-)
 
 func TestRequestBodiesAreUnchangedByHoldingToolSchemasOnce(t *testing.T) {
 	got := map[string][]string{}

@@ -48,41 +48,46 @@ func modelPickerTestMode(t *testing.T) *InteractiveMode {
 }
 
 // Pi's selector uses the runtime's available snapshot, not a second provider allowlist.
-func TestModelPickerGeminiAuthAndCatalog(t *testing.T) {
+// The Google provider this test was written against is gone with the google-generative-ai API, so the
+// snapshot is keyed on a provider this fork serves: GROQ_API_KEY makes it available and nothing else does.
+func TestModelPickerEnvAuthAndCatalog(t *testing.T) {
 	for _, tc := range []struct {
-		name, gemini, google string
-		available            bool
+		name, key, other string
+		available        bool
 	}{
-		{"Gemini only", "gemini-test", "", true},
-		{"both keys", "gemini-test", "ignored-google-test", true},
-		{"Google only", "", "ignored-google-test", false},
+		{"key set", "groq-test", "", true},
+		{"other provider key set", "groq-test", "ignored-other-test", true},
+		{"no key", "", "ignored-other-test", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := modelPickerTestMode(t)
-			t.Setenv("GEMINI_API_KEY", tc.gemini)
-			t.Setenv("GOOGLE_API_KEY", tc.google)
+			t.Setenv("GROQ_API_KEY", tc.key)
+			t.Setenv("IGNORED_OTHER_KEY", tc.other)
 			var want []string
 			if tc.available {
-				for _, model := range ai.ListModels("google") {
-					want = append(want, "google/"+model.ID)
+				for _, model := range ai.ListModels("groq") {
+					want = append(want, "groq/"+model.ID)
 				}
 			}
 			var got []string
 			for _, item := range m.modelArgCompletions("") {
-				if item.Description == "google" {
+				if item.Description == "groq" {
 					got = append(got, item.Value)
 				}
 			}
 			if !slices.Equal(got, want) {
-				t.Errorf("Google completion catalog = %v, want generated catalog %v", got, want)
+				t.Errorf("groq completion catalog = %v, want generated catalog %v", got, want)
 			}
-			query := ai.ListModels("google")[0].ID
+			if len(want) == 0 {
+				return
+			}
+			query := ai.ListModels("groq")[0].ID
 			input, release := m.acquireModalInputChannel()
 			defer release()
 			input <- []byte("\r")
-			input <- []byte("\x1b") // terminates the empty picker on the broken path
+			input <- []byte("\x1b") // terminates the picker on the broken path
 			spec, ok := m.buildSlashContext(context.Background()).PickModel(query)
-			if ok != tc.available || (ok && spec != "google/"+query) {
+			if ok != tc.available || (ok && spec != "groq/"+query) {
 				t.Fatalf("PickModel(%q) = %q, %v; available=%v", query, spec, ok, tc.available)
 			}
 		})

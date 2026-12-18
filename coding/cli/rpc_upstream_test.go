@@ -59,7 +59,7 @@ func newUpstreamRPC(t *testing.T, blocked bool, args ...string) *upstreamRPC {
 			// A provider error: the turn ends with an empty assistant message whose stopReason is "error".
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"400 invalid_request_error"}}`)
+			_, _ = io.WriteString(w, `{"error":{"message":"400 invalid_request_error","type":"invalid_request_error"}}`)
 			return
 		}
 		var request struct {
@@ -95,9 +95,11 @@ func newUpstreamRPC(t *testing.T, blocked bool, args ...string) *upstreamRPC {
 				}
 			}
 		}
+		// An openai-completions stream: this fork builds no provider for the anthropic-messages API the
+		// fixture used to speak, and openai-completions is what a local server speaks.
 		w.Header().Set("Content-Type", "text/event-stream")
 		encoded, _ := json.Marshal(text)
-		_, _ = fmt.Fprintf(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"usage\":{\"input_tokens\":25,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":%s}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":12}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n", encoded)
+		_, _ = fmt.Fprintf(w, "data: {\"id\":\"chatcmpl_fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"fixture\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl_fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"fixture\",\"choices\":[{\"index\":0,\"delta\":{\"content\":%s},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl_fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"fixture\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":25,\"completion_tokens\":12,\"total_tokens\":37}}\n\ndata: [DONE]\n\n", encoded)
 	}))
 	t.Cleanup(server.Close)
 	home := t.TempDir()
@@ -105,7 +107,7 @@ func newUpstreamRPC(t *testing.T, blocked bool, args ...string) *upstreamRPC {
 	if err := os.MkdirAll(f.agentDir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	models := map[string]any{"providers": map[string]any{"anthropic": map[string]any{"baseUrl": server.URL, "api": "anthropic-messages", "apiKey": "fixture-key", "models": []any{map[string]any{"id": "claude-sonnet-4-5", "name": "Claude Sonnet 4.5", "reasoning": true, "contextWindow": 200000, "maxTokens": 8192}}}}}
+	models := map[string]any{"providers": map[string]any{"fixture": map[string]any{"baseUrl": server.URL, "api": "openai-completions", "apiKey": "fixture-key", "models": []any{map[string]any{"id": "claude-sonnet-4-5", "name": "Claude Sonnet 4.5", "reasoning": true, "contextWindow": 200000, "maxTokens": 8192}}}}}
 	for name, value := range map[string]any{"models.json": models, "settings.json": map[string]any{"compaction": map[string]any{"enabled": false, "keepRecentTokens": 1}, "retry": map[string]any{"enabled": false}}} {
 		data, err := json.Marshal(value)
 		if err != nil {
@@ -115,7 +117,7 @@ func newUpstreamRPC(t *testing.T, blocked bool, args ...string) *upstreamRPC {
 			t.Fatal(err)
 		}
 	}
-	f.p = startRPCProcessAt(t, t.TempDir(), []string{"HOME=" + home, "PIG_HOME=" + home, "PIG_CODING_AGENT_DIR=" + f.agentDir, "PIG_TEST_FAUX=", "ANTHROPIC_API_KEY=", "ANTHROPIC_OAUTH_TOKEN="}, append([]string{"--offline", "--no-extensions", "--no-skills", "--no-context-files", "--system-prompt", "Test", "--provider", "anthropic", "--model", "claude-sonnet-4-5"}, args...)...)
+	f.p = startRPCProcessAt(t, t.TempDir(), []string{"HOME=" + home, "PIG_HOME=" + home, "PIG_CODING_AGENT_DIR=" + f.agentDir, "PIG_TEST_FAUX=", "OPENAI_API_KEY="}, append([]string{"--offline", "--no-extensions", "--no-skills", "--no-context-files", "--system-prompt", "Test", "--provider", "fixture", "--model", "claude-sonnet-4-5"}, args...)...)
 	t.Cleanup(f.unblock)
 	return f
 }
@@ -244,7 +246,7 @@ func TestRPCModeUpstream(t *testing.T) {
 		f := newUpstreamRPC(t, false)
 		s := f.command("get_state", nil)
 		m := s["model"].(map[string]any)
-		if m["provider"] != "anthropic" || m["id"] != "claude-sonnet-4-5" || s["isStreaming"] != false || s["messageCount"] != float64(0) {
+		if m["provider"] != "fixture" || m["id"] != "claude-sonnet-4-5" || s["isStreaming"] != false || s["messageCount"] != float64(0) {
 			t.Fatalf("state=%v", s)
 		}
 		f.finish()
@@ -507,22 +509,42 @@ func TestRPCModeUpstream(t *testing.T) {
 			}
 			body := f.requests[0]
 			f.mu.Unlock()
+			// The openai-completions wire form: the system prompt is a message and a tool is a function.
 			var request struct {
-				System []struct {
-					Text string `json:"text"`
-				} `json:"system"`
+				Messages []struct {
+					Role    string          `json:"role"`
+					Content json.RawMessage `json:"content"`
+				} `json:"messages"`
 				Tools []struct {
-					Name        string          `json:"name"`
-					Description string          `json:"description"`
-					InputSchema json.RawMessage `json:"input_schema"`
+					Function struct {
+						Name        string          `json:"name"`
+						Description string          `json:"description"`
+						Parameters  json.RawMessage `json:"parameters"`
+					} `json:"function"`
 				} `json:"tools"`
 			}
 			if err := json.Unmarshal(body, &request); err != nil {
 				t.Fatal(err)
 			}
 			var system strings.Builder
-			for _, block := range request.System {
-				system.WriteString(block.Text)
+			for _, message := range request.Messages {
+				if message.Role != "system" {
+					continue
+				}
+				// The system prompt is a bare string or a list of content blocks.
+				var text string
+				if json.Unmarshal(message.Content, &text) == nil {
+					system.WriteString(text)
+					continue
+				}
+				var blocks []struct {
+					Text string `json:"text"`
+				}
+				if json.Unmarshal(message.Content, &blocks) == nil {
+					for _, block := range blocks {
+						system.WriteString(block.Text)
+					}
+				}
 			}
 			if system.String() == "" || len(request.Tools) == 0 {
 				t.Fatalf("provider request has no system prompt or tools: %s", body)
@@ -541,18 +563,18 @@ func TestRPCModeUpstream(t *testing.T) {
 			}
 			for i, want := range request.Tools {
 				got := data.Tools[i]
-				if got.Name != want.Name || got.Description != want.Description {
-					t.Fatalf("tool %d = %s %q, want %s %q", i, got.Name, got.Description, want.Name, want.Description)
+				if got.Name != want.Function.Name || got.Description != want.Function.Description {
+					t.Fatalf("tool %d = %s %q, want %s %q", i, got.Name, got.Description, want.Function.Name, want.Function.Description)
 				}
 				var gotParams, wantParams any
 				if err := json.Unmarshal(got.Parameters, &gotParams); err != nil {
 					t.Fatalf("tool %s parameters: %v", got.Name, err)
 				}
-				if err := json.Unmarshal(want.InputSchema, &wantParams); err != nil {
+				if err := json.Unmarshal(want.Function.Parameters, &wantParams); err != nil {
 					t.Fatal(err)
 				}
 				if !reflect.DeepEqual(gotParams, wantParams) {
-					t.Fatalf("tool %s parameters = %s, want %s", got.Name, got.Parameters, want.InputSchema)
+					t.Fatalf("tool %s parameters = %s, want %s", got.Name, got.Parameters, want.Function.Parameters)
 				}
 			}
 			f.finish()

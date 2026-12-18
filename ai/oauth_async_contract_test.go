@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -184,37 +183,6 @@ func TestWaitForCallbackOrManualInputReturnsOnlyAfterTheManualPromptReturned(t *
 				t.Fatalf("result = %+v, err = %v; want input %q, err %v", got.result, got.err, answer.input, answer.err)
 			}
 		})
-	}
-}
-
-// The login flows return the callback winner only after their manual prompt has returned (anthropic.ts and openrouter.ts finish with the prompt's controller aborted
-// and nothing left of the prompt running).
-func TestAnthropicOAuthLoginReturnsOnlyAfterTheManualPromptReturned(t *testing.T) {
-	mockAnthropicOAuthToken(t, `{"access_token":"access","refresh_token":"refresh","expires_in":3600}`, func(*http.Request, map[string]string) {})
-	var callbackURL string
-	gate := newJoinGate(t, func(ctx context.Context) { getCallback(t, ctx, callbackURL) })
-	var credential OAuthCredentials
-	var err error
-	done := make(chan struct{})
-	go joinProbeWaiter(func() {
-		credential, err = LoginAnthropic(t.Context(), OAuthLoginCallbacks{OnAuth: func(info OAuthAuthInfo) {
-			parsed, parseErr := url.Parse(info.URL)
-			if parseErr != nil {
-				t.Error(parseErr)
-				return
-			}
-			redirect, parseErr := url.Parse(parsed.Query().Get("redirect_uri"))
-			if parseErr != nil {
-				t.Error(parseErr)
-				return
-			}
-			redirect.Host = net.JoinHostPort(os.Getenv("PI_OAUTH_CALLBACK_HOST"), "53692")
-			callbackURL = redirect.String() + "?code=callback-code&state=" + url.QueryEscape(parsed.Query().Get("state"))
-		}, OnManualCodeInputContext: gate.prompt})
-	}, done)
-	gate.requireJoined(t, done)
-	if err != nil || credential.Access != "access" {
-		t.Fatalf("credential = %+v, err = %v", credential, err)
 	}
 }
 

@@ -2168,9 +2168,6 @@ func envAuthStatus(providerID string) ai.AuthStatus {
 	if keys := ai.FindEnvKeys(providerID, nil); len(keys) > 0 {
 		return ai.AuthStatus{Configured: true, Source: ai.AuthSourceEnvironment, Label: keys[0]}
 	}
-	if providerID == "anthropic" && ai.AnthropicFederationEnv(nil) != nil {
-		return ai.AuthStatus{Configured: true, Source: ai.AuthSourceEnvironment, Label: ai.AnthropicFederationAuthSource}
-	}
 	return ai.AuthStatus{}
 }
 

@@ -5,99 +5,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 )
-
-// Port of Pi main 8a57d42a5de8f3f87ebd0cb40c8ece4aed0fc336 (#12502, #12376).
-func TestProviderErrorResponsesReportedToOnResponse(t *testing.T) {
-	ctxMessages := NormalizeContext(Context{
-		Messages: []Message{UserMessage{Content: UserText("hi"), Timestamp: 1}},
-	})
-
-	adapters := []struct {
-		name        string
-		headers     bool
-		newProvider func(baseURL string) Provider
-	}{
-		{
-			name:    "openai-completions",
-			headers: true,
-			newProvider: func(baseURL string) Provider {
-				return NewOpenAIProvider(OpenAIConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test", BaseURL: baseURL})
-			},
-		},
-		{
-			name:    "openai-responses",
-			headers: true,
-			newProvider: func(baseURL string) Provider {
-				return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test", BaseURL: baseURL})
-			},
-		},
-		{
-			name:    "anthropic-messages",
-			headers: true,
-			newProvider: func(baseURL string) Provider {
-				return NewAnthropicProvider(AnthropicConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test", BaseURL: baseURL})
-			},
-		},
-		{
-			name:    "google-generative-ai",
-			headers: false,
-			newProvider: func(baseURL string) Provider {
-				return NewGoogleProvider(GoogleConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test", BaseURL: baseURL})
-			},
-		},
-	}
-
-	for _, adapter := range adapters {
-		t.Run(adapter.name, func(t *testing.T) {
-			var requests atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				requests.Add(1)
-				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("Retry-After", "0")
-				w.Header().Set("X-Request-Id", "req-1")
-				w.WriteHeader(http.StatusTooManyRequests)
-				_, _ = w.Write([]byte(`{"error":{"message":"rate limited","type":"rate_limit_error","code":429}}`))
-			}))
-			defer server.Close()
-
-			var responses []ProviderResponse
-			provider := adapter.newProvider(server.URL)
-			stream, err := provider.Stream(t.Context(), ctxMessages, StreamOptions{
-				MaxRetries: new(1),
-				OnResponse: func(_ context.Context, resp ProviderResponse, _ *Model) error {
-					responses = append(responses, resp)
-					return nil
-				},
-			})
-			if err == nil {
-				res := stream.Result()
-				if res.StopReason != StopReasonError {
-					t.Fatalf("stopReason = %q, want error", res.StopReason)
-				}
-			}
-
-			if got := requests.Load(); got != 2 {
-				t.Fatalf("requests = %d, want 2", got)
-			}
-			if len(responses) != 2 || responses[0].Status != 429 || responses[1].Status != 429 {
-				t.Fatalf("responses = %#v, want two 429s", responses)
-			}
-			if adapter.headers {
-				if responses[0].Headers["retry-after"] != "0" || responses[0].Headers["x-request-id"] != "req-1" {
-					t.Fatalf("headers = %#v, want retry-after=0 x-request-id=req-1", responses[0].Headers)
-				}
-			} else {
-				if len(responses[0].Headers) != 0 {
-					t.Fatalf("google headers = %#v, want empty", responses[0].Headers)
-				}
-			}
-		})
-	}
-}
 
 type stubProviderError struct {
 	status  *int
@@ -206,24 +115,6 @@ func TestRetryProviderRequestErrorResponses(t *testing.T) {
 	})
 }
 
-func TestRetryGoogleRequestReportsErrorResponseWithEmptyHeaders(t *testing.T) {
-	var responses []ProviderResponse
-	_, err := RetryGoogleRequest(t.Context(), func() (string, error) {
-		return "", &providerError{status: new(429), message: "got status: 429"}
-	}, StreamOptions{
-		OnResponse: func(_ context.Context, r ProviderResponse, _ *Model) error {
-			responses = append(responses, r)
-			return nil
-		},
-	})
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	if len(responses) != 1 || responses[0].Status != 429 || len(responses[0].Headers) != 0 {
-		t.Fatalf("responses = %#v, want single 429 with empty headers", responses)
-	}
-}
-
 type failingBodyRoundTripper struct {
 	status  int
 	headers http.Header
@@ -263,45 +154,5 @@ func TestPostClassifierRequestReportsErrorResponseBeforeBodyFails(t *testing.T) 
 	}
 	if len(responses) != 1 || responses[0].Status != 503 || responses[0].Headers["retry-after"] != "7" {
 		t.Fatalf("responses = %#v, want 503 with retry-after=7", responses)
-	}
-}
-
-// Port of Pi main 8a57d42a5de8f3f87ebd0cb40c8ece4aed0fc336 (#12502):
-// an OnResponse callback error during a retryable attempt returns the bare callback message, not wrapped in *url.Error.
-func TestOnResponseCallbackErrorOnRetriedAttemptIsUnwrapped(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Retry-After", "0")
-		w.WriteHeader(http.StatusTooManyRequests)
-		_, _ = w.Write([]byte(`{"error":{"message":"rate limited"}}`))
-	}))
-	defer server.Close()
-
-	wantErr := "callback exploded"
-	ctxMsgs := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi"), Timestamp: 1}}})
-	for _, tc := range []struct {
-		name string
-		p    Provider
-	}{
-		{"openai-completions", NewOpenAIProvider(OpenAIConfig{APIKey: "k", Model: "m", ProviderID: "test", BaseURL: server.URL})},
-		{"openai-responses", NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "k", Model: "m", ProviderID: "test", BaseURL: server.URL})},
-		{"anthropic-messages", NewAnthropicProvider(AnthropicConfig{APIKey: "k", Model: "m", ProviderID: "test", BaseURL: server.URL})},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			stream, err := tc.p.Stream(t.Context(), ctxMsgs, StreamOptions{
-				MaxRetries: new(2),
-				OnResponse: func(context.Context, ProviderResponse, *Model) error {
-					return errors.New(wantErr)
-				},
-			})
-			var gotMsg string
-			if err != nil {
-				gotMsg = err.Error()
-			} else {
-				gotMsg = stream.Result().ErrorMessage
-			}
-			if gotMsg != wantErr {
-				t.Fatalf("errorMessage = %q, want bare %q", gotMsg, wantErr)
-			}
-		})
 	}
 }

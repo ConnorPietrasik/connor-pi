@@ -151,11 +151,11 @@ func TestConvertToLLMHoldsSystemMessageUntilToolFlowCloses(t *testing.T) {
 	}
 }
 
-// The same histories reach Anthropic Messages as a tool_result block whose
-// tool_use is not in the previous message unless the tool flow closes at the
-// custom user message. Drives the real provider conversion and reads the
-// serialized request.
-func TestAnthropicRequestAfterBranchSummaryHasNoOrphanToolResult(t *testing.T) {
+// TestCompletionsRequestAfterBranchSummaryHasNoOrphanToolResult asserts the
+// invariant the Anthropic version asserted, on the wire this fork serves: after a
+// branch-summary boundary the request carries no tool result whose call is not
+// among the calls of an earlier assistant message.
+func TestCompletionsRequestAfterBranchSummaryHasNoOrphanToolResult(t *testing.T) {
 	history := []AgentMessage{
 		boundaryUserPrompt("start"),
 		boundaryParallelCalls(),
@@ -163,17 +163,20 @@ func TestAnthropicRequestAfterBranchSummaryHasNoOrphanToolResult(t *testing.T) {
 		{Custom: map[string]any{"role": RoleBranchSummary, "summary": "went elsewhere", "fromId": "x", "timestamp": int64(5)}},
 		boundaryUserPrompt("prepare for compaction"),
 	}
-	var anthropic func(string) ai.Provider
+	var completions func(string) ai.Provider
 	for _, p := range providerBuilders() {
-		if p.name == "anthropic-messages" {
-			anthropic = p.make
+		if p.name == "openai-completions" {
+			completions = p.make
 		}
 	}
-	body := captureStreamWire(t, anthropicSSE, anthropic, ConvertToLLM(history))
+	body := captureStreamWire(t, openAICompletionsSSE, completions, ConvertToLLM(history))
 	var request struct {
 		Messages []struct {
-			Role    string `json:"role"`
-			Content json.RawMessage
+			Role       string `json:"role"`
+			ToolCallID string `json:"tool_call_id"`
+			ToolCalls  []struct {
+				ID string `json:"id"`
+			} `json:"tool_calls"`
 		} `json:"messages"`
 	}
 	if err := json.Unmarshal(body, &request); err != nil {
@@ -181,26 +184,15 @@ func TestAnthropicRequestAfterBranchSummaryHasNoOrphanToolResult(t *testing.T) {
 	}
 	var previousToolUses map[string]bool
 	for index, message := range request.Messages {
-		var blocks []struct {
-			Type      string `json:"type"`
-			ID        string `json:"id"`
-			ToolUseID string `json:"tool_use_id"`
-		}
-		if json.Unmarshal(message.Content, &blocks) != nil {
-			previousToolUses = nil
-			continue
-		}
 		uses := map[string]bool{}
-		for _, block := range blocks {
-			switch block.Type {
-			case "tool_use":
-				uses[block.ID] = true
-			case "tool_result":
-				if !previousToolUses[block.ToolUseID] {
-					t.Fatalf("messages.%d: unexpected tool_use_id %q in tool_result blocks: %s", index, block.ToolUseID, body)
-				}
-			}
+		for _, call := range message.ToolCalls {
+			uses[call.ID] = true
 		}
-		previousToolUses = uses
+		if message.Role == "tool" && !previousToolUses[message.ToolCallID] {
+			t.Fatalf("messages.%d: unexpected tool_call_id %q on a tool message: %s", index, message.ToolCallID, body)
+		}
+		if len(message.ToolCalls) > 0 {
+			previousToolUses = uses
+		}
 	}
 }

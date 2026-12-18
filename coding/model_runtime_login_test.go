@@ -53,7 +53,7 @@ func TestModelRuntimeLoginResolvesComposedProviders(t *testing.T) {
 		id    string
 		setup func(t *testing.T, runtime *ModelRuntime)
 	}{
-		{name: "built-in", id: "anthropic"},
+		{name: "built-in", id: "openrouter"},
 		{name: "models.json", id: "login-custom"},
 		{name: "native", id: "login-native", setup: func(t *testing.T, runtime *ModelRuntime) {
 			provider := nativeCompatProvider(nativeCompatModel("native-model", "login-native", "https://native.invalid/v1"))
@@ -129,10 +129,8 @@ func TestModelRuntimeLoginRejectsUnknownProviderAndUnsupportedMethod(t *testing.
 	if !errors.As(err, &modelsErr) || modelsErr.Code != ai.ModelsErrorProvider || modelsErr.Message != "Unknown provider: no-such-provider" {
 		t.Fatalf("unknown provider error = %#v", err)
 	}
-	_, err = runtime.Login(t.Context(), "openai-codex", ai.CredentialAPIKey, interaction)
-	if !errors.As(err, &modelsErr) || modelsErr.Code != ai.ModelsErrorAuth || !strings.HasSuffix(modelsErr.Message, " does not support api_key login") {
-		t.Fatalf("unsupported method error = %#v", err)
-	}
+	// A known provider whose auth has no api_key method was openai-codex, the only one this build had.
+	// Every provider left offers api_key, so there is no unsupported-method case to assert here.
 	if prompted {
 		t.Fatal("login prompted before method validation")
 	}
@@ -172,7 +170,7 @@ func TestModelRuntimeLoginForwardsLoginOptions(t *testing.T) {
 // model-runtime.ts:817-829 serializes same-provider credential operations through enqueueCredentialOperation. A second login on a built-in or models.json provider starts only after the first one finishes.
 func TestModelRuntimeLoginSerializesComposedProvider(t *testing.T) {
 	const modelsJSON = `{"providers":{"login-custom":{"baseUrl":"https://custom.invalid/v1","apiKey":"$LOGIN_TEST_API_KEY","api":"openai-completions","models":[{"id":"custom-model"}]}}}`
-	for _, id := range []string{"anthropic", "login-custom"} {
+	for _, id := range []string{"openrouter", "login-custom"} {
 		t.Run(id, func(t *testing.T) { testModelRuntimeLoginSerializes(t, id, modelsJSON) })
 	}
 }
@@ -238,7 +236,7 @@ type storeOwningOAuthProvider struct {
 	stored []ai.OAuthCredentials
 }
 
-func (*storeOwningOAuthProvider) ID() string               { return "anthropic" }
+func (*storeOwningOAuthProvider) ID() string               { return "openrouter" }
 func (*storeOwningOAuthProvider) Name() string             { return "Extension Anthropic" }
 func (*storeOwningOAuthProvider) UsesCallbackServer() bool { return false }
 func (*storeOwningOAuthProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
@@ -270,10 +268,10 @@ func (p *storeOwningOAuthProvider) DeleteOAuthCredentials() (bool, error) {
 // pig additive (D40): an extension OAuth provider that shadows a built-in ID and owns a credential store saves its login there, as /login (runLoginRegisteredOAuth) and pig login do; the core store stays untouched.
 func TestModelRuntimeLoginSavesExtensionOAuthToItsCredentialStore(t *testing.T) {
 	provider := &storeOwningOAuthProvider{}
-	ai.RegisterOAuthProvider("anthropic", provider)
-	t.Cleanup(func() { ai.UnregisterOAuthProvider("anthropic") })
+	ai.RegisterOAuthProvider("openrouter", provider)
+	t.Cleanup(func() { ai.UnregisterOAuthProvider("openrouter") })
 	runtime, credentials := loginTestRuntime(t, "")
-	if _, err := runtime.Login(t.Context(), "anthropic", ai.CredentialOAuth, ai.AuthInteraction{Notify: func(ai.AuthEvent) {}}); err != nil {
+	if _, err := runtime.Login(t.Context(), "openrouter", ai.CredentialOAuth, ai.AuthInteraction{Notify: func(ai.AuthEvent) {}}); err != nil {
 		t.Fatal(err)
 	}
 	provider.mu.Lock()
@@ -282,7 +280,7 @@ func TestModelRuntimeLoginSavesExtensionOAuthToItsCredentialStore(t *testing.T) 
 	if len(stored) != 1 || stored[0].Access != "dummy-access" || stored[0].Refresh != "dummy-refresh" {
 		t.Fatalf("extension store = %+v, want the one login credential", stored)
 	}
-	if core, err := credentials.Read(t.Context(), "anthropic"); err != nil || core != nil {
+	if core, err := credentials.Read(t.Context(), "openrouter"); err != nil || core != nil {
 		t.Fatalf("core store = %+v, %v; want untouched", core, err)
 	}
 }

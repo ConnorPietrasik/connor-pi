@@ -26,15 +26,14 @@ func StreamSimple(ctx context.Context, model *Model, transcript TranscriptContex
 func streamSimpleAs(ctx context.Context, api API, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
 	meta := model.ProviderMeta
 	meta.API = api
+	// A stripped API ends with the strip before anything else resolves: this fork builds no provider for one, so the
+	// unknown-API error below would otherwise name the wrong failure.
+	if err := strippedDirectAPIError(api, model); err != nil {
+		return nil, err
+	}
 	// upstream: compat.ts:290-293 (streamSimple resolves the api before the provider asserts any key)
 	if !directAPIKnown(api) {
 		return nil, NoAPIProviderError(api)
-	}
-	if err := strippedDirectAPIError(api, model, options.Env); err != nil {
-		return nil, err
-	}
-	if api == APIGoogleInteractions {
-		return StreamSimpleGoogleInteractions(ctx, model, transcript, options)
 	}
 	key, err := directSimpleAPIKey(meta, options)
 	if err != nil {
@@ -46,10 +45,6 @@ func streamSimpleAs(ctx context.Context, api API, model *Model, transcript Trans
 		return nil, err
 	}
 	options.IsReasoning = model.ProviderMeta.Reasoning
-	if api == APIMistralConversations {
-		// upstream: mistral-conversations.ts:streamSimple builds its MistralOptions from the base options and the reasoning level only: the raw promptMode and reasoningEffort of MistralOptions are not read.
-		options.PromptMode, options.ReasoningEffort = "", ""
-	}
 	applyOmittedReasoningFor(api, model, &options)
 	options.ModelCost = model.CostRates()
 	return provider.Stream(ctx, transcript, BuildBaseOptions(model, transcript, options, ""))
@@ -65,9 +60,6 @@ func directSimpleAPIKey(meta ProviderMetadata, options StreamOptions) (string, e
 		allowed = []string{"authorization", "x-api-key", "cf-aig-authorization"}
 	case APIOpenAICompletions, APIOpenAIResponses:
 		allowed = []string{"authorization", "cf-aig-authorization"}
-	case APIGoogleInteractions:
-		// upstream: packages/ai/src/api/google-interactions.ts:stream checks Authorization header inside its stream body.
-		return "", nil
 	}
 	for name, value := range options.Headers {
 		if value == nil || trimJSWhitespace(*value) == "" {
@@ -81,10 +73,6 @@ func directSimpleAPIKey(meta ProviderMetadata, options StreamOptions) (string, e
 				return "unused", nil
 			}
 		}
-	}
-	// upstream: packages/ai/src/api/anthropic-messages.ts:935-937 (streamSimple skips the assertion for federation)
-	if meta.API == APIAnthropicMessages && getAnthropicFederation(meta.ProviderID, "", anthropicHeadersFromProviderHeaders(options.Headers), options.Env) != nil {
-		return "", nil
 	}
 	return "", fmt.Errorf("No API key for provider: %s", meta.ProviderID)
 }
@@ -106,21 +94,15 @@ func directAPIProviderFor(api API, model *Model, key string, env ProviderEnv) (P
 		}
 	}
 	switch api {
-	case APIAnthropicMessages:
-		return NewAnthropicProvider(AnthropicConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, DynamicHeaders: copilotHeaders, UseBearerAuth: copilotHeaders != nil}), nil
 	case APIOpenAICompletions:
 		return NewOpenAIProvider(OpenAIConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder, DynamicHeaders: copilotHeaders}), nil
 	case APIOpenAIResponses:
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder, IsReasoning: meta.Reasoning, DynamicHeaders: copilotHeaders}), nil
-	case APIOpenAICodexResponses:
-		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, ThinkingLevelMap: model.ThinkingLevelMap}), nil
-	case APIGoogleGenerativeAI:
-		return NewGoogleProvider(GoogleConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, ThinkingLevelMap: model.ThinkingLevelMap}), nil
-	case APIGoogleInteractions:
-		return NewGoogleInteractionsProvider(GoogleInteractionsConfig{ModelMetadata: model, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers}), nil
-	case APIMistralConversations:
-		return NewMistralAPIProvider(MistralConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Reasoning: meta.Reasoning})
 	default:
+		// A stripped API has no case above: report the strip, which names the API, rather than an unregistered API.
+		if err := strippedDirectAPIError(api, model); err != nil {
+			return nil, err
+		}
 		return nil, NoAPIProviderError(api)
 	}
 }
@@ -128,7 +110,7 @@ func directAPIProviderFor(api API, model *Model, key string, env ProviderEnv) (P
 // directAPIKnown reports whether directAPIProviderFor builds a provider for api: the cases of its switch.
 func directAPIKnown(api API) bool {
 	switch api {
-	case APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIGoogleGenerativeAI, APIGoogleInteractions, APIMistralConversations:
+	case APIOpenAICompletions, APIOpenAIResponses:
 		return true
 	}
 	return false

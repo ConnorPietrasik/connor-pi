@@ -21,10 +21,6 @@ func TestProvidersReuseOneConnectionAcrossBuilds(t *testing.T) {
 	var conns atomic.Int64
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
-		if r.URL.Path == "/v1/messages" {
-			_, _ = fmt.Fprint(w, anthropicMinimalFixture())
-			return
-		}
 		_, _ = fmt.Fprint(w, "data: {\"id\":\"x\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 	}))
 	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
@@ -51,18 +47,8 @@ func TestProvidersReuseOneConnectionAcrossBuilds(t *testing.T) {
 			t.Fatalf("request %d: %+v", i, message)
 		}
 	}
-	for i := range 10 {
-		anthropic := NewAnthropicProvider(AnthropicConfig{Model: "claude-haiku-4-5", APIKey: "k", BaseURL: server.URL})
-		stream, err := anthropic.Stream(t.Context(), request, StreamOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if message := stream.Result(); message.StopReason != StopReasonStop {
-			t.Fatalf("anthropic request %d: %+v", i, message)
-		}
-	}
 	if n := conns.Load(); n != 1 {
-		t.Fatalf("20 requests through 20 provider builds opened %d TCP connections, want 1", n)
+		t.Fatalf("10 requests through 10 provider builds opened %d TCP connections, want 1", n)
 	}
 }
 

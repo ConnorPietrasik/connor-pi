@@ -16,15 +16,15 @@ func TestRequestAuthProviderNamesFollowComposition(t *testing.T) {
 		name, config, id, want string
 		compositionError       bool
 	}{
-		{name: "builtin without overlays", config: `{}`, id: "anthropic", want: "Anthropic"},
-		{name: "builtin overlay retains name", config: `{"anthropic":{"apiKey":"test-key"}}`, id: "anthropic", want: "Anthropic"},
-		{name: "builtin configured name", config: `{"anthropic":{"name":"Configured Anthropic","apiKey":"test-key"}}`, id: "anthropic", want: "Configured Anthropic"},
+		{name: "builtin without overlays", config: `{}`, id: "groq", want: "Groq"},
+		{name: "builtin overlay retains name", config: `{"groq":{"apiKey":"test-key"}}`, id: "groq", want: "Groq"},
+		{name: "builtin configured name", config: `{"groq":{"name":"Configured Groq","apiKey":"test-key"}}`, id: "groq", want: "Configured Groq"},
 		{name: "custom configured name", config: `{"custom-api":{"name":"Private Service","baseUrl":"https://example.invalid/v1","apiKey":"test-key"}}`, id: "custom-api", want: "Private Service"},
 		{name: "custom unnamed provider", config: `{"custom-api":{"baseUrl":"https://example.invalid/v1","apiKey":"test-key"}}`, id: "custom-api", want: "custom-api"},
 		{name: "radius builtin", config: `{}`, id: "radius", want: "Radius"},
 		{name: "radius named gateway", config: `{"radius-dev":{"name":"Dev Gateway","baseUrl":"https://gateway.invalid/v1","oauth":"radius"}}`, id: "radius-dev", want: "Dev Gateway"},
 		{name: "radius unnamed gateway", config: `{"radius-dev":{"baseUrl":"https://gateway.invalid/v1","oauth":"radius"}}`, id: "radius-dev", want: "radius-dev"},
-		{name: "composition failure retains base name", config: `{"anthropic":{"name":"Invalid Overlay","oauth":"radius"}}`, id: "anthropic", want: "Anthropic", compositionError: true},
+		{name: "composition failure retains base name", config: `{"groq":{"name":"Invalid Overlay","oauth":"radius"}}`, id: "groq", want: "Groq", compositionError: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -66,7 +66,7 @@ func TestRequestAuthProviderNamesFollowComposition(t *testing.T) {
 // count composed by NewRequestAuthRuntime.
 func TestRequestAuthProviderProjectionBenchmarkDivisorIsRadiusCount(t *testing.T) {
 	credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{
-		"anthropic": {Type: ai.CredentialAPIKey, Key: "benchmark-key"},
+		"groq": {Type: ai.CredentialAPIKey, Key: "benchmark-key"},
 	})
 	runtime, err := NewRequestAuthRuntime(t.Context(), RequestAuthRuntimeOptions{Credentials: credentials})
 	if err != nil {
@@ -84,7 +84,7 @@ func TestRequestAuthProviderProjectionBenchmarkDivisorIsRadiusCount(t *testing.T
 // and catalog refreshes do not move the row.
 func BenchmarkRequestAuthProviderProjection(b *testing.B) {
 	credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{
-		"anthropic": {Type: ai.CredentialAPIKey, Key: "benchmark-key"},
+		"groq": {Type: ai.CredentialAPIKey, Key: "benchmark-key"},
 	})
 	initial, err := NewRequestAuthRuntime(b.Context(), RequestAuthRuntimeOptions{Credentials: credentials})
 	if err != nil {
@@ -101,8 +101,8 @@ func BenchmarkRequestAuthProviderProjection(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			provider := runtime.GetProvider("anthropic")
-			if provider == nil || provider.Name != "Anthropic" {
+			provider := runtime.GetProvider("groq")
+			if provider == nil || provider.Name != "Groq" {
 				b.Fatal("missing provider identity")
 			}
 			check, err := runtime.CheckAuth(b.Context(), provider.ID)

@@ -12,6 +12,7 @@ import (
 // These two tests strip tools and extensions in the process and compare the agent line with the text of a process that strips nothing
 // else. A build that compiles a built-in out with a strip tag lists it on the line too, so they run in a build without tags. This
 // build links no mermaid renderer, so internal/codingagent registers mermaid as stripped unconditionally and the line names it.
+// The line also names the cloud APIs ai/removed_apis.go strips unconditionally, because this fork builds no provider for them.
 
 // The agent line states the most the agent can reach in this process: it leaves out what the strip lists remove.
 func TestToolScopeSummaryLeavesOutStrippedTools(t *testing.T) {
@@ -35,7 +36,9 @@ func TestAgentToolScopeLineNamesStripsAndDetails(t *testing.T) {
 	undoExt := pigstrip.Strip(pigstrip.ListExtensions, "mcp")
 	defer undoExt()
 	p := &Piglet{Name: "demo", sourcePath: "/p/demo.yaml"}
-	want := "Active Piglet: demo. Tool scope, at most: all built-in tools except bash; no MCP tools. Stripped: tools bash; extensions mcp; features mermaid. Details: pig piglet show /p/demo.yaml."
+	want := "Active Piglet: demo. Tool scope, at most: all built-in tools except bash; no MCP tools. Stripped: tools bash; extensions mcp; " +
+		"apis anthropic-messages, google-generative-ai, google-interactions, mistral-conversations, openai-codex-responses; " +
+		"features mermaid. Details: pig piglet show /p/demo.yaml."
 	if got := AgentToolScopeLine(p, false); got != want {
 		t.Errorf("line = %q, want %q", got, want)
 	}

@@ -81,13 +81,13 @@ func TestBuiltinChatCatalogIsSharedAcrossGoroutines(t *testing.T) {
 		for i := range callers {
 			wg.Go(func() {
 				<-start
-				firsts[i] = &builtinChatCatalog("anthropic")[0]
+				firsts[i] = &builtinChatCatalog("openai")[0]
 			})
 		}
 		close(start)
 		wg.Wait()
 		for _, first := range firsts {
-			if first != &builtinChatCatalog("anthropic")[0] {
+			if first != &builtinChatCatalog("openai")[0] {
 				undo()
 				t.Fatalf("round %d: concurrent callers got different lists", round)
 			}
@@ -121,32 +121,65 @@ func TestBuiltinChatCatalogSharesTheGeneratedCatalog(t *testing.T) {
 		t.Fatal("no provider lists a bundled chat model")
 	}
 
-	// Stripping an API whose models sit between a provider's other models leaves a gap.
+	// Stripping an API whose offered models sit between the provider's other offered models leaves a gap.
+	// A provider this fork stripped a whole API out of can offer one API and therefore never gap, so the
+	// search skips the APIs the build already removed.
+	already := make(map[ai.API]bool)
+	for _, api := range ai.StrippableAPIs() {
+		already[api] = true
+	}
 	var gapped, api string
 	for i := range ai.GeneratedModels {
 		model := ai.GeneratedModels[i]
+		if already[model.API] {
+			continue
+		}
 		kept, gap := 0, false
 		for j := range ai.GeneratedModels {
-			if other := ai.GeneratedModels[j]; other.Provider == model.Provider && other.API != model.API {
-				if kept > 0 && j > 0 && ai.GeneratedModels[j-1].Provider == model.Provider && ai.GeneratedModels[j-1].API == model.API {
-					gap = true
-				}
-				kept++
+			other := ai.GeneratedModels[j]
+			if other.Provider != model.Provider || already[other.API] || other.API == model.API {
+				continue
 			}
+			if kept > 0 && j > 0 && ai.GeneratedModels[j-1].Provider == model.Provider && !already[ai.GeneratedModels[j-1].API] && ai.GeneratedModels[j-1].API == model.API {
+				gap = true
+			}
+			kept++
 		}
 		if gap {
 			gapped, api = model.Provider, string(model.API)
 			break
 		}
 	}
-	if gapped == "" {
-		t.Fatal("no bundled provider has a model of one API between models of other APIs")
+	if gapped != "" {
+		// A gap forces a copy: the remainder is not a window of the generated catalog.
+		undo := pigstrip.Strip(pigstrip.ListAPIs, api)
+		defer undo()
+		checkBuiltinChatCatalog(t, api+" stripped")
+		if got := builtinChatCatalog(gapped); len(got) == 0 || windowOfGeneratedModels(got) {
+			t.Fatalf("stripping %s from %s: %d models, window %v; want a copy of the rest", api, gapped, len(got), len(got) > 0 && windowOfGeneratedModels(got))
+		}
+		return
 	}
-	undo := pigstrip.Strip(pigstrip.ListAPIs, api)
-	defer undo()
-	checkBuiltinChatCatalog(t, api+" stripped")
-	if got := builtinChatCatalog(gapped); len(got) == 0 || windowOfGeneratedModels(got) {
-		t.Fatalf("stripping %s from %s: %d models, window %v; want a copy of the rest", api, gapped, len(got), len(got) > 0 && windowOfGeneratedModels(got))
+	// This build offers no provider whose models of two APIs interleave, so every strip leaves a provider
+	// with one contiguous API and a window is the right answer. Assert that instead: each strip yields
+	// exactly the models the strip leaves, never a stale window over a model the strip removed.
+	for _, api := range ai.StrippableAPIs() {
+		if api == "" || already[api] {
+			continue
+		}
+		name := string(api)
+		undo := pigstrip.Strip(pigstrip.ListAPIs, name)
+		checkBuiltinChatCatalog(t, name+" stripped")
+		for _, id := range ai.ListProviders() {
+			got := builtinChatCatalog(id)
+			for i := range got {
+				if got[i].Provider == id && string(got[i].API) == string(api) {
+					undo()
+					t.Fatalf("stripping %s still listed %s/%s", api, id, got[i].ID)
+				}
+			}
+		}
+		undo()
 	}
 }
 

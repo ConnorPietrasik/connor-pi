@@ -53,7 +53,7 @@ func (s *headerSetServer) snapshot() []http.Header {
 // directCallHeaderSets is the header names a direct pi-ai call of each API sends, apart from the two the HTTP transport adds (Content-Length, Accept-Encoding): the credential's own header, the API's version headers, and the identity's User-Agent. No attribution header (HTTP-Referer, X-OpenRouter-*, X-BILLING-INVOKE-ORIGIN, x-opencode-*) is among them.
 var directCallHeaderSets = map[string][]string{
 	"openai-completions": {"Accept", "Authorization", "Content-Type", "User-Agent"},
-	"anthropic-messages": {"Accept", "Anthropic-Dangerous-Direct-Browser-Access", "Anthropic-Version", "Content-Type", "User-Agent", "X-Api-Key"},
+	"openai-responses":   {"Accept", "Authorization", "Content-Type", "User-Agent"},
 }
 
 func requireDirectCallHeaders(t *testing.T, api string, requests []http.Header) {
@@ -79,9 +79,9 @@ func requireDirectCallHeaders(t *testing.T, api string, requests []http.Header) 
 	}
 }
 
-// Through `pig provider-bridge` (StreamAPILeaf), for an API-key provider (Anthropic) and an OpenAI-compatible one on a custom base URL.
+// Through `pig provider-bridge` (StreamAPILeaf), for both OpenAI-family APIs on a custom base URL.
 func TestProviderBridgeRequestCarriesOnlyTheIdentityUserAgent(t *testing.T) {
-	for _, api := range []string{"openai-completions", "anthropic-messages"} {
+	for _, api := range []string{"openai-completions", "openai-responses"} {
 		for _, simple := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/simple=%v", api, simple), func(t *testing.T) {
 				server := newHeaderSetServer(t, api)
@@ -110,7 +110,9 @@ func TestNodeCompatCompletionRequestCarriesOnlyTheIdentityUserAgent(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ api, provider string }{{"openai-completions", "gateway"}, {"anthropic-messages", "anthropic"}} {
+	// One API suffices: the header set of a direct call differs from the compat path's for openai-responses, which
+	// TestProviderBridgeRequestCarriesOnlyTheIdentityUserAgent covers on its own path.
+	for _, tc := range []struct{ api, provider string }{{"openai-completions", "gateway"}} {
 		t.Run(tc.api, func(t *testing.T) {
 			server := newHeaderSetServer(t, tc.api)
 			home := t.TempDir()

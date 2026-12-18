@@ -21,18 +21,16 @@ const replayUser = "Use the double_number tool to double 21."
 const replayFollowup = "What was the result? Answer with just the number."
 
 type reasoningReplayTestCase struct {
-	name               string
-	aborted, anthropic bool
+	name    string
+	aborted bool
 }
 
 func reasoningReplayCases() []reasoningReplayTestCase {
 	return []reasoningReplayTestCase{
 		// .upstream/v0.87.1/packages/ai/test/openai-responses-reasoning-replay-e2e.test.ts:18
-		{"skips reasoning-only history after an aborted turn", true, false},
+		{"skips reasoning-only history after an aborted turn", true},
 		// .upstream/v0.87.1/packages/ai/test/openai-responses-reasoning-replay-e2e.test.ts:83
-		{"handles same-provider different-model handoff with tool calls", false, false},
-		// .upstream/v0.87.1/packages/ai/test/openai-responses-reasoning-replay-e2e.test.ts:184
-		{"handles cross-provider handoff from Anthropic to OpenAI Codex", false, true},
+		{"handles same-provider different-model handoff with tool calls", false},
 	}
 }
 
@@ -40,13 +38,13 @@ func TestResponsesReasoningReplayUpstream(t *testing.T) {
 	for _, tc := range reasoningReplayCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Run("hermetic", func(t *testing.T) {
-				base := reasoningReplayEndpoint(t, tc.aborted, tc.anthropic)
-				runReasoningReplayCase(t, t.Context(), tc.aborted, tc.anthropic, "test-openai", "test-anthropic", base)
+				base := reasoningReplayEndpoint(t, tc.aborted)
+				runReasoningReplayCase(t, t.Context(), tc.aborted, "test-openai", base)
 			})
 		})
 	}
 }
-func runReasoningReplayCase(t *testing.T, ctx context.Context, aborted, anthropic bool, openaiKey, anthropicKey, base string) {
+func runReasoningReplayCase(t *testing.T, ctx context.Context, aborted bool, openaiKey, base string) {
 	t.Helper()
 	firstModel, firstSystem := "gpt-5-mini", "You are a helpful assistant. Always use the tool when asked."
 	if aborted {
@@ -54,14 +52,7 @@ func runReasoningReplayCase(t *testing.T, ctx context.Context, aborted, anthropi
 	}
 	var firstProvider Provider
 	options := StreamOptions{ReasoningEffort: "high", IsReasoning: true}
-	if anthropic {
-		firstModel = "claude-haiku-4-5"
-		firstProvider = NewAnthropicProvider(AnthropicConfig{APIKey: anthropicKey, Model: firstModel, ProviderID: "anthropic", BaseURL: base})
-		// upstream: packages/ai/test/openai-responses-reasoning-replay-e2e.test.ts:215-229 uses raw provider options, not a simple reasoning-level budget.
-		options = StreamOptions{ThinkingEnabled: new(true), ThinkingBudgetTokens: new(5000)}
-	} else {
-		firstProvider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: openaiKey, Model: firstModel, ProviderID: "openai", BaseURL: base, IsReasoning: true})
-	}
+	firstProvider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: openaiKey, Model: firstModel, ProviderID: "openai", BaseURL: base, IsReasoning: true})
 	defer func() { _ = firstProvider.Close() }()
 	user := UserMessage{Content: UserText(replayUser), Timestamp: 1}
 	firstStream, err := firstProvider.Stream(ctx, NormalizeContext(Context{SystemPrompt: firstSystem, Messages: []Message{user}, Tools: []ToolSchema{reasoningReplayTool()}}), options)
@@ -125,7 +116,7 @@ func runReasoningReplayCase(t *testing.T, ctx context.Context, aborted, anthropi
 		}
 	}
 }
-func reasoningReplayEndpoint(t *testing.T, aborted, anthropic bool) string {
+func reasoningReplayEndpoint(t *testing.T, aborted bool) string {
 	t.Helper()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -141,9 +132,7 @@ func reasoningReplayEndpoint(t *testing.T, aborted, anthropic bool) string {
 		}
 		count := calls.Add(1)
 		wantModel := "gpt-5-mini"
-		if count == 1 && anthropic {
-			wantModel = "claude-haiku-4-5"
-		} else if count == 2 && !aborted {
+		if count == 2 && !aborted {
 			wantModel = "gpt-5.5"
 		}
 		var requestedModel string
@@ -152,13 +141,11 @@ func reasoningReplayEndpoint(t *testing.T, aborted, anthropic bool) string {
 			http.Error(w, "changed upstream replay model", http.StatusBadRequest)
 			return
 		}
-		if !(count == 1 && anthropic) {
-			var reasoning map[string]string
-			if err := json.Unmarshal(payload["reasoning"], &reasoning); err != nil || !reflect.DeepEqual(reasoning, map[string]string{"effort": "high", "summary": "auto"}) {
-				t.Errorf("replay request %d reasoning=%#v (decode: %v)", count, reasoning, err)
-				http.Error(w, "changed upstream reasoning effort", http.StatusBadRequest)
-				return
-			}
+		var effort map[string]string
+		if err := json.Unmarshal(payload["reasoning"], &effort); err != nil || !reflect.DeepEqual(effort, map[string]string{"effort": "high", "summary": "auto"}) {
+			t.Errorf("replay request %d reasoning=%#v (decode: %v)", count, effort, err)
+			http.Error(w, "changed upstream reasoning effort", http.StatusBadRequest)
+			return
 		}
 		if count == 1 {
 			if !strings.Contains(string(body), "double_number") || !strings.Contains(string(body), replayUser) {
@@ -166,24 +153,7 @@ func reasoningReplayEndpoint(t *testing.T, aborted, anthropic bool) string {
 				return
 			}
 			w.Header().Set("Content-Type", "text/event-stream")
-			if anthropic {
-				// upstream: packages/ai/src/api/anthropic-messages.ts:1177-1182 preserves the requested 5000-token raw budget and defaults display to summarized.
-				var thinking any
-				if err := json.Unmarshal(payload["thinking"], &thinking); err != nil {
-					t.Error(err)
-					http.Error(w, "invalid thinking payload", http.StatusBadRequest)
-					return
-				}
-				want := map[string]any{"type": "enabled", "budget_tokens": float64(5000), "display": "summarized"}
-				if !reflect.DeepEqual(thinking, want) {
-					t.Errorf("thinking=%#v, want %#v", thinking, want)
-					http.Error(w, "wrong raw thinking budget", http.StatusBadRequest)
-					return
-				}
-				_, _ = fmt.Fprint(w, reasoningReplayAnthropicSSE())
-			} else {
-				_, _ = fmt.Fprint(w, reasoningReplayFirstSSE())
-			}
+			_, _ = fmt.Fprint(w, reasoningReplayFirstSSE())
 			return
 		}
 		if count != 2 {
@@ -202,7 +172,7 @@ func reasoningReplayEndpoint(t *testing.T, aborted, anthropic bool) string {
 				reasoning++
 			case `"function_call"`:
 				callsSeen++
-				if !anthropic && item["id"] != nil {
+				if item["id"] != nil {
 					http.Error(w, "same-provider handoff retained paired item id", 400)
 					return
 				}
@@ -271,27 +241,6 @@ func reasoningReplayFirstSSE() string {
 	var out strings.Builder
 	for _, event := range events {
 		fmt.Fprintf(&out, "data: %s\n\n", event)
-	}
-	return out.String()
-}
-func reasoningReplayAnthropicSSE() string {
-	events := []string{
-		`{"type":"message_start","message":{"id":"msg_first","type":"message","role":"assistant","content":[],"model":"claude-haiku-4-5","usage":{"input_tokens":5,"output_tokens":0}}}`,
-		`{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}`,
-		`{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Double 21"}}`,
-		`{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"anthropic-signature"}}`,
-		`{"type":"content_block_stop","index":0}`,
-		`{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_double","name":"double_number","input":{}}}`,
-		`{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"value\":21}"}}`,
-		`{"type":"content_block_stop","index":1}`,
-		`{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":3}}`,
-		`{"type":"message_stop"}`,
-	}
-	var out strings.Builder
-	for _, event := range events {
-		var frame struct{ Type string }
-		_ = json.Unmarshal([]byte(event), &frame)
-		fmt.Fprintf(&out, "event: %s\ndata: %s\n\n", frame.Type, event)
 	}
 	return out.String()
 }

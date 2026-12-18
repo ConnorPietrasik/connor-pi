@@ -11,7 +11,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
-
 // pig additive (D92): the --tools examples drop whole when one of their tools is stripped, also when the tool carries the + or - modifier of the
 // default tools (`pig --tools +tool_search`), so a build without tool search does not show an example for it.
 func TestHelpWithoutToolSearchDropsTheToolModifierExample(t *testing.T) {

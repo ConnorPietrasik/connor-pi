@@ -86,35 +86,6 @@ func TestAgentToolLoadoutChangesUseNativeProviderToolChanges(t *testing.T) {
 		check    func(t *testing.T, body map[string]any)
 	}{
 		{
-			name:     "anthropic tool_removal and tool_addition",
-			reply:    "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
-			newTools: []string{"second"},
-			provider: func(baseURL string) (ai.Provider, ai.API) {
-				return ai.NewAnthropicProvider(ai.AnthropicConfig{APIKey: "sk-ant-api03-test", Model: "custom-claude", BaseURL: baseURL, Compat: &ai.AnthropicMessagesCompat{
-					SupportsMidConvoSystemMessages: new(true), SupportsMidConvoToolChanges: new(true),
-				}}), ai.APIAnthropicMessages
-			},
-			check: func(t *testing.T, body map[string]any) {
-				// Pi 1.0.1 anthropic-messages.ts:1205-1219: the request tools stay the
-				// initial tools plus the placeholder; later tools are defined by value.
-				if got := nativeToolChangeNames(body["tools"]); !slices.Equal(got, []string{"first", "__pi_deferred_placeholder__"}) {
-					t.Errorf("tools = %v", got)
-				}
-				messages := nativeToolChangeItems(body["messages"])
-				update := messages[len(messages)-1]
-				blocks := nativeToolChangeItems(update["content"])
-				if update["role"] != "system" || len(blocks) != 2 || blocks[0]["type"] != "tool_removal" || blocks[1]["type"] != "tool_addition" {
-					t.Fatalf("update = %#v", update)
-				}
-				if got := nativeToolChangeTool(blocks[0]); got != "tool_reference:first" {
-					t.Errorf("tool_removal tool = %q, want tool_reference:first", got)
-				}
-				if got := nativeToolChangeTool(blocks[1]); got != "tool_definition:second" {
-					t.Errorf("tool_addition tool = %q, want tool_definition:second", got)
-				}
-			},
-		},
-		{
 			name:     "openai responses additional_tools",
 			reply:    "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n",
 			newTools: []string{"first", "second"},
@@ -229,41 +200,6 @@ func TestNativeToolChangesPoisonedPersistedHistoryRequests(t *testing.T) {
 		shape    func(body map[string]any) []string
 		want     []string
 	}{
-		{
-			name: "anthropic", api: ai.APIAnthropicMessages,
-			reply: "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
-			provider: func(baseURL string) ai.Provider {
-				return ai.NewAnthropicProvider(ai.AnthropicConfig{APIKey: "sk-ant-api03-test", Model: "custom-claude", BaseURL: baseURL, Compat: &ai.AnthropicMessagesCompat{
-					SupportsMidConvoSystemMessages: new(true), SupportsMidConvoToolChanges: new(true),
-				}})
-			},
-			shape: func(body map[string]any) []string {
-				var shape []string
-				for _, message := range nativeToolChangeItems(body["messages"]) {
-					entry, _ := message["role"].(string)
-					for _, block := range nativeToolChangeItems(message["content"]) {
-						entry += " " + block["type"].(string)
-						for _, key := range []string{"id", "tool_use_id"} {
-							if id, ok := block[key].(string); ok {
-								entry += ":" + id
-							}
-						}
-						if _, ok := block["tool"].(map[string]any); ok {
-							entry += ":" + nativeToolChangeTool(block)
-						}
-					}
-					shape = append(shape, entry)
-				}
-				return append(shape, "tools="+strings.Join(nativeToolChangeNames(body["tools"]), ","))
-			},
-			// The update waits for the next assistant message, so each tool_use
-			// stays directly followed by its tool_result.
-			want: []string{
-				"user text", "assistant tool_use:call_a_fc_a", "user tool_result:call_a_fc_a",
-				"user text", "system tool_addition:tool_definition:read", "assistant tool_use:toolu_1", "user tool_result:toolu_1",
-				"user text", "tools=bash,__pi_deferred_placeholder__",
-			},
-		},
 		{
 			name: "openai responses", api: ai.APIOpenAIResponses,
 			reply: "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n",

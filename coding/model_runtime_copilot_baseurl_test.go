@@ -20,7 +20,7 @@ import (
 // access token must not be treated as an --api-key that pins the catalog's
 // individual endpoint.
 func TestModelRuntimeCopilotOAuthProxyEndpoint(t *testing.T) {
-	for _, api := range []ai.API{ai.APIOpenAIResponses, ai.APIAnthropicMessages, ai.APIOpenAICompletions} {
+	for _, api := range []ai.API{ai.APIOpenAIResponses, ai.APIOpenAICompletions} {
 		t.Run(string(api), func(t *testing.T) {
 			services := newRuntimeTestServices(t)
 			access := "tid=test;exp=9999999999;proxy-ep=proxy.enterprise.githubcopilot.com;"
@@ -50,43 +50,6 @@ func TestModelRuntimeCopilotOAuthProxyEndpoint(t *testing.T) {
 				t.Fatalf("Authorization does not carry the stored Copilot access token")
 			}
 		})
-	}
-}
-
-// TestModelRuntimeCopilotAnthropicAdaptiveThinking asserts the Copilot
-// Anthropic path keeps the selected model's compat: upstream
-// anthropic-messages sends thinking.type "adaptive" when
-// model.compat.forceAdaptiveThinking is set (github-copilot.json claude-opus-5).
-func TestModelRuntimeCopilotAnthropicAdaptiveThinking(t *testing.T) {
-	services := newRuntimeTestServices(t)
-	access := "tid=test;exp=9999999999;proxy-ep=proxy.enterprise.githubcopilot.com;"
-	if err := services.Auth().Set("github-copilot", ai.Credential{Type: ai.CredentialOAuth, Refresh: "github-access-token", Access: access, Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
-		t.Fatal(err)
-	}
-	var model *ai.Model
-	for _, candidate := range services.ModelRuntime().GetModels() {
-		compat := candidate.ProviderMeta.Compat
-		if candidate.ProviderMeta.ProviderID == "github-copilot" && candidate.ProviderMeta.API == ai.APIAnthropicMessages && compat != nil && compat.ForceAdaptiveThinking != nil && *compat.ForceAdaptiveThinking {
-			model = candidate
-			break
-		}
-	}
-	if model == nil {
-		t.Fatal("catalog has no github-copilot adaptive-thinking Anthropic model")
-	}
-	var params struct {
-		Thinking struct {
-			Type string `json:"type"`
-		} `json:"thinking"`
-	}
-	fetch := &http.Client{Transport: compatTransport(func(request *http.Request) (*http.Response, error) {
-		data, _ := io.ReadAll(request.Body)
-		_ = json.Unmarshal(data, &params)
-		return &http.Response{StatusCode: http.StatusBadRequest, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"stop"}}`))}, nil
-	})}
-	services.ModelRuntime().CompleteSimple(t.Context(), model, ai.Context{Messages: []ai.Message{}}, ai.StreamOptions{Fetch: fetch, Thinking: ai.ThinkingLevelHigh})
-	if params.Thinking.Type != "adaptive" {
-		t.Fatalf("%s thinking.type=%q, want adaptive", model.ID, params.Thinking.Type)
 	}
 }
 

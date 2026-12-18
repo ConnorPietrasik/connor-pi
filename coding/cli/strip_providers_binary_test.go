@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -31,36 +30,6 @@ func countLinkedWithPrefix(deps []string, prefixes ...string) int {
 		}
 	}
 	return n
-}
-
-// Mistral uses no package of its own, so a pig_strip_mistral_conversations build drops files: the ai package compiles
-// mistral_stripped.go instead of the provider's mistral.go, mistral_reader.go and mistral_response_body.go.
-func TestStripMistralConversationsBuildOmitsMistralFiles(t *testing.T) {
-	if testing.Short() {
-		t.Skip("go list in -short mode")
-	}
-	tag := apiStripTag(t, ai.APIMistralConversations)
-	goFiles := func(tags ...string) []string {
-		args := append(append([]string{"list"}, tags...), "-f", `{{join .GoFiles "\n"}}`, "github.com/Pi-in-Go/PiG/ai")
-		out, err := exec.Command("go", args...).Output()
-		if err != nil {
-			t.Fatalf("go %s: %v", strings.Join(args, " "), err)
-		}
-		return strings.Fields(string(out))
-	}
-	provider := []string{"mistral.go", "mistral_reader.go", "mistral_response_body.go"}
-	stock, stripped := goFiles(), goFiles("-tags", tag)
-	for _, file := range provider {
-		if !slices.Contains(stock, file) {
-			t.Errorf("the stock ai package does not compile %s", file)
-		}
-		if slices.Contains(stripped, file) {
-			t.Errorf("a %s build of ai compiles %s", tag, file)
-		}
-	}
-	if slices.Contains(stock, "mistral_stripped.go") || !slices.Contains(stripped, "mistral_stripped.go") {
-		t.Errorf("mistral_stripped.go: stock %v, stripped %v", slices.Contains(stock, "mistral_stripped.go"), slices.Contains(stripped, "mistral_stripped.go"))
-	}
 }
 
 // The stripped Binary reports a stripped API when a print-mode run selects one of its catalog models, and exits

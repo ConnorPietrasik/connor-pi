@@ -129,7 +129,6 @@ var builtinAPIs = []struct {
 	{APIOpenAIResponses, OpenAIResponsesAPI},
 	{APIOpenAICodexResponses, OpenAICodexResponsesAPI},
 	{APIGoogleGenerativeAI, GoogleGenerativeAIAPI},
-	{APIMistralConversations, MistralConversationsAPI},
 	{APIPiMessages, PiMessagesAPI},
 }
 
@@ -258,6 +257,11 @@ func compatStream(ctx context.Context, model *Model, request Context, simple boo
 	}
 	provider, err := resolveAPIProvider(model.ProviderMeta.API)
 	if err != nil {
+		// Nothing is registered for the API. A stripped one ends with the strip, which names the API this fork or the
+		// Piglet removed; an implementation registered for it above still runs, stripped or not.
+		if strip := strippedDirectAPIError(model.ProviderMeta.API, model); strip != nil {
+			return nil, strip
+		}
 		return nil, err
 	}
 	stream := provider.Stream

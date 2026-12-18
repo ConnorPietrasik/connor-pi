@@ -20,20 +20,20 @@ func TestModelResolverPersistedScopeUpstream(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			services := newTestServices(t)
-			sonnet, err := BuildModel("anthropic/claude-sonnet-4-6", services)
+			sonnet, err := BuildModel("openai/chat-latest", services)
 			if err != nil {
 				t.Fatal(err)
 			}
-			opus, err := BuildModel("anthropic/claude-opus-4-8", services)
+			opus, err := BuildModel("openai/gpt-4o", services)
 			if err != nil {
 				t.Fatal(err)
 			}
-			services.Registry().SetRuntimeAPIKey("anthropic", "test-key")
+			services.Registry().SetRuntimeAPIKey("openai", "test-key")
 			options := SessionOptions{Model: sonnet, NoSession: true, SystemPrompt: "test", SkipBuiltinTools: true}
 			var want []string
 			if tc.scoped {
 				options.ScopedModels = []ScopedModel{{Model: sonnet}}
-				want = []string{"anthropic/claude-sonnet-4-6"}
+				want = []string{"openai/chat-latest"}
 				if err := services.SettingsManager().UpdateGlobal(func(settings *Settings) { settings.EnabledModels = want }); err != nil {
 					t.Fatal(err)
 				}
@@ -48,11 +48,11 @@ func TestModelResolverPersistedScopeUpstream(t *testing.T) {
 			}
 			if tc.persist {
 				settings := services.Settings()
-				if settings.DefaultProvider != "anthropic" || settings.DefaultModel != "claude-opus-4-8" {
+				if settings.DefaultProvider != "openai" || settings.DefaultModel != "gpt-4o" {
 					t.Fatalf("defaults=%s/%s", settings.DefaultProvider, settings.DefaultModel)
 				}
 				if tc.scoped {
-					want = append(want, "anthropic/claude-opus-4-8")
+					want = append(want, "openai/gpt-4o")
 				}
 			}
 			var actual []string

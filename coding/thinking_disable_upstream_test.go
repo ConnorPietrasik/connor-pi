@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -28,23 +27,12 @@ type thinkingDisableCase struct {
 }
 
 func thinkingDisableCases() []thinkingDisableCase {
-	return slices.Concat([]thinkingDisableCase{
-		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:93
-		{name: "disables thinking for budget-based reasoning models", provider: "anthropic", model: "claude-sonnet-4-6", keyEnv: "PIG_LIVE_ANTHROPIC_API_KEY", field: "thinking", want: `{"type":"disabled"}`, maxTokens: 320},
-		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:99
-		{name: "disables thinking for adaptive reasoning models", provider: "anthropic", model: "claude-sonnet-4-6", keyEnv: "PIG_LIVE_ANTHROPIC_API_KEY", field: "thinking", want: `{"type":"disabled"}`, maxTokens: 320},
-		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:107
-		{name: "disables thinking for Gemini 2.5", provider: "google", model: "gemini-2.5-flash", keyEnv: "PIG_LIVE_GEMINI_API_KEY", field: "thinkingConfig", want: `{"thinkingBudget":0}`, maxTokens: 160},
-		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:111
-		{name: "disables thinking for Gemini 3.x", provider: "google", model: "gemini-3-flash-preview", keyEnv: "PIG_LIVE_GEMINI_API_KEY", field: "thinkingConfig", want: `{"thinkingLevel":"MINIMAL"}`, maxTokens: 160},
-		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:115
-		{name: "does not error when thinking is off for Gemini 3.1 Pro", provider: "google", model: "gemini-3.1-pro-preview", keyEnv: "PIG_LIVE_GEMINI_API_KEY", field: "thinkingConfig", want: `{"thinkingLevel":"LOW"}`, maxTokens: 512, minPongs: 20},
-	}, []thinkingDisableCase{
+	return []thinkingDisableCase{
 		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:147
 		{name: "disables thinking for Responses reasoning models", provider: "openai", model: "gpt-5.4-mini", keyEnv: "PIG_LIVE_OPENAI_API_KEY", field: "reasoning", want: `{"effort":"none"}`, maxTokens: 160, noTemperature: true},
 		// .upstream/v0.87.1/packages/ai/test/google-thinking-disable.test.ts:155
 		{name: "disables thinking for Qwen 3.5 reasoning models", provider: "openrouter", model: "qwen/qwen3.5-plus-02-15", keyEnv: "PIG_LIVE_OPENROUTER_API_KEY", field: "reasoning", want: `{"effort":"none"}`, maxTokens: 160, maxOutput: 100},
-	})
+	}
 }
 
 func TestThinkingDisableUpstream(t *testing.T) {
@@ -134,10 +122,6 @@ func thinkingDisableFauxEndpoint(t *testing.T, tc thinkingDisableCase) *httptest
 			return
 		}
 		actual := payload[tc.field]
-		if tc.field == "thinkingConfig" {
-			config, _ := payload["generationConfig"].(map[string]any)
-			actual = config[tc.field]
-		}
 		if !reflect.DeepEqual(actual, expected) {
 			t.Errorf("disabled request=%#v want=%#v", actual, expected)
 			http.Error(w, "thinking is not disabled", 400)
@@ -154,8 +138,6 @@ func thinkingDisableFauxEndpoint(t *testing.T, tc thinkingDisableCase) *httptest
 		switch {
 		case tc.provider == "anthropic":
 			_, _ = fmt.Fprintf(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"reply\",\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":%s}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":80}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n", text)
-		case tc.field == "thinkingConfig":
-			_, _ = fmt.Fprintf(w, "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":%s}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":1,\"candidatesTokenCount\":80,\"totalTokenCount\":81}}\n\n", text)
 		case tc.provider == "openai":
 			_, _ = fmt.Fprintf(w, "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"reply\",\"content\":[]}}\n\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"reply\",\"content\":[{\"type\":\"output_text\",\"text\":%s}]}}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":1,\"output_tokens\":80,\"total_tokens\":81}}}\n\n", text)
 		default:

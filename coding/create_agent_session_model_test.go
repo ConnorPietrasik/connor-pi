@@ -28,13 +28,13 @@ func TestCreateAgentSessionFromServicesRestoresTheSavedModelOrFallsBackToTheDefa
 		wantProvider string
 		wantMessage  string
 	}{
-		{"saved with auth is restored", "claude-opus-4-8", true, true, "claude-opus-4-8", "anthropic", ""},
-		{"saved without auth falls back", "claude-opus-4-8", false, true, "gpt-4o", "openai", "Could not restore model anthropic/claude-opus-4-8. Using openai/gpt-4o"},
-		{"saved missing from the catalog falls back", "missing-model", true, true, "gpt-4o", "openai", "Could not restore model anthropic/missing-model. Using openai/gpt-4o"},
-		{"a log without messages is not restored", "claude-opus-4-8", true, false, "gpt-4o", "openai", ""},
+		{"saved with auth is restored", "openai/gpt-oss-120b", true, true, "openai/gpt-oss-120b", "groq", ""},
+		{"saved without auth falls back", "openai/gpt-oss-120b", false, true, "gpt-4o", "openai", "Could not restore model groq/openai/gpt-oss-120b. Using openai/gpt-4o"},
+		{"saved missing from the catalog falls back", "missing-model", true, true, "gpt-4o", "openai", "Could not restore model groq/missing-model. Using openai/gpt-4o"},
+		{"a log without messages is not restored", "openai/gpt-oss-120b", true, false, "gpt-4o", "openai", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, key := range []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", ai.AnthropicFederationRuleIDEnv} {
+			for _, key := range []string{"GROQ_API_KEY", "OPENAI_API_KEY"} {
 				t.Setenv(key, "")
 			}
 			services := servicesWithDefaultTools(t, nil)
@@ -45,7 +45,7 @@ func TestCreateAgentSessionFromServicesRestoresTheSavedModelOrFallsBackToTheDefa
 				t.Fatal(err)
 			}
 			if tc.savedAuth {
-				if err := services.ModelRuntime().SetRuntimeApiKey(t.Context(), "anthropic", "saved-key"); err != nil {
+				if err := services.ModelRuntime().SetRuntimeApiKey(t.Context(), "groq", "saved-key"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -53,7 +53,7 @@ func TestCreateAgentSessionFromServicesRestoresTheSavedModelOrFallsBackToTheDefa
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := manager.AppendModelChange("anthropic", tc.savedModel); err != nil {
+			if _, err := manager.AppendModelChange("groq", tc.savedModel); err != nil {
 				t.Fatal(err)
 			}
 			if tc.messages {
@@ -110,7 +110,7 @@ func TestCreateAgentSessionFromServicesCarriesTheToolSelectionIntoTheSession(t *
 // sdk.ts:201-220: the selection a log's latest model_change names is restored whatever its member types; one that names no catalog model (here a number)
 // is reported rather than replaced by an earlier model.
 func TestCreateAgentSessionFromServicesReportsASavedModelChangeThatNamesNoCatalogModel(t *testing.T) {
-	for _, key := range []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", ai.AnthropicFederationRuleIDEnv} {
+	for _, key := range []string{"GROQ_API_KEY", "OPENAI_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	services := servicesWithDefaultTools(t, nil)
@@ -120,7 +120,7 @@ func TestCreateAgentSessionFromServicesReportsASavedModelChangeThatNamesNoCatalo
 	if err := services.ModelRuntime().SetRuntimeApiKey(t.Context(), "openai", "fallback-key"); err != nil {
 		t.Fatal(err)
 	}
-	if err := services.ModelRuntime().SetRuntimeApiKey(t.Context(), "anthropic", "saved-key"); err != nil {
+	if err := services.ModelRuntime().SetRuntimeApiKey(t.Context(), "groq", "saved-key"); err != nil {
 		t.Fatal(err)
 	}
 	ts := `"timestamp":"2026-01-01T00:00:00.000Z"`
@@ -130,7 +130,7 @@ func TestCreateAgentSessionFromServicesReportsASavedModelChangeThatNamesNoCatalo
 	}
 	lines := []string{
 		`{"type":"session","version":3,"id":"s1","timestamp":"2026-01-01T00:00:00.000Z","cwd":` + string(cwd) + `}`,
-		`{"type":"model_change","id":"a1","parentId":null,` + ts + `,"provider":"anthropic","modelId":"claude-opus-4-8"}`,
+		`{"type":"model_change","id":"a1","parentId":null,` + ts + `,"provider":"groq","modelId":"openai/gpt-oss-120b"}`,
 		`{"type":"message","id":"a2","parentId":"a1",` + ts + `,"message":{"role":"user","content":"saved","timestamp":1}}`,
 		`{"type":"model_change","id":"a3","parentId":"a2",` + ts + `,"provider":1,"modelId":null}`,
 	}

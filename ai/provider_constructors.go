@@ -81,9 +81,6 @@ func QwenTokenPlanIndividualCnProvider() *ModelsProvider {
 	return builtinProvider("qwen-token-plan-individual-cn")
 }
 
-// VercelAIGatewayProvider is the built-in "vercel-ai-gateway" provider.
-func VercelAIGatewayProvider() *ModelsProvider { return builtinProvider("vercel-ai-gateway") }
-
 // XaiProvider is the built-in "xai" provider.
 func XaiProvider() *ModelsProvider { return builtinProvider("xai") }
 

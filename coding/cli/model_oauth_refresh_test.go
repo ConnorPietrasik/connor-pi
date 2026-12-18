@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -53,23 +52,6 @@ func (p failingRefreshOAuthProvider) StoreOAuthCredentials(ai.OAuthCredentials) 
 }
 func (p failingRefreshOAuthProvider) DeleteOAuthCredentials() (bool, error) { return false, nil }
 
-func requireAnthropicAuthFailure(t *testing.T, model *ai.Model, stream *ai.AssistantMessageEventStream, err error) *ai.AssistantMessage {
-	t.Helper()
-	if err != nil || stream == nil {
-		t.Fatalf("Anthropic setup escaped stream: %v", err)
-	}
-	message := stream.Result()
-	events := slices.Collect(stream.Events(t.Context()))
-	if len(events) != 1 {
-		t.Fatalf("setup events=%#v, want sole error", events)
-	}
-	failure, ok := events[0].(ai.ErrorEvent)
-	if !ok || failure.Error != message || failure.Reason != message.StopReason || message.API != ai.APIAnthropicMessages || message.Provider != model.ProviderMeta.ProviderID || message.Model != model.ID {
-		t.Fatalf("event=%#v result=%#v", events[0], message)
-	}
-	return message
-}
-
 // Pi 0.87.1 packages/coding-agent/src/core/model-resolver.ts:419 selects a model without resolving auth. packages/ai/src/models.ts:657 and auth/resolve.ts:87 resolve stored OAuth on the request and propagate refresh failures.
 func TestBuildModel_OAuthRefreshFailureSurfacesWhenNoFallback(t *testing.T) {
 	for _, tc := range []struct {
@@ -78,7 +60,6 @@ func TestBuildModel_OAuthRefreshFailureSurfacesWhenNoFallback(t *testing.T) {
 		spec     string
 		envKey   string
 	}{
-		{"anthropic", "anthropic", "anthropic/claude-sonnet-4-20250514", "ANTHROPIC_API_KEY"},
 		{"openai-completions", "openai", "openai/gpt-4o-mini", "OPENAI_API_KEY"},
 		{"openai-responses", "openai", "openai/gpt-5.5", "OPENAI_API_KEY"},
 	} {
@@ -87,9 +68,7 @@ func TestBuildModel_OAuthRefreshFailureSurfacesWhenNoFallback(t *testing.T) {
 			agentDirForModelOverride = dir
 			t.Cleanup(func() { agentDirForModelOverride = "" })
 			// Guarantee no env-key fallback masks the refresh failure.
-			for _, name := range []string{tc.envKey, "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN"} {
-				t.Setenv(name, "")
-			}
+			t.Setenv(tc.envKey, "")
 			if tc.name == "openai-completions" {
 				config := `{"providers":{"openai":{"models":[{"id":"gpt-4o-mini","api":"openai-completions"}]}}}`
 				if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(config), 0o600); err != nil {
@@ -117,15 +96,7 @@ func TestBuildModel_OAuthRefreshFailureSurfacesWhenNoFallback(t *testing.T) {
 			if err != nil {
 				t.Fatalf("buildModel(%q) resolved OAuth before a request: %v", tc.spec, err)
 			}
-			stream, err := model.Provider.Stream(t.Context(), ai.NormalizeContext(ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("Hello")}}}), ai.StreamOptions{})
-			if tc.name == "anthropic" {
-				message := requireAnthropicAuthFailure(t, model, stream, err)
-				if message.StopReason != ai.StopReasonError {
-					t.Fatalf("refresh failure reason=%s", message.StopReason)
-				}
-				err = errors.New(message.ErrorMessage)
-			}
-			if err == nil || !strings.Contains(err.Error(), "token refresh request failed") {
+			if _, err = model.Provider.Stream(t.Context(), ai.NormalizeContext(ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("Hello")}}}), ai.StreamOptions{}); err == nil || !strings.Contains(err.Error(), "token refresh request failed") {
 				t.Fatalf("first request error = %v, want stored credential refresh failure", err)
 			}
 		})
@@ -139,15 +110,13 @@ func TestBuildModel_StoredOAuthRefreshFailureBlocksEnvFallback(t *testing.T) {
 	dir := t.TempDir()
 	agentDirForModelOverride = dir
 	t.Cleanup(func() { agentDirForModelOverride = "" })
-	t.Setenv("ANTHROPIC_API_KEY", "sk-env-fallback")
-	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
-	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
+	t.Setenv("OPENAI_API_KEY", "sk-env-fallback")
 
 	auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
 	if err != nil {
 		t.Fatalf("NewAuthStorage: %v", err)
 	}
-	if err := auth.Set("anthropic", ai.Credential{
+	if err := auth.Set("openai", ai.Credential{
 		Type:    ai.CredentialOAuth,
 		Refresh: "stale-refresh",
 		Access:  "stale-access",
@@ -155,17 +124,15 @@ func TestBuildModel_StoredOAuthRefreshFailureBlocksEnvFallback(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("auth.Set: %v", err)
 	}
-	ai.RegisterOAuthProvider("anthropic", failingRefreshOAuthProvider{id: "anthropic"})
-	t.Cleanup(func() { ai.UnregisterOAuthProvider("anthropic") })
+	ai.RegisterOAuthProvider("openai", failingRefreshOAuthProvider{id: "openai"})
+	t.Cleanup(func() { ai.UnregisterOAuthProvider("openai") })
 
-	model, _, _, err := buildModel("anthropic/claude-sonnet-4-20250514", testServices(t, dir))
+	model, _, _, err := buildModel("openai/gpt-4o-mini", testServices(t, dir))
 	if err != nil {
 		t.Fatalf("buildModel resolved OAuth before a request: %v", err)
 	}
-	stream, err := model.Provider.Stream(t.Context(), ai.NormalizeContext(ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("Hello")}}}), ai.StreamOptions{})
-	message := requireAnthropicAuthFailure(t, model, stream, err)
-	if message.StopReason != ai.StopReasonError || !strings.Contains(message.ErrorMessage, "token refresh request failed") {
-		t.Fatalf("first request result = %#v, want stored credential refresh failure, not env fallback", message)
+	if _, err := model.Provider.Stream(t.Context(), ai.NormalizeContext(ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("Hello")}}}), ai.StreamOptions{}); err == nil || !strings.Contains(err.Error(), "token refresh request failed") {
+		t.Fatalf("first request error = %v, want stored credential refresh failure, not env fallback", err)
 	}
 }
 
@@ -173,28 +140,28 @@ func TestBuildModelContextCancelsOAuthRefresh(t *testing.T) {
 	dir := t.TempDir()
 	agentDirForModelOverride = dir
 	t.Cleanup(func() { agentDirForModelOverride = "" })
-	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("OPENAI_API_KEY", "")
 	auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := auth.Set("anthropic", ai.Credential{Type: ai.CredentialOAuth, Refresh: "stale", Access: "old", Expires: 1}); err != nil {
+	if err := auth.Set("openai", ai.Credential{Type: ai.CredentialOAuth, Refresh: "stale", Access: "old", Expires: 1}); err != nil {
 		t.Fatal(err)
 	}
 	started := make(chan context.Context, 1)
-	ai.RegisterOAuthProvider("anthropic", failingRefreshOAuthProvider{
-		id: "anthropic",
+	ai.RegisterOAuthProvider("openai", failingRefreshOAuthProvider{
+		id: "openai",
 		refresh: func(ctx context.Context) (ai.OAuthCredentials, error) {
 			started <- ctx
 			<-ctx.Done()
 			return ai.OAuthCredentials{}, ctx.Err()
 		},
 	})
-	t.Cleanup(func() { ai.UnregisterOAuthProvider("anthropic") })
+	t.Cleanup(func() { ai.UnregisterOAuthProvider("openai") })
 	// Startup's lifetime must not be captured by the per-request callback.
 	buildCtx, cancelBuild := context.WithCancel(t.Context())
 	cancelBuild()
-	model, _, _, err := buildModelContext(buildCtx, "anthropic/claude-sonnet-4-20250514", testServices(t, dir))
+	model, _, _, err := buildModelContext(buildCtx, "openai/gpt-4o-mini", testServices(t, dir))
 	if err != nil {
 		t.Fatalf("buildModelContext resolved OAuth before a request: %v", err)
 	}
@@ -225,12 +192,10 @@ func TestBuildModelContextCancelsOAuthRefresh(t *testing.T) {
 	}
 	cancel()
 	completed := <-result
-	message := requireAnthropicAuthFailure(t, model, completed.stream, completed.err)
-	// resolve.ts:53 signal.throwIfAborted() rejects with the signal's reason, Node's AbortError "This operation was aborted".
-	if message.StopReason != ai.StopReasonAborted || !strings.Contains(message.ErrorMessage, "This operation was aborted") {
-		t.Fatalf("request result = %#v, want cancellation", message)
+	if completed.err == nil || !strings.Contains(completed.err.Error(), "This operation was aborted") {
+		t.Fatalf("request error = %v, want cancellation", completed.err)
 	}
-	stored, ok, err := auth.GetRaw("anthropic")
+	stored, ok, err := auth.GetRaw("openai")
 	if err != nil || !ok || stored.Access != "old" || stored.Refresh != "stale" {
 		t.Fatalf("stored credential = %#v, ok=%v, err=%v; cancellation must not write", stored, ok, err)
 	}

@@ -12,8 +12,6 @@ var builtinAPIKeyAuthSink *APIKeyAuth
 // perCallBuiltinAPIKeyAuth is builtinAPIKeyAuth as it was when it constructed a method on every call: the reference the shared methods must match.
 func perCallBuiltinAPIKeyAuth(providerID string) (*APIKeyAuth, bool) {
 	switch providerID {
-	case "anthropic":
-		return anthropicAPIKeyAuth(), true
 	case "openai-codex":
 		return nil, true
 	}

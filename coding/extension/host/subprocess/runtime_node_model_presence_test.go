@@ -92,13 +92,13 @@ func TestConnectedNodeProviderPreservesModelListPresence(t *testing.T) {
 	if got["openai"].Models != nil {
 		t.Fatalf("omitted models decoded as %#v, want nil", got["openai"].Models)
 	}
-	if got["anthropic"].Models == nil || len(got["anthropic"].Models) != 0 {
-		t.Fatalf("explicit empty models decoded as %#v, want non-nil empty", got["anthropic"].Models)
+	if got["groq"].Models == nil || len(got["groq"].Models) != 0 {
+		t.Fatalf("explicit empty models decoded as %#v, want non-nil empty", got["groq"].Models)
 	}
 	if model := services.ModelRuntime().GetModel("openai", "gpt-5.4"); model == nil {
 		t.Fatal("connected Node omitted models removed generated membership")
 	}
-	if model := services.ModelRuntime().GetModel("anthropic", "claude-fable-5"); model != nil {
+	if model := services.ModelRuntime().GetModel("groq", "openai/gpt-oss-120b"); model != nil {
 		t.Fatalf("connected Node explicit empty models retained generated membership: %#v", model)
 	}
 	for iteration := range 512 {
@@ -127,7 +127,7 @@ func TestConnectedNodeProviderPreservesModelListPresence(t *testing.T) {
 	}
 
 	host.Shutdown("test done")
-	if model := services.ModelRuntime().GetModel("anthropic", "claude-fable-5"); model == nil {
+	if model := services.ModelRuntime().GetModel("groq", "openai/gpt-oss-120b"); model == nil {
 		t.Fatal("connected Node unregister did not restore generated membership")
 	}
 	if _, ok := services.Registry().Resolve("node-collision", "model"); ok {

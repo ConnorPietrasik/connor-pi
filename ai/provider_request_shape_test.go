@@ -105,33 +105,3 @@ func TestResponsesRequestEmptyContentDoesNotConsumeMessageID(t *testing.T) {
 	}, StreamOptions{}, "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n")
 	assertShapeJSON(t, body["input"], `[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"answer","annotations":[]}],"status":"completed","id":"msg_pi_0"}]`)
 }
-
-// google-shared.ts preserves all user text, but only signed empty assistant text/thinking.
-// Non-text parts must not acquire a text field when preserving empty text on the wire.
-func TestGoogleRequestPreservesEmptyText(t *testing.T) {
-	imageModel := &Model{ID: "test", Input: []string{"text", "image"}}
-	for _, providerID := range []string{"google"} {
-		t.Run(providerID, func(t *testing.T) {
-			// Pi's assistant messages always carry the API of the model that produced them; only the same API counts as the same model.
-			api := APIGoogleGenerativeAI
-			body := captureShapeRequest(t, func(url string) Provider {
-				return NewGoogleProvider(GoogleConfig{BaseURL: url, APIKey: "test", Model: "test", ProviderID: providerID, ModelMetadata: imageModel})
-			}, []Message{
-				UserMessage{Content: UserText("")},
-				UserMessage{Content: UserText(" \t")},
-				UserMessage{Content: UserContentBlocks{}},
-				UserMessage{Content: UserContentBlocks{TextContent{}, TextContent{Text: " \t"}, TextContent{Text: "hello"}, ImageContent{MimeType: "image/png", Data: "aGk="}}},
-				AssistantMessage{Provider: providerID, API: api, Model: "test", StopReason: StopReasonStop, Content: []AssistantContentBlock{
-					TextContent{}, TextContent{Text: " \t"}, ThinkingContent{},
-					TextContent{TextSignature: "c2ln"}, ThinkingContent{ThinkingSignature: "c2ln"}, TextContent{Text: "answer"},
-				}},
-			}, StreamOptions{}, "data: {\"candidates\":[{\"finishReason\":\"STOP\"}]}\n\n")
-			assertShapeJSON(t, body["contents"], `[
-				{"role":"user","parts":[{"text":""}]},
-				{"role":"user","parts":[{"text":" \t"}]},
-				{"role":"user","parts":[{"text":""},{"text":" \t"},{"text":"hello"},{"inlineData":{"mimeType":"image/png","data":"aGk="}}]},
-				{"role":"model","parts":[{"text":"","thoughtSignature":"c2ln"},{"text":"","thought":true,"thoughtSignature":"c2ln"},{"text":"answer"}]}
-			]`)
-		})
-	}
-}

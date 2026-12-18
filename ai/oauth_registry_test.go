@@ -22,9 +22,9 @@ func (fakeOAuthProvider) RefreshToken(OAuthCredentials) (OAuthCredentials, error
 }
 func (fakeOAuthProvider) GetAPIKey(creds OAuthCredentials) string { return creds.Access }
 
-func TestGetOAuthAPIKey_AnthropicPassThrough(t *testing.T) {
-	next, apiKey, err := GetOAuthAPIKey("anthropic", map[string]OAuthCredentials{
-		"anthropic": {Access: "access-token", Refresh: "refresh-token", Expires: time.Now().Add(time.Hour).UnixMilli()},
+func TestGetOAuthAPIKey_PassesTheAccessTokenThrough(t *testing.T) {
+	next, apiKey, err := GetOAuthAPIKey("openrouter", map[string]OAuthCredentials{
+		"openrouter": {Access: "access-token", Refresh: "refresh-token", Expires: time.Now().Add(time.Hour).UnixMilli()},
 	})
 	if err != nil {
 		t.Fatalf("GetOAuthAPIKey: %v", err)

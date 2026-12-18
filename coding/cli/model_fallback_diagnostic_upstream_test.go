@@ -398,7 +398,7 @@ func TestRuntimeDiagnosticsEndWithTheNoModelsWarningForTheShapesPiGivesNoModel(t
 	}{
 		{fallbackShape{name: "no-models-at-all", settings: `{}`}, true},
 		{fallbackShape{name: "models-without-credentials", models: noKeyModels, settings: `{}`}, true},
-		{fallbackShape{name: "oauth-expired", settings: `{}`, auth: `{"anthropic":{"type":"oauth","access":"x","refresh":"y","expires":1}}`}, false},
+		{fallbackShape{name: "oauth-expired", settings: `{}`, auth: `{"xai":{"type":"oauth","access":"x","refresh":"y","expires":1}}`}, false},
 		{fallbackShape{name: "api-key-custom-base-url", models: fakeProviderModels, settings: `{"defaultProvider":"fake","defaultModel":"zzz-model"}`}, false},
 		{fallbackShape{name: "no-default-model", models: fakeProviderModels, settings: `{}`}, false},
 		{fallbackShape{name: "two-built-in-keys-groq-mistral", settings: `{}`, keys: []string{"mistral", "groq"}}, false},

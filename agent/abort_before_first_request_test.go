@@ -14,9 +14,10 @@ func TestAbortBeforeTheFirstRequestSendsNoProviderRequest(t *testing.T) {
 	user := []AgentMessage{{User: &UserMessage{Role: RoleUser, Content: ai.UserContentBlocks{ai.TextContent{Text: "hi"}}}}}
 	for _, abort := range []string{"agent_start listener", "after Start", "cancelled context"} {
 		t.Run(abort, func(t *testing.T) {
-			server, bodies := nativeToolChangeServer(t, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
-			provider := ai.NewAnthropicProvider(ai.AnthropicConfig{APIKey: "sk-ant-api03-test", Model: "custom-claude", BaseURL: server.URL})
-			a := mustNewAgent(AgentOptions{Model: &ai.Model{ID: "custom-claude", Provider: provider, ProviderMeta: ai.ProviderMetadata{API: ai.APIAnthropicMessages}, Capabilities: ai.ModelCapabilities{ContextWindow: 100000}}})
+			server, bodies := nativeToolChangeServer(t, "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"custom-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+			// Any server-backed provider works here: the test is about the run aborting before its first request, not about a wire format.
+			provider := ai.NewOpenAIProvider(ai.OpenAIConfig{APIKey: "test-key", Model: "custom-model", BaseURL: server.URL})
+			a := mustNewAgent(AgentOptions{Model: &ai.Model{ID: "custom-model", Provider: provider, ProviderMeta: ai.ProviderMetadata{API: ai.APIOpenAICompletions}, Capabilities: ai.ModelCapabilities{ContextWindow: 100000}}})
 			if abort == "agent_start listener" {
 				a.Subscribe(func(_ context.Context, event AgentEvent) error {
 					if _, ok := event.(AgentStartEvent); ok {

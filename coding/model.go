@@ -260,7 +260,7 @@ func lookupGeneratedModel(providerID, modelID string) (*ai.GeneratedModel, bool)
 
 // buildProviderForEntry builds the provider for entry. A non-empty explicitKey
 // is upstream's options.apiKey: it owns the request ahead of runtime, stored,
-// configured, and environment credentials. The Anthropic leaf retains the selected model's reasoning metadata and limits instead of resolving it again from the built-in catalog.
+// configured, and environment credentials.
 // apiLeaf selects the pi-ai API implementation for apiKind itself. Pi's compat stream() and streamSimple() dispatch on model.api through the api registry and never consult the provider an extension registered under the model's provider id (packages/ai/src/compat.ts:278-293, stream at 252), so an API leaf must not re-enter that provider's streamSimple callback.
 // A built-in provider whose upstream constructor wraps its API streams (withOpenCodeSessionHeader for the OpenCode providers) has the wrapper
 // applied, as when its models run through the registered provider. An API leaf is the API implementation alone, which sends the model's
@@ -387,41 +387,6 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 			ProviderID:    providerID,
 			ExtraHeaders:  extraHeaders,
 		}), nil
-	case ai.APIAnthropicMessages:
-		config := ai.AnthropicConfig{
-			ModelMetadata: modelFromEntry(entry, nil),
-			BaseURL:       baseURL,
-			APIKey:        apiKey,
-			Model:         modelID,
-			ProviderID:    providerID,
-			ExtraHeaders:  extraHeaders,
-			Compat:        cloneCompat(entry.Compat),
-			GetAPIKey:     resolveAPIKey,
-			Env:           ai.ProviderEnv(maps.Clone(entry.Env)),
-		}
-		return ai.NewAnthropicProvider(config), nil
-	case ai.APIGoogleGenerativeAI:
-		return ai.NewGoogleProvider(ai.GoogleConfig{
-			ModelMetadata:    modelFromEntry(entry, nil),
-			BaseURL:          baseURL,
-			APIKey:           apiKey,
-			Model:            modelID,
-			ProviderID:       providerID,
-			APIVersion:       googleAPIVersionForBaseURL(baseURL),
-			ExtraHeaders:     extraHeaders,
-			ThinkingLevelMap: cloneThinkingLevelMap(entry.ThinkingLevelMap),
-		}), nil
-	case ai.APIMistralConversations:
-		// pig additive (D92): the mistral-conversations constructor reports a stripped API (strip.apis).
-		return ai.NewMistralAPIProvider(ai.MistralConfig{
-			ModelMetadata: modelFromEntry(entry, nil),
-			BaseURL:       baseURL,
-			APIKey:        apiKey,
-			Model:         modelID,
-			ProviderID:    providerID,
-			ExtraHeaders:  extraHeaders,
-			Reasoning:     entry.Reasoning,
-		})
 	case ai.APIPiMessages:
 		config := ai.PiMessagesConfig{
 			ModelMetadata: modelFromEntry(entry, nil),
@@ -451,7 +416,7 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 // resolves its key through a per-request callback.
 func acceptsRequestAPIKey(apiKind ai.API) bool {
 	switch apiKind {
-	case ai.APIOpenAICodexResponses, ai.APIGoogleGenerativeAI, ai.APIMistralConversations:
+	case ai.APIOpenAICodexResponses, ai.APIGoogleGenerativeAI:
 		return false
 	default:
 		return true

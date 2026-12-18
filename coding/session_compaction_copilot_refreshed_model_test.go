@@ -19,27 +19,14 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// copilotFableRecord is the github-copilot zz-fixture-claude-fable-6 row of a refreshed models-store.json. The generated catalog and Pi's pin carry no such row, so
+// copilotFableRecord is the github-copilot zz-fixture-copilot-1 row of a refreshed models-store.json. The generated catalog and Pi's pin carry no such row, so
 // the model reaches the session through the remote catalog alone. baseUrl is the faux Copilot endpoint.
-const copilotFableRecord = `{"api":"anthropic-messages","baseUrl":"%s","compat":{"forceAdaptiveThinking":true,"supportsMidConvoSystemMessages":true},"contextWindow":1000000,"cost":{"input":8,"output":40,"cacheRead":0.2,"cacheWrite":10},"headers":{"User-Agent":"GitHubCopilotChat/0.35.0","Editor-Version":"vscode/1.107.0","Editor-Plugin-Version":"copilot-chat/0.35.0","Copilot-Integration-Id":"vscode-chat"},"id":"zz-fixture-claude-fable-6","input":["text","image"],"maxTokens":128000,"name":"Claude Fable 6","provider":"github-copilot","reasoning":true,"thinkingLevelMap":{"off":null,"xhigh":"xhigh","max":"max"},"type":"chat"}`
+const copilotFableRecord = `{"api":"openai-responses","baseUrl":"%s","contextWindow":1000000,"cost":{"input":8,"output":40,"cacheRead":0.2,"cacheWrite":10},"headers":{"User-Agent":"GitHubCopilotChat/0.35.0","Editor-Version":"vscode/1.107.0","Editor-Plugin-Version":"copilot-chat/0.35.0","Copilot-Integration-Id":"vscode-chat"},"id":"zz-fixture-copilot-1","input":["text","image"],"maxTokens":128000,"name":"Copilot Fixture","provider":"github-copilot","reasoning":true,"thinkingLevelMap":{"off":null,"xhigh":"xhigh","max":"max"},"type":"chat"}`
 
-const copilotFableSummaryStream = `event: message_start
-data: {"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"zz-fixture-claude-fable-6","content":[],"usage":{"input_tokens":10,"output_tokens":1}}}
+const copilotFableSummaryStream = `data: {"id":"resp_1","object":"response","created":1,"model":"zz-fixture-copilot-1","status":"incomplete","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"fable summary","annotations":[]}]}],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}
 
-event: content_block_start
-data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"fable summary"}}
-
-event: content_block_stop
-data: {"type":"content_block_stop","index":0}
-
-event: message_delta
-data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
-
-event: message_stop
-data: {"type":"message_stop"}
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_1","object":"response","created":1,"model":"zz-fixture-copilot-1","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"fable summary","annotations":[]}]}],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}}
 
 `
 
@@ -48,7 +35,7 @@ type copilotFableRequest struct {
 	body                map[string]any
 }
 
-// copilotFableSession builds the session of a github-copilot zz-fixture-claude-fable-6 model that only the remote catalog lists, against a Copilot-shaped faux
+// copilotFableSession builds the session of a github-copilot zz-fixture-copilot-1 model that only the remote catalog lists, against a Copilot-shaped faux
 // endpoint. Pi: packages/coding-agent/src/core/agent-session.ts (compact). Pi 1.5.2 sent the same request and showed the same text for each fault below
 // when probed through the parity harness against the same faux server (the faults and the request shape are the contract of this file).
 func copilotFableSession(t *testing.T, handler func(n int, w http.ResponseWriter)) (*Session, func() []copilotFableRequest) {
@@ -88,7 +75,7 @@ func copilotFableSession(t *testing.T, handler func(n int, w http.ResponseWriter
 	}
 	t.Cleanup(services.Close)
 	services.Registry().SetRuntimeAPIKey("github-copilot", "copilot-token")
-	model, err := BuildModel("github-copilot/zz-fixture-claude-fable-6", services)
+	model, err := BuildModel("github-copilot/zz-fixture-copilot-1", services)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,12 +114,13 @@ func TestCompactionOfARefreshedCopilotFableModelSendsTheModelRequest(t *testing.
 		t.Fatalf("requests=%d", len(got))
 	}
 	request := got[0]
-	if request.path != "/v1/messages" || request.authorization != "Bearer copilot-token" {
+	if request.path != "/responses" || request.authorization != "Bearer copilot-token" {
 		t.Fatalf("path=%q authorization=%q", request.path, request.authorization)
 	}
-	// The summary request names the refreshed model, asks for the output limit of the model (Pi 6fcb4867: no fixed cap), sends adaptive thinking at the
-	// clamped level, and carries no tools.
-	want := map[string]any{"model": "zz-fixture-claude-fable-6", "max_tokens": float64(128000), "stream": true, "thinking": map[string]any{"type": "adaptive", "display": "summarized"}, "output_config": map[string]any{"effort": "low"}}
+	// The summary request names the refreshed model, asks for the output limit of the model (Pi 6fcb4867:
+	// no fixed cap), sends the reasoning effort at the clamped level, and carries no tools. It was written
+	// against the Messages wire; the members are the responses ones now.
+	want := map[string]any{"model": "zz-fixture-copilot-1", "max_output_tokens": float64(128000), "stream": true, "reasoning": map[string]any{"effort": "minimal", "summary": "auto"}}
 	for key, value := range want {
 		if fmt.Sprint(request.body[key]) != fmt.Sprint(value) {
 			t.Errorf("%s=%v, want %v", key, request.body[key], value)
@@ -163,7 +151,7 @@ func TestCompactionFaultsOfARefreshedCopilotFableModelShowTheProviderText(t *tes
 			w.Header().Set("Retry-After", "1")
 			reply(429, "text/plain", "429 too many requests\n")(n, w)
 		}, "429 429 too many requests", 3},
-		{"prompt token count over the window", reply(400, "application/json", promptCount), "400 " + promptCount, 1},
+		{"prompt token count over the window", reply(400, "application/json", promptCount), "prompt token count of 1050000 exceeds the limit of 1000000", 1},
 		{"503 high demand", reply(503, "text/plain", overloaded), "503 " + overloaded, 3},
 		{"expired token", reply(401, "application/json", `{"type":"error","error":{"type":"authentication_error","message":"Unauthorized: token expired"}}`), "Unauthorized: token expired", 1},
 	} {

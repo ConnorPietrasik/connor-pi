@@ -13,7 +13,7 @@ import (
 // defaultThinkingLevel (CFG-08).
 func TestNewSessionUsesPerModelThinkingLevel(t *testing.T) {
 	agentDir := t.TempDir()
-	settings := `{"defaultThinkingLevel":"low","modelThinkingLevels":{"anthropic/claude-sonnet-4-6":"high"}}`
+	settings := `{"defaultThinkingLevel":"low","modelThinkingLevels":{"openai/chat-latest":"high"}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -30,12 +30,12 @@ func TestNewSessionUsesPerModelThinkingLevel(t *testing.T) {
 		modelID string
 		want    ai.ModelThinkingLevel
 	}{
-		{"claude-sonnet-4-6", ai.ThinkingHigh},
-		{"claude-opus-4-8", ai.ThinkingLow},
+		{"chat-latest", ai.ThinkingHigh},
+		{"gpt-5", ai.ThinkingLow},
 	} {
-		model := svcs.ModelRuntime().GetModel("anthropic", tc.modelID)
+		model := svcs.ModelRuntime().GetModel("openai", tc.modelID)
 		if model == nil {
-			t.Fatalf("no model anthropic/%s", tc.modelID)
+			t.Fatalf("no model openai/%s", tc.modelID)
 		}
 		sess, err := rt.New(SessionStartOptions{Model: model, NoSession: true})
 		if err != nil {
@@ -54,7 +54,7 @@ func TestNewSessionUsesPerModelThinkingLevel(t *testing.T) {
 // current level.
 func TestSetModelAppliesPerModelThinkingLevel(t *testing.T) {
 	agentDir := t.TempDir()
-	settings := `{"modelThinkingLevels":{"anthropic/claude-sonnet-4-6":"high"}}`
+	settings := `{"modelThinkingLevels":{"openai/chat-latest":"high"}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -67,9 +67,9 @@ func TestSetModelAppliesPerModelThinkingLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = rt.Close() }()
-	svcs.Registry().SetRuntimeAPIKey("anthropic", "test-key")
-	opus := svcs.ModelRuntime().GetModel("anthropic", "claude-opus-4-8")
-	sonnet := svcs.ModelRuntime().GetModel("anthropic", "claude-sonnet-4-6")
+	svcs.Registry().SetRuntimeAPIKey("openai", "test-key")
+	opus := svcs.ModelRuntime().GetModel("openai", "gpt-5")
+	sonnet := svcs.ModelRuntime().GetModel("openai", "chat-latest")
 	sess, err := rt.New(SessionStartOptions{Model: opus, NoSession: true})
 	if err != nil {
 		t.Fatal(err)

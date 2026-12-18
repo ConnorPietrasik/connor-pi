@@ -214,8 +214,8 @@ func TestCheckProviderAuthDoesNotRefreshOAuth(t *testing.T) {
 
 func TestBuiltinProviderAuthCoversEveryCatalogProvider(t *testing.T) {
 	for _, providerID := range ListProviders() {
-		if providerID == GoogleAIUltraProviderID {
-			// packages/ai/src/providers/all.ts: google-ai-ultra requires an app-supplied Google client, so it has no built-in auth.
+		if ProviderStripped(providerID) {
+			// This fork builds no provider for a stripped API, so its catalog rows carry no auth of their own.
 			continue
 		}
 		auth, err := BuiltinProviderAuth(providerID)
@@ -248,13 +248,13 @@ func TestBuiltinAPIKeyAuthResolution(t *testing.T) {
 		return result
 	}
 
-	anthropic := resolve("anthropic", nil, map[string]string{"ANTHROPIC_AUTH_TOKEN": "tok", "ANTHROPIC_API_KEY": "key"})
-	if anthropic.Auth.APIKey != "" || *anthropic.Auth.Headers["Authorization"] != "Bearer tok" || anthropic.Source != "ANTHROPIC_AUTH_TOKEN" {
-		t.Fatalf("anthropic auth token = %+v", anthropic)
+	qwen := resolve("qwen-token-plan", nil, map[string]string{"QWEN_TOKEN_PLAN_TEAM_API_KEY": "team", "QWEN_TOKEN_PLAN_API_KEY": "key"})
+	if qwen.Auth.APIKey != "team" || qwen.Source != "QWEN_TOKEN_PLAN_TEAM_API_KEY" {
+		t.Fatalf("qwen team key = %+v", qwen)
 	}
-	anthropic = resolve("anthropic", nil, map[string]string{"ANTHROPIC_OAUTH_TOKEN": "oauth", "ANTHROPIC_API_KEY": "key"})
-	if anthropic.Auth.APIKey != "oauth" || anthropic.Source != "ANTHROPIC_OAUTH_TOKEN" {
-		t.Fatalf("anthropic oauth token = %+v", anthropic)
+	qwen = resolve("qwen-token-plan", nil, map[string]string{"QWEN_TOKEN_PLAN_TEAM_API_KEY": "  ", "QWEN_TOKEN_PLAN_API_KEY": "key"})
+	if qwen.Auth.APIKey != "key" || qwen.Source != "QWEN_TOKEN_PLAN_API_KEY" {
+		t.Fatalf("qwen blank team key = %+v", qwen)
 	}
 	if blank := resolve("openai", nil, map[string]string{"OPENAI_API_KEY": "   "}); blank != nil {
 		t.Fatalf("blank env = %+v; want unconfigured", blank)

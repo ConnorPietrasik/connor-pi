@@ -788,25 +788,6 @@ func NewCopilotProvider(cfg CopilotProviderConfig) (Provider, error) {
 		return BuildCopilotDynamicHeaders(messages, HasCopilotVisionInput(messages))
 	}
 
-	// Route to the Anthropic Messages API for Claude models proxied through
-	// Copilot. Upstream dispatches by model.api ("anthropic-messages") and the
-	// Anthropic provider has a github-copilot branch that uses Bearer auth
-	// instead of x-api-key, plus Copilot dynamic headers.
-	if cfg.API == APIAnthropicMessages {
-		inner := NewAnthropicProvider(AnthropicConfig{
-			ModelMetadata:  metadata,
-			Model:          cfg.Model,
-			ProviderID:     "github-copilot",
-			ExtraHeaders:   copilotStaticHeaders,
-			GetAPIKey:      mgr.getAccessToken,
-			GetBaseURL:     mgr.getBaseURL,
-			DynamicHeaders: dynamicHeaders,
-			UseBearerAuth:  true,
-			Compat:         compat,
-		})
-		return inner, nil
-	}
-
 	// Route to the Responses API when the model requires it.
 	// Upstream models.generated.ts tags e.g. github-copilot/gpt-5.4 with
 	// api: "openai-responses"; the Completions endpoint rejects the

@@ -19,8 +19,8 @@ func TestResolveModel_RemoteOnlyCatalogModelKeepsItsLimits(t *testing.T) {
 		input, output              float64
 	}{
 		{
-			name: "anthropic-messages through an OAuth provider", provider: "github-copilot", id: "zz-fixture-claude-fable-6", api: "anthropic-messages", window: 1_000_000, input: 10, output: 50,
-			record: `{"models":[{"id":"zz-fixture-claude-fable-6","name":"Claude Fable 6","api":"anthropic-messages","provider":"github-copilot","baseUrl":"https://api.individual.githubcopilot.com","reasoning":true,"input":["text","image"],"cost":{"input":10,"output":50,"cacheRead":1,"cacheWrite":12.5},"contextWindow":1000000,"maxTokens":128000}]}`,
+			name: "openai-completions through an OAuth provider", provider: "github-copilot", id: "zz-fixture-fable-8", api: "openai-completions", window: 1_000_000, input: 10, output: 50,
+			record: `{"models":[{"id":"zz-fixture-fable-8","name":"Fable 8","api":"openai-completions","provider":"github-copilot","baseUrl":"https://api.individual.githubcopilot.com","reasoning":true,"input":["text","image"],"cost":{"input":10,"output":50,"cacheRead":1,"cacheWrite":12.5},"contextWindow":1000000,"maxTokens":128000}]}`,
 		},
 		{
 			name: "openai-responses through an API-key provider", provider: "openai", id: "zz-fixture-gpt-fable-9", api: "openai-responses", window: 777_000, input: 4, output: 16,

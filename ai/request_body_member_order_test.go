@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"encoding/json"
 	"testing"
 )
 
@@ -29,27 +28,6 @@ func TestCodexWebSocketMessageKeepsTheRequestBodyMemberOrder(t *testing.T) {
 	const continued = `{"type":"response.create","model":"m","store":false,"stream":true,"instructions":"i","input":[{"type":"message","role":"assistant","content":"<b> & b"}],"tools":[],"tool_choice":"auto","zeta":{"y":1,"x":2},"previous_response_id":"resp_1"}`
 	if string(got) != continued {
 		t.Fatalf("continuation:\n got %s\nwant %s", got, continued)
-	}
-}
-
-// anthropic-messages.ts hands the SDK the object a payload hook returned; the SDK moves params.betas into the anthropic-beta header and serializes the rest in the
-// object's own member order. PiG forces stream on a replacement body (anthropic-messages.ts:652) but does not sort the members.
-func TestAnthropicReplacementBodyKeepsItsMemberOrder(t *testing.T) {
-	payload := json.RawMessage(`{"zeta":1,"model":"m","betas":["b1","b2"],"messages":[{"role":"user","content":"x"}],"alpha":{"y":2,"x":1},"stream":false,"max_tokens":5}`)
-	body, betas, err := anthropicWireBody(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = `{"zeta":1,"model":"m","messages":[{"role":"user","content":"x"}],"alpha":{"y":2,"x":1},"stream":true,"max_tokens":5}`
-	if string(body) != want {
-		t.Fatalf("body:\n got %s\nwant %s", body, want)
-	}
-	if betas == nil || *betas != "b1,b2" {
-		t.Fatalf("betas = %v, want b1,b2", betas)
-	}
-	body, _, err = anthropicWireBody(json.RawMessage(`{"model":"m","zeta":1}`))
-	if err != nil || string(body) != `{"model":"m","zeta":1,"stream":true}` {
-		t.Fatalf("a body without stream gets it last: %s, %v", body, err)
 	}
 }
 

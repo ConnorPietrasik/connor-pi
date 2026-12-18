@@ -60,15 +60,20 @@ func builtinClassifierModelsOf(providerID string) []*ai.ClassifierModel {
 	return builtinClassifierModels.byID[providerID]
 }
 
+// runtimeBuiltinProviderIDs is the catalog's provider list without google-ai-ultra: this fork builds no provider for it, so it is never a built-in here.
+func runtimeBuiltinProviderIDs() []string {
+	ids := make([]string, 0, len(ai.GeneratedProviders))
+	for _, id := range ai.GeneratedProviders {
+		if id == string(ai.KnownProviderGoogleAIUltra) {
+			continue
+		}
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 // builtinTypedBase assembles a built-in provider with its chat, image and classifier models. It returns nil when the provider has no built-in model of any type.
 func builtinTypedBase(id string, fallback ai.ModelsStreamFunction) *ai.ModelsProvider {
-	if id == ai.GoogleAIUltraProviderID {
-		provider, ok := googleAIUltraCodingAgentProvider()
-		if !ok {
-			return nil
-		}
-		return provider
-	}
 	chat := builtinChatCatalog(id)
 	images := builtinImageModelsOf(id)
 	classifiers := builtinClassifierModelsOf(id)

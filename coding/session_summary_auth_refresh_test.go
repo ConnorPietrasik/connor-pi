@@ -142,12 +142,12 @@ func (w *summaryAuthWorld) RoundTrip(req *http.Request) (*http.Response, error) 
 			entries[i] = fmt.Sprintf(`{"id":%q,"model_picker_enabled":true,"policy":{"state":"enabled"},"capabilities":{"supports":{"tool_calls":true}}}`, id)
 		}
 		return textResponse(200, `{"data":[`+strings.Join(entries, ",")+`]}`), nil
-	case host == "platform.claude.com" && path == "/v1/oauth/token":
+	case host == "auth.kimi.com" && path == "/api/oauth/token":
 		w.tokenCalls++
 		if w.refreshStatus != 0 {
 			return textResponse(w.refreshStatus, `{"error":"invalid_grant"}`), nil
 		}
-		token, _ := w.mint("sk-ant-oat01-%d", 30*time.Minute)
+		token, _ := w.mint("kimi-access-%d", 30*time.Minute)
 		return textResponse(200, fmt.Sprintf(`{"access_token":%q,"refresh_token":"rotated-refresh","expires_in":1800}`, token)), nil
 	case host == "oauth.fake.test" && path == "/token":
 		w.tokenCalls++
@@ -244,18 +244,18 @@ func summaryAuthShapes() []summaryAuthShape {
 			},
 		},
 		{
-			// Plain OAuth with a refresh token: Anthropic's subscription login, a built-in provider the CLI builds through the registry, on a custom base URL.
-			name: "plain-oauth-anthropic", credentialProvider: "anthropic", expires: true,
+			// Plain OAuth with a refresh token: a built-in provider's subscription login whose stored access token is sent verbatim, which the CLI builds through the registry, on a custom base URL.
+			name: "plain-oauth-kimi-coding", credentialProvider: "kimi-coding", expires: true,
 			setup: func(t *testing.T, w *summaryAuthWorld, agentDir string) func(*AgentSessionServices) *ai.Model {
-				token, expires := w.mint("sk-ant-oat01-%d", 30*time.Minute)
-				writeAgentFile(t, agentDir, "models.json", fmt.Sprintf(`{"providers":{"anthropic":{"baseUrl":%q}}}`, w.server.URL))
-				writeAgentFile(t, agentDir, "auth.json", fmt.Sprintf(`{"anthropic":{"type":"oauth","access":%q,"refresh":"plain-refresh","expires":%d}}`, token, expires.UnixMilli()-5*60*1000))
+				token, expires := w.mint("kimi-access-%d", 30*time.Minute)
+				writeAgentFile(t, agentDir, "models.json", fmt.Sprintf(`{"providers":{"kimi-coding":{"baseUrl":%q}}}`, w.server.URL))
+				writeAgentFile(t, agentDir, "auth.json", fmt.Sprintf(`{"kimi-coding":{"type":"oauth","access":%q,"refresh":"plain-refresh","expires":%d}}`, token, expires.UnixMilli()-5*60*1000))
 				return func(services *AgentSessionServices) *ai.Model {
-					catalog := services.ModelRuntime().GetModels("anthropic")
+					catalog := services.ModelRuntime().GetModels("kimi-coding")
 					if len(catalog) == 0 {
-						t.Fatal("catalog has no anthropic model")
+						t.Fatal("catalog has no kimi-coding model")
 					}
-					model, err := BuildModel("anthropic/"+catalog[0].ID, services)
+					model, err := BuildModel("kimi-coding/"+catalog[0].ID, services)
 					if err != nil {
 						t.Fatal(err)
 					}

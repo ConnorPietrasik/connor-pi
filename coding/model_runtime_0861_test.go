@@ -503,7 +503,7 @@ func TestSessionModelRuntimeLooksUpCurrentRegisteredAndUnknownModels(t *testing.
 
 func TestSessionModelRuntimeAppliesOnlyKnownGeneratedModelOverrides(t *testing.T) {
 	agentDir := t.TempDir()
-	config := `{"providers":{"openrouter":{"modelOverrides":{"anthropic/claude-sonnet-4.5":{"name":"Configured Sonnet"},"nonexistent/model-id":{"name":"Must stay absent"}}}}}`
+	config := `{"providers":{"openrouter":{"modelOverrides":{"moonshotai/kimi-k2.7-code":{"name":"Configured Sonnet"},"nonexistent/model-id":{"name":"Must stay absent"}}}}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +512,7 @@ func TestSessionModelRuntimeAppliesOnlyKnownGeneratedModelOverrides(t *testing.T
 		t.Fatal(err)
 	}
 	t.Cleanup(services.Close)
-	model := services.ModelRuntime().GetModel("openrouter", "anthropic/claude-sonnet-4.5")
+	model := services.ModelRuntime().GetModel("openrouter", "moonshotai/kimi-k2.7-code")
 	if model == nil || model.DisplayName != "Configured Sonnet" {
 		t.Fatalf("known generated override = %#v", model)
 	}
@@ -525,7 +525,7 @@ func TestSessionModelRuntimeAppliesOnlyKnownGeneratedModelOverrides(t *testing.T
 			continue
 		}
 		switch model.ID {
-		case "anthropic/claude-sonnet-4.5":
+		case "moonshotai/kimi-k2.7-code":
 			knownCount++
 			if model.DisplayName != "Configured Sonnet" {
 				t.Fatalf("catalog override name = %q", model.DisplayName)
@@ -650,7 +650,9 @@ func TestGeneratedOverrideCanClearCostTiers(t *testing.T) {
 
 func TestGeneratedOverrideMergesPromptCache(t *testing.T) {
 	agentDir := t.TempDir()
-	config := `{"providers":{"anthropic":{"modelOverrides":{"claude-fable-5":{"promptCache":{"short":120},"compat":{"supportsStrictTools":false}}}}}}`
+	// The merge is over a model that already carries a cache lifetime, so the fixture declares one:
+	// no built-in model left in this build has a promptCache to merge into.
+	config := `{"providers":{"openai":{"models":[{"id":"cached-model","contextWindow":100000,"maxTokens":8000,"promptCache":{"long":3600}}],"modelOverrides":{"cached-model":{"promptCache":{"short":120},"compat":{"supportsStrictTools":false}}}}}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -659,9 +661,9 @@ func TestGeneratedOverrideMergesPromptCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(services.Close)
-	model := services.ModelRuntime().GetModel("anthropic", "claude-fable-5")
+	model := services.ModelRuntime().GetModel("openai", "cached-model")
 	if model == nil {
-		t.Fatal("known generated model is absent")
+		t.Fatal("the configured model is absent")
 	}
 	if model.PromptCache["short"] != 120 || model.PromptCache["long"] != 3600 {
 		t.Fatalf("prompt cache = %#v, want short=120 and preserved long=3600", model.PromptCache)

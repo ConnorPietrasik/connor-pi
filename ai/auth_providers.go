@@ -41,66 +41,6 @@ func EnvAPIKeyAuth(name string, envVars ...string) *APIKeyAuth {
 	}
 }
 
-// Ports packages/ai/src/providers/anthropic.ts anthropicApiKeyAuth: the stored credential, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_OAUTH_TOKEN and ANTHROPIC_API_KEY, then workload identity federation.
-func anthropicAPIKeyAuth() *APIKeyAuth {
-	return &APIKeyAuth{
-		Name: "Anthropic API key",
-		Login: func(ctx context.Context, interaction AuthInteraction) (Credential, error) {
-			if ctx.Err() != nil {
-				return Credential{}, context.Cause(ctx)
-			}
-			return promptAPIKey(ctx, interaction, "Enter Anthropic API key")
-		},
-		Resolve: func(ctx context.Context, input APIKeyAuthInput) (*AuthResult, error) {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			if input.Credential != nil && input.Credential.Key != "" {
-				return &AuthResult{Auth: ModelAuth{APIKey: input.Credential.Key}, Env: input.Credential.Env, Source: "stored credential"}, nil
-			}
-			token, tokenSet := input.Ctx.Env(AnthropicAuthTokenEnv)
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			// upstream tests each value for truthiness, so a variable set to "" is absent.
-			if tokenSet && token != "" {
-				return &AuthResult{Auth: ModelAuth{Headers: ProviderHeaders{"Authorization": new("Bearer " + token)}}, Source: AnthropicAuthTokenEnv}, nil
-			}
-			for _, envVar := range []string{AnthropicOAuthTokenEnv, AnthropicAPIKeyEnv} {
-				value, ok := input.Ctx.Env(envVar)
-				if err := ctx.Err(); err != nil {
-					return nil, err
-				}
-				if ok && value != "" {
-					return &AuthResult{Auth: ModelAuth{APIKey: value}, Source: envVar}, nil
-				}
-			}
-			// Workload identity federation has no request credential: the rule, organization and identity token
-			// file are provider config, so they travel in Env and the provider exchanges the token.
-			// upstream: packages/ai/src/providers/anthropic.ts:47-69
-			var envErr error
-			federation := anthropicFederationEnvFrom(func(name string) string {
-				if envErr != nil {
-					return ""
-				}
-				value, _ := input.Ctx.Env(name)
-				envErr = ctx.Err()
-				if envErr != nil {
-					return ""
-				}
-				return value
-			})
-			if envErr != nil {
-				return nil, envErr
-			}
-			if federation == nil {
-				return nil, nil
-			}
-			return &AuthResult{Env: federation, Source: AnthropicFederationAuthSource}, nil
-		},
-	}
-}
-
 // authEnv is the `env` lookup of Pi's resolve functions: the signal is checked after the awaited lookup (the check before it is the one after the lookup
 // before, or the resolver's entry check), so a cancellation that arrives while the lookup runs rejects the resolution even when the lookup found a value.
 func authEnv(ctx context.Context, env func(string) (string, bool), name string) (string, bool, error) {
@@ -308,7 +248,6 @@ var builtinAPIKeyAuths = sync.OnceValue(func() map[string]*APIKeyAuth {
 
 // builtinAPIKeyAuthMethods are the providers whose API-key auth is not the environment-variable method of builtinAPIKeyNames.
 var builtinAPIKeyAuthMethods = map[string]func() *APIKeyAuth{
-	"anthropic":    anthropicAPIKeyAuth,
 	"openai-codex": func() *APIKeyAuth { return nil },
 }
 
@@ -333,7 +272,6 @@ var builtinAPIKeyNames = sync.OnceValue(func() map[string]string {
 		"deepseek":                      "DeepSeek API key",
 		"fireworks":                     "Fireworks API key",
 		"github-copilot":                "GitHub Copilot token",
-		"google":                        "Gemini API key",
 		"groq":                          "Groq API key",
 		"huggingface":                   "Hugging Face token",
 		"kimi-coding":                   "Kimi API key",
@@ -355,7 +293,6 @@ var builtinAPIKeyNames = sync.OnceValue(func() map[string]string {
 		"radius":                        "Radius API key",
 		"together":                      "Together API key",
 		"typesafe":                      "TypeSafe API key",
-		"vercel-ai-gateway":             "Vercel AI Gateway API key",
 		"xai":                           "xAI API key",
 		"xiaomi":                        "Xiaomi API key",
 		"xiaomi-token-plan-ams":         "Xiaomi Token Plan AMS API key",

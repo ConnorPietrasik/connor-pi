@@ -44,26 +44,6 @@ func TestBeforeProviderRequestWireKeepsPiMemberOrder(t *testing.T) {
 		}
 		return wire
 	}
-	t.Run("google", func(t *testing.T) {
-		provider := ai.NewGoogleProvider(ai.GoogleConfig{APIKey: "k", Model: "gemini-2.5-flash", ProviderID: "google", BaseURL: "http://127.0.0.1:9"})
-		want := `{"type":"before_provider_request","payload":{"model":"gemini-2.5-flash","contents":[{"role":"user","parts":[{"text":"hi"}]}],"config":{"temperature":0.5,"maxOutputTokens":7,"systemInstruction":"be brief","tools":`
-		if got := run(t, provider, nil); !strings.HasPrefix(got, want) || !strings.Contains(got, `"toolConfig":{"functionCallingConfig":{"mode":"AUTO"}},"automaticContinuation":false}}}`) {
-			t.Errorf("got  %s\nwant %s...", got, want)
-		}
-	})
-	t.Run("google, members a handler added in place", func(t *testing.T) {
-		provider := ai.NewGoogleProvider(ai.GoogleConfig{APIKey: "k", Model: "gemini-2.5-flash", ProviderID: "google", BaseURL: "http://127.0.0.1:9"})
-		got := run(t, provider, func(payload any) {
-			object := payload.(map[string]any)
-			object["zeta"] = 1
-			object["alpha"] = 2
-			object["config"].(map[string]any)["topP"] = 0.5
-			delete(object["config"].(map[string]any), "tools")
-		})
-		if !strings.Contains(got, `"toolConfig":{"functionCallingConfig":{"mode":"AUTO"}},"automaticContinuation":false,"topP":0.5},"alpha":2,"zeta":1}}`) || strings.Contains(got, `"tools"`) {
-			t.Errorf("got %s", got)
-		}
-	})
 	t.Run("pi-messages", func(t *testing.T) {
 		provider := ai.NewPiMessagesProvider(ai.PiMessagesConfig{BaseURL: "http://127.0.0.1:9", APIKey: "k", Model: "auto", ProviderID: "radius"})
 		want := `{"type":"before_provider_request","payload":{"model":"auto","context":{"messages":[`

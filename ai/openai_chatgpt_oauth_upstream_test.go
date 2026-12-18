@@ -105,10 +105,11 @@ func chatgptExtra(t *testing.T, credential Credential) (clientID string, scopes 
 	return clientID, scopes
 }
 
+// chatgptOAuth resolves the openai OAuth method. It called an Anthropic host
+// isolator that went away with the Anthropic provider; the callback host is not
+// Anthropic's, so the isolation is simply not needed here.
 func chatgptOAuth(t *testing.T) *OAuthAuth {
 	t.Helper()
-	// Listen on a per-process loopback address so concurrent test processes do not contend for the fixed callback port.
-	isolateAnthropicCallbackHost(t)
 	method, ok := OAuthProviderAuth("openai")
 	if !ok || method == nil {
 		t.Fatal("openai has no OAuth method")

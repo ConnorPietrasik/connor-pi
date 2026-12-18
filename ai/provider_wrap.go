@@ -51,21 +51,6 @@ func (p *openAIResponsesProvider) withEndpoint(baseURL string) Provider {
 	return &openAIResponsesProvider{cfg: cfg, client: p.client}
 }
 
-func (p *anthropicProvider) endpointModel() *Model {
-	return &Model{ID: p.cfg.Model, ProviderMeta: ProviderMetadata{ProviderID: p.cfg.ProviderID, API: APIAnthropicMessages, BaseURL: p.cfg.BaseURL}}
-}
-
-func (p *anthropicProvider) endpointEnv() ProviderEnv { return p.cfg.Env }
-
-func (p *anthropicProvider) withEndpoint(baseURL string) Provider {
-	if baseURL == p.cfg.BaseURL {
-		return p
-	}
-	cfg := p.cfg
-	cfg.BaseURL = baseURL
-	return &anthropicProvider{cfg: cfg, client: p.client}
-}
-
 // wrappedStreamsProvider is a per-model Provider whose requests pass through the wrapper that the provider's upstream constructor puts on
 // its API streams.
 type wrappedStreamsProvider struct {

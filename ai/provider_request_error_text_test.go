@@ -25,7 +25,6 @@ func TestProviderRequestFailureTextIsPis(t *testing.T) {
 		provider Provider
 		want     string
 	}{
-		"mistral transport":     {NewMistralProvider(MistralConfig{BaseURL: server.URL, APIKey: "k", Model: "mistral-large-latest"}), "fetch failed"},
 		"codex without account": {NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{BaseURL: server.URL, APIKey: "not-a-jwt", Model: "gpt-5.1"}), "Failed to extract accountId from token"},
 		"pi-messages transport": {NewPiMessagesProvider(PiMessagesConfig{BaseURL: server.URL, APIKey: "k", Model: "pi-1", ProviderID: "radius"}), "fetch failed"},
 	} {

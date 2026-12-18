@@ -12,34 +12,7 @@ import (
 )
 
 // Port of Pi main da7e26cc8bca83c15f04e83c9b468e79d8a35cfe (#12451):
-// shared SSE parser behaviors across Anthropic, Codex, and pi-messages.
-func TestAnthropicSSEStateDropsEmptyBlockCommentsAndEmptyEvent(t *testing.T) {
-	t.Run("drops comment lines of events without data", func(t *testing.T) {
-		var state anthropicSSEState
-		for _, line := range []string{": ping", "", "data: x", ""} {
-			ev, ok := state.decode(line)
-			if line == "" && ok {
-				if ev.Event != "" || ev.Data != "x" || !reflect.DeepEqual(ev.Raw, []string{"data: x"}) {
-					t.Fatalf("event = %#v, want Event=\"\" Data=\"x\" Raw=[\"data: x\"]", ev)
-				}
-			}
-		}
-	})
-
-	t.Run("does not carry an empty event name into the next event", func(t *testing.T) {
-		var state anthropicSSEState
-		var got []serverSentEvent
-		for _, line := range []string{"event:", "", "data: x", ""} {
-			if ev, ok := state.decode(line); ok {
-				got = append(got, ev)
-			}
-		}
-		if len(got) != 1 || got[0].Event != "" || got[0].Data != "x" || !reflect.DeepEqual(got[0].Raw, []string{"data: x"}) {
-			t.Fatalf("got = %#v, want single event with empty Event and Raw=[\"data: x\"]", got)
-		}
-	})
-}
-
+// shared SSE parser behaviors across Codex and pi-messages.
 func TestCodexSSEFramesHandlesCRLFAndLoneCRAndMultiData(t *testing.T) {
 	for _, tc := range []struct {
 		name string

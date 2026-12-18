@@ -27,7 +27,7 @@ func (p externalPathLoginProvider) StoreOAuthCredentials(ai.OAuthCredentials) (s
 }
 
 func TestAPIKeyLoginPromptMasksInput(t *testing.T) {
-	for _, provider := range []string{"openai", "google"} {
+	for _, provider := range []string{"openai", "openrouter"} {
 		t.Run(provider, func(t *testing.T) {
 			m := newPostLoginTestMode(t)
 			m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
@@ -67,13 +67,13 @@ func TestAPIKeyLoginPromptMasksInput(t *testing.T) {
 
 // External stores are PiG's contributed-auth capability (D40), not Pi's auth.json store.
 func TestRegisteredOAuthLoginReportsReturnedCredentialPath(t *testing.T) {
-	for _, providerID := range []string{"custom-store", "anthropic"} {
+	for _, providerID := range []string{"custom-store", "groq"} {
 		t.Run(providerID, func(t *testing.T) {
 			m := newPostLoginTestMode(t)
 			m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
 			path := filepath.Join(t.TempDir(), "external-credentials.json")
 			provider := externalPathLoginProvider{successfulLoginProvider: successfulLoginProvider{parityOAuthProvider{id: providerID, name: "External Store"}}, path: path}
-			if providerID == "anthropic" {
+			if providerID == "groq" {
 				m.opts.ModelRegistry.SetRuntimeAPIKey(providerID, "test-key")
 			}
 			if err := m.runLoginRegisteredOAuth(t.Context(), provider, testOAuthLoginName(provider), ""); err != nil {

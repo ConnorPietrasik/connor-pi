@@ -64,25 +64,6 @@ const (
 func closedConnectionAPIs() []closedConnectionAPI {
 	return []closedConnectionAPI{
 		{
-			// The case of the issue: Anthropic-style error event (type changed from api_error to gateway_notice so the row still isolates connection.?closed after Pi a00a5048d); the Anthropic SDK's error message is the event's JSON.
-			name: "anthropic API key",
-			provider: func(u string) ai.Provider {
-				return ai.NewAnthropicProvider(ai.AnthropicConfig{BaseURL: u, APIKey: "test-key", Model: "claude-sonnet-4-20250514"})
-			},
-			dropBody:  "event: error\ndata: " + closedAnthropicEvent + "\n\n",
-			wantError: closedAnthropicEvent,
-			okBody:    closedAnthropicOK,
-		},
-		{
-			name: "anthropic OAuth token",
-			provider: func(u string) ai.Provider {
-				return ai.NewAnthropicProvider(ai.AnthropicConfig{BaseURL: u, APIKey: "sk-ant-oat-test-token", Model: "claude-sonnet-4-20250514"})
-			},
-			dropBody:  "event: error\ndata: " + closedAnthropicEvent + "\n\n",
-			wantError: closedAnthropicEvent,
-			okBody:    closedAnthropicOK,
-		},
-		{
 			// An OpenAI-compatible gateway with a custom base URL relays the upstream failure as an error chunk.
 			name: "openai-completions custom base URL",
 			provider: func(u string) ai.Provider {

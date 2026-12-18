@@ -14,7 +14,7 @@ import (
 func TestDynamicProviderRefreshPreservesHostListenerAndTranscript(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "test-key")
 	services := newTestServices(t)
-	model, err := BuildModel("anthropic/claude-sonnet-4-6", services)
+	model, err := BuildModel("groq/openai/gpt-oss-120b", services)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,14 +26,14 @@ func TestDynamicProviderRefreshPreservesHostListenerAndTranscript(t *testing.T) 
 	calls := 0
 	detach := services.Registry().SetChangeListener(func() { calls++ })
 	defer detach()
-	services.Registry().RegisterExtensionProvider("anthropic", extension.ProviderConfig{BaseURL: "http://localhost:8080/changed"})
+	services.Registry().RegisterExtensionProvider("groq", extension.ProviderConfig{BaseURL: "http://localhost:8080/changed"})
 	if calls != 1 || session.Model().ProviderMeta.BaseURL != "http://localhost:8080/changed" {
 		t.Fatalf("listener=%d model=%+v", calls, session.Model())
 	}
 	if len(session.Inner().GetEntries()) != before {
 		t.Fatal("refresh appended a model change")
 	}
-	services.Registry().UnregisterProvider("anthropic")
+	services.Registry().UnregisterProvider("groq")
 	if session.Model().ProviderMeta.BaseURL != model.ProviderMeta.BaseURL {
 		t.Fatal("unregister did not restore built-in model")
 	}
@@ -42,7 +42,7 @@ func TestDynamicProviderRefreshPreservesHostListenerAndTranscript(t *testing.T) 
 		t.Fatal(mustClose)
 	}
 	retained := session.Model()
-	services.Registry().RegisterExtensionProvider("anthropic", extension.ProviderConfig{BaseURL: "http://localhost:8080/after-close"})
+	services.Registry().RegisterExtensionProvider("groq", extension.ProviderConfig{BaseURL: "http://localhost:8080/after-close"})
 	if session.Model() != retained {
 		t.Fatal("closed Session retained a registry observer")
 	}
@@ -69,26 +69,26 @@ func TestDynamicProviderOverridesActiveSession(t *testing.T) {
 			t.Logf("upstream case line %d", tc.line)
 			t.Setenv("ANTHROPIC_API_KEY", "test-key")
 			services := newTestServices(t)
-			model, err := BuildModel("anthropic/claude-sonnet-4-6", services)
+			model, err := BuildModel("groq/openai/gpt-oss-120b", services)
 			if err != nil {
 				t.Fatal(err)
 			}
 			want := "http://localhost:8080/" + tc.path
 			register := func() {
 				if strings.HasPrefix(tc.path, "native-") {
-					catalog, _ := ai.LookupModelExact("anthropic/claude-sonnet-4-6")
+					catalog, _ := ai.LookupModelExact("groq/openai/gpt-oss-120b")
 					nativeModel := catalog.ToModel()
 					nativeModel.ProviderMeta.BaseURL = want
 					unused := func(context.Context, *ai.Model, ai.TranscriptContext, ai.StreamOptions) (*ai.AssistantMessageEventStream, error) {
 						panic("unused")
 					}
-					if err := services.Registry().RegisterNativeModelsProvider(&ai.ModelsProvider{ID: "anthropic", Name: "Native Anthropic", BaseURL: want, GetModels: func() ([]*ai.Model, error) { return []*ai.Model{nativeModel}, nil }, Stream: unused, StreamSimple: unused, Auth: ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "Test API key", Resolve: func(context.Context, ai.APIKeyAuthInput) (*ai.AuthResult, error) {
+					if err := services.Registry().RegisterNativeModelsProvider(&ai.ModelsProvider{ID: "groq", Name: "Native Groq", BaseURL: want, GetModels: func() ([]*ai.Model, error) { return []*ai.Model{nativeModel}, nil }, Stream: unused, StreamSimple: unused, Auth: ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "Test API key", Resolve: func(context.Context, ai.APIKeyAuthInput) (*ai.AuthResult, error) {
 						return &ai.AuthResult{Auth: ai.ModelAuth{APIKey: "test-key"}, Source: "test"}, nil
 					}}}}); err != nil {
 						t.Fatal(err)
 					}
 				} else {
-					services.Registry().RegisterExtensionProvider("anthropic", extension.ProviderConfig{BaseURL: want})
+					services.Registry().RegisterExtensionProvider("groq", extension.ProviderConfig{BaseURL: want})
 				}
 			}
 			command, description := "use-proxy", "Use proxy"

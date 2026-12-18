@@ -14,15 +14,19 @@ import (
 func TestBuiltinModelsRuntimeRegistersCatalog(t *testing.T) {
 	builtin := ai.BuiltinModels()
 	providers := builtin.GetProviders()
-	// The catalog without google-ai-ultra (requires an app-supplied Google client, excluded from BuiltinProviders()) and any provider a pig_strip_<api> build strips.
-	catalog := len(ai.ListProviders()) - len(ai.BuiltStrippedProviders())
-	if slices.Contains(ai.ListProviders(), string(ai.KnownProviderGoogleAIUltra)) {
-		catalog--
+	// The catalog without google-ai-ultra (requires an app-supplied Google client, excluded from BuiltinProviders()) and
+	// without the providers this fork strips: every catalog model of one sits on an API it builds no provider for.
+	var catalog int
+	for _, id := range ai.ListProviders() {
+		if id == string(ai.KnownProviderGoogleAIUltra) || ai.ProviderStripped(id) {
+			continue
+		}
+		catalog++
 	}
 	if len(providers) != len(ai.BuiltinProviders()) || len(providers) != catalog {
 		t.Fatalf("runtime providers=%d builtin providers=%d catalog providers=%d", len(providers), len(ai.BuiltinProviders()), catalog)
 	}
-	if !slices.ContainsFunc(providers, func(p *ai.ModelsProvider) bool { return p.ID == "anthropic" }) || len(builtin.GetModels()) <= 500 {
+	if !slices.ContainsFunc(providers, func(p *ai.ModelsProvider) bool { return p.ID == "openai" }) || len(builtin.GetModels()) <= 500 {
 		t.Fatalf("incomplete builtin runtime: %d models", len(builtin.GetModels()))
 	}
 	for _, provider := range providers {
@@ -40,9 +44,9 @@ func TestBuiltinModelsRuntimeRegistersCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	anthropic := services.ModelRuntime().GetModel("anthropic", "claude-haiku-4-5")
-	if anthropic == nil || anthropic.ProviderMeta.API != ai.APIAnthropicMessages {
-		t.Fatal("missing Anthropic API model")
+	openai := services.ModelRuntime().GetModel("openai", "gpt-4.1")
+	if openai == nil || openai.ProviderMeta.API != ai.APIOpenAIResponses {
+		t.Fatal("missing OpenAI API model")
 	}
 	radius := services.ModelRuntime().GetModel("radius", "balanced")
 	if radius == nil || radius.ProviderMeta.API != ai.APIPiMessages || radius.ProviderMeta.ProviderID != "radius" {

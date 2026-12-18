@@ -43,7 +43,7 @@ func TestProviderRequestExplicitZeroTimeoutRemainsArmed(t *testing.T) {
 
 // Drive each production HTTP adapter, not just the timeout transport. The parent remains live when the explicit-zero per-attempt timer cancels the request.
 func TestNativeProvidersKeepExplicitZeroTimeout(t *testing.T) {
-	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIAnthropicMessages} {
+	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses} {
 		t.Run(string(api), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
 				if _, err := io.Copy(io.Discard, request.Body); err != nil {
@@ -58,11 +58,6 @@ func TestNativeProvidersKeepExplicitZeroTimeout(t *testing.T) {
 			defer cancel()
 			stream, err := provider.Stream(ctx, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("probe")}}}), StreamOptions{TimeoutMs: new(0), MaxRetries: new(0)})
 			switch {
-			case api == APIAnthropicMessages:
-				result := requireAnthropicSetupError(t, stream, err)
-				if result.StopReason != StopReasonError || result.ErrorMessage != "Request timed out." {
-					t.Fatalf("zero timeout did not fail request: %+v", result)
-				}
 			case err == nil:
 				result := stream.Result()
 				want := context.DeadlineExceeded.Error()

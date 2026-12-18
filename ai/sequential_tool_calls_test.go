@@ -72,45 +72,6 @@ var sequentialToolCallShapes = []sequentialToolCallShape{
 			return body.String()
 		},
 	},
-	{
-		name: "anthropic",
-		provider: func(url string) Provider {
-			return NewAnthropicProvider(AnthropicConfig{BaseURL: url, APIKey: "k", Model: "claude-bench"})
-		},
-		body: func(calls int) string {
-			var body strings.Builder
-			body.WriteString(sseRecords("event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-bench\",\"content\":[],\"usage\":{\"input_tokens\":5,\"output_tokens\":1}}}"))
-			for call := range calls {
-				body.WriteString(sseRecords(fmt.Sprintf("event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":%d,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_%d\",\"name\":\"echo\",\"input\":{}}}", call, call)))
-				body.WriteString(sseRecords(fmt.Sprintf("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":%d,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"v\\\":\\\"\"}}", call)))
-				for i := range sequentialToolCallArgumentDeltas {
-					body.WriteString(sseRecords(fmt.Sprintf("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":%d,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"l%d \"}}", call, i)))
-				}
-				body.WriteString(sseRecords(fmt.Sprintf("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":%d,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\\\"}\"}}", call)))
-				body.WriteString(sseRecords(fmt.Sprintf("event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":%d}", call)))
-			}
-			body.WriteString(sseRecords(
-				"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":7}}",
-				"event: message_stop\ndata: {\"type\":\"message_stop\"}",
-			))
-			return body.String()
-		},
-	},
-	{
-		// Gemini sends each function call whole, in one part, so its arguments never grow.
-		name: "google",
-		provider: func(url string) Provider {
-			return NewGoogleProvider(GoogleConfig{BaseURL: url, APIKey: "k", Model: "gemini-2.5-flash", ProviderID: "google"})
-		},
-		body: func(calls int) string {
-			var body strings.Builder
-			for call := range calls {
-				fmt.Fprintf(&body, "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"call_%d\",\"name\":\"echo\",\"args\":{\"v\":%q}}}]}}]}\r\n\r\n", call, sequentialToolCallValue())
-			}
-			body.WriteString("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"\"}]},\"finishReason\":\"STOP\"}]}\r\n\r\n")
-			return body.String()
-		},
-	},
 }
 
 // sequentialToolCallServer serves body to every request.

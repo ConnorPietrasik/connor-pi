@@ -16,9 +16,9 @@ func TestLazyOAuthCostsOneAllocationPlusItsMethods(t *testing.T) {
 	}
 	if allocs := testing.AllocsPerRun(100, func() {
 		var ok bool
-		lazyOAuthSink, ok = OAuthProviderAuth("anthropic")
+		lazyOAuthSink, ok = OAuthProviderAuth("openai")
 		if !ok {
-			panic("anthropic has no OAuth")
+			panic("openai has no OAuth")
 		}
 	}); allocs > 5 {
 		t.Fatalf("OAuthProviderAuth = %v allocations, want at most 5", allocs)

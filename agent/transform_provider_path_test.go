@@ -100,9 +100,6 @@ func providerBuilders() []struct {
 		{"openai-responses", openAIResponsesSSE, func(u string) ai.Provider {
 			return ai.NewOpenAIResponsesProvider(ai.OpenAIResponsesConfig{Model: "gpt-5-codex", BaseURL: u, APIKey: "k", ProviderID: "openai"})
 		}},
-		{"anthropic-messages", anthropicSSE, func(u string) ai.Provider {
-			return ai.NewAnthropicProvider(ai.AnthropicConfig{Model: "claude-sonnet-4-20250514", BaseURL: u, APIKey: "k", ProviderID: "anthropic"})
-		}},
 	}
 }
 

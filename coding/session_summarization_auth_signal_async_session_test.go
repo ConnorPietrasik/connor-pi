@@ -26,19 +26,19 @@ type slowTokenEndpoint struct {
 }
 
 func (s *slowTokenEndpoint) RoundTrip(req *http.Request) (*http.Response, error) {
-	if s.armed.Load() && req.URL.Host == "platform.claude.com" {
+	if s.armed.Load() && req.URL.Host == "auth.kimi.com" {
 		s.once.Do(func() { close(s.started) })
 		<-s.release
 	}
 	return s.next.RoundTrip(req)
 }
 
-// slowAuthSession is a Session over a registry-built provider (Anthropic's subscription login) whose OAuth credential has expired and whose refresh stays in flight until the test ends. It is not built by CreateAgentSession, so its stream function is not the Model Runtime's and a summary resolves its request auth before it sends anything (agent-session.ts:623-646). refreshing is closed when the refresh has started.
+// slowAuthSession is a Session over a registry-built provider (Kimi For Coding's subscription login) whose OAuth credential has expired and whose refresh stays in flight until the test ends. It is not built by CreateAgentSession, so its stream function is not the Model Runtime's and a summary resolves its request auth before it sends anything (agent-session.ts:623-646). refreshing is closed when the refresh has started.
 func slowAuthSession(t *testing.T) (session *Session, refreshing <-chan struct{}, completer *fakeCompleter) {
 	t.Helper()
 	var shape summaryAuthShape
 	for _, candidate := range summaryAuthShapes() {
-		if candidate.name == "plain-oauth-anthropic" {
+		if candidate.name == "plain-oauth-kimi-coding" {
 			shape = candidate
 		}
 	}

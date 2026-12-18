@@ -97,8 +97,7 @@ func TestResponsesToolCallWithoutCallIDDoesNotWedgeReplay(t *testing.T) {
 }
 
 // D129 is confined to the Responses replay, which splits the id into call_id and item id. Every other target replays a stored "|fc_1"
-// call as Pi does: Chat Completions normalizes it to "_fc_1" (openai-completions.ts:1210-1215 normalizeToolCallId) and Gemini sends
-// it as is (google normalizeToolCallId keeps an id when the model does not require one), so the call and its result stay.
+// call as Pi does: Chat Completions normalizes it to "_fc_1" (openai-completions.ts:1210-1215 normalizeToolCallId), so the call and its result stay.
 func TestResponsesEmptyCallIDOmissionIsConfinedToTheResponsesReplay(t *testing.T) {
 	call := ToolCall{ID: "|fc_1", Name: "read", Arguments: JsonObject{"a": 1}}
 	messages := []Message{
@@ -116,18 +115,6 @@ func TestResponsesEmptyCallIDOmissionIsConfinedToTheResponsesReplay(t *testing.T
 		encoded, _ := json.Marshal(converted)
 		if !strings.Contains(string(encoded), `"tool_calls":[{"id":"_fc_1"`) || !strings.Contains(string(encoded), `"tool_call_id":"_fc_1"`) {
 			t.Fatalf("Chat Completions replay = %s", encoded)
-		}
-	})
-	t.Run("gemini", func(t *testing.T) {
-		model := &Model{ID: "gemini-2.5-flash", ProviderMeta: ProviderMetadata{API: APIGoogleGenerativeAI, ProviderID: "google"}, Input: []string{"text"}}
-		out := TransformMessages(messages, model, func(id string, _ *Model, _ AssistantMessage) string { return normalizeToolCallId(model.ID, id) })
-		if len(out) != 4 {
-			t.Fatalf("messages = %+v", out)
-		}
-		assistant := out[1].(AssistantMessage)
-		result := out[2].(ToolResultMessage)
-		if len(assistant.Content) != 1 || assistant.Content[0].(ToolCall).ID != "|fc_1" || result.ToolCallID != "|fc_1" {
-			t.Fatalf("Gemini replay = %+v / %+v", assistant.Content, result)
 		}
 	})
 }

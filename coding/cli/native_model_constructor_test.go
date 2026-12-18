@@ -20,7 +20,8 @@ import (
 // model.compat. Exercise the CLI resolver and runtime model constructor, not a
 // provider configured directly by the test.
 func TestModelConstructorsPreserveNativeResponsesCompat(t *testing.T) {
-	for _, provider := range []string{"openai", "openai-codex"} {
+	// openai-codex-responses is stripped in this fork, so only the openai-responses constructor is probed.
+	for _, provider := range []string{"openai"} {
 		for _, capability := range []string{"supportsAdditionalTools", "supportsToolSearch"} {
 			for _, constructor := range []string{"cli", "runtime"} {
 				t.Run(provider+"/"+capability+"/"+constructor, func(t *testing.T) {

@@ -8,14 +8,30 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
-// strippedAPIProviders names the catalog provider each strippable API serves alone: stripping the API leaves that provider without a model.
+// strippedAPIProviders names the catalog provider each stripped API serves. A
+// provider appears here when every catalog model of it sits on one of these
+// APIs, so stripping the API leaves the provider without a model.
+//
+// The five entries are the APIs this fork records as stripped at init
+// (removed_apis.go). vercel-ai-gateway and huggingface are absent on purpose:
+// they route through openai-completions, which stays offered.
 var strippedAPIProviders = map[string]string{
+	string(APIAnthropicMessages):    "anthropic",
+	string(APIGoogleGenerativeAI):   "google",
+	string(APIGoogleInteractions):   "google-ai-ultra",
 	string(APIMistralConversations): "mistral",
+	string(APIOpenAICodexResponses): "openai-codex",
 }
 
-// BuiltStrippedAPIs lists the model APIs this test binary is built without: the API of each pig_strip_<api> build tag, from the tagged twins strip_built_<api>_test.go and strip_built_<api>_stripped_test.go. It is empty in the default build.
+// BuiltStrippedAPIs lists the model APIs this test binary is built without: the
+// APIs removed_apis.go records as stripped at init, plus the API of each
+// pig_strip_<api> build tag.
 func BuiltStrippedAPIs() []string {
-	return slices.Concat(mistralBuiltStripped)
+	out := make([]string, 0, len(removedAPIs))
+	for _, api := range removedAPIs {
+		out = append(out, string(api))
+	}
+	return out
 }
 
 // BuiltStrippedProviders lists the catalog providers this test binary is built without: the provider of each of BuiltStrippedAPIs.
@@ -48,21 +64,19 @@ func panics(call func()) (panicked bool) {
 	return false
 }
 
-// builtCatalogProviders is ListProviders without non-builtin providers (google-ai-ultra) and BuiltStrippedProviders: the providers BuiltinProviders builds in this test binary, in catalog order.
-func builtCatalogProviders() []string {
-	stripped := BuiltStrippedProviders()
-	return slices.DeleteFunc(ListProviders(), func(id string) bool { return id == GoogleAIUltraProviderID || slices.Contains(stripped, id) })
-}
-
-// The tagged twins agree with the strip state the build recorded: an API is in BuiltStrippedAPIs exactly when it is stripped at start, and its provider is then stripped.
+// The tagged twins agree with the strip state the build recorded: an API is in
+// BuiltStrippedAPIs exactly when it is stripped at start, and its provider is
+// then stripped. google-interactions has no catalog provider of its own, so it
+// is checked for the API only.
 func TestBuiltStrippedProvidersMatchTheStripState(t *testing.T) {
 	for _, api := range pigstrip.Known(pigstrip.ListAPIs) {
+		stripped, listed := pigstrip.Has(pigstrip.ListAPIs, api), slices.Contains(BuiltStrippedAPIs(), api)
+		if stripped != listed {
+			t.Errorf("API %s stripped = %v, in BuiltStrippedAPIs = %v", api, stripped, listed)
+		}
 		provider := strippedAPIProviders[api]
 		if provider == "" {
-			t.Fatalf("strippable API %s has no provider in strippedAPIProviders", api)
-		}
-		if stripped, listed := pigstrip.Has(pigstrip.ListAPIs, api), slices.Contains(BuiltStrippedAPIs(), api); stripped != listed {
-			t.Errorf("API %s stripped = %v, in BuiltStrippedAPIs = %v", api, stripped, listed)
+			continue
 		}
 		if got, want := ProviderStripped(provider), pigstrip.Has(pigstrip.ListAPIs, api); got != want {
 			t.Errorf("ProviderStripped(%s) = %v, want %v", provider, got, want)

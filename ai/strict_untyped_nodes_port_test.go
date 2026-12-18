@@ -62,7 +62,6 @@ func strictWireAPIs() []strictWireAPI {
 	return []strictWireAPI{
 		{name: "openai-completions", api: OpenAICompletionsAPI, model: "gpt-4o-mini", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: nested},
 		{name: "openai-responses", api: OpenAIResponsesAPI, model: "gpt-5.1", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: flat},
-		{name: "mistral-conversations", api: MistralConversationsAPI, model: "mistral-large-latest", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: nested},
 		{name: "google-generative-ai", api: GoogleGenerativeAIAPI, model: "gemini-3-pro-preview", apiKey: "k", wire: google},
 	}
 }

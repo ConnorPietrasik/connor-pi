@@ -40,7 +40,9 @@ func TestOpenCodeCatalogUsesProtocolSpecificEndpoints(t *testing.T) {
 					t.Errorf("%s/%s (%s) baseUrl = %q, want %q", provider, classifier.ID, api, classifier.BaseURL, want)
 				}
 			}
-			for _, api := range []string{"openai-completions", "openai-responses", "anthropic-messages"} {
+			for _, api := range []string{"openai-completions", "openai-responses"} {
+				// The catalog also holds anthropic-messages and google-generative-ai rows for these providers, but this
+				// fork strips both APIs, so GetBuiltinModels never offers them.
 				if seen[api] == 0 {
 					t.Errorf("%s has no %s model", provider, api)
 				}

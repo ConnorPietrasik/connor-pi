@@ -23,9 +23,6 @@ func TestProviderRequestBodiesWriteMarkupLiterally(t *testing.T) {
 	}{
 		{"openai-completions", OpenAICompletionsAPI, APIOpenAICompletions, "openai", ""},
 		{"openai-responses", OpenAIResponsesAPI, APIOpenAIResponses, "openai", ""},
-		{"anthropic-messages", AnthropicMessagesAPI, APIAnthropicMessages, "anthropic", ""},
-		{"google-generative-ai", GoogleGenerativeAIAPI, APIGoogleGenerativeAI, "google", "/v1beta"},
-		{"mistral-conversations", MistralConversationsAPI, APIMistralConversations, "mistral", ""},
 		{"pi-messages", PiMessagesAPI, APIPiMessages, "radius", ""},
 	}
 	for _, c := range cases {
@@ -66,39 +63,6 @@ func TestProviderRequestBodiesWriteMarkupLiterally(t *testing.T) {
 			}
 		})
 	}
-}
-
-// A payload the onPayload hook replaced takes a different encoding path in the Anthropic and Google providers than the typed request; both write the
-// replacement the way JSON.stringify does.
-func TestReplacementPayloadsWriteMarkupLiterally(t *testing.T) {
-	const text = "<summary>a & b</summary>"
-	check := func(t *testing.T, body []byte) {
-		t.Helper()
-		if !strings.Contains(string(body), text) || strings.Contains(string(body), `\u003c`) || strings.Contains(string(body), `\u0026`) {
-			t.Errorf("replacement body is not written literally: %s", body)
-		}
-	}
-	t.Run("anthropic", func(t *testing.T) {
-		body, _, err := anthropicWireBody(map[string]any{"model": "m", "messages": []any{map[string]any{"role": "user", "content": text}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		check(t, body)
-	})
-	t.Run("anthropic with betas", func(t *testing.T) {
-		body, betas, err := anthropicWireBody(map[string]any{"model": "m", "betas": []any{"b1"}, "messages": []any{map[string]any{"role": "user", "content": text}}})
-		if err != nil || betas == nil || *betas != "b1" {
-			t.Fatalf("betas=%v err=%v", betas, err)
-		}
-		check(t, body)
-	})
-	t.Run("google", func(t *testing.T) {
-		_, body, err := marshalGeminiParameters(map[string]any{"model": "m", "contents": text}, APIGoogleGenerativeAI)
-		if err != nil {
-			t.Fatal(err)
-		}
-		check(t, body)
-	})
 }
 
 // openrouter-images.ts sends its request with JSON.stringify as well.

@@ -16,9 +16,12 @@ func TestModelRuntimeDistinguishesSubscriptionOAuthUpstream(t *testing.T) {
 	session, services := newAvailabilitySession(t)
 	runtime := session.ModelRuntime()
 	for id, credential := range map[string]ai.Credential{
-		"anthropic":  {Type: ai.CredentialOAuth, Access: "anthropic-access", Refresh: "anthropic-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
-		"openrouter": {Type: ai.CredentialOAuth, Access: "openrouter-key", Expires: 9007199254740991},
-		"radius":     {Type: ai.CredentialOAuth, Access: "radius-access", Refresh: "radius-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
+		// A subscription flow carries a refresh token; an account flow does not. Anthropic was the
+		// subscription case, so it is openai's ChatGPT flow and github-copilot's here.
+		"openai":         {Type: ai.CredentialOAuth, Access: "openai-access", Refresh: "openai-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
+		"github-copilot": {Type: ai.CredentialOAuth, Access: "copilot-access", Refresh: "copilot-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
+		"openrouter":     {Type: ai.CredentialOAuth, Access: "openrouter-key", Expires: 9007199254740991},
+		"radius":         {Type: ai.CredentialOAuth, Access: "radius-access", Refresh: "radius-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
 	} {
 		if err := services.Auth().Set(id, credential); err != nil {
 			t.Fatal(err)
@@ -27,8 +30,8 @@ func TestModelRuntimeDistinguishesSubscriptionOAuthUpstream(t *testing.T) {
 	if _, err := runtime.GetAvailable(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"anthropic", "openrouter", "radius"} {
-		if !runtime.IsUsingOAuth(id) || runtime.IsUsingSubscription(id) != (id == "anthropic") {
+	for _, id := range []string{"openai", "github-copilot", "openrouter", "radius"} {
+		if !runtime.IsUsingOAuth(id) || runtime.IsUsingSubscription(id) != (id == "openai" || id == "github-copilot") {
 			t.Fatalf("%s OAuth=%v subscription=%v", id, runtime.IsUsingOAuth(id), runtime.IsUsingSubscription(id))
 		}
 	}
@@ -110,7 +113,7 @@ func modelRuntimeSubscriptionUsesSnapshotAndCurrentCapability(t *testing.T) {
 // Pi: packages/coding-agent/src/core/model-registry.ts:206 (ModelRegistry.isUsingOAuth).
 func TestModelRegistryIsUsingOAuthReadsTheModelsProvider(t *testing.T) {
 	session, services := newAvailabilitySession(t)
-	if err := services.Auth().Set("anthropic", ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
+	if err := services.Auth().Set("openai", ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := services.Auth().Set("openrouter", ai.Credential{Type: ai.CredentialAPIKey, Key: "key"}); err != nil {
@@ -120,7 +123,7 @@ func TestModelRegistryIsUsingOAuthReadsTheModelsProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	registry := services.Registry()
-	for provider, want := range map[string]bool{"anthropic": true, "openrouter": false, "radius": false} {
+	for provider, want := range map[string]bool{"openai": true, "openrouter": false, "radius": false} {
 		models := session.ModelRuntime().GetModels(provider)
 		if len(models) == 0 {
 			t.Fatalf("no catalog model for provider %s", provider)

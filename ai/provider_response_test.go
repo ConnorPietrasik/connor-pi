@@ -2,101 +2,13 @@ package ai
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
-	"strings"
 	"sync/atomic"
 	"testing"
 )
-
-// The callback sites differ upstream: SDK withResponse paths expose success
-// only (openai-completions.ts:378, openai-responses.ts:177, anthropic-messages.ts:595,
-// azure-openai-responses.ts:130), raw fetch exposes errors too (pi-messages.ts:404,
-// mistral-conversations.ts:311, openai-codex-responses.ts:414). Bedrock's
-// deserialize middleware observes successful raw responses (lines 516-525).
-func TestProviderResponseBoundaries(t *testing.T) {
-	clearAnthropicAuthEnv(t)
-	cases := []struct {
-		name          string
-		errorsVisible bool
-		make          func(string) Provider
-	}{
-		{"completions", true, func(url string) Provider {
-			return NewOpenAIProvider(OpenAIConfig{APIKey: "key", Model: "probe", BaseURL: url})
-		}},
-		{"responses", true, func(url string) Provider {
-			return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "key", Model: "probe", BaseURL: url})
-		}},
-		{"anthropic", true, func(url string) Provider {
-			return NewAnthropicProvider(AnthropicConfig{APIKey: "key", Model: "probe", BaseURL: url})
-		}},
-		{"mistral", true, func(url string) Provider {
-			return newMistralTestProvider(MistralConfig{APIKey: "key", Model: "probe", BaseURL: url}, nil)
-		}},
-		{"pi-messages", true, func(url string) Provider {
-			return NewPiMessagesProvider(PiMessagesConfig{APIKey: "key", Model: "probe", BaseURL: url})
-		}},
-		{"codex-sse", true, func(url string) Provider {
-			return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestToken(t, "acct"), Model: "probe", BaseURL: url})
-		}},
-	}
-	// A build with a pig_strip_<api> tag has no provider for that API's row.
-	strippable := map[string]API{"mistral": APIMistralConversations}
-	for _, test := range cases {
-		if api, ok := strippable[test.name]; ok && !BuiltAPI(api) {
-			continue
-		}
-		for _, status := range []int{200, 403} {
-			t.Run(fmt.Sprintf("%s/%d", test.name, status), func(t *testing.T) {
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					w.Header().Set("Content-Type", "application/vnd.amazon.eventstream")
-					w.Header().Add("X-Probe", "first")
-					w.Header().Add("X-Probe", "second")
-					w.Header().Add("Set-Cookie", "a=1")
-					w.Header().Add("Set-Cookie", "b=2")
-					w.WriteHeader(status)
-					_, _ = io.WriteString(w, `{"message":"probe"}`)
-				}))
-				defer server.Close()
-				provider := test.make(server.URL)
-				defer func() { _ = provider.Close() }()
-				var observations []ProviderResponse
-				sentinel := errors.New("response observer rejected")
-				options := StreamOptions{Transport: TransportSSE, OnResponse: func(ctx context.Context, response ProviderResponse, model *Model) error {
-					if ctx == nil || model == nil || model.ID != "probe" {
-						t.Errorf("callback context/model = %v/%#v", ctx, model)
-					}
-					observations = append(observations, response)
-					return sentinel
-				}}
-				stream, err := provider.Stream(WithProviderMaxRetries(t.Context(), 0), piMessagesTestContext(), options)
-				if stream != nil {
-					result := stream.Result()
-					if result != nil && result.StopReason == StopReasonError {
-						err = errors.New(result.ErrorMessage)
-					}
-				}
-				wantObserved := status == 200 || test.errorsVisible
-				if !wantObserved {
-					if len(observations) != 0 {
-						t.Fatalf("error response observed: %v", observations)
-					}
-					return
-				}
-				if len(observations) != 1 || observations[0].Status != status || observations[0].Headers["x-probe"] != "first, second" || observations[0].Headers["set-cookie"] != "b=2" {
-					t.Fatalf("response metadata = %#v", observations)
-				}
-				if err == nil || !strings.Contains(err.Error(), sentinel.Error()) {
-					t.Fatalf("observer rejection = %v", err)
-				}
-			})
-		}
-	}
-}
 
 type unreadResponseBody struct{ reads, closes atomic.Int32 }
 

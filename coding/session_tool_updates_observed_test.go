@@ -123,7 +123,7 @@ func TestSessionToolUpdatesObservedPerMode(t *testing.T) {
 			var observed atomic.Bool
 			var extMu sync.Mutex
 			var extSeen []string
-			catalog, ok := ai.LookupModelExact("anthropic/claude-sonnet-4-6")
+			catalog, ok := ai.LookupModelExact(concurrentFixtureProvider + "/gpt-5")
 			if !ok {
 				t.Fatal("fixture model missing")
 			}
@@ -134,7 +134,7 @@ func TestSessionToolUpdatesObservedPerMode(t *testing.T) {
 				options.Runner = inproc.NewRunner([]extension.Extension{tc.ext(&extSeen, &extMu)}, t.TempDir())
 			}
 			services := newTestServices(t)
-			if err := services.Auth().Set("anthropic", ai.Credential{Type: ai.CredentialAPIKey, Key: "test-key"}); err != nil {
+			if err := services.Auth().Set(concurrentFixtureProvider, ai.Credential{Type: ai.CredentialAPIKey, Key: "test-key"}); err != nil {
 				t.Fatal(err)
 			}
 			session, err := NewSession(services, options)

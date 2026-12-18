@@ -24,7 +24,6 @@ func TestPigletKeepsTheSessionsToolSelectionInEveryMode(t *testing.T) {
 		provider func(*testing.T) *scopeProvider
 	}{
 		{"openai-completions", newScopeProvider},
-		{"anthropic-messages", newAnthropicScopeProvider},
 	} {
 		t.Run(api.name, func(t *testing.T) {
 			for _, mode := range []string{"print", "json", "rpc", "interactive"} {

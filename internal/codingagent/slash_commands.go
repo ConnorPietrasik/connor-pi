@@ -357,7 +357,6 @@ type SlashContext struct {
 	ProbeCopilotHeaders    func() (string, error)
 	ProbeOAuthCopilot      func() (string, error)
 	ProbeOAuthCopilotEnv   func() (string, error)
-	ProbeOAuthAnthropic    func() (string, error)
 	ProbeOAuthCodex        func() (string, error)
 
 	// Provider metadata and modal callbacks for /login and /logout.
@@ -706,7 +705,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 			BuiltinSlashCommand{Name: "probe-copilot-headers", Description: "Parity harness Copilot headers probe", Handler: probeCopilotHeadersHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-copilot", Description: "Parity harness Copilot OAuth probe", Handler: probeOAuthCopilotHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-copilot-env", Description: "Parity harness Copilot env-fallback probe", Handler: probeOAuthCopilotEnvHandler},
-			BuiltinSlashCommand{Name: "probe-oauth-anthropic", Description: "Parity harness Anthropic OAuth probe", Handler: probeOAuthAnthropicHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-codex", Description: "Parity harness OpenAI Codex OAuth probe", Handler: probeOAuthCodexHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-openrouter", Description: "Parity harness OpenRouter OAuth probe", Handler: probeOAuthOpenRouterHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-xai", Description: "Parity harness xAI OAuth probe", Handler: probeOAuthXaiHandler},
@@ -823,18 +821,6 @@ func probeOAuthCopilotEnvHandler(sc *SlashContext) error {
 		return fmt.Errorf("copilot env oauth probe unavailable")
 	}
 	out, err := sc.ProbeOAuthCopilotEnv()
-	if err != nil {
-		return err
-	}
-	sc.Append(out)
-	return nil
-}
-
-func probeOAuthAnthropicHandler(sc *SlashContext) error {
-	if sc.ProbeOAuthAnthropic == nil {
-		return fmt.Errorf("anthropic oauth probe unavailable")
-	}
-	out, err := sc.ProbeOAuthAnthropic()
 	if err != nil {
 		return err
 	}

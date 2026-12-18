@@ -45,45 +45,6 @@ func placeholderQuery(t *testing.T, rawURL string, placeholders map[string]strin
 	return base + "?" + strings.Join(pairs, "&")
 }
 
-// anthropic.ts:151-160,193-202 build the authorize URL with URLSearchParams, which keeps insertion order. The expected
-// URLs are Node's `${AUTHORIZE_URL}?${new URLSearchParams({...}).toString()}` output with code_challenge=CHALLENGE and
-// state=VERIFIER.
-func TestAnthropicAuthorizeURLKeepsUpstreamParameterOrder(t *testing.T) {
-	want := []string{"code", "client_id", "response_type", "redirect_uri", "scope", "code_challenge", "code_challenge_method", "state"}
-	const scope = "&scope=org%3Acreate_api_key+user%3Aprofile+user%3Ainference+user%3Asessions%3Aclaude_code+user%3Amcp_servers+user%3Afile_upload"
-	stop := errors.New("stop after the authorize URL")
-	cases := []struct {
-		name  string
-		login func(context.Context, OAuthLoginCallbacks) (OAuthCredentials, error)
-		url   string
-	}{
-		{"callback", LoginAnthropic, "https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A53692%2Fcallback" + scope + "&code_challenge=CHALLENGE&code_challenge_method=S256&state=VERIFIER"},
-		{"copy-code", LoginAnthropicCopyCode, "https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback" + scope + "&code_challenge=CHALLENGE&code_challenge_method=S256&state=VERIFIER"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("PI_OAUTH_CALLBACK_HOST", "")
-			var authorizeURL string
-			_, err := tc.login(t.Context(), OAuthLoginCallbacks{
-				OnAuth:                   func(info OAuthAuthInfo) { authorizeURL = info.URL },
-				OnManualCodeInput:        func() (string, error) { return "", stop },
-				OnManualCodeInputContext: func(context.Context) (string, error) { return "", stop },
-			})
-			if !errors.Is(err, stop) {
-				t.Fatalf("login error = %v, want the manual prompt error", err)
-			}
-			if got := queryKeys(t, authorizeURL); !slices.Equal(got, want) {
-				t.Fatalf("authorize URL parameter order = %v, want %v\nURL: %s", got, want, authorizeURL)
-			}
-			// anthropic.ts:154-157 uses the callback server's actual address when 53692 is taken (`callback?.redirectUri ?? REDIRECT_URI`), so only the port varies on a shared host.
-			authorizeURL = anthropicLoopbackPort.ReplaceAllString(authorizeURL, "localhost%3A53692%2Fcallback")
-			if got := placeholderQuery(t, authorizeURL, map[string]string{"code_challenge": "CHALLENGE", "state": "VERIFIER"}); got != tc.url {
-				t.Fatalf("authorize URL =\n%s\nwant\n%s", got, tc.url)
-			}
-		})
-	}
-}
-
 // openrouter.ts:127-132 build the authorize search with URLSearchParams in this order. The expected URL is Node's
 // output for callback_url=http://127.0.0.1:<port>/oauth/callback/<uuid> and code_challenge=CHALLENGE.
 func TestOpenRouterAuthorizeURLKeepsUpstreamParameterOrder(t *testing.T) {

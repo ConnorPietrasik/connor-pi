@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"sync"
@@ -317,92 +314,5 @@ func TestRunToolCallAnswersAnAbortedSignalBeforeTheLookupAndTheHooks(t *testing.
 			}
 			probe.expect(t, nil, nil)
 		})
-	}
-}
-
-// A session written by a build before this change can hold the orphans: an assistant message with three calls, the result
-// of the first, then the aborted response. Resuming it rewrites nothing. The agent's messages stay as they were stored, and
-// the request gives each orphaned call the synthetic "No result provided" error result (transformMessages), so the provider
-// still accepts the history.
-func TestOrphanedCallsOfAnOlderBuildAreAnsweredInTheRequestAndNotInTheTranscript(t *testing.T) {
-	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
-	t.Setenv("PI_CACHE_RETENTION", "")
-	var body map[string]any
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg\",\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
-	}))
-	defer server.Close()
-	provider := ai.NewAnthropicProvider(ai.AnthropicConfig{APIKey: "sk-ant-api03-test", Model: "claude-haiku-4-5", BaseURL: server.URL})
-	turn := func(stop ai.StopReason, content ...ai.AssistantContentBlock) AgentMessage {
-		return AgentMessage{Assistant: &AssistantMessage{Role: RoleAssistant, API: ai.APIAnthropicMessages, Provider: "anthropic", ModelID: "claude-haiku-4-5", StopReason: stop, Content: content}}
-	}
-	stored := []AgentMessage{
-		userMessage("run three"),
-		turn(ai.StopReasonToolUse, toolCall("toolu_1", "slow", ai.JsonObject{"value": "first"}), toolCall("toolu_2", "slow", ai.JsonObject{"value": "second"}), toolCall("toolu_3", "slow", ai.JsonObject{"value": "third"})),
-		{ToolResult: &ToolResultMessage{Role: RoleToolResult, ToolCallID: "toolu_1", ToolName: "slow", Content: []ai.ToolResultMessageContent{ai.TextContent{Text: "interrupted"}}, IsError: true}},
-		turn(ai.StopReasonAborted),
-	}
-	var probe batchProbe
-	rec := newEventRecorder(nil)
-	a := mustNewAgent(AgentOptions{
-		Model:   &ai.Model{ID: "claude-haiku-4-5", DisplayName: "claude-haiku-4-5", Provider: provider, Capabilities: ai.ModelCapabilities{ContextWindow: 200_000}},
-		Tools:   []AgentTool{probe.tool("", nil)},
-		EventCh: rec.ch,
-	})
-	a.SetMessages(stored)
-	if _, err := a.Send(context.Background(), "next"); err != nil {
-		t.Fatal(err)
-	}
-	events := rec.stop()
-
-	var wire []string
-	messages, _ := body["messages"].([]any)
-	for _, raw := range messages {
-		message := raw.(map[string]any)
-		blocks, ok := message["content"].([]any)
-		if !ok {
-			wire = append(wire, fmt.Sprintf("%v %v", message["role"], message["content"]))
-			continue
-		}
-		for _, raw := range blocks {
-			block := raw.(map[string]any)
-			switch block["type"] {
-			case "tool_use":
-				wire = append(wire, fmt.Sprintf("tool_use %v", block["id"]))
-			case "tool_result":
-				text := block["content"]
-				if parts, ok := text.([]any); ok && len(parts) == 1 {
-					text = parts[0].(map[string]any)["text"]
-				}
-				wire = append(wire, fmt.Sprintf("tool_result %v %q is_error=%v", block["tool_use_id"], text, block["is_error"]))
-			case "text":
-				wire = append(wire, fmt.Sprintf("%v %v", message["role"], block["text"]))
-			}
-		}
-	}
-	want := []string{
-		"user run three",
-		"tool_use toolu_1", "tool_use toolu_2", "tool_use toolu_3",
-		`tool_result toolu_1 "interrupted" is_error=true`,
-		`tool_result toolu_2 "No result provided" is_error=true`,
-		`tool_result toolu_3 "No result provided" is_error=true`,
-		"user next",
-	}
-	if !reflect.DeepEqual(wire, want) {
-		t.Errorf("request:\n  %s\nwant:\n  %s", strings.Join(wire, "\n  "), strings.Join(want, "\n  "))
-	}
-
-	// Nothing is rewritten: the stored messages are still the first four, and the run added the declaration of its tool, the
-	// prompt and the response only.
-	transcript := a.MessagesSnapshot()
-	if got, wantRoles := roles(transcript), []string{"user", "assistant", "toolResult", "assistant", "system", "user", "assistant"}; !reflect.DeepEqual(got, wantRoles) {
-		t.Errorf("transcript = %v, want %v", got, wantRoles)
-	}
-	for _, event := range events {
-		if end, ok := event.(MessageEndEvent); ok && end.Message.ToolResult != nil {
-			t.Errorf("the run emitted a tool result message (%s): a session would persist it", end.Message.ToolResult.ToolCallID)
-		}
 	}
 }

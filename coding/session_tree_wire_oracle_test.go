@@ -1,7 +1,6 @@
 package coding
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -183,45 +182,4 @@ func buildWireOracleTree(t *testing.T, sess *Session) []string {
 	b.result("x1")
 	b.text("recovered")
 	return b.ids
-}
-
-// Pi builds the context from the session path, converts it, and
-// transformMessages closes every pending tool call at the next user turn, so a
-// navigation point between a tool call and one of its results never leaves a
-// tool_result without its tool_use. Pig normalizes before converting; this
-// drives /tree navigation to every entry of a forked tree, with and without a
-// branch summary, sends a new prompt through the Anthropic provider and checks
-// the request it serializes.
-func TestNavigateTreeEveryPointSendsValidToolFlow(t *testing.T) {
-	probe := newTreeTestSession(t)
-	entryCount := len(buildWireOracleTree(t, probe))
-	for index := range entryCount {
-		for _, summarize := range []bool{false, true} {
-			t.Run(fmt.Sprintf("entry%02d/summarize=%v", index, summarize), func(t *testing.T) {
-				server, bodies := anthropicWireServer(t)
-				provider := ai.NewAnthropicProvider(ai.AnthropicConfig{Model: "wire-oracle-model", BaseURL: server.URL, APIKey: "k", ProviderID: "anthropic"})
-				sess, err := NewSession(newTestServices(t), SessionOptions{Model: fakeModelWithProvider(provider), SkipBuiltinTools: true})
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { _ = sess.Close() })
-				sess.completer = &promptCapturingCompleter{summary: "abandoned branch summary"}
-				ids := buildWireOracleTree(t, sess)
-
-				if _, err := sess.NavigateTree(context.Background(), ids[index], NavigateTreeOptions{Summarize: summarize}); err != nil {
-					t.Fatalf("NavigateTree(%s): %v", ids[index], err)
-				}
-				if _, err := sess.Send(context.Background(), "prepare for compaction"); err != nil {
-					t.Fatalf("Send: %v", err)
-				}
-				sent := bodies()
-				if len(sent) != 1 {
-					t.Fatalf("provider requests = %d, want 1", len(sent))
-				}
-				if problem := anthropicToolFlowError(sent[0]); problem != "" {
-					t.Fatalf("%s\nrequest: %s", problem, sent[0])
-				}
-			})
-		}
-	}
 }

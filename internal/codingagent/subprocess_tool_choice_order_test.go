@@ -11,10 +11,11 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// The tool choice object an extension sends reaches Anthropic with its members in the order the extension wrote them: Pi's
-// `params.tool_choice = options.toolChoice` sends the caller's object (anthropic-messages.ts:1587-1593). The bridge hands the object on
+// The tool choice object an extension sends reaches the wire with its members in the order the extension wrote them: the bridge hands the
+// caller's object on untouched. It was asserted on the Anthropic wire (anthropic-messages.ts:1587-1593), which this fork does not build;
+// the invariant is about member order, so it is asserted on the completions wire instead.
 // as the JSON text it received.
-func TestSubprocessToolChoiceObjectReachesAnthropicInTheOrderSent(t *testing.T) {
+func TestSubprocessToolChoiceObjectReachesTheWireInTheOrderSent(t *testing.T) {
 	var tools []ai.ToolSchema
 	if err := json.Unmarshal([]byte(`[{"name":"read","description":"Read a file","parameters":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}]`), &tools); err != nil {
 		t.Fatal(err)
@@ -29,13 +30,13 @@ func TestSubprocessToolChoiceObjectReachesAnthropicInTheOrderSent(t *testing.T) 
 			body, _ = io.ReadAll(r.Body)
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"captured"}}`)
+			_, _ = io.WriteString(w, `{"error":{"message":"captured","type":"invalid_request_error"}}`)
 		}))
 		options.APIKey, options.MaxRetries = "k", new(int)
 		model := &ai.Model{ID: "m1", Input: []string{"text"}, Capabilities: ai.ModelCapabilities{ContextWindow: 100000, MaxOutputTokens: 1024},
-			ProviderMeta: ai.ProviderMetadata{ProviderID: "custom", API: ai.APIAnthropicMessages, BaseURL: server.URL}}
+			ProviderMeta: ai.ProviderMetadata{ProviderID: "custom", API: ai.APIOpenAICompletions, BaseURL: server.URL}}
 		transcript := ai.NormalizeContext(ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("hi"), Timestamp: 1}}, Tools: tools})
-		stream, err := ai.StreamAnthropic(t.Context(), model, transcript, options)
+		stream, err := ai.StreamOpenAICompletions(t.Context(), model, transcript, options)
 		if err == nil {
 			for range stream.Events(t.Context()) {
 			}

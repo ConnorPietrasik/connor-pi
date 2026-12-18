@@ -693,6 +693,26 @@ const (
 	PromptCacheKeyDisabled PromptCacheKeyMode = "disabled"
 )
 
+// GoogleThinkingLevel mirrors the upstream exported thinking-level union an extension's request.thinking names.
+type GoogleThinkingLevel string
+
+// The GoogleThinkingLevel values.
+const (
+	GoogleThinkingLevelUnspecified GoogleThinkingLevel = "THINKING_LEVEL_UNSPECIFIED"
+	GoogleThinkingLevelMinimal     GoogleThinkingLevel = "MINIMAL"
+	GoogleThinkingLevelLow         GoogleThinkingLevel = "LOW"
+	GoogleThinkingLevelMedium      GoogleThinkingLevel = "MEDIUM"
+	GoogleThinkingLevelHigh        GoogleThinkingLevel = "HIGH"
+	GoogleThinkingLevelXHigh       GoogleThinkingLevel = "XHIGH"
+)
+
+// GoogleThinkingOptions is the raw thinking object an extension's model request.thinking decodes into: a level takes precedence over a budget, and a non-nil zero budget remains explicit.
+type GoogleThinkingOptions struct {
+	Enabled      bool                `json:"enabled"`
+	BudgetTokens *int                `json:"budgetTokens,omitempty"`
+	Level        GoogleThinkingLevel `json:"level,omitempty"`
+}
+
 // ThinkingLevel is the reasoning effort a request can ask for (types.ts ThinkingLevel). It has no "off": an omitted level means no reasoning request.
 type ThinkingLevel string
 
@@ -849,11 +869,9 @@ type StreamOptions struct {
 	// Deferred preserves the deferred-generation boolean or window object.
 	Deferred *DeferredOption
 	// Fetch replaces HTTP execution with a caller-owned client, preserving its redirect policy and request context.
-	Fetch *http.Client `json:"-"`
-	// AnthropicClient replaces the Anthropic Messages provider's client construction entirely: the provider sends its request through it and skips federation, OAuth and API-key header assembly, as Pi's `AnthropicOptions.client` does (anthropic-messages.ts:286-290, 607-609). Other providers ignore it.
-	AnthropicClient AnthropicClient `json:"-"`
-	MaxTokens       int
-	Temperature     float64
+	Fetch       *http.Client `json:"-"`
+	MaxTokens   int
+	Temperature float64
 	// TemperatureSet distinguishes an explicit zero temperature from omission.
 	// Non-zero Temperature values remain present for existing callers.
 	TemperatureSet bool

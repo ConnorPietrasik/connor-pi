@@ -28,14 +28,14 @@ func TestOAuthLoginCancellationDoesNotCompleteAuthentication(t *testing.T) {
 		t.Run(key, func(t *testing.T) {
 			m := newPostLoginTestMode(t)
 			m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-			provider := cancellableLoginProvider{parityOAuthProvider{id: "anthropic", name: "Anthropic"}, make(chan struct{})}
+			provider := cancellableLoginProvider{parityOAuthProvider{id: "openrouter", name: "OpenRouter"}, make(chan struct{})}
 			done := make(chan error, 1)
 			go func() { done <- m.runLoginRegisteredOAuth(t.Context(), provider, testOAuthLoginName(provider), "") }()
 			waitForRender(t, m.editorContainer, "Enter login code:")
 			deliverModalInput(t, m, []byte(key))
 			select {
 			case err := <-done:
-				if err == nil || err.Error() != "Failed to login to Anthropic: This operation was aborted" {
+				if err == nil || err.Error() != "Failed to login to OpenRouter: This operation was aborted" {
 					t.Fatalf("cancelled login err=%v", err)
 				}
 			case <-time.After(5 * time.Second):
@@ -49,13 +49,13 @@ func TestOAuthLoginCancellationDoesNotCompleteAuthentication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, stored, err := auth.Get("anthropic"); stored || err != nil {
+			if _, stored, err := auth.Get("openrouter"); stored || err != nil {
 				t.Fatalf("cancelled credential stored=%v, err=%v", stored, err)
 			}
 			if err := m.runLoginRegisteredOAuth(t.Context(), successfulLoginProvider{provider.parityOAuthProvider}, testOAuthLoginName(provider), ""); err != nil {
 				t.Fatal(err)
 			}
-			waitPostLoginStatus(t, m, "Logged in to Anthropic. Selected claude-opus-5-5.")
+			waitPostLoginStatus(t, m, "Logged in to OpenRouter. Selected "+providerDefault("openrouter")+".")
 		})
 	}
 }

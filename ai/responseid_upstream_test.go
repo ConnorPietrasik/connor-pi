@@ -15,8 +15,6 @@ func TestResponseIDUpstream(t *testing.T) {
 		name, provider, model string
 		api                   API
 	}{
-		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:29
-		{"Google Provider/should expose responseId", "google", "gemini-2.5-flash", APIGoogleGenerativeAI},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:59
 		{"OpenAI Completions Provider/should expose responseId", "openai", "gpt-4o-mini", APIOpenAICompletions},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:67
@@ -46,16 +44,10 @@ func TestResponseIDUpstream(t *testing.T) {
 			t.Cleanup(server.Close)
 			var provider Provider
 			switch tc.api {
-			case APIAnthropicMessages:
-				provider = NewAnthropicProvider(AnthropicConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
 			case APIOpenAICompletions:
 				provider = NewOpenAIProvider(OpenAIConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
 			case APIOpenAIResponses:
 				provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
-			case APIMistralConversations:
-				provider = newMistralTestProvider(MistralConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL}, nil)
-			case APIGoogleGenerativeAI:
-				provider = NewGoogleProvider(GoogleConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
 			case APIOpenAICodexResponses:
 				token := "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"https://api.openai.com/auth":{"chatgpt_account_id":"account"}}`)) + ".signature"
 				provider = NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: token, Model: tc.model, BaseURL: server.URL})
@@ -104,8 +96,6 @@ func responseIDWireFixture(api API) string {
 	switch api {
 	case APIGoogleGenerativeAI:
 		return "data: {\"responseId\":\"response-id-fixture\",\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"response id test\"}]},\"finishReason\":\"STOP\"}]}\n\n"
-	case APIAnthropicMessages:
-		return "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"response-id-fixture\",\"usage\":{}}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
 	case APIOpenAIResponses, APIOpenAICodexResponses:
 		return "data: {\"type\":\"response.created\",\"response\":{\"id\":\"response-id-fixture\"}}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"response-id-fixture\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
 	default:

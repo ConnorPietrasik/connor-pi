@@ -64,12 +64,7 @@ const (
 
 // marshalerCensus classes every receiver of MarshalJSON or MarshalJSONTo in ai and agent. A receiver that is not here fails
 // the census by name: its author classes it, and a receiver a provider request can hold gets a probe.
-// The probes of the Mistral receivers are in marshaler_census_mistral_test.go, which a build that strips mistral-conversations does not have; its
-// twin marshaler_census_mistral_stripped_test.go classes the same receivers there, as the census parses every source file whatever its build tags.
 var marshalerCensus = map[string]censusRow{
-	"ai.anthTool": {probe: func() any {
-		return anthTool{Name: loneSurrogateProbe, Description: loneSurrogateProbe, InputSchema: censusProbeSchema()}
-	}, sameUnderEncodingJSON: true},
 	"ai.oaiToolFunction": {probe: func() any {
 		return oaiToolFunction{Name: loneSurrogateProbe, Description: loneSurrogateProbe, Parameters: censusProbeSchema()}
 	}, sameUnderEncodingJSON: true},
@@ -79,14 +74,8 @@ var marshalerCensus = map[string]censusRow{
 	"ai.ResponsesInputItem": {probe: func() any {
 		return ResponsesInputItem{Type: "function_call", CallID: "call_1", Name: loneSurrogateProbe, Arguments: json.RawMessage(`"{}"`)}
 	}},
-	"ai.anthContentBlock": {probe: func() any {
-		return anthContentBlock{Type: "tool_use", ID: "toolu_1", Name: loneSurrogateProbe, Input: map[string]any{"k": loneSurrogateProbe}}
-	}},
 	"ai.oaiMessage": {probe: func() any {
 		return oaiMessage{Role: "tool", Content: "r", ToolCallID: "call_1", ToolName: loneSurrogateProbe}
-	}},
-	"ai.geminiFunctionDecl": {probe: func() any {
-		return geminiFunctionDecl{{Key: "name", Value: loneSurrogateProbe}, {Key: "description", Value: loneSurrogateProbe}}
 	}},
 	"ai.ToolSchema": {probe: func() any {
 		return ToolSchema{Name: loneSurrogateProbe, Description: loneSurrogateProbe, Parameters: censusProbeSchema()}
@@ -103,7 +92,6 @@ var marshalerCensus = map[string]censusRow{
 	"ai.TextContent": {probe: func() any { return TextContent{Text: loneSurrogateProbe} }, sameUnderEncodingJSON: true},
 
 	"ai.respRequest":              {table: censusWireTable + " (openai-responses and azure-openai-responses rows)"},
-	"ai.geminiWireObject":         {table: censusWireTable + " (google-generative-ai rows)"},
 	"ai.encodedArguments":         {other: censusArguments},
 	"ai.orderedArguments":         {other: censusArguments},
 	"ai.ContentBlocks":            {other: censusSessionRecord},

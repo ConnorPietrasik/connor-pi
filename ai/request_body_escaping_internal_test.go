@@ -80,19 +80,3 @@ func TestPiMessagesRequestWritesCharactersAsJSONStringifyDoes(t *testing.T) {
 		t.Fatalf("request body does not hold %q as JSON.stringify writes it:\n%s", stringifyLiteralText, body)
 	}
 }
-
-// A before_provider_request replacement is re-encoded to set stream and lift betas; Pi passes { ...nextParams, stream: true } to client.beta.messages.create (anthropic-messages.ts:640-650), which sends JSON.stringify(body).
-func TestAnthropicReplacedPayloadWritesCharactersAsJSONStringifyDoes(t *testing.T) {
-	for _, payload := range []map[string]any{
-		{"model": "m", "messages": []any{map[string]any{"role": "user", "content": stringifyLiteralText}}},
-		{"model": "m", "betas": []string{"b"}, "messages": []any{map[string]any{"role": "user", "content": stringifyLiteralText}}},
-	} {
-		body, _, err := anthropicWireBody(payload)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Contains(body, []byte(stringifyLiteralText)) {
-			t.Fatalf("request body does not hold %q as JSON.stringify writes it:\n%s", stringifyLiteralText, body)
-		}
-	}
-}

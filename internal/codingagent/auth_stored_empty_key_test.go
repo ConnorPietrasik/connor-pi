@@ -17,7 +17,7 @@ import (
 // An unconfigured provider makes Pi's prompt say "No API key found for <provider>." and lists none of its models. Its stored
 // status still reads "stored" (getProviderAuthStatus uses the credential list).
 func TestStoredCredentialCountsOnlyWhenTheResolverAcceptsItLikePi(t *testing.T) {
-	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN", "NOPE_UNSET_FOR_TEST", "GROQ_API_KEY"} {
+	for _, name := range []string{"OPENAI_API_KEY", "GROQ_API_KEY", "NOPE_UNSET_FOR_TEST"} {
 		t.Setenv(name, "")
 		if err := os.Unsetenv(name); err != nil {
 			t.Fatal(err)
@@ -28,21 +28,22 @@ func TestStoredCredentialCountsOnlyWhenTheResolverAcceptsItLikePi(t *testing.T) 
 		env                map[string]string
 		want               bool
 	}
+	// The rules are provider-independent; these are providers this fork still builds.
 	cases := []tc{
-		{"anthropic", `{"anthropic":{"type":"api_key","key":""}}`, nil, false},
-		{"anthropic", `{"anthropic":{"type":"api_key"}}`, nil, false},
-		{"anthropic", `{"anthropic":{"type":"api_key","key":"$NOPE_UNSET_FOR_TEST"}}`, nil, false},
-		{"anthropic", `{"anthropic":{"type":"api_key","key":""}}`, map[string]string{"ANTHROPIC_API_KEY": "sk-env"}, true},
-		{"anthropic", `{"anthropic":{"type":"api_key","key":"sk-stored"}}`, nil, true},
+		{"groq", `{"groq":{"type":"api_key","key":""}}`, nil, false},
+		{"groq", `{"groq":{"type":"api_key"}}`, nil, false},
+		{"groq", `{"groq":{"type":"api_key","key":"$NOPE_UNSET_FOR_TEST"}}`, nil, false},
+		{"groq", `{"groq":{"type":"api_key","key":""}}`, map[string]string{"GROQ_API_KEY": "gsk"}, true},
+		{"groq", `{"groq":{"type":"api_key","key":"sk-stored"}}`, nil, true},
 		// checkProviderAuth's first branch: a stored OAuth credential counts only for a provider with an OAuth method, and it
 		// hides the provider's env key.
 		{"groq", `{"groq":{"type":"oauth","access":"x","refresh":"y","expires":9999999999999}}`, nil, false},
 		{"groq", `{"groq":{"type":"oauth","access":"x","refresh":"y","expires":9999999999999}}`, map[string]string{"GROQ_API_KEY": "gsk"}, false},
-		{"anthropic", `{"anthropic":{"type":"oauth","access":"x","refresh":"y","expires":9999999999999}}`, nil, true},
+		{"openai", `{"openai":{"type":"oauth","access":"x","refresh":"y","expires":9999999999999}}`, nil, true},
 		{"github-copilot", `{"github-copilot":{"type":"oauth","access":"x","expires":9999999999999}}`, nil, true},
 	}
 	if runtime.GOOS != "windows" {
-		cases = append(cases, tc{"anthropic", `{"anthropic":{"type":"api_key","key":"!false"}}`, nil, false}, tc{"anthropic", `{"anthropic":{"type":"api_key","key":"!echo sk-cmd"}}`, nil, true})
+		cases = append(cases, tc{"groq", `{"groq":{"type":"api_key","key":"!false"}}`, nil, false}, tc{"groq", `{"groq":{"type":"api_key","key":"!echo sk-cmd"}}`, nil, true})
 	}
 	for _, c := range cases {
 		t.Run(c.authJSON+fmtEnv(c.env), func(t *testing.T) {

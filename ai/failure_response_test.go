@@ -38,14 +38,6 @@ var failedRequestProviders = []struct {
 	{"openai-responses", func() Provider {
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: "http://provider.invalid/v1", APIKey: "k", Model: "m", ProviderID: "custom"})
 	}, ""},
-	{"anthropic", func() Provider {
-		return NewAnthropicProvider(AnthropicConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-	}, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"m\",\"content\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\n" +
-		"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n" +
-		"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"hel\"}}\n\n"},
-	{"google", func() Provider {
-		return NewGoogleProvider(GoogleConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-	}, "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"hel\"}]}}]}\n\n"},
 }
 
 func rateLimitedTransport() failureTransport {
@@ -62,7 +54,7 @@ func cutStreamTransport(prefix string) failureTransport {
 
 // runFailedRequest sends one request that fails and returns its failed message. With record the request's context asks for the failure response, as the
 // coding session's does when a retry decider is installed. The provider's stream is wrapped as the API module wrapper wraps it, which ends a
-// stream that fails before it starts (the Google provider) with the module's failed message.
+// stream that fails before it starts with the module's failed message.
 func runFailedRequest(t testing.TB, provider Provider, transport http.RoundTripper, record bool) *AssistantMessage {
 	t.Helper()
 	ctx := context.Background()

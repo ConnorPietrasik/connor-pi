@@ -99,13 +99,14 @@ func TestBuildModelCustomModelUnderBuiltInProviderInheritsDefaults(t *testing.T)
 				wantBase:   "https://opencode.ai/inference/go/openai/v1",
 			},
 			{
-				name:       "opencode-go-multi-api-explicit-anthropic-inherits-anthropic-baseurl",
+				// The other API opencode-go serves: an explicit api must still inherit the provider's host.
+				name:       "opencode-go-multi-api-explicit-responses-inherits-provider-baseurl",
 				provider:   "opencode-go",
-				modelID:    "my-og-anth",
-				modelsJSON: `{"providers":{"opencode-go":{"models":[{"id":"my-og-anth","api":"anthropic-messages"}]}}}`,
+				modelID:    "my-og-resp",
+				modelsJSON: `{"providers":{"opencode-go":{"models":[{"id":"my-og-resp","api":"openai-responses"}]}}}`,
 				authJSON:   `{"opencode-go":{"type":"api_key","key":"oc-fake"}}`,
-				wantAPI:    ai.APIAnthropicMessages,
-				wantBase:   "https://opencode.ai/inference/go/anthropic",
+				wantAPI:    ai.APIOpenAIResponses,
+				wantBase:   "https://opencode.ai/inference/go/openai/v1",
 			},
 			{
 				name:       "store-entry-same-id-supplies-omitted-api-and-baseurl-models-json-wins",
@@ -194,11 +195,12 @@ func TestBuildModelCustomModelUnderBuiltInProviderInheritsDefaults(t *testing.T)
 	})
 }
 
-// TestBuildModelOpenCodeGoAnthropicCustomModelRoutesToProviderHostNotAnthropic pins the wrong-host
-// failure mode: a models.json custom model under opencode-go that sets api="anthropic-messages" and
-// omits baseUrl must send a direct Provider.Stream request to https://opencode.ai/inference/go/anthropic...,
-// never to api.anthropic.com with the opencode-go key.
-func TestBuildModelOpenCodeGoAnthropicCustomModelRoutesToProviderHostNotAnthropic(t *testing.T) {
+// TestBuildModelOpenCodeGoResponsesCustomModelRoutesToProviderHost pins the wrong-host failure mode:
+// a models.json custom model under opencode-go that sets an explicit api and omits baseUrl must send a
+// direct Provider.Stream request to the provider's own host, never to that API's default vendor host
+// with the opencode-go key. It was written against anthropic-messages, which this fork strips; the
+// invariant is about which host a custom model reaches, so it is asserted on openai-responses.
+func TestBuildModelOpenCodeGoResponsesCustomModelRoutesToProviderHost(t *testing.T) {
 	dir := t.TempDir()
 	for k, v := range map[string]string{
 		"HOME": dir, "PIG_HOME": dir, "PI_HOME": dir,
@@ -207,7 +209,7 @@ func TestBuildModelOpenCodeGoAnthropicCustomModelRoutesToProviderHostNotAnthropi
 	} {
 		t.Setenv(k, v)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(`{"providers":{"opencode-go":{"models":[{"id":"my-og-anth-wire","api":"anthropic-messages"}]}}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(`{"providers":{"opencode-go":{"models":[{"id":"my-og-resp-wire","api":"openai-responses"}]}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"opencode-go":{"type":"api_key","key":"oc-provider-secret"}}`), 0o600); err != nil {
@@ -220,12 +222,12 @@ func TestBuildModelOpenCodeGoAnthropicCustomModelRoutesToProviderHostNotAnthropi
 	}
 	defer svcs.Close()
 
-	built, err := BuildModel("opencode-go/my-og-anth-wire", svcs)
+	built, err := BuildModel("opencode-go/my-og-resp-wire", svcs)
 	if err != nil {
 		t.Fatalf("BuildModel: %v", err)
 	}
-	if built.ProviderMeta.API != ai.APIAnthropicMessages || built.ProviderMeta.BaseURL != "https://opencode.ai/inference/go/anthropic" {
-		t.Errorf("BuildModel api=%q baseUrl=%q, want anthropic-messages / https://opencode.ai/inference/go/anthropic",
+	if built.ProviderMeta.API != ai.APIOpenAIResponses || built.ProviderMeta.BaseURL != "https://opencode.ai/inference/go/openai/v1" {
+		t.Errorf("BuildModel api=%q baseUrl=%q, want openai-responses / https://opencode.ai/inference/go/openai/v1",
 			built.ProviderMeta.API, built.ProviderMeta.BaseURL)
 	}
 
@@ -249,10 +251,10 @@ func TestBuildModelOpenCodeGoAnthropicCustomModelRoutesToProviderHostNotAnthropi
 	if capturedURL == nil {
 		t.Fatal("direct Provider.Stream did not issue an HTTP request to the capture transport")
 	}
-	if capturedURL.Host == "api.anthropic.com" {
+	if capturedURL.Host == "api.openai.com" {
 		t.Fatalf("direct Provider.Stream sent opencode-go request to wrong vendor host %q (%s)", capturedURL.Host, capturedURL.String())
 	}
-	const wantPrefix = "https://opencode.ai/inference/go/anthropic"
+	const wantPrefix = "https://opencode.ai/inference/go/openai/v1"
 	if capturedURL.Scheme != "https" || capturedURL.Host != "opencode.ai" || !strings.HasPrefix(capturedURL.String(), wantPrefix) {
 		t.Fatalf("direct Provider.Stream request URL = %q, want prefix %q", capturedURL.String(), wantPrefix)
 	}

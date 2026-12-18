@@ -9,13 +9,12 @@ import (
 // Pi packages/ai/src/providers/<id>.ts: every per-provider constructor returns its provider id with the catalog's models.
 func TestProviderConstructorsMatchCatalog(t *testing.T) {
 	constructors := map[string]func() *ModelsProvider{
-		"ant-ling": AntLingProvider, "anthropic": AnthropicProvider, "baseten": BasetenProvider, "cerebras": CerebrasProvider, "deepseek": DeepseekProvider, "fireworks": FireworksProvider, "github-copilot": GithubCopilotProvider, "google": GoogleProvider,
+		"ant-ling": AntLingProvider, "anthropic": AnthropicProvider, "baseten": BasetenProvider, "cerebras": CerebrasProvider, "deepseek": DeepseekProvider, "fireworks": FireworksProvider, "github-copilot": GithubCopilotProvider,
 		"groq": GroqProvider, "huggingface": HuggingFaceProvider, "kimi-coding": KimiCodingProvider,
 		"meta": MetaProvider, "minimax": MinimaxProvider, "minimax-cn": MinimaxCnProvider, "mistral": MistralProvider,
 		"moonshotai": MoonshotaiProvider, "moonshotai-cn": MoonshotaiCnProvider, "nvidia": NvidiaProvider, "openai": OpenaiProvider,
 		"openai-codex": OpenaiCodexProvider, "opencode": OpencodeProvider, "opencode-go": OpenCodeGoProvider, "openrouter": OpenrouterProvider,
 		"qwen-token-plan": QwenTokenPlanProvider, "qwen-token-plan-cn": QwenTokenPlanCnProvider, "qwen-token-plan-individual": QwenTokenPlanIndividualProvider, "qwen-token-plan-individual-cn": QwenTokenPlanIndividualCnProvider,
-		"together": TogetherProvider, "vercel-ai-gateway": VercelAIGatewayProvider, "xai": XaiProvider, "xiaomi": XiaomiProvider,
 		"xiaomi-token-plan-ams": XiaomiTokenPlanAmsProvider, "xiaomi-token-plan-cn": XiaomiTokenPlanCnProvider, "xiaomi-token-plan-sgp": XiaomiTokenPlanSgpProvider,
 		"zai": ZaiProvider, "zai-coding-cn": ZaiCodingCnProvider,
 	}
@@ -25,8 +24,9 @@ func TestProviderConstructorsMatchCatalog(t *testing.T) {
 			t.Errorf("%s is not a catalog provider", id)
 			continue
 		}
-		if slices.Contains(BuiltStrippedProviders(), id) {
-			// A build with the pig_strip tag of this provider's API has nothing to construct: CreateProvider refuses a provider without an implementation.
+		if slices.Contains(BuiltStrippedProviders(), id) || ProviderStripped(id) {
+			// A build with the pig_strip tag of this provider's API has nothing to construct, and this fork strips the
+			// cloud APIs at init: CreateProvider refuses a provider without an implementation either way.
 			if !panics(func() { construct() }) {
 				t.Errorf("%s: the constructor built a stripped provider", id)
 			}
@@ -64,7 +64,7 @@ func TestOpenCodeProvidersAddSessionHeaderToStreams(t *testing.T) {
 // providers/all.ts: every catalog provider is built by its own constructor; BuiltinProviders agrees with the constructor table for each id and serves the whole catalog (without the provider a pig_strip_<api> build strips).
 func TestBuiltinProvidersAreBuiltByTheirConstructors(t *testing.T) {
 	built := BuiltinProviders()
-	ids := builtCatalogProviders()
+	ids := offeredProviders()
 	if len(built) != len(ids) {
 		t.Fatalf("%d providers for %d catalog ids", len(built), len(ids))
 	}

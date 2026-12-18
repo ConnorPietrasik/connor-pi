@@ -29,17 +29,17 @@ func TestGraphModelRuntimeProviderObjectsWithoutAnExtensionRegistration(t *testi
 	if got, err := call("getProvider", "no-such-provider"); err != nil || got != nil {
 		t.Fatalf("getProvider(unknown) = %v, %v; want nothing", got, err)
 	}
-	if got, err := call("getRegisteredNativeProvider", "anthropic"); err != nil || got != nil {
+	if got, err := call("getRegisteredNativeProvider", "openrouter"); err != nil || got != nil {
 		t.Fatalf("getRegisteredNativeProvider(builtin) = %v, %v; want nothing", got, err)
 	}
-	if got, err := call("getProvider", "anthropic"); err == nil || err.Error() != graphProviderCarrierMessage || got != nil {
+	if got, err := call("getProvider", "openrouter"); err == nil || err.Error() != graphProviderCarrierMessage || got != nil {
 		t.Fatalf("getProvider(builtin) = %v, %v; want the D78 error", got, err)
 	}
 	if got, err := call("getProviders"); err == nil || err.Error() != graphProviderCarrierMessage || got != nil {
 		t.Fatalf("getProviders = %v, %v; want the D78 error", got, err)
 	}
-	if got, err := call("providerName", "anthropic"); err != nil || got != "Anthropic" {
-		t.Fatalf("providerName(builtin) = %v, %v; want Anthropic", got, err)
+	if got, err := call("providerName", "openrouter"); err != nil || got != "OpenRouter" {
+		t.Fatalf("providerName(builtin) = %v, %v; want OpenRouter", got, err)
 	}
 	if got, err := call("providerName", "no-such-provider"); err != nil || got != nil {
 		t.Fatalf("providerName(unknown) = %v, %v; want nothing", got, err)

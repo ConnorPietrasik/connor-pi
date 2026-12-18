@@ -5,7 +5,6 @@ package ai
 import (
 	"context"
 	"fmt"
-	"io"
 	"strings"
 	"testing"
 )
@@ -86,67 +85,6 @@ data: {"type":"response.completed","response":{"id":"response-1","status":%q}}
 			})
 		}
 	}
-}
-
-func TestAnthropicWireToolCallsPreserveSuccessfulStopReason(t *testing.T) {
-	for _, providerID := range []string{"anthropic", "github-copilot"} {
-		for _, stopReason := range []string{"end_turn", "stop_sequence", "pause_turn"} {
-			t.Run(providerID+"/"+stopReason, func(t *testing.T) {
-				wire := fmt.Sprintf(`event: message_start
-data: {"type":"message_start","message":{"id":"message-1","model":"claude-test","usage":{"input_tokens":1,"output_tokens":0}}}
-
-event: content_block_start
-data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call-1","name":"read","input":{}}}
-
-event: content_block_stop
-data: {"type":"content_block_stop","index":0}
-
-event: message_delta
-data: {"type":"message_delta","delta":{"stop_reason":%q},"usage":{"output_tokens":1}}
-
-event: message_stop
-data: {"type":"message_stop"}
-
-`, stopReason)
-				provider := &anthropicProvider{cfg: AnthropicConfig{ProviderID: providerID, Model: "claude-test"}}
-				builder := newAssistantStreamBuilder(context.Background(), APIAnthropicMessages, providerID, "claude-test")
-				provider.parseAnthropicSSE(context.Background(), strings.NewReader(wire), builder, anthropicStreamNames{})
-				assertWireStopReason(t, builder.stream, StopReasonStop)
-			})
-		}
-	}
-}
-
-func TestGoogleWireFunctionCallOverridesStop(t *testing.T) {
-	tests := []struct {
-		name       string
-		api        API
-		providerID string
-	}{
-		{name: "generative-ai", api: APIGoogleGenerativeAI, providerID: "google"},
-	}
-	const wire = `data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call-1","name":"read","args":{}}}]},"finishReason":"STOP"}]}
-`
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			provider := &googleProvider{cfg: GoogleConfig{ProviderID: test.providerID, Model: "gemini-test"}}
-			builder := newAssistantStreamBuilder(context.Background(), test.api, test.providerID, "gemini-test")
-			provider.parseGeminiSSE(context.Background(), strings.NewReader(wire), builder)
-			assertWireStopReason(t, builder.stream, StopReasonToolUse)
-		})
-	}
-}
-
-func TestMistralWireToolCallsPreserveStop(t *testing.T) {
-	wire := `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","function":{"name":"read","arguments":"{}"}}]},"finish_reason":"stop"}]}
-
-data: [DONE]
-
-`
-	provider := &mistralProvider{cfg: MistralConfig{ProviderID: "mistral", Model: "mistral-test"}}
-	builder := newAssistantStreamBuilder(context.Background(), APIMistralConversations, "mistral", "mistral-test")
-	provider.consumeStream(context.Background(), io.NopCloser(strings.NewReader(wire)), builder)
-	assertWireStopReason(t, builder.stream, StopReasonStop)
 }
 
 func TestPiMessagesWireToolCallPreservesStop(t *testing.T) {

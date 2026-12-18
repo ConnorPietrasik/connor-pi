@@ -22,7 +22,7 @@ import (
 
 // Pi 406e719a6bff (#12049, post-v1.5.2): a tool that asks for strict sampling "prefer" but has a schema node without a type is sent without strict
 // mode, and one that "require"s it fails locally. The boundary here is a session: an SDK tool registered with the session reaches a provider of each
-// API kind through models.json, and the request the endpoint receives carries the fallback for that tool only; the built-in tools, which prefer
+// OpenAI-family API through models.json, and the request the endpoint receives carries the fallback for that tool only; the built-in tools, which prefer
 // strict sampling with typed schemas, and a typed tool of the same session stay strict.
 func TestSessionSendsAStrictPreferToolWithAnUntypedNodeWithoutStrictPort(t *testing.T) {
 	const untypedSchema = `{"type":"object","properties":{"commandArguments":{"type":"array","items":{}}}}`
@@ -56,7 +56,6 @@ func TestSessionSendsAStrictPreferToolWithAnUntypedNodeWithoutStrictPort(t *test
 	}{
 		{ai.APIOpenAIResponses, `{"supportsStrictMode":true}`, false},
 		{ai.APIOpenAICompletions, `{"supportsStrictMode":true}`, true},
-		{ai.APIAnthropicMessages, `{"supportsStrictTools":true}`, false},
 	} {
 		t.Run(string(tc.api), func(t *testing.T) {
 			var first map[string]any

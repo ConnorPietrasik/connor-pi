@@ -11,7 +11,7 @@ import (
 func TestGetAvailableModelDataIsTheCatalogOfConfiguredProvidersInCatalogOrder(t *testing.T) {
 	registry := NewModelRegistry(t.TempDir())
 	// Configure providers far apart in the catalog order, last one first.
-	for _, id := range []string{"xai", "anthropic", "openai"} {
+	for _, id := range []string{"xai", "groq", "openai"} {
 		registry.SetRuntimeAPIKey(id, "key-"+id)
 	}
 	var want []*ai.Model
@@ -31,7 +31,7 @@ func TestGetAvailableModelDataIsTheCatalogOfConfiguredProvidersInCatalogOrder(t 
 		}
 		providers[want[i].ProviderMeta.ProviderID] = true
 	}
-	for _, id := range []string{"xai", "anthropic", "openai"} {
+	for _, id := range []string{"xai", "groq", "openai"} {
 		if !providers[id] {
 			t.Errorf("configured provider %s has no available model", id)
 		}

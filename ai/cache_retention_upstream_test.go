@@ -9,50 +9,6 @@ func cacheRetentionTranscript() TranscriptContext {
 	return NormalizeContext(Context{SystemPrompt: "You are a helpful assistant.", Messages: []Message{UserMessage{Content: UserText("Hello")}}})
 }
 
-func TestCacheRetentionAnthropicUpstream(t *testing.T) {
-	for _, tc := range []struct {
-		name, env, retention, baseURL string
-		compat                        *AnthropicMessagesCompat
-		user                          bool
-		want                          map[string]any
-	}{
-		// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:53
-		{name: "should use default cache TTL (no ttl field) when PI_CACHE_RETENTION is not set", want: map[string]any{"type": "ephemeral"}},
-		// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:77
-		{name: "should use 1h cache TTL when PI_CACHE_RETENTION=long", env: "long", want: map[string]any{"type": "ephemeral", "ttl": "1h"}},
-		// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:99
-		{name: "should add ttl for non-api.anthropic.com baseUrl by default", env: "long", baseURL: "https://my-proxy.example.com/v1", want: map[string]any{"type": "ephemeral", "ttl": "1h"}},
-		// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:138
-		{name: "should omit ttl when supportsLongCacheRetention is false", retention: "long", baseURL: "https://my-proxy.example.com/v1", compat: &AnthropicMessagesCompat{SupportsLongCacheRetention: new(false)}, want: map[string]any{"type": "ephemeral"}},
-		// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:167
-		{name: "should omit cache_control when cacheRetention is none", retention: "none"},
-		// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:191
-		{name: "should add cache_control to string user messages", user: true, want: map[string]any{"type": "ephemeral"}},
-		// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:217
-		{name: "should set 1h cache TTL when cacheRetention is long", retention: "long", want: map[string]any{"type": "ephemeral", "ttl": "1h"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("PI_CACHE_RETENTION", tc.env)
-			provider := NewAnthropicProvider(AnthropicConfig{APIKey: "fake-key", ProviderID: "anthropic", Model: "claude-haiku-4-5", BaseURL: tc.baseURL, Compat: tc.compat})
-			payload := captureSamplingPayload(t, provider, cacheRetentionTranscript(), StreamOptions{CacheRetention: CacheRetention(tc.retention)})
-			block := payload["system"].([]any)[0].(map[string]any)
-			if tc.user {
-				messages := payload["messages"].([]any)
-				blocks := messages[len(messages)-1].(map[string]any)["content"].([]any)
-				block = blocks[len(blocks)-1].(map[string]any)
-			}
-			value, exists := block["cache_control"]
-			if tc.want == nil {
-				if exists {
-					t.Fatalf("cache_control must be omitted: %#v", value)
-				}
-			} else if !reflect.DeepEqual(value, tc.want) {
-				t.Fatalf("cache_control = %#v, want %#v", value, tc.want)
-			}
-		})
-	}
-}
-
 func TestCacheRetentionResponsesUpstream(t *testing.T) {
 	// .upstream/v0.87.1/packages/ai/test/cache-retention.test.ts:243 (all nine rows, e56d35ce5)
 	for _, id := range []string{"gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"} {

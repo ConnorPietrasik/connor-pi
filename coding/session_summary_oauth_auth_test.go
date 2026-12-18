@@ -26,13 +26,13 @@ func TestSDKSummaryLetsTheStreamResolveStoredOAuthUpstream(t *testing.T) {
 		http.Error(w, "refused", http.StatusBadRequest)
 	}))
 	defer server.Close()
-	const token = "sk-ant-oat01-oauth-access"
-	services, _ := nativeCompatServices(t, fmt.Sprintf(`{"providers":{"anthropic":{"baseUrl":%q}}}`, server.URL), map[string]ai.Credential{
-		"anthropic": {Type: ai.CredentialOAuth, Access: token, Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
+	const token = "kimi-oauth-access"
+	services, _ := nativeCompatServices(t, fmt.Sprintf(`{"providers":{"kimi-coding":{"baseUrl":%q}}}`, server.URL), map[string]ai.Credential{
+		"kimi-coding": {Type: ai.CredentialOAuth, Access: token, Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
 	})
-	models := services.ModelRuntime().GetModels("anthropic")
+	models := services.ModelRuntime().GetModels("kimi-coding")
 	if len(models) == 0 {
-		t.Fatal("anthropic catalog is empty")
+		t.Fatal("kimi-coding catalog is empty")
 	}
 	session, err := NewSession(services, SessionOptions{Model: models[0], NoSession: true})
 	if err != nil {

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
@@ -66,21 +65,6 @@ func TestPiMessagesRewriteDetailsKeepTheBackendsMemberOrder(t *testing.T) {
 	}
 	if got, want := diagnosticDetailsKeys(t, message.Diagnostics, 0, "extra"), []string{"z", "a"}; !slices.Equal(got, want) {
 		t.Errorf("details.extra keys = %v, want %v", got, want)
-	}
-}
-
-// anthropic-messages.ts:872-881 maps each input transformation to `{ type, path, reason }`; JSON.stringify keeps that literal order.
-func TestAnthropicInputTransformationsDetailsKeepPisMemberOrder(t *testing.T) {
-	sse := "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"usage\":{\"input_tokens\":1},\"input_transformations\":[{\"reason\":\"r\",\"path\":\"p\",\"type\":\"thinking_dropped\"}]}}\n\n" +
-		"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n" +
-		"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-	result, _ := runAnthropicEvents(t, sse)
-	encoded, err := json.Marshal(result.Diagnostics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := `"details":{"transformations":[{"type":"thinking_dropped","path":"p","reason":"r"}]}`; !strings.Contains(string(encoded), want) {
-		t.Errorf("diagnostics = %s, want %s", encoded, want)
 	}
 }
 

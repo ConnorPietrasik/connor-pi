@@ -217,12 +217,12 @@ var (
 	catalogMixedAPIRevision = "sha256-" + strings.Repeat("b", 64)
 )
 
-const catalogModelID = "anthropic/claude-sonnet-5"
+const catalogModelID = "openai/gpt-5-codex"
 
 func catalogProtocolModels() (legacy, mixedAPI map[string]any) {
 	common := func() map[string]any {
 		return map[string]any{
-			"id": catalogModelID, "name": "Claude Sonnet 5", "provider": "openrouter", "reasoning": true, "input": []string{"text"},
+			"id": catalogModelID, "name": "GPT-5 Codex", "provider": "openrouter", "reasoning": true, "input": []string{"text"},
 			"cost":          map[string]any{"input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75},
 			"contextWindow": 200_000, "maxTokens": 64_000,
 		}
@@ -230,7 +230,7 @@ func catalogProtocolModels() (legacy, mixedAPI map[string]any) {
 	legacy = common()
 	legacy["api"], legacy["baseUrl"] = "openai-completions", "https://openrouter.ai/api/v1"
 	mixedAPI = common()
-	mixedAPI["api"], mixedAPI["baseUrl"] = "anthropic-messages", "https://openrouter.ai/api"
+	mixedAPI["api"], mixedAPI["baseUrl"] = "openai-responses", "https://openrouter.ai/api"
 	return legacy, mixedAPI
 }
 
@@ -387,9 +387,11 @@ func TestModelCatalogProtocolWithTheCurrentClient(t *testing.T) {
 			providerURL = request.URL
 			return nil, captured
 		})}})
+	// The overlay's api decides the request path: completions posts to /chat/completions and responses to
+	// its own route. It was written against anthropic-messages, which this fork strips.
 	want := "/api/v1/chat/completions"
-	if expected["api"] == "anthropic-messages" {
-		want = "/api/v1/messages"
+	if expected["api"] == "openai-responses" {
+		want = "/api/responses"
 	}
 	if providerURL == nil || providerURL.Path != want {
 		t.Fatalf("provider request URL = %v, want path %s", providerURL, want)

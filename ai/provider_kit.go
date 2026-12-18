@@ -385,8 +385,10 @@ func (r jsIterResult[T]) Done() bool { return r.done }
 // Value is the item the iterator yielded.
 func (r jsIterResult[T]) Value() T { return r.value }
 
-// ThinkingBindingControlsBeta is the Anthropic beta that binds replayed signed thinking blocks to the system prompt and tools they were created with.
-const ThinkingBindingControlsBeta = thinkingBindingControlsBeta
+// ThinkingBindingControlsBeta is the Anthropic beta that binds replayed signed thinking
+// blocks to the system prompt and tools they were created with. The value outlived the
+// Anthropic provider because a compat flag names it.
+const ThinkingBindingControlsBeta = "thinking-binding-controls-2026-08-01"
 
 // Kit entries the provider packages' tests need: they drive the executor and read the ticks the way the Node oracle records them.
 

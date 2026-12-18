@@ -22,14 +22,14 @@ func TestResumedSessionHonorsExplicitModel(t *testing.T) {
 			}
 			t.Run(tc.name+"/"+mode, func(t *testing.T) {
 				services := newTestServices(t)
-				if err := services.Auth().Set("anthropic", ai.Credential{Type: ai.CredentialAPIKey, Key: "saved-key"}); err != nil {
+				if err := services.Auth().Set("openai", ai.Credential{Type: ai.CredentialAPIKey, Key: "saved-key"}); err != nil {
 					t.Fatal(err)
 				}
 				// Publish fixture credentials before snapshot-only initial model selection.
 				if refreshed := services.ModelRuntime().Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(false)}); refreshed.Aborted || len(refreshed.Errors) != 0 {
 					t.Fatalf("refresh=%v", refreshed)
 				}
-				saved, err := BuildModel("anthropic/claude-opus-4-8", services)
+				saved, err := BuildModel("openai/gpt-4.1", services)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -40,7 +40,7 @@ func TestResumedSessionHonorsExplicitModel(t *testing.T) {
 				if _, err := source.Inner().AppendMessage(agent.AgentMessage{User: &agent.UserMessage{Role: agent.RoleUser, Content: ai.UserContentBlocks{ai.TextContent{Text: "hello"}}}}); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := source.Inner().AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: agent.RoleAssistant, API: ai.APIAnthropicMessages, Provider: "anthropic", ModelID: "claude-opus-4-8", Content: []ai.AssistantContentBlock{ai.TextContent{Text: "hi"}}, StopReason: ai.StopReasonStop, Usage: &ai.Usage{Input: 10000, Output: 2000, CacheRead: 30000, TotalTokens: 42000, Cost: ai.UsageCost{Input: 0.05, Output: 0.05, CacheRead: 0.015, Total: 0.115}}}}); err != nil {
+				if _, err := source.Inner().AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: agent.RoleAssistant, API: ai.APIOpenAIResponses, Provider: "openai", ModelID: "gpt-4.1", Content: []ai.AssistantContentBlock{ai.TextContent{Text: "hi"}}, StopReason: ai.StopReasonStop, Usage: &ai.Usage{Input: 10000, Output: 2000, CacheRead: 30000, TotalTokens: 42000, Cost: ai.UsageCost{Input: 0.05, Output: 0.05, CacheRead: 0.015, Total: 0.115}}}}); err != nil {
 					t.Fatal(err)
 				}
 				path := source.Path()

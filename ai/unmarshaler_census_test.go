@@ -68,14 +68,10 @@ var unmarshalerCensus = map[string]readCensusRow{
 		return compat, err
 	}, units: 5},
 
-	"ai.geminiFunctionCall": {table: readCensusStream + " (google-generative-ai rows: the name and the arguments of a called function)"},
-	"ai.oaiChunkChoice":     {table: readCensusStream + " (openai-completions rows: choice delta content, reasoning and tool call arguments)"},
-	"ai.anthStartInput":     {open: "the input of a tool_use block as content_block_start gives it (the anthropic stream); the rows of " + readCensusStream + " start a call with an empty input"},
-
-	"ai.anthBlockIndex": {other: readCensusNumber}, "ai.piMessagesContentIndex": {other: readCensusNumber}, "ai.usageInt": {other: readCensusNumber},
+	"ai.oaiChunkChoice":         {table: readCensusStream + " (openai-completions rows: choice delta content, reasoning and tool call arguments)"},
+	"ai.piMessagesContentIndex": {other: readCensusNumber}, "ai.usageInt": {other: readCensusNumber},
 	"ai.Usage": {other: "token counts and costs: numbers"}, "ai.OpenRouterRate": {other: "a price of the OpenRouter model list: a number or a numeric string"},
 	"ai.ThinkingBudgets": {other: "token budgets: numbers"}, "agent.jsInt64": {other: readCensusNumber},
-	"ai.mistralFinishReason": {other: "a finish reason of the Mistral stream: compared with the reasons the reader knows, and named in an error text otherwise"},
 
 	"ai.Credential": {other: readCensusCredential}, "ai.rawCredential": {other: readCensusCredential}, "ai.OAuthCredentials": {other: readCensusCredential},
 	"ai.AuthResult": {other: readCensusCredential}, "ai.ModelsStoreEntry": {other: readCensusCredential},

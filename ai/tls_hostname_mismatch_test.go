@@ -80,7 +80,6 @@ func TestTLSHostnameMismatchShowsNodesCause(t *testing.T) {
 		api  API
 		want string
 	}{
-		{APIAnthropicMessages, "Connection error.: " + tlsMismatchDetail},
 		{APIOpenAICompletions, "Connection error.: " + tlsMismatchDetail},
 		{APIOpenAIResponses, "Connection error.: " + tlsMismatchDetail},
 	} {

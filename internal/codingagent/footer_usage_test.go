@@ -82,7 +82,7 @@ func TestResumedPricedSessionFooterShowsStoredCost(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	session := writePricedSession(t, 0.123, 0.05)
 	// Re-pricing these tokens at the active model's rates would give $0.030.
-	active := footerTestModel("anthropic", "claude-opus-4-8", 15, 75)
+	active := footerTestModel("openai", "gpt-5-codex", 15, 75)
 	line := resumedFooterLine(t, session, active, t.TempDir())
 	if !strings.Contains(line, "$0.173") || strings.Contains(line, "(sub)") {
 		t.Fatalf("footer = %q, want the stored $0.173 without (sub)", line)
@@ -113,7 +113,7 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, provider := range []string{"anthropic", "openrouter"} {
+	for _, provider := range []string{"openai", "openrouter"} {
 		if err := auth.Set(provider, ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +126,7 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 		provider string
 		want     bool
 	}{
-		{"anthropic", true},     // subscription OAuth login
+		{"openai", true},        // subscription OAuth login
 		{"openrouter", false},   // OAuth, but not a subscription login
 		{"openai-codex", false}, // subscription provider, API-key auth
 		{"kimi-coding", true},   // subscription-backed despite API-key auth
@@ -139,7 +139,7 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 
 	// The marker follows the active model when it changes.
 	footer := m.newFooter()
-	footer.SetModel(footerTestModel("anthropic", "claude-opus-4-8", 1, 1))
+	footer.SetModel(footerTestModel("openai", "gpt-5-codex", 1, 1))
 	if !footer.usingSubscription {
 		t.Fatal("switching to a subscription model did not set (sub)")
 	}

@@ -1208,7 +1208,6 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 		ProbeCopilotHeaders:    m.probeCopilotHeaders,
 		ProbeOAuthCopilot:      m.probeOAuthCopilot,
 		ProbeOAuthCopilotEnv:   m.probeOAuthCopilotEnv,
-		ProbeOAuthAnthropic:    m.probeOAuthAnthropic,
 		ProbeOAuthCodex:        m.probeOAuthCodex,
 		LoginProviders:         func() []tui.OAuthProvider { return m.getLoginProviderOptions() },
 		LogoutProviders:        m.getLogoutProviderOptions,

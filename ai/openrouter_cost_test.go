@@ -129,31 +129,3 @@ func TestOpenAICompletionsOpenRouterReportedTotalWithoutCatalogRates(t *testing.
 		t.Fatalf("cost = %+v, want %+v", got, want)
 	}
 }
-
-func TestAnthropicMessagesUsesOpenRouterReportedCost(t *testing.T) {
-	events := anthropicFixtureEvent("message_start", `{"message":{"id":"msg_test","usage":{"input_tokens":12,"output_tokens":0,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}`) +
-		anthropicFixtureEvent("content_block_start", `{"index":0,"content_block":{"type":"text","text":""}}`) +
-		anthropicFixtureEvent("content_block_delta", `{"index":0,"delta":{"type":"text_delta","text":"Hello"}}`) +
-		anthropicFixtureEvent("content_block_stop", `{"index":0}`) +
-		anthropicFixtureEvent("message_delta", `{"delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5,"cost":0.004,"is_byok":false,"cost_details":{"upstream_inference_cost":0.003}}}`) +
-		anthropicFixtureEvent("message_stop", `{}`)
-	run := func(provider, baseURL string) *AssistantMessage {
-		p := NewAnthropicProvider(AnthropicConfig{Model: "anthropic/claude-haiku-4.5", ProviderID: provider, APIKey: "fake-key", BaseURL: baseURL})
-		defer func() { _ = p.Close() }()
-		s, err := p.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("Hello"), Timestamp: 1}}}), StreamOptions{Fetch: openRouterFetch(events), ModelCost: ModelCost{Input: 1000000, Output: 1000000}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s.Result()
-	}
-	result := run("openrouter-work", "https://openrouter.ai/api/v1")
-	if result.Usage.Cost.Total != 0.004 || !fromProvider(result.Usage.Cost) {
-		t.Fatalf("total = %v, want 0.004 from the provider (%+v)", result.Usage.Cost.Total, result.Usage.Cost)
-	}
-	if components := result.Usage.Cost.Input + result.Usage.Cost.Output + result.Usage.Cost.CacheRead + result.Usage.Cost.CacheWrite; components == result.Usage.Cost.Total {
-		t.Fatalf("components must stay catalog estimates: %+v", result.Usage.Cost)
-	}
-	if other := run("custom", "https://example.com"); other.Usage.Cost.Total != other.Usage.Cost.Input+other.Usage.Cost.Output || fromProvider(other.Usage.Cost) {
-		t.Fatalf("non-OpenRouter total changed: %+v", other.Usage.Cost)
-	}
-}

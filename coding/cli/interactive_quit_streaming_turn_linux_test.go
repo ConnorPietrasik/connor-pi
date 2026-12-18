@@ -46,9 +46,8 @@ export default function (pi) {
 
 // quitShape is one provider API shape of the quit table: the models.json api, the base path under the listener, the frames its stream shows ("alpha " and "beta ") before the listener
 // holds it open, and the errorMessage of the assistant message the abort leaves. The frames are the wire form the kind's own decoder reads; the errorMessage is the adapter's own text for
-// an abort that ends the stream: Pi's openai-completions reads "Request was aborted" (openai-completions.ts:676-680), anthropic-messages the SDK's "This operation was aborted"
-// (ai/anthropic.go:1210), and openai-responses processResponsesStream's "stream ended before a terminal response event", which throws before the outer abort check
-// (openai-responses-shared.ts:815-816, openai-responses.ts:239).
+// an abort that ends the stream: Pi's openai-completions reads "Request was aborted" (openai-completions.ts:676-680), and openai-responses processResponsesStream's "stream ended
+// before a terminal response event", which throws before the outer abort check (openai-responses-shared.ts:815-816, openai-responses.ts:239).
 type quitShape struct {
 	name         string
 	api          string
@@ -69,20 +68,6 @@ var quitShapes = []quitShape{
 		finish: []string{
 			`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"hold-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}` + "\n\n",
 			"data: [DONE]\n\n",
-		},
-	},
-	{
-		name: "anthropic-messages", api: "anthropic-messages", basePath: "", abortMessage: "This operation was aborted",
-		frames: []string{
-			"event: message_start\n" + `data: {"type":"message_start","message":{"id":"msg_hold","usage":{"input_tokens":25,"output_tokens":0}}}` + "\n\n",
-			"event: content_block_start\n" + `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}` + "\n\n",
-			"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"alpha "}}` + "\n\n",
-			"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"beta "}}` + "\n\n",
-		},
-		finish: []string{
-			"event: content_block_stop\n" + `data: {"type":"content_block_stop","index":0}` + "\n\n",
-			"event: message_delta\n" + `data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}` + "\n\n",
-			"event: message_stop\n" + `data: {"type":"message_stop"}` + "\n\n",
 		},
 	},
 	{

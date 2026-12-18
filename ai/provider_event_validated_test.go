@@ -1,10 +1,8 @@
 package ai
 
 import (
-	"context"
 	"encoding/json"
 	"math/rand/v2"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -92,63 +90,5 @@ func TestValidJSONParsesAsValueAgreesOnValidText(t *testing.T) {
 	}
 	if checked < 100 || fast == checked {
 		t.Fatalf("checked %d valid texts, %d skippable: the corpus does not exercise both answers", checked, fast)
-	}
-}
-
-// An unwanted observer on an Anthropic stream changes nothing a caller sees, as on Chat Completions: same result as an observer that acts and returns nil, including a record JSON.parse accepts that encoding/json cannot decode (nesting past its limit), and an observer that becomes wanted mid-stream receives every later event.
-func TestUnwantedAnthropicProviderStreamEventObserverIsUnobservable(t *testing.T) {
-	delta := func(text string) string {
-		return `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"` + text + `"}}`
-	}
-	start := `{"type":"message_start","message":{"id":"m","model":"claude","usage":{"input_tokens":1,"output_tokens":0}}}`
-	blockStart := `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`
-	end := []string{`{"type":"content_block_stop","index":0}`, `{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`, `{"type":"message_stop"}`}
-	deep := `{"type":"ping","x":` + strings.Repeat("[", 10001) + strings.Repeat("]", 10001) + `}`
-	names := map[string]string{start: "message_start", blockStart: "content_block_start", end[0]: "content_block_stop", end[1]: "message_delta", end[2]: "message_stop", deep: "message_delta"}
-	run := func(records []string, wanted func(int) bool) (*AssistantMessage, []any) {
-		var body strings.Builder
-		for _, record := range records {
-			name := names[record]
-			if name == "" {
-				name = "content_block_delta"
-			}
-			body.WriteString("event: " + name + "\ndata: " + record + "\n\n")
-		}
-		var observed []any
-		seen := 0
-		builder := newAssistantStreamBuilder(t.Context(), APIAnthropicMessages, "anthropic", "claude")
-		options := StreamOptions{OnProviderStreamEvent: func(_ context.Context, data any, _ *Model) error { observed = append(observed, data); return nil }}
-		if wanted != nil {
-			options.ProviderStreamEventWanted = func() bool { seen++; return wanted(seen) }
-		}
-		builder.setProviderEventObserver(options, &Model{ID: "claude"})
-		(&anthropicProvider{cfg: AnthropicConfig{ProviderID: "anthropic", Model: "claude"}}).parseAnthropicSSE(t.Context(), strings.NewReader(body.String()), builder, anthropicStreamNames{})
-		result := builder.stream.Result()
-		result.Timestamp, result.DurationMs = 0, nil
-		return result, observed
-	}
-	streams := map[string][]string{
-		"text":           append([]string{start, blockStart, delta("a"), delta("b")}, end...),
-		"overflow":       append([]string{start, blockStart, delta("a"), `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"b"},"x":1e400}`}, end...),
-		"deep record":    append([]string{start, blockStart, delta("a"), deep, delta("b")}, end...),
-		"invalid record": append([]string{start, blockStart, delta("a"), `{"type":"content_block_delta",`}, end...),
-	}
-	for name, records := range streams {
-		always, observed := run(records, nil)
-		never, none := run(records, func(int) bool { return false })
-		if len(none) != 0 && name != "overflow" && name != "deep record" {
-			t.Errorf("%s: an unwanted observer received %v", name, none)
-		}
-		if !reflect.DeepEqual(always, never) {
-			t.Errorf("%s: unwanted observer result\n%#v\nwant\n%#v", name, never, always)
-		}
-		later, tail := run(records, func(seen int) bool { return seen > 3 })
-		wantTail := observed[min(3, len(observed)):]
-		if !reflect.DeepEqual(later, always) || len(tail) != len(wantTail) || len(tail) > 0 && !reflect.DeepEqual(tail, wantTail) {
-			t.Errorf("%s: an observer wanted from the fourth event saw %v and ended %#v; want %v and %#v", name, tail, later, wantTail, always)
-		}
-		if name == "text" && len(wantTail) == 0 {
-			t.Errorf("%s: the wanted observer saw no event; the stream does not exercise it", name)
-		}
 	}
 }

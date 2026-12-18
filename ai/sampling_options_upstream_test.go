@@ -40,44 +40,6 @@ func captureSamplingPayloadContext(t *testing.T, ctx context.Context, provider P
 	return captured
 }
 
-func TestSamplingOptionsUpstream(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		options   StreamOptions
-		anthropic bool
-		want      map[string]any
-		absent    []string
-	}{
-		// upstream: packages/ai/test/sampling-options.test.ts:97 (merges request sampling params into the request body)
-		{name: "merges request sampling params into the request body", options: StreamOptions{SamplingParams: map[string]any{"top_p": 0.95, "top_k": 0, "min_p": 0}}, want: map[string]any{"top_p": 0.95, "top_k": float64(0), "min_p": float64(0)}},
-		// upstream: packages/ai/test/sampling-options.test.ts:107
-		{name: "omits sampling params when neither options nor model set them", absent: []string{"temperature", "top_p"}},
-		// upstream: packages/ai/test/sampling-options.test.ts:217
-		{name: "overrides named request fields", options: StreamOptions{Temperature: 0, TemperatureSet: true, SamplingParams: map[string]any{"temperature": 1}}, want: map[string]any{"temperature": float64(1)}},
-		// upstream: packages/ai/test/sampling-options.test.ts:226
-		{name: "is ignored by non-OpenAI-compatible APIs", anthropic: true, options: StreamOptions{SamplingParams: map[string]any{"top_p": 0.9, "top_k": 40}}, absent: []string{"top_p", "top_k"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var provider Provider = NewOpenAIProvider(OpenAIConfig{APIKey: "fake-key", Model: "custom-model", ProviderID: "custom-provider", BaseURL: "http://127.0.0.1:9/v1"})
-			if tc.anthropic {
-				// 0.99.1 builds this model with the shared makeModel fixture (sampling-options.test.ts:25-39).
-				provider = NewAnthropicProvider(AnthropicConfig{APIKey: "fake-key", Model: "custom-model", ProviderID: "custom-provider", BaseURL: "http://127.0.0.1:9/v1"})
-			}
-			payload := captureSamplingPayload(t, provider, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("Hello")}}}), tc.options)
-			for key, want := range tc.want {
-				if !reflect.DeepEqual(payload[key], want) {
-					t.Errorf("%s = %#v, want %#v", key, payload[key], want)
-				}
-			}
-			for _, key := range tc.absent {
-				if value, ok := payload[key]; ok {
-					t.Errorf("%s must be absent, got %#v", key, value)
-				}
-			}
-		})
-	}
-}
-
 // upstream: packages/ai/test/sampling-options.test.ts:115 (#9506): model defaults apply to direct stream()/complete() calls, not only streamSimple(); request keys take precedence.
 func TestSamplingOptionsModelDefaultsOnDirectStreamUpstream(t *testing.T) {
 	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses} {

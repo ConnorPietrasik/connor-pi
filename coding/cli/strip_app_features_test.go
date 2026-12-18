@@ -38,7 +38,6 @@ func TestStripPigletBuilderBuildOmitsPigletbuild(t *testing.T) {
 	assertStripBuildOmits(t, pigstrip.PigletBuilder, "github.com/Pi-in-Go/PiG/coding/pigletbuild")
 }
 
-
 // A Piglet that strips docs, at runtime or by compiling them out of its Binary, answers `pig docs` with the stripped
 // message and exit 1 and writes no bundle. Stock prints the docs directory.
 func TestStripDocsCommandReportsStripped(t *testing.T) {

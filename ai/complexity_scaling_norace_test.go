@@ -79,32 +79,6 @@ func openAIToolArgumentsBody(deltas int) string {
 	return body.String()
 }
 
-func anthropicTextBody(deltas int) string {
-	var body strings.Builder
-	body.WriteString(anthropicFixtureEvent("message_start", `{"message":{"id":"msg","usage":{"input_tokens":12,"output_tokens":0}}}`))
-	body.WriteString(anthropicFixtureEvent("content_block_start", `{"index":0,"content_block":{"type":"text","text":""}}`))
-	for i := range deltas {
-		body.WriteString(anthropicFixtureEvent("content_block_delta", fmt.Sprintf(`{"index":0,"delta":{"type":"text_delta","text":"word%d %s"}}`, i%10, scalingDeltaPadding)))
-	}
-	body.WriteString(anthropicFixtureEvent("content_block_stop", `{"index":0}`))
-	body.WriteString(anthropicFixtureEnd("end_turn"))
-	return body.String()
-}
-
-func anthropicToolArgumentsBody(deltas int) string {
-	var body strings.Builder
-	body.WriteString(anthropicFixtureEvent("message_start", `{"message":{"id":"msg","usage":{"input_tokens":12,"output_tokens":0}}}`))
-	body.WriteString(anthropicFixtureEvent("content_block_start", `{"index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"write","input":{}}}`))
-	body.WriteString(anthropicFixtureEvent("content_block_delta", `{"index":0,"delta":{"type":"input_json_delta","partial_json":"{\"path\":\"a.txt\",\"content\":\""}}`))
-	for i := range deltas {
-		body.WriteString(anthropicFixtureEvent("content_block_delta", fmt.Sprintf(`{"index":0,"delta":{"type":"input_json_delta","partial_json":"line %d %s\\n"}}`, i%10, scalingDeltaPadding)))
-	}
-	body.WriteString(anthropicFixtureEvent("content_block_delta", `{"index":0,"delta":{"type":"input_json_delta","partial_json":"\"}"}}`))
-	body.WriteString(anthropicFixtureEvent("content_block_stop", `{"index":0}`))
-	body.WriteString(anthropicFixtureEnd("tool_use"))
-	return body.String()
-}
-
 func responsesTextBody(deltas int) string {
 	var body strings.Builder
 	body.WriteString("data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\"}}\n\n")
@@ -141,23 +115,6 @@ func TestScalingProviderStreamPerDelta(t *testing.T) {
 			}
 		}})
 	}
-	for _, tc := range []struct {
-		name string
-		body func(int) string
-	}{
-		{"anthropic-messages text deltas", anthropicTextBody},
-		{"anthropic-messages tool-call argument deltas", anthropicToolArgumentsBody},
-	} {
-		testscaling.Check(t, testscaling.Case{Name: tc.name, Size: 300, Bound: testscaling.Linear, Prepare: func(n int) func() {
-			body := tc.body(n)
-			provider := &anthropicProvider{cfg: AnthropicConfig{Model: "claude-haiku-4-5", ProviderID: "anthropic"}}
-			return func() {
-				builder := newAssistantStreamBuilder(context.Background(), APIAnthropicMessages, "anthropic", "claude-haiku-4-5")
-				provider.parseAnthropicSSE(context.Background(), strings.NewReader(body), builder, anthropicStreamNames{})
-				scalingDrain(builder.stream, nil)
-			}
-		}})
-	}
 }
 
 // A provider request converts and encodes the whole transcript once per turn, which is linear in the history.
@@ -172,13 +129,4 @@ func TestScalingProviderRequestPerTurn(t *testing.T) {
 			}
 		}})
 	}
-	testscaling.Check(t, testscaling.Case{Name: "anthropic-messages request at history n", Size: 40, Bound: testscaling.Linear, Prepare: func(n int) func() {
-		transcript := NormalizeContext(scalingHistory(n))
-		body := anthropicTextBody(1)
-		model := &Model{ID: "claude-haiku-4-5", Input: []string{"text"}, Capabilities: ModelCapabilities{ContextWindow: 200000, MaxOutputTokens: 8192}, ProviderMeta: ProviderMetadata{API: APIAnthropicMessages, ProviderID: "anthropic", BaseURL: "http://scaling.invalid"}}
-		client := scalingSSEClient(body)
-		return func() {
-			scalingDrain(StreamSimple(context.Background(), model, transcript, StreamOptions{APIKey: "test", Fetch: client}))
-		}
-	}})
 }

@@ -1,6 +1,6 @@
 export default function (pi) {
   pi.registerProvider("openai", { baseUrl: "https://omitted.invalid/v1" });
-  pi.registerProvider("anthropic", { baseUrl: "https://empty.invalid/v1", models: [] });
+  pi.registerProvider("groq", { baseUrl: "https://empty.invalid/v1", models: [] });
   pi.registerProvider("node-collision", {
     baseUrl: "https://collision.invalid/v1",
     api: "openai-responses",

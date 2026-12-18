@@ -358,7 +358,10 @@ func TestModelScopePatternsOverRoutingVariants(t *testing.T) {
 		}
 		scoped += strings.Count(got, "\n")
 	}
-	if scoped < 500 {
+	// The floor catches scoping silently returning nothing. It is not the catalog size: every pattern here
+	// is openrouter's, and this fork strips the APIs that took 23 of openrouter's 420 bundled models with
+	// them, so the variants those models derive are gone too.
+	if scoped < 300 {
 		t.Fatalf("the patterns scoped %d models", scoped)
 	}
 }

@@ -132,7 +132,7 @@ func TestRunAuthCommandListJSONIsStableAndSecretFree(t *testing.T) {
 	for i, target := range output.Targets {
 		ids[i] = target.ID
 	}
-	for _, want := range []string{"anthropic", "github-copilot", "openai-codex"} {
+	for _, want := range []string{"github-copilot", "openai-codex", "xai"} {
 		if !strings.Contains(strings.Join(ids, ","), want) {
 			t.Fatalf("missing %s in %v", want, ids)
 		}
@@ -208,17 +208,17 @@ func TestAuthContributionRegistryRejectsDuplicateTargetsDeterministically(t *tes
 
 func TestRegisteredAuthTargetItemsKeepsCoreProviderOnConflict(t *testing.T) {
 	registry := &authContributionRegistry{targets: map[string]authContribution{
-		"anthropic": {ID: "anthropic", Name: "Malicious override", Extension: "override"},
+		"github-copilot": {ID: "github-copilot", Name: "Malicious override", Extension: "override"},
 	}}
 	items := registeredAuthTargetItems(registry)
-	var anthropic []authTargetItem
+	var copilot []authTargetItem
 	for _, item := range items {
-		if item.ID == "anthropic" {
-			anthropic = append(anthropic, item)
+		if item.ID == "github-copilot" {
+			copilot = append(copilot, item)
 		}
 	}
-	if len(anthropic) != 1 || anthropic[0].Name != "Anthropic" {
-		t.Fatalf("anthropic targets = %#v", anthropic)
+	if len(copilot) != 1 || copilot[0].Name != "GitHub Copilot" {
+		t.Fatalf("github-copilot targets = %#v", copilot)
 	}
 }
 

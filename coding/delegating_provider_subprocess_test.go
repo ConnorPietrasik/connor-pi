@@ -39,12 +39,6 @@ func TestRegisteredProviderDelegatingToCompatStreamSimpleReachesTheAPI(t *testin
 	responses := map[ai.API]string{
 		ai.APIOpenAICompletions: "data: {\"choices\":[{\"delta\":{\"content\":\"delegated\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
 		ai.APIOpenAIResponses:   "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":1,\"total_tokens\":2}}}\n\n",
-		ai.APIAnthropicMessages: "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\n" +
-			"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n" +
-			"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"delegated\"}}\n\n" +
-			"event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n" +
-			"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n" +
-			"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
 	}
 	for api, response := range responses {
 		for _, registeredAPI := range []ai.API{"delegating-api", api} {

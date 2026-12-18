@@ -3,11 +3,7 @@ package ai
 // pi: packages/ai/src/oauth.ts
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"net/http"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -29,46 +25,9 @@ func oauthAuthCatalogProvider(t *testing.T, id string) *ModelsProvider {
 
 // Ports packages/ai/test/oauth-auth.test.ts:21,30,37,42,47,53,58,64,83,101,130,148.
 func TestOAuthAuthAdaptersUpstream(t *testing.T) {
-	t.Run("keeps the extension OAuth barrel free of built-in flow implementations", func(t *testing.T) {
-		// The native SDK package is the Go extension barrel. Inspect all its public declarations, not the linked host's implementation package.
-		files, err := filepath.Glob("../extensions/sdk/*.go")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(files) == 0 {
-			t.Fatal("SDK sources missing")
-		}
-		for _, path := range files {
-			if strings.HasSuffix(path, "_test.go") {
-				continue
-			}
-			file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, decl := range file.Decls {
-				switch d := decl.(type) {
-				case *ast.FuncDecl:
-					if d.Recv == nil && (d.Name.Name == "LoginAnthropic" || d.Name.Name == "AnthropicOAuth") {
-						t.Errorf("built-in flow exported in %s", path)
-					}
-				case *ast.GenDecl:
-					for _, spec := range d.Specs {
-						if v, ok := spec.(*ast.ValueSpec); ok {
-							for _, name := range v.Names {
-								if name.Name == "AnthropicOAuth" {
-									t.Errorf("built-in adapter exported in %s", path)
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	})
 	// .upstream/v0.99.1/packages/ai/test/oauth-auth.test.ts:32 adds openaiChatGPTOAuth ("openai") to the subscription flows.
 	t.Run("identifies only subscription-backed OAuth flows as subscriptions", func(t *testing.T) {
-		for _, id := range []string{"anthropic", "openai", "openai-codex", "github-copilot", "kimi-coding", "xai", "openrouter"} {
+		for _, id := range []string{"openai", "openai-codex", "github-copilot", "kimi-coding", "xai", "openrouter"} {
 			method, ok := OAuthProviderAuth(id)
 			if !ok || method.IsSubscription != (id != "openrouter") {
 				t.Errorf("%s method=%+v present=%v", id, method, ok)
@@ -85,7 +44,7 @@ func TestOAuthAuthAdaptersUpstream(t *testing.T) {
 			t.Fatalf("auth=%+v oauth=%+v", provider.Auth, provider.Auth.OAuth)
 		}
 	})
-	for _, id := range []string{"anthropic", "openai-codex", "xai", "openrouter"} {
+	for _, id := range []string{"openai-codex", "xai", "openrouter"} {
 		t.Run(id+" toAuth derives the api key from the access token", func(t *testing.T) {
 			method, ok := OAuthProviderAuth(id)
 			if !ok {
@@ -125,16 +84,6 @@ func TestOAuthAuthAdaptersUpstream(t *testing.T) {
 			}
 		}
 	})
-	t.Run("anthropic refresh exchanges the refresh token and returns a typed credential", func(t *testing.T) {
-		withMockCopilotClient(t, func(*http.Request) (*http.Response, error) {
-			return metaJSONResponse(200, map[string]any{"access_token": "new-access", "refresh_token": "new-refresh", "expires_in": 3600}), nil
-		})
-		method, _ := OAuthProviderAuth("anthropic")
-		cred, err := method.Refresh(t.Context(), Credential{Type: CredentialOAuth, Access: "old", Refresh: "old-r"})
-		if err != nil || cred.Type != CredentialOAuth || cred.Access != "new-access" || cred.Refresh != "new-refresh" || cred.Expires <= time.Now().UnixMilli() {
-			t.Fatalf("refresh=%#v %v", cred, err)
-		}
-	})
 	t.Run("github-copilot refresh preserves the enterprise domain", func(t *testing.T) {
 		var urls []string
 		withMockCopilotClient(t, func(r *http.Request) (*http.Response, error) {
@@ -150,7 +99,7 @@ func TestOAuthAuthAdaptersUpstream(t *testing.T) {
 			t.Fatalf("refresh=%#v %v urls=%v", cred, err, urls)
 		}
 	})
-	for _, tc := range []struct{ id, access, url string }{{"anthropic", "oauth-access-token", ""}, {"github-copilot", "tid=abc;exp=123;proxy-ep=proxy.business.githubcopilot.com;rest", "https://api.business.githubcopilot.com"}} {
+	for _, tc := range []struct{ id, access, url string }{{"github-copilot", "tid=abc;exp=123;proxy-ep=proxy.business.githubcopilot.com;rest", "https://api.business.githubcopilot.com"}} {
 		t.Run("Models.getAuth "+tc.id, func(t *testing.T) {
 			store := NewInMemoryCredentialStore()
 			defer store.operations.Wait()
@@ -164,7 +113,7 @@ func TestOAuthAuthAdaptersUpstream(t *testing.T) {
 			models.SetProvider(oauthAuthCatalogProvider(t, tc.id))
 			defer models.Close()
 			result, err := models.GetAuth(t.Context(), tc.id)
-			if err != nil || result == nil || result.Auth.APIKey != tc.access || result.Auth.BaseURL != tc.url || (tc.id == "anthropic" && result.Source != "OAuth") {
+			if err != nil || result == nil || result.Auth.APIKey != tc.access || result.Auth.BaseURL != tc.url || result.Source != "OAuth" {
 				t.Fatalf("auth=%#v %v", result, err)
 			}
 		})

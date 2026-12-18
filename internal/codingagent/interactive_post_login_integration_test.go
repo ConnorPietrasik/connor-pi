@@ -140,7 +140,7 @@ func (h *postLoginModelHandle) SetModel(model *ai.Model, options ...ModelMutatio
 }
 
 func TestPostLoginOAuthUsesSessionPersistenceAndThinking(t *testing.T) {
-	for _, provider := range []string{"anthropic", "github-copilot", "openai-codex"} {
+	for _, provider := range []string{"openai", "github-copilot"} {
 		t.Run(provider, func(t *testing.T) {
 			m := newPostLoginTestMode(t)
 			handle := &postLoginModelHandle{recordingCompactHandle: &recordingCompactHandle{agent: m.agent}, settings: m.opts.SettingsManager}

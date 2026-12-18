@@ -68,28 +68,6 @@ func GitHubCopilotClassifierModels() ClassifierModelCatalog {
 	return classifierModelCatalog("github-copilot")
 }
 
-// GoogleModels is GOOGLE_MODELS.
-func GoogleModels() ChatModelCatalog { return chatModelCatalog("google") }
-
-// GoogleImageModels is GOOGLE_IMAGE_MODELS.
-func GoogleImageModels() ImageModelCatalog { return imageModelCatalog("google") }
-
-// GoogleClassifierModels is GOOGLE_CLASSIFIER_MODELS.
-func GoogleClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("google") }
-
-// GoogleAIUltraModels is GOOGLE_AI_ULTRA_MODELS.
-func GoogleAIUltraModels() ChatModelCatalog { return chatModelCatalog(GoogleAIUltraProviderID) }
-
-// GoogleAIUltraImageModels is GOOGLE_AI_ULTRA_IMAGE_MODELS.
-func GoogleAIUltraImageModels() ImageModelCatalog {
-	return imageModelCatalog(GoogleAIUltraProviderID)
-}
-
-// GoogleAIUltraClassifierModels is GOOGLE_AI_ULTRA_CLASSIFIER_MODELS.
-func GoogleAIUltraClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog(GoogleAIUltraProviderID)
-}
-
 // GroqModels is GROQ_MODELS.
 func GroqModels() ChatModelCatalog { return chatModelCatalog("groq") }
 
@@ -313,17 +291,6 @@ func TypesafeImageModels() ImageModelCatalog { return imageModelCatalog("typesaf
 
 // TypesafeClassifierModels is TYPESAFE_CLASSIFIER_MODELS.
 func TypesafeClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("typesafe") }
-
-// VercelAIGatewayModels is VERCEL_AI_GATEWAY_MODELS.
-func VercelAIGatewayModels() ChatModelCatalog { return chatModelCatalog("vercel-ai-gateway") }
-
-// VercelAIGatewayImageModels is VERCEL_AI_GATEWAY_IMAGE_MODELS.
-func VercelAIGatewayImageModels() ImageModelCatalog { return imageModelCatalog("vercel-ai-gateway") }
-
-// VercelAIGatewayClassifierModels is VERCEL_AI_GATEWAY_CLASSIFIER_MODELS.
-func VercelAIGatewayClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog("vercel-ai-gateway")
-}
 
 // XAIModels is XAI_MODELS.
 func XAIModels() ChatModelCatalog { return chatModelCatalog("xai") }

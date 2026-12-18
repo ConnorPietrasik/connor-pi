@@ -133,12 +133,6 @@ type timeoutConnectionShape struct {
 // OpenAI-compatible gateway under a provider id the registry does not know.
 func timeoutConnectionShapes() []timeoutConnectionShape {
 	return []timeoutConnectionShape{
-		{"anthropic-messages API key", func(u string) Provider {
-			return NewAnthropicProvider(AnthropicConfig{BaseURL: u, APIKey: "test-key", Model: "claude-sonnet-4-20250514"})
-		}},
-		{"anthropic-messages OAuth token", func(u string) Provider {
-			return NewAnthropicProvider(AnthropicConfig{BaseURL: u, APIKey: "sk-ant-oat-test-token", Model: "claude-sonnet-4-20250514"})
-		}},
 		{"openai-completions API key", func(u string) Provider {
 			return NewOpenAIProvider(OpenAIConfig{BaseURL: u, APIKey: "test-key", Model: "gpt-test", ProviderID: "openai"})
 		}},

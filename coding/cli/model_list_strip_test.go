@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,14 +36,11 @@ func setStripTestEnv(t *testing.T, env map[string]string) {
 func TestPrintModelListOmitsStrippedAPIModels(t *testing.T) {
 	for _, tc := range strippedAPIAuthCases {
 		t.Run(string(tc.api), func(t *testing.T) {
-			setStripTestEnv(t, tc.env)
-			t.Setenv("ANTHROPIC_API_KEY", "x")
+			// openai keeps an API this fork offers, so the table keeps its models.
+			env := maps.Clone(tc.env)
+			env["OPENAI_API_KEY"] = "x"
+			setStripTestEnv(t, env)
 			dir := t.TempDir()
-			if !pigstrip.Has(pigstrip.ListAPIs, string(tc.api)) {
-				if out := captureStdout(func() { printModelTable(codingagent.NewModelRegistry(dir), "") }); !strings.Contains(out, tc.model) {
-					t.Fatalf("unstripped --list-models lacks %s:\n%s", tc.model, out)
-				}
-			}
 			t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(tc.api)))
 			out := captureStdout(func() { printModelTable(codingagent.NewModelRegistry(dir), "") })
 			for line := range strings.SplitSeq(out, "\n") {
@@ -50,8 +48,8 @@ func TestPrintModelListOmitsStrippedAPIModels(t *testing.T) {
 					t.Fatalf("--list-models lists a model of stripped %s: %q\n%s", tc.api, line, out)
 				}
 			}
-			if !strings.Contains(out, "claude-haiku-4-5") {
-				t.Fatalf("--list-models dropped anthropic with %s stripped:\n%s", tc.api, out)
+			if !strings.Contains(out, "gpt-4.1") {
+				t.Fatalf("--list-models dropped the offered openai models with %s stripped:\n%s", tc.api, out)
 			}
 		})
 	}
@@ -77,19 +75,14 @@ func TestSelectStartupModelSkipsStrippedAPIModels(t *testing.T) {
 				return result.Model.ProviderMeta.ProviderID + "/" + result.Model.ID
 			}
 			catalogRef := tc.provider + "/" + tc.model
-			if !pigstrip.Has(pigstrip.ListAPIs, string(tc.api)) {
-				if got := selectedRef(startupModelOptions{}); got != catalogRef {
-					t.Fatalf("unstripped startup selected %s, want the saved default %s", got, catalogRef)
-				}
-			}
 			t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(tc.api)))
 			if got, want := selectedRef(startupModelOptions{}), "none: "+codingagent.FormatNoModelsAvailableMessage(); got != want {
 				t.Fatalf("startup with only stripped %s authenticated selected %q, want %q", tc.api, got, want)
 			}
-			t.Setenv("ANTHROPIC_API_KEY", "x")
-			scope := startupModelOptions{ScopePatterns: []string{catalogRef, "anthropic/claude-haiku-4-5"}}
-			if got := selectedRef(scope); got != "anthropic/claude-haiku-4-5" {
-				t.Fatalf("--models %v selected %s with %s stripped, want anthropic/claude-haiku-4-5", scope.ScopePatterns, got, tc.api)
+			t.Setenv("OPENAI_API_KEY", "x")
+			scope := startupModelOptions{ScopePatterns: []string{catalogRef, "openai/gpt-4.1"}}
+			if got := selectedRef(scope); got != "openai/gpt-4.1" {
+				t.Fatalf("--models %v selected %s with %s stripped, want openai/gpt-4.1", scope.ScopePatterns, got, tc.api)
 			}
 		})
 	}
@@ -102,7 +95,6 @@ func TestStrippedProviderCustomModelIsNeitherOfferedNorALoadError(t *testing.T) 
 	for _, tc := range strippedAPIAuthCases {
 		t.Run(string(tc.api), func(t *testing.T) {
 			setStripTestEnv(t, tc.env)
-			t.Setenv("ANTHROPIC_API_KEY", "x")
 			dir := t.TempDir()
 			modelsJSON := `{"providers": {"` + tc.provider + `": {"apiKey": "x", "models": [{"id": "my-custom"}]}}}`
 			if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(modelsJSON), 0o600); err != nil {
@@ -146,12 +138,12 @@ func TestRPCGetAvailableModelsOmitsStrippedAPIModels(t *testing.T) {
 			env = append(env, name+"="+value)
 		}
 	}
-	env = append(env, "ANTHROPIC_API_KEY=x")
+	env = append(env, "OPENAI_API_KEY=x")
 	pigletPath := filepath.Join(t.TempDir(), "lean.yaml")
 	if err := os.WriteFile(pigletPath, []byte("name: lean\nstrip:\n  apis: ["+strings.Join(apis, ", ")+"]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p := startRPCProcessAt(t, t.TempDir(), env, "--no-extensions", "--no-session", "--piglet", pigletPath, "--model", "anthropic/claude-haiku-4-5")
+	p := startRPCProcessAt(t, t.TempDir(), env, "--no-extensions", "--no-session", "--piglet", pigletPath, "--model", "openai/gpt-4.1")
 	p.send(`{"id":"models","type":"get_available_models"}`)
 	var models []any
 	p.await("get_available_models", func(record rpcRecord) bool {
@@ -163,7 +155,7 @@ func TestRPCGetAvailableModelsOmitsStrippedAPIModels(t *testing.T) {
 		return true
 	})
 	p.closeAndWait("after get_available_models")
-	anthropic := false
+	offered := false
 	for _, value := range models {
 		model, _ := value.(map[string]any)
 		provider, _ := model["provider"].(string)
@@ -172,9 +164,9 @@ func TestRPCGetAvailableModelsOmitsStrippedAPIModels(t *testing.T) {
 				t.Fatalf("get_available_models lists %s/%v of stripped %s", provider, model["id"], tc.api)
 			}
 		}
-		anthropic = anthropic || provider == "anthropic"
+		offered = offered || provider == "openai"
 	}
-	if !anthropic {
-		t.Fatalf("get_available_models lacks the authenticated anthropic models: %v", models)
+	if !offered {
+		t.Fatalf("get_available_models lacks the authenticated openai models: %v", models)
 	}
 }

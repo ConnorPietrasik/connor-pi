@@ -74,26 +74,6 @@ func TestPrepareResponsesPromptAndConvertResponsesMessagesSeparation(t *testing.
 	}
 }
 
-// N10: truthy non-string promptFeedback.blockReason is treated as a prompt block, matching Pi's truthiness check.
-func TestGoogleStreamTruthyNonStringBlockReasonBlocksPrompt(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte(`data: {"promptFeedback":{"blockReason":42}}` + "\n\n"))
-	}))
-	defer server.Close()
-	provider := NewGoogleProvider(GoogleConfig{APIKey: "test-key", Model: "test-model", BaseURL: server.URL})
-	stream, err := provider.Stream(t.Context(), NormalizeContext(Context{
-		Messages: []Message{UserMessage{Content: UserText("hello"), Timestamp: 1}},
-	}), StreamOptions{})
-	if err != nil {
-		t.Fatalf("Stream failed: %v", err)
-	}
-	res := stream.Result()
-	if res.StopReason != StopReasonError || !strings.Contains(res.ErrorMessage, "Google prompt blocked: 42") {
-		t.Fatalf("result = stop=%q err=%q, want Google prompt blocked: 42", res.StopReason, res.ErrorMessage)
-	}
-}
-
 // L7: OnResponse callback error on a retried attempt in OpenRouterImages is unwrapped to the bare message.
 func TestOpenRouterImagesOnResponseCallbackErrorIsUnwrapped(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

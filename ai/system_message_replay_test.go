@@ -233,25 +233,6 @@ func payloadNames(t *testing.T, values any, path ...string) []string {
 	return names
 }
 
-func TestTranscriptFoldsAnthropicUpdatesIntoSystemPromptWithoutNativeSupport(t *testing.T) {
-	for _, compat := range []*AnthropicMessagesCompat{nil, {SupportsMidConvoToolChanges: new(true)}} {
-		provider := NewAnthropicProvider(AnthropicConfig{APIKey: "test", Model: "custom-claude", ProviderID: "anthropic", Compat: compat}).(*anthropicProvider)
-		payload := capturePayloadVia(t, func(client *http.Client) { provider.client = client }, func() (*AssistantMessageEventStream, error) {
-			return provider.Stream(context.Background(), foldContext(), StreamOptions{})
-		}, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
-
-		if got := payloadNames(t, payload["system"], "text"); !slices.Equal(got, []string{foldedPrompt}) {
-			t.Errorf("compat %+v system = %q", compat, got)
-		}
-		if got := payloadNames(t, payload["tools"], "name"); !slices.Equal(got, []string{"late_tool"}) {
-			t.Errorf("compat %+v tools = %v", compat, got)
-		}
-		if got := payloadNames(t, payload["messages"], "role"); !slices.Equal(got, []string{"user"}) {
-			t.Errorf("compat %+v message roles = %v", compat, got)
-		}
-	}
-}
-
 func TestTranscriptFoldsOpenAIResponsesUpdatesIntoLeadingDeveloperMessage(t *testing.T) {
 	provider := NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test", Model: "custom-model", ProviderID: "openai", IsReasoning: true}).(*openAIResponsesProvider)
 	payload := capturePayloadVia(t, func(client *http.Client) { provider.client = client }, func() (*AssistantMessageEventStream, error) {

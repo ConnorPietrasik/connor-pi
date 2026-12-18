@@ -77,16 +77,12 @@ func apiStreamProvider(api API, model *Model, options StreamOptions) (Provider, 
 		return NewPiMessagesProvider(PiMessagesConfig{ModelMetadata: model, APIKey: options.APIKey, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers}), nil
 	}
 	meta.API = api
-	if err := strippedDirectAPIError(api, model, options.Env); err != nil {
+	if err := strippedDirectAPIError(api, model); err != nil {
 		return nil, err
 	}
 	key, err := directSimpleAPIKey(meta, options)
 	if err != nil {
-		if api != APIAnthropicMessages {
-			return nil, err
-		}
-		// upstream: anthropic-messages.ts:611-613 stream asserts the request auth inside its own try block, so a missing key ends the stream with the abort-aware stop reason, unlike streamSimple (:933-935), whose assertion is a setup failure.
-		key = ""
+		return nil, err
 	}
 	return directAPIProviderFor(api, model, key, options.Env)
 }
@@ -99,9 +95,6 @@ func GoogleGenerativeAIAPI() *ProviderStreams { return apiStreams(APIGoogleGener
 
 // GoogleInteractionsAPI is the google-interactions API (googleInteractionsApi).
 func GoogleInteractionsAPI() *ProviderStreams { return apiStreams(APIGoogleInteractions) }
-
-// MistralConversationsAPI is the mistral-conversations API (mistralConversationsApi).
-func MistralConversationsAPI() *ProviderStreams { return apiStreams(APIMistralConversations) }
 
 // OpenAICodexResponsesAPI is the openai-codex-responses API (openAICodexResponsesApi).
 func OpenAICodexResponsesAPI() *ProviderStreams { return apiStreams(APIOpenAICodexResponses) }
@@ -135,16 +128,6 @@ func StreamGoogle(ctx context.Context, model *Model, transcript TranscriptContex
 // StreamSimpleGoogle is the google-generative-ai simple stream (legacy-api-aliases.ts streamSimpleGoogle).
 func StreamSimpleGoogle(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
 	return GoogleGenerativeAIAPI().StreamSimple(ctx, model, transcript, options)
-}
-
-// StreamMistral is the mistral-conversations stream (legacy-api-aliases.ts streamMistral).
-func StreamMistral(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return MistralConversationsAPI().Stream(ctx, model, transcript, options)
-}
-
-// StreamSimpleMistral is the mistral-conversations simple stream (legacy-api-aliases.ts streamSimpleMistral).
-func StreamSimpleMistral(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return MistralConversationsAPI().StreamSimple(ctx, model, transcript, options)
 }
 
 // StreamOpenAICodexResponses is the openai-codex-responses stream (legacy-api-aliases.ts streamOpenAICodexResponses).

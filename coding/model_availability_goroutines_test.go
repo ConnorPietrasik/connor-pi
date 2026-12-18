@@ -18,7 +18,7 @@ func goroutinesCreated() uint64 {
 // one per provider, twice, in the availability pass. A pass that runs no extension code now runs its providers on the caller, in provider order.
 func TestOfflineModelPassesRunProvidersOnTheCaller(t *testing.T) {
 	clearProviderEnvKeys(t)
-	services := registrationServices(t, map[string]ai.Credential{"anthropic": {Type: ai.CredentialAPIKey, Key: "stored"}})
+	services := registrationServices(t, map[string]ai.Credential{"groq": {Type: ai.CredentialAPIKey, Key: "stored"}})
 	runtime := services.ModelRuntime()
 	ctx := context.Background()
 	refresh := func() {
@@ -42,7 +42,7 @@ func TestOfflineModelPassesRunProvidersOnTheCaller(t *testing.T) {
 	if restore > 40 {
 		t.Errorf("an offline refresh started %d goroutines, want at most 40", restore)
 	}
-	if !runtime.HasConfiguredAuth("anthropic") || len(providerModelIDs(runtime.GetAvailableSnapshot(), "anthropic")) == 0 {
+	if !runtime.HasConfiguredAuth("groq") || len(providerModelIDs(runtime.GetAvailableSnapshot(), "groq")) == 0 {
 		t.Fatal("the passes did not publish the stored credential's provider")
 	}
 }

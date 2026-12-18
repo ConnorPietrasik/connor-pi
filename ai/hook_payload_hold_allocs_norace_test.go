@@ -27,8 +27,8 @@ func TestHookedRequestHoldsThePayloadOrderWithoutAllocating(t *testing.T) {
 	envLookupAllocs := testing.AllocsPerRun(100, func() { _ = os.Getenv("PI_CACHE_RETENTION") })
 	providers := hookedProviders()
 	// pi-messages calls resolvePiMessagesCacheRetention -> os.Getenv("PI_CACHE_RETENTION") once per payload.
-	envLookups := map[string]float64{"google": 0, "pi-messages": 1}
-	for name, base := range map[string]float64{"google": 59, "pi-messages": 9} {
+	envLookups := map[string]float64{"pi-messages": 1}
+	for name, base := range map[string]float64{"pi-messages": 9} {
 		want := base + envLookups[name]*envLookupAllocs
 		t.Run(name, func(t *testing.T) {
 			if got := hookedRequestAllocs(t, providers[name]); got > want {

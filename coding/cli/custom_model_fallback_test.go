@@ -12,7 +12,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding"
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
 // customModelFields are the members a custom model id takes from the provider's model it is a copy of: every member but id and name
@@ -118,8 +117,8 @@ func TestStartupCustomModelIDIsACopyOfTheProvidersModel(t *testing.T) {
 		{name: "built-in OAuth subscription provider", provider: "openai-codex", sibling: defaultOf("openai-codex")},
 	}
 	for _, tc := range cases {
-		if tc.provider == "mistral" && pigstrip.Has(pigstrip.ListAPIs, "mistral-conversations") {
-			continue // a Piglet that strips the Mistral API has no mistral provider to copy a model from
+		if ai.ProviderStripped(tc.provider) {
+			continue // a provider whose catalog models all sit on stripped APIs has no model to copy a custom id from
 		}
 		t.Run(tc.name, func(t *testing.T) {
 			dir := isolateProviderAuthEnv(t)

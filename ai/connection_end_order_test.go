@@ -23,6 +23,9 @@ import (
 //     `fetch failed: other side closed (UND_ERR_SOCKET)` 560 of 560, `fetch failed` 560 of 560.
 //
 // Node reports the read's result in both orders because libuv reads a ready socket before it writes to it; socketFailure carries that order.
+//
+// The oracle also probed @anthropic-ai/sdk and @google/genai; those shapes are gone with the APIs this fork strips, so
+// only the Stainless openai shapes below remain.
 type connectionEnd struct {
 	name string
 	// afterBody is order A: the server reads the request body to its end first. Order B acts as soon as the request headers are parsed.
@@ -112,15 +115,11 @@ func sdkConnectionError(detail string) string { return "Connection error.: " + d
 
 func connectionEndShapes() []connectionEndShape {
 	shapes := []connectionEndShape{
-		{"anthropic API key", AnthropicMessagesAPI, APIAnthropicMessages, "anthropic", "claude-sonnet-4-20250514", "test-key", "", sdkConnectionError},
-		{"anthropic OAuth token", AnthropicMessagesAPI, APIAnthropicMessages, "anthropic", "claude-sonnet-4-20250514", "sk-ant-oat-test-token", "", sdkConnectionError},
 		{"openai-completions custom base URL", OpenAICompletionsAPI, APIOpenAICompletions, "my-gateway", "gateway-model", "test-key", "/v1", sdkConnectionError},
 		{"openai-responses API key", OpenAIResponsesAPI, APIOpenAIResponses, "openai", "gpt-test", "test-key", "/v1", sdkConnectionError},
 		{"openai-responses custom base URL", OpenAIResponsesAPI, APIOpenAIResponses, "my-gateway", "gateway-model", "test-key", "/v1", sdkConnectionError},
-		// @google/genai rejects with fetch's own error; google-generative-ai.ts:290 formats it with formatProviderError(normalizeProviderError(error)).
-		{"google-generative-ai", GoogleGenerativeAIAPI, APIGoogleGenerativeAI, "google", "gemini-2.5-flash", "test-key", "/v1beta", func(detail string) string { return "fetch failed: " + detail }},
 	}
-	return append(shapes, connectionEndMistralShapes()...)
+	return shapes
 }
 
 // result streams one request with prompt as the user's text through the shape's API module, as Pi's stream() does, and returns its message.

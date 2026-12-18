@@ -75,9 +75,11 @@ func TestFindInitialModelUsesAvailableSnapshotAndSavedIdentity(t *testing.T) {
 			calls: []string{"model:absent/saved", "available"},
 		},
 		{
+			// The snapshot lists groq first, but openai is declared earlier, and the declaration wins.
+			// Anthropic was this row's earlier provider; it is gone, so the pair is one that still exists.
 			name:      "provider declaration order precedes snapshot order",
-			available: []RuntimeModel{{Provider: "openai", ID: providerDefault("openai")}, {Provider: "anthropic", ID: "claude-opus-5-5"}},
-			want:      "anthropic/claude-opus-5-5", thinking: DefaultThinkingLevel, calls: []string{"available"},
+			available: []RuntimeModel{{Provider: "groq", ID: providerDefault("groq")}, {Provider: "openai", ID: providerDefault("openai")}},
+			want:      "openai/" + providerDefault("openai"), thinking: DefaultThinkingLevel, calls: []string{"available"},
 		},
 	} {
 		t.Run(row.name, func(t *testing.T) {

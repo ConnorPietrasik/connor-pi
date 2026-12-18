@@ -1,7 +1,6 @@
 package codingagent
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -61,20 +60,6 @@ func assertLoginFailureShownAsPi(t *testing.T, m *InteractiveMode, want string) 
 	}
 }
 
-func TestSlashLoginRejectedOpenAICodexClosesDialogAndReportsError(t *testing.T) {
-	original := loginOpenAICodex
-	t.Cleanup(func() { loginOpenAICodex = original })
-	loginOpenAICodex = func(context.Context, ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
-		return ai.OAuthCredentials{}, errors.New("401 Bad credentials")
-	}
-	m := newLoginFailureMode(t)
-	done := runLoginCommand(t, m, "/login openai-codex")
-	waitForRender(t, m.editorContainer, "Select OpenAI Codex login method")
-	deliverModalInput(t, m, []byte("\r"))
-	awaitLoginCommand(t, done)
-	assertLoginFailureShownAsPi(t, m, "Error: Failed to login to "+buildAuthProviderName("openai-codex")+": 401 Bad credentials")
-}
-
 func TestSlashLoginRejectedGitHubCopilotClosesDialogAndReportsError(t *testing.T) {
 	t.Setenv("PIG_PARITY_LOGIN_DIALOG", "unauthorized")
 	m := newLoginFailureMode(t)
@@ -92,12 +77,12 @@ func TestSlashLoginRejectedGitHubCopilotClosesDialogAndReportsError(t *testing.T
 
 func TestRegisteredOAuthLoginRejectedReturnsPiFailure(t *testing.T) {
 	m := newLoginFailureMode(t)
-	provider := rejectedLoginProvider{parityOAuthProvider{id: "anthropic", name: "Anthropic"}}
+	provider := rejectedLoginProvider{parityOAuthProvider{id: "openrouter", name: "OpenRouter"}}
 	done := make(chan error, 1)
 	go func() { done <- m.runLoginRegisteredOAuth(t.Context(), provider, testOAuthLoginName(provider), "") }()
 	select {
 	case err := <-done:
-		if err == nil || err.Error() != "Failed to login to Anthropic: Token exchange failed: 400 invalid_grant" {
+		if err == nil || err.Error() != "Failed to login to OpenRouter: Token exchange failed: 400 invalid_grant" {
 			t.Fatalf("rejected login err = %v", err)
 		}
 	case <-time.After(10 * time.Second):

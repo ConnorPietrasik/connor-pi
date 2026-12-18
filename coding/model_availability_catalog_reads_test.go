@@ -75,7 +75,7 @@ func clearProviderEnvKeys(t *testing.T) {
 // A registration snapshot publishes the models of every configured provider, including a static built-in provider whose catalog it composes only after learning that the provider is configured.
 func TestRegistrationSnapshotPublishesConfiguredStaticProviderCatalog(t *testing.T) {
 	clearProviderEnvKeys(t)
-	services := registrationServices(t, map[string]ai.Credential{"anthropic": {Type: ai.CredentialAPIKey, Key: "stored"}})
+	services := registrationServices(t, map[string]ai.Credential{"groq": {Type: ai.CredentialAPIKey, Key: "stored"}})
 	runtime := services.ModelRuntime()
 	if _, err := runtime.GetAvailable(context.Background()); err != nil {
 		t.Fatal(err)
@@ -89,8 +89,8 @@ func TestRegistrationSnapshotPublishesConfiguredStaticProviderCatalog(t *testing
 	if snapshot == nil {
 		t.Fatal("snapshot is nil, want an empty or populated list")
 	}
-	want := len(ai.ListModels("anthropic"))
-	if got := len(providerModelIDs(snapshot, "anthropic")); got != want || want == 0 {
+	want := len(ai.ListModels("groq"))
+	if got := len(providerModelIDs(snapshot, "groq")); got != want || want == 0 {
 		t.Fatalf("configured static provider published %d models, want %d", got, want)
 	}
 	if got := providerModelIDs(snapshot, "openai"); len(got) != 0 {

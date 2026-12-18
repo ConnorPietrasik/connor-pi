@@ -21,13 +21,4 @@ func TestRawReplacementBodiesAreWrittenAsJSONStringifyWritesThem(t *testing.T) {
 			t.Errorf("body = %s\nwant   %s", body, want)
 		}
 	})
-	t.Run("anthropicWireBody", func(t *testing.T) {
-		body, _, err := anthropicWireBody(json.RawMessage(raw))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if wantStream := want[:len(want)-1] + `,"stream":true}`; string(body) != wantStream {
-			t.Errorf("body = %s\nwant   %s", body, wantStream)
-		}
-	})
 }

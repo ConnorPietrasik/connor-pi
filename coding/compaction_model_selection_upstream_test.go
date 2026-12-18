@@ -1,11 +1,6 @@
 package coding
 
 import (
-	"context"
-	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/agent"
@@ -80,75 +75,6 @@ func TestCompactionNewModelPolicyUpstream(t *testing.T) {
 		}
 		if got := settings.ReserveTokens; got != 10 {
 			t.Fatalf("small reserve=%d", got)
-		}
-	})
-}
-
-// Pi: packages/coding-agent/src/core/settings-manager.ts:19 (CompactionModelOverride.reserveTokens); packages/coding-agent/src/core/settings-manager.ts:20 (CompactionModelOverride.keepRecentTokens); packages/coding-agent/src/core/settings-manager.ts:32 (CompactionSettingsJSON.modelOverrides).
-func TestCompactionCapturesModelBeforeAuthUpstream(t *testing.T) {
-	// agent-session-compaction-model-overrides.test.ts:146 (Pi 6fcb4867 dropped its maxTokens assertion: summaries set none).
-	// Go provider auth resolves inside Stream; the callback changes the live model before the request reaches HTTP.
-	t.Run("captures model identity before awaiting summarization auth", func(t *testing.T) {
-		services := newTestServices(t)
-		if err := services.SettingsManager().UpdateGlobal(func(settings *icodingagent.Settings) {
-			settings.Compaction = &icodingagent.CompactionSettingsJSON{ModelOverrides: map[string]icodingagent.CompactionModelOverride{"faux/first": {ReserveTokens: new(2000.), KeepRecentTokens: new(150.)}, "faux/second": {ReserveTokens: new(4000.), KeepRecentTokens: new(20000.)}}}
-		}); err != nil {
-			t.Fatal(err)
-		}
-		type request struct {
-			ID        string `json:"model"`
-			MaxTokens int    `json:"max_tokens"`
-		}
-		requests := make(chan request, 1)
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var body request
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-				t.Error(err)
-			}
-			// A second request is a failure to report, not a reason to block the handler: Compact would wait on the response forever.
-			select {
-			case requests <- body:
-			default:
-				t.Errorf("unexpected additional summary request %+v", body)
-			}
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"summary\",\"usage\":{}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"summary\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
-		}))
-		defer server.Close()
-		var session *Session
-		second := &ai.Model{ID: "second", Provider: ai.NewFauxProvider(ai.FauxConfig{ProviderID: "faux", Model: "second"}), Capabilities: ai.ModelCapabilities{ContextWindow: 128000, MaxOutputTokens: 8192}}
-		provider := ai.NewAnthropicProvider(ai.AnthropicConfig{ProviderID: "faux", Model: "first", BaseURL: server.URL, GetAPIKey: func(context.Context) (string, error) {
-			if err := session.SetModel(second); err != nil {
-				return "", err
-			}
-			return "test-key", nil
-		}})
-		first := &ai.Model{ID: "first", Provider: provider, Capabilities: ai.ModelCapabilities{ContextWindow: 128000, MaxOutputTokens: 8192}}
-		var err error
-		session, err = NewSession(services, SessionOptions{Model: first, SkipBuiltinTools: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() {
-			if err := session.Close(); err != nil {
-				t.Error(err)
-			}
-		}()
-		seedCompactionCatalogHistory(t, session, 650)
-		runCompactionCatalogOperation(t, session, func() error { _, err := session.Compact(t.Context(), ""); return err })
-		if session.Model().ID != "second" {
-			t.Fatal("auth callback did not change the live model")
-		}
-		select {
-		case got := <-requests:
-			if got.ID != "first" {
-				t.Fatalf("request=%+v", got)
-			}
-		default:
-			t.Fatal("summary request missing")
-		}
-		if len(requests) != 0 {
-			t.Fatal("unexpected additional summary request")
 		}
 	})
 }

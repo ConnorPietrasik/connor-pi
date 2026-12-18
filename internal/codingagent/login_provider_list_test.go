@@ -47,7 +47,7 @@ func TestOAuthProviderListMatchesUpstreamAccountProviderNames(t *testing.T) {
 			t.Errorf("%s picker name = %q, want the catalog provider name %q", id, got.Name, want)
 		}
 	}
-	for id, want := range map[string]string{"openai": "OpenAI", "openai-codex": "OpenAI Codex", "meta": "Meta"} {
+	for id, want := range map[string]string{"openai": "OpenAI", "openrouter": "OpenRouter", "meta": "Meta"} {
 		if got, ok := findOAuthProvider(providers, id); !ok || got.Name != want {
 			t.Errorf("%s picker entry = %+v (found %v), want name %q", id, got, ok, want)
 		}
@@ -97,12 +97,12 @@ func findOAuthProvider(providers []tui.OAuthProvider, id string) (tui.OAuthProvi
 // when nothing renames it.
 func TestOAuthProviderListUsesTheComposedRuntimeProviderName(t *testing.T) {
 	runtime := &RequestAuthRuntime{providers: []*RuntimeProvider{
-		{ID: "anthropic", Name: "Corp Anthropic", Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{}}},
+		{ID: "openrouter", Name: "Corp OpenRouter", Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{}}},
 		{ID: "github-copilot", Name: "GitHub Copilot", Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{}}},
 	}}
 	m := &InteractiveMode{opts: InteractiveModeOptions{AgentDir: t.TempDir(), RequestAuthRuntime: runtime}}
 	providers := m.oauthProviderList("login-oauth", false)
-	for id, want := range map[string]string{"anthropic": "Corp Anthropic", "github-copilot": "GitHub Copilot", "meta": "Meta"} {
+	for id, want := range map[string]string{"openrouter": "Corp OpenRouter", "github-copilot": "GitHub Copilot", "meta": "Meta"} {
 		if got, ok := findOAuthProvider(providers, id); !ok || got.Name != want {
 			t.Errorf("%s picker entry = %+v (found %v), want name %q", id, got, ok, want)
 		}

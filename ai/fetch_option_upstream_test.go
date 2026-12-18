@@ -37,18 +37,12 @@ func (f fetchOptionTransport) RoundTrip(request *http.Request) (*http.Response, 
 
 func fetchOptionProvider(api API, baseURL string) Provider {
 	switch api {
-	case APIAnthropicMessages:
-		return NewAnthropicProvider(AnthropicConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIOpenAICompletions:
 		return NewOpenAIProvider(OpenAIConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIOpenAIResponses:
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
-	case APIMistralConversations:
-		return newMistralTestProvider(MistralConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL}, nil)
 	case APIPiMessages:
 		return NewPiMessagesProvider(PiMessagesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
-	case APIGoogleGenerativeAI:
-		return NewGoogleProvider(GoogleConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIOpenAICodexResponses:
 		token := "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"https://api.openai.com/auth":{"chatgpt_account_id":"account"}}`)) + ".signature"
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: token, Model: "test-model", BaseURL: baseURL})

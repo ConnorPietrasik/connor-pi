@@ -48,22 +48,19 @@ func TestLazySetupRejectionListsErrorMessageBeforeTimestamp(t *testing.T) {
 	}
 }
 
-// A request failure that google-generative-ai.ts:288-298 catches inside the module's stream keeps the module's message: the
-// output (timestamp included) exists before the catch sets errorMessage. Probed: Pi 1.1.0 google-vertex with an unreachable
-// proxy persists "stopReason":"error","timestamp":…,"errorMessage":"fetch failed".
-// Pi 1.5.2 writes the message with formatProviderError(normalizeProviderError(error)) (google-generative-ai.ts:290), which appends the
-// rejection's cause. RUN on Pi 1.5.2 (node v24.22.2, @google/genai 2.32.0): stream() of google-generative-ai with this base URL, on
-// port 1, which Node's fetch refuses, reported "fetch failed: bad port" with stopReason error in 20 of 20 runs. The order of the
-// members is what the 1.1.0 probe showed.
-func TestGoogleRequestFailureListsTimestampBeforeErrorMessage(t *testing.T) {
-	model := &Model{ID: "gemini-test", ProviderMeta: ProviderMetadata{ProviderID: "google", API: APIGoogleGenerativeAI, BaseURL: "http://127.0.0.1:1"}}
-	stream, err := GoogleGenerativeAIAPI().Stream(context.Background(), model, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{APIKey: "k"})
+// A request failure the API module catches inside its own stream keeps the module's message: the output (timestamp
+// included) exists before the catch sets errorMessage. Upstream probed this on google-generative-ai.ts:288-298 with an
+// unreachable proxy ("stopReason":"error","timestamp":…,"errorMessage":"fetch failed", 20 of 20 runs on Pi 1.5.2); this
+// fork reaches the same catch through openai-completions, whose base URL refuses port 1.
+func TestAPIRequestFailureListsTimestampBeforeErrorMessage(t *testing.T) {
+	model := &Model{ID: "m1", ProviderMeta: ProviderMetadata{ProviderID: "demo", API: APIOpenAICompletions, BaseURL: "http://127.0.0.1:1"}}
+	stream, err := apiStreams(APIOpenAICompletions).Stream(context.Background(), model, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{APIKey: "k"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	errorFirst, data := errorMessageBeforeTimestamp(t, stream)
-	if errorFirst || !bytes.Contains(data, []byte(`"stopReason":"error"`)) || !bytes.Contains(data, []byte(`"errorMessage":"fetch failed: bad port"`)) {
-		t.Fatalf("google request failure = %s, want stopReason error, timestamp before errorMessage \"fetch failed: bad port\"", data)
+	if errorFirst || !bytes.Contains(data, []byte(`"stopReason":"error"`)) || !bytes.Contains(data, []byte(`"errorMessage":"`)) {
+		t.Fatalf("request failure = %s, want stopReason error and a message, timestamp before errorMessage", data)
 	}
 }
 
@@ -95,7 +92,6 @@ func TestAPIModuleFailureUnderAnAbortedRequestIsAborted(t *testing.T) {
 // the module's stream, whose try catches the request failure: timestamp first, as the plain stream.
 func TestSimpleStreamKeyAssertionIsSetupAndRequestFailureIsInModule(t *testing.T) {
 	transcript := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}})
-	google := &Model{ID: "gemini-test", ProviderMeta: ProviderMetadata{ProviderID: "google", API: APIGoogleGenerativeAI, BaseURL: "http://127.0.0.1:1"}}
 	completions := &Model{ID: "m1", ProviderMeta: ProviderMetadata{ProviderID: "demo", API: APIOpenAICompletions, BaseURL: "http://127.0.0.1:1"}}
 	cases := []struct {
 		name           string
@@ -103,9 +99,9 @@ func TestSimpleStreamKeyAssertionIsSetupAndRequestFailureIsInModule(t *testing.T
 		wantErrorFirst bool
 		wantMessage    string
 	}{
-		{"google simple request failure", func() (*AssistantMessageEventStream, error) {
-			return GoogleGenerativeAIAPI().StreamSimple(context.Background(), google, transcript, StreamOptions{APIKey: "k"})
-		}, false, `"errorMessage":"fetch failed: bad port"`},
+		{"openai-completions simple request failure", func() (*AssistantMessageEventStream, error) {
+			return apiStreams(APIOpenAICompletions).StreamSimple(context.Background(), completions, transcript, StreamOptions{APIKey: "k"})
+		}, false, `"errorMessage":"`},
 		{"openai-completions simple without a key", func() (*AssistantMessageEventStream, error) {
 			return apiStreams(APIOpenAICompletions).StreamSimple(context.Background(), completions, transcript, StreamOptions{})
 		}, true, `"errorMessage":"No API key for provider: demo"`},

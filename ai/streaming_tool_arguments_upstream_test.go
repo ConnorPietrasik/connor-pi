@@ -61,15 +61,6 @@ type streamingArgumentsPath struct {
 
 var streamingArgumentsPaths = []streamingArgumentsPath{
 	{
-		name: "anthropic-messages",
-		provider: func(url string) Provider {
-			return NewAnthropicProvider(AnthropicConfig{BaseURL: url, APIKey: "sk-ant-test", Model: "claude-test"})
-		},
-		body: func(deltas []string, _ JsonObject, _ string) string {
-			return anthropicStreamingBody(deltas, true)
-		},
-	},
-	{
 		name: "openai-completions",
 		provider: func(url string) Provider {
 			return NewOpenAIProvider(OpenAIConfig{BaseURL: url, APIKey: "sk-test", Model: "gpt-test", ProviderID: "openai"})
@@ -257,24 +248,6 @@ func equalArguments(a, b JsonObject) bool {
 func reflectJSONEqual(a, b []byte) bool {
 	var left, right any
 	return json.Unmarshal(a, &left) == nil && json.Unmarshal(b, &right) == nil && fmt.Sprint(left) == fmt.Sprint(right)
-}
-
-func TestStreamingToolArgumentsLeaveNoStreamStateOnTheErrorMessageOfAStreamCutOffMidCall(t *testing.T) {
-	_, text := streamingWriteCall(t, 2_000)
-	cut := streamingDeltas(text, 16)[:20]
-	server := sequentialToolCallServer(anthropicStreamingBody(cut, false))
-	defer server.Close()
-	stream := sequentialToolCallStream(t, NewAnthropicProvider(AnthropicConfig{BaseURL: server.URL, APIKey: "sk-ant-test", Model: "claude-test"}))
-	for range stream.Events(context.Background()) {
-	}
-	message := stream.Result()
-	if message.StopReason != StopReasonError {
-		t.Fatalf("stop reason %s, want error", message.StopReason)
-	}
-	expectNoStreamState(t, message, "error")
-	if call, ok := message.Content[0].(ToolCall); !ok || call.Arguments["path"] != "/src/file.ts" {
-		t.Fatalf("content = %#v", message.Content)
-	}
 }
 
 // faux.ts streamWithDeltas feeds each chunk of a tool call's arguments to a ToolCallArgumentsStream, so consumers see the partial arguments grow.

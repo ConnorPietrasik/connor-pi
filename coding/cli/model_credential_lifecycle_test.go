@@ -19,21 +19,16 @@ import (
 
 // Pi 0.87.1 packages/ai/src/models.ts:628 deletes the credential on logout; auth/resolve.ts:87-109 then uses ambient auth on the next request. The already-built startup provider must not retain the deleted key as its fallback.
 func TestBuildModelLogoutFallsBackToEnv(t *testing.T) {
-	for _, apiKind := range []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses, ai.APIAnthropicMessages} {
+	for _, apiKind := range []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses} {
 		for _, credentialType := range []ai.CredentialType{ai.CredentialAPIKey, ai.CredentialOAuth} {
 			t.Run(string(apiKind)+"/"+string(credentialType), func(t *testing.T) {
 				t.Setenv("MYCO_API_KEY", "env-key")
 				headers := make(chan string, 1)
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					key := r.Header.Get("Authorization")
-					if apiKind == ai.APIAnthropicMessages {
-						key = r.Header.Get("X-Api-Key")
-					}
 					headers <- strings.TrimPrefix(key, "Bearer ")
 					w.Header().Set("Content-Type", "text/event-stream")
 					switch apiKind {
-					case ai.APIAnthropicMessages:
-						_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg\",\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
 					case ai.APIOpenAIResponses:
 						_, _ = io.WriteString(w, "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\n")
 					default:

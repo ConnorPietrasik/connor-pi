@@ -18,16 +18,17 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// anthropicWarmServer records every Messages API request body and header and
-// answers with a 500k-token prompt, large enough that idle warming pays off.
-type anthropicWarmServer struct {
+// completionsWarmServer records every request body and header and answers with a
+// 500k-token prompt, large enough that idle warming pays off. It served the
+// Messages API before this fork stripped it; the wire is completions now.
+type completionsWarmServer struct {
 	mu       sync.Mutex
 	bodies   []map[string]any
 	headers  []http.Header
 	received chan struct{}
 }
 
-func (s *anthropicWarmServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *completionsWarmServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	data, _ := io.ReadAll(r.Body)
 	_ = json.Unmarshal(data, &body)
@@ -37,30 +38,28 @@ func (s *anthropicWarmServer) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	s.mu.Unlock()
 	w.Header().Set("Content-Type", "text/event-stream")
 	for _, line := range []string{
-		`event: message_start` + "\n" + `data: {"type":"message_start","message":{"id":"msg","model":"claude-opus-4-6","usage":{"input_tokens":500000,"output_tokens":0}}}`,
-		`event: content_block_start` + "\n" + `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
-		`event: content_block_delta` + "\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}`,
-		`event: content_block_stop` + "\n" + `data: {"type":"content_block_stop","index":0}`,
-		`event: message_delta` + "\n" + `data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`,
-		`event: message_stop` + "\n" + `data: {"type":"message_stop"}`,
+		`data: {"id":"chatcmpl","object":"chat.completion.chunk","created":1,"model":"warm-model","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":null}]}`,
+		`data: {"id":"chatcmpl","object":"chat.completion.chunk","created":1,"model":"warm-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
+		`data: {"id":"chatcmpl","object":"chat.completion.chunk","created":1,"model":"warm-model","choices":[],"usage":{"prompt_tokens":500000,"completion_tokens":1,"total_tokens":500001}}`,
+		`data: [DONE]`,
 	} {
 		_, _ = io.WriteString(w, line+"\n\n")
 	}
 	s.received <- struct{}{}
 }
 
-func (s *anthropicWarmServer) requests() ([]map[string]any, []http.Header) {
+func (s *completionsWarmServer) requests() ([]map[string]any, []http.Header) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]map[string]any(nil), s.bodies...), append([]http.Header(nil), s.headers...)
 }
 
 // A warm request replays the session request byte for byte through the real
-// Anthropic provider: same system, messages, tools, and cache_control
-// breakpoints, with only max_tokens lowered to 1. Its usage is persisted as
+// provider: same system, messages, tools, and cache_control breakpoints, with
+// only max_tokens lowered to 1. Its usage is persisted as
 // a cache_warm entry and reported as entry_appended. Uses a loopback server.
 func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
-	server := &anthropicWarmServer{received: make(chan struct{}, 8)}
+	server := &completionsWarmServer{received: make(chan struct{}, 8)}
 	httpServer := httptest.NewServer(server)
 	defer httpServer.Close()
 
@@ -72,7 +71,7 @@ func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A 12-second cache lifetime schedules the refresh two seconds out.
-	models := `{"providers":{"anthropic":{"baseUrl":"` + httpServer.URL + `","apiKey":"test-key","modelOverrides":{"claude-opus-4-6":{"promptCache":{"short":12}}}}}}`
+	models := `{"providers":{"warm":{"baseUrl":"` + httpServer.URL + `","api":"openai-completions","apiKey":"test-key","models":[{"id":"warm-model","name":"Warm","input":["text"],"contextWindow":1000000,"maxTokens":128000,"cost":{"input":3,"output":15,"cacheRead":0.3,"cacheWrite":3.75},"promptCache":{"short":12},"compat":{"cacheControlFormat":"anthropic"}}]}}}`
 	for name, body := range map[string]string{"models.json": models, "settings.json": `{"cacheWarming":"idle"}`} {
 		if err := os.WriteFile(filepath.Join(agentDir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -82,7 +81,7 @@ func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := BuildModel("anthropic/claude-opus-4-6", services)
+	model, err := BuildModel("warm/warm-model", services)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,14 +111,22 @@ func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
 	}
 	bodies, headers := server.requests()
 	original, warm := bodies[0], bodies[1]
-	if warm["max_tokens"] != float64(1) {
-		t.Fatalf("warm max_tokens = %v, want 1", warm["max_tokens"])
+	// The field is max_completion_tokens on the OpenAI standard and max_tokens under the compat the
+	// breakpoint format needs; either way the warm request lowers it to 1.
+	lowered := warm["max_tokens"]
+	if lowered == nil {
+		lowered = warm["max_completion_tokens"]
+	}
+	if lowered != float64(1) {
+		t.Fatalf("warm max tokens = %v, want 1", lowered)
 	}
 	if encoded, _ := json.Marshal(original); !strings.Contains(string(encoded), `"cache_control":{"type":"ephemeral"}`) {
 		t.Fatalf("session request carries no cache_control breakpoint: %s", encoded)
 	}
 	delete(original, "max_tokens")
 	delete(warm, "max_tokens")
+	delete(original, "max_completion_tokens")
+	delete(warm, "max_completion_tokens")
 	if !reflect.DeepEqual(warm, original) {
 		t.Fatalf("warm payload differs from the session request:\nwarm:     %v\noriginal: %v", warm, original)
 	}
@@ -139,7 +146,7 @@ func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
 		if err := json.Unmarshal(raw, &entry); err != nil {
 			t.Fatal(err)
 		}
-		if entry.Type != "usage" || entry.Kind != "cache_warm" || entry.Provider != "anthropic" || entry.Usage.Input != 500_000 {
+		if entry.Type != "usage" || entry.Kind != "cache_warm" || entry.Provider != "warm" || entry.Usage.Input != 500_000 {
 			t.Fatalf("entry_appended = %s", raw)
 		}
 		wantUsage := entry.Usage

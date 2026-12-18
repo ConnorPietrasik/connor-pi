@@ -116,7 +116,7 @@ func newAuthPassRig(t *testing.T, server *httptest.Server, seen chan string, con
 	rig := &authPassRig{t: t, authPath: filepath.Join(agent, "auth.json"), seen: seen}
 	rig.rewrite(content)
 	modelsPath := filepath.Join(agent, "models.json")
-	config := `{"providers":{"openai":{"baseUrl":"` + server.URL + `"},"openai-codex":{"baseUrl":"` + server.URL + `"},"groq":{"baseUrl":"` + server.URL + `"}}}`
+	config := `{"providers":{"openai":{"baseUrl":"` + server.URL + `"},"openrouter":{"baseUrl":"` + server.URL + `"},"groq":{"baseUrl":"` + server.URL + `"}}}`
 	if err := os.WriteFile(modelsPath, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -232,12 +232,12 @@ type authPassChange struct {
 func authPassChanges() []authPassChange {
 	refreshed := strings.TrimSuffix(codexTestAccessToken, "sig") + "refreshed-elsewhere"
 	oauth := func(access, refresh string, expires time.Time) string {
-		return fmt.Sprintf(`{"openai-codex":{"type":"oauth","refresh":%q,"access":%q,"expires":%d}}`, refresh, access, expires.UnixMilli())
+		return fmt.Sprintf(`{"openrouter":{"type":"oauth","refresh":%q,"access":%q,"expires":%d}}`, refresh, access, expires.UnixMilli())
 	}
 	return []authPassChange{
 		{name: "API key replaced", provider: "openai", model: "gpt-4o-mini",
 			before: `{"openai":{"type":"api_key","key":"old-key"}}`, after: `{"openai":{"type":"api_key","key":"rotated-key"}}`, want: "Bearer rotated-key"},
-		{name: "OAuth token refreshed by another process", provider: "openai-codex", model: "gpt-5.6-sol",
+		{name: "OAuth token refreshed by another process", provider: "openrouter", model: "moonshotai/kimi-k2.7-code",
 			before: oauth(codexTestAccessToken, "refresh", time.Now().Add(time.Hour)), after: oauth(refreshed, "refresh-rotated", time.Now().Add(2*time.Hour)), want: "Bearer " + refreshed},
 		{name: "OpenAI-compatible provider with a custom base URL", provider: "groq", model: "openai/gpt-oss-120b",
 			before: `{"groq":{"type":"api_key","key":"old-groq"}}`, after: `{"groq":{"type":"api_key","key":"rotated-groq-key"}}`, want: "Bearer rotated-groq-key"},
@@ -376,7 +376,7 @@ func leastAuthFileStats(pass func()) uint64 {
 func TestAvailabilityPassStatsEachAuthFileOnce(t *testing.T) {
 	authPassEnvironment(t)
 	server, seen := newAuthPassServer(t)
-	content := `{"openai":{"type":"api_key","key":"k"},"groq":{"type":"api_key","key":"g"},"openai-codex":{"type":"oauth","refresh":"r","access":"` + codexTestAccessToken + `","expires":` + fmt.Sprint(time.Now().Add(time.Hour).UnixMilli()) + `}}`
+	content := `{"openai":{"type":"api_key","key":"k"},"groq":{"type":"api_key","key":"g"},"openrouter":{"type":"oauth","refresh":"r","access":"` + codexTestAccessToken + `","expires":` + fmt.Sprint(time.Now().Add(time.Hour).UnixMilli()) + `}}`
 	for _, pass := range authPasses {
 		t.Run(pass.name, func(t *testing.T) {
 			rig := newAuthPassRig(t, server, seen, content, true, pass.extension)
@@ -395,7 +395,7 @@ func TestAvailabilityPassStatsEveryReadAfterACommandKey(t *testing.T) {
 	server, seen := newAuthPassServer(t)
 	for _, pass := range authPasses[2:] {
 		t.Run(pass.name, func(t *testing.T) {
-			rig := newAuthPassRig(t, server, seen, `{"anthropic":{"type":"api_key","key":"!echo k"},"openai":{"type":"api_key","key":"o"}}`, false, pass.extension)
+			rig := newAuthPassRig(t, server, seen, `{"groq":{"type":"api_key","key":"!echo k"},"openai":{"type":"api_key","key":"o"}}`, false, pass.extension)
 			pass.run(rig, "openai")
 			var reads int64
 			stats := leastAuthFileStats(func() {

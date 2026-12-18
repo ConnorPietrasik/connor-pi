@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -44,32 +45,32 @@ func TestModelRegistryBaseOverridesUpstream(t *testing.T) {
 		check  func(*testing.T, *AgentSessionServices)
 	}{
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:95
-		{"overriding baseUrl keeps all built-in models", map[string]any{"anthropic": map[string]any{"baseUrl": "https://my-proxy.example.com/v1"}}, func(t *testing.T, s *AgentSessionServices) {
-			models := registryModelsForProvider(s.Registry(), "anthropic")
+		{"overriding baseUrl keeps all built-in models", map[string]any{"openrouter": map[string]any{"baseUrl": "https://my-proxy.example.com/v1"}}, func(t *testing.T, s *AgentSessionServices) {
+			models := registryModelsForProvider(s.Registry(), "openrouter")
 			if len(models) <= 1 {
 				t.Fatal("builtin catalog lost")
 			}
 			found := false
 			for _, m := range models {
-				if len(m.ModelID) >= 6 && m.ModelID[:6] == "claude" {
+				if strings.HasPrefix(m.ModelID, "moonshotai/") {
 					found = true
 				}
 			}
 			if !found {
-				t.Fatal("Claude models lost")
+				t.Fatal("the provider's own models were lost")
 			}
 		}},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:108
-		{"overriding baseUrl changes URL on all built-in models", map[string]any{"anthropic": map[string]any{"baseUrl": "https://my-proxy.example.com/v1"}}, func(t *testing.T, s *AgentSessionServices) {
-			for _, m := range registryModelsForProvider(s.Registry(), "anthropic") {
+		{"overriding baseUrl changes URL on all built-in models", map[string]any{"openrouter": map[string]any{"baseUrl": "https://my-proxy.example.com/v1"}}, func(t *testing.T, s *AgentSessionServices) {
+			for _, m := range registryModelsForProvider(s.Registry(), "openrouter") {
 				if m.BaseURL != "https://my-proxy.example.com/v1" {
 					t.Errorf("baseUrl=%q", m.BaseURL)
 				}
 			}
 		}},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:122
-		{"overriding headers resolves at request time", map[string]any{"anthropic": map[string]any{"baseUrl": "https://my-proxy.example.com/v1", "headers": map[string]string{"X-Custom-Header": "custom-value"}}}, func(t *testing.T, s *AgentSessionServices) {
-			for _, m := range registryModelsForProvider(s.Registry(), "anthropic") {
+		{"overriding headers resolves at request time", map[string]any{"openrouter": map[string]any{"baseUrl": "https://my-proxy.example.com/v1", "headers": map[string]string{"X-Custom-Header": "custom-value"}}}, func(t *testing.T, s *AgentSessionServices) {
+			for _, m := range registryModelsForProvider(s.Registry(), "openrouter") {
 				auth := s.Registry().GetAPIKeyAndHeaders(t.Context(), s.Registry().Find(m.ProviderID, m.ModelID))
 				if !auth.OK || auth.Headers["X-Custom-Header"] == nil || *auth.Headers["X-Custom-Header"] != "custom-value" {
 					t.Errorf("auth=%+v", auth)
@@ -77,11 +78,11 @@ func TestModelRegistryBaseOverridesUpstream(t *testing.T) {
 			}
 		}},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:141
-		{"headers-only override resolves at request time", map[string]any{"anthropic": map[string]any{"headers": map[string]string{"X-Custom-Header": "custom-value"}}}, func(t *testing.T, s *AgentSessionServices) {
+		{"headers-only override resolves at request time", map[string]any{"openrouter": map[string]any{"headers": map[string]string{"X-Custom-Header": "custom-value"}}}, func(t *testing.T, s *AgentSessionServices) {
 			if s.Registry().GetError() != "" {
 				t.Fatal(s.Registry().GetError())
 			}
-			for _, m := range registryModelsForProvider(s.Registry(), "anthropic") {
+			for _, m := range registryModelsForProvider(s.Registry(), "openrouter") {
 				auth := s.Registry().GetAPIKeyAndHeaders(t.Context(), s.Registry().Find(m.ProviderID, m.ModelID))
 				if !auth.OK || auth.Headers["X-Custom-Header"] == nil || *auth.Headers["X-Custom-Header"] != "custom-value" {
 					t.Errorf("auth=%+v", auth)
@@ -89,17 +90,17 @@ func TestModelRegistryBaseOverridesUpstream(t *testing.T) {
 			}
 		}},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:177
-		{"baseUrl-only override does not affect other providers", map[string]any{"anthropic": map[string]any{"baseUrl": "https://my-proxy.example.com/v1"}}, func(t *testing.T, s *AgentSessionServices) {
-			models := registryModelsForProvider(s.Registry(), "google")
+		{"baseUrl-only override does not affect other providers", map[string]any{"openrouter": map[string]any{"baseUrl": "https://my-proxy.example.com/v1"}}, func(t *testing.T, s *AgentSessionServices) {
+			models := registryModelsForProvider(s.Registry(), "openai")
 			if len(models) == 0 || models[0].BaseURL == "https://my-proxy.example.com/v1" {
-				t.Fatalf("Google models=%+v", models)
+				t.Fatalf("openai models=%+v", models)
 			}
 		}},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:190
-		{"can mix baseUrl override and models merge", map[string]any{"anthropic": map[string]any{"baseUrl": "https://anthropic-proxy.example.com/v1"}, "google": registryProviderConfig("https://google-proxy.example.com/v1", "google-generative-ai", "gemini-custom")}, func(t *testing.T, s *AgentSessionServices) {
-			anthropic := registryModelsForProvider(s.Registry(), "anthropic")
-			google := registryModelsForProvider(s.Registry(), "google")
-			if len(anthropic) <= 1 || anthropic[0].BaseURL != "https://anthropic-proxy.example.com/v1" || len(google) <= 1 || s.Registry().Find("google", "gemini-custom") == nil {
+		{"can mix baseUrl override and models merge", map[string]any{"openrouter": map[string]any{"baseUrl": "https://openrouter-proxy.example.com/v1"}, "openai": registryProviderConfig("https://openai-proxy.example.com/v1", "openai-completions", "gpt-custom")}, func(t *testing.T, s *AgentSessionServices) {
+			big := registryModelsForProvider(s.Registry(), "openrouter")
+			other := registryModelsForProvider(s.Registry(), "openai")
+			if len(big) <= 1 || big[0].BaseURL != "https://openrouter-proxy.example.com/v1" || len(other) <= 1 || s.Registry().Find("openai", "gpt-custom") == nil {
 				t.Fatal("mixed override lost models")
 			}
 		}},
@@ -120,16 +121,16 @@ func TestModelRegistryBaseOverridesUpstream(t *testing.T) {
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:215
 	t.Run("refresh() picks up baseUrl override changes", func(t *testing.T) {
-		services := registryTestServices(t, "", map[string]any{"anthropic": map[string]any{"baseUrl": "https://first-proxy.example.com/v1"}})
-		if registryModelsForProvider(services.Registry(), "anthropic")[0].BaseURL != "https://first-proxy.example.com/v1" {
+		services := registryTestServices(t, "", map[string]any{"openrouter": map[string]any{"baseUrl": "https://first-proxy.example.com/v1"}})
+		if registryModelsForProvider(services.Registry(), "openrouter")[0].BaseURL != "https://first-proxy.example.com/v1" {
 			t.Fatal("initial URL missing")
 		}
-		writeRegistryModels(t, services, map[string]any{"anthropic": map[string]any{"baseUrl": "https://second-proxy.example.com/v1"}})
+		writeRegistryModels(t, services, map[string]any{"openrouter": map[string]any{"baseUrl": "https://second-proxy.example.com/v1"}})
 		result := services.ModelRuntime().Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(false)})
 		if result.Aborted || len(result.Errors) > 0 {
 			t.Fatalf("refresh=%+v", result)
 		}
-		if registryModelsForProvider(services.Registry(), "anthropic")[0].BaseURL != "https://second-proxy.example.com/v1" {
+		if registryModelsForProvider(services.Registry(), "openrouter")[0].BaseURL != "https://second-proxy.example.com/v1" {
 			t.Fatal("refreshed URL missing")
 		}
 	})

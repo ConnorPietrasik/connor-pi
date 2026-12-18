@@ -23,9 +23,6 @@ func TestCatalogOptionsThroughModelRuntime(t *testing.T) {
 	}{
 		{"Kimi K3 native effort", "fireworks", "accounts/fireworks/models/kimi-k3", "openai-completions", `{}`, ai.ThinkingMax, ai.CacheRetentionShort},
 		{"Kimi K3 replacement uses its own map", "fireworks", "accounts/fireworks/models/kimi-k3", "openai-completions", `{}`, ai.ThinkingMax, ai.CacheRetentionShort},
-		{"Anthropic configured compat wins", "anthropic", "claude-opus-4-8", "anthropic-messages", `{"supportsMidConvoSystemMessages":false,"supportsMidConvoToolChanges":false,"supportsMidConvoEffort":false}`, ai.ThinkingOff, ai.CacheRetentionShort},
-		{"OpenRouter session header", "openrouter", "anthropic/claude-opus-4.8", "anthropic-messages", `{}`, ai.ThinkingOff, ai.CacheRetentionShort},
-		{"OpenRouter explicit cache off", "openrouter", "anthropic/claude-opus-4.8", "anthropic-messages", `{}`, ai.ThinkingOff, ai.CacheRetentionNone},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var payload map[string]any

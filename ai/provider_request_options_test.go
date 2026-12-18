@@ -56,7 +56,7 @@ func TestProviderRequestTimeoutCancelsHeaderAttempt(t *testing.T) {
 
 // Native provider dispatch must carry the options, not just expose plausible callback values.
 func TestNativeProvidersUseRequestRetryDelayLimit(t *testing.T) {
-	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIAnthropicMessages} {
+	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses} {
 		t.Run(string(api), func(t *testing.T) {
 			var calls atomic.Int64
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -70,12 +70,7 @@ func TestNativeProvidersUseRequestRetryDelayLimit(t *testing.T) {
 			provider := newMatrixProvider(t, model, server.URL, false)
 			defer func() { _ = provider.Close() }()
 			stream, err := provider.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hello")}}}), StreamOptions{MaxRetries: new(2), MaxRetryDelayMs: new(3000)})
-			if api == APIAnthropicMessages {
-				result := requireAnthropicSetupError(t, stream, err)
-				err = errors.New(result.ErrorMessage)
-			} else {
-				err = awaitProviderFailure(t, stream, err)
-			}
+			err = awaitProviderFailure(t, stream, err)
 			if !strings.Contains(err.Error(), "Server requested 5s retry delay (max: 3s)") {
 				t.Fatalf("error=%v", err)
 			}

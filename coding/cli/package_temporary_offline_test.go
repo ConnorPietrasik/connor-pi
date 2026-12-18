@@ -88,7 +88,7 @@ func TestRPCOfflineMissingTemporaryNpmExtensionIsSkipped(t *testing.T) {
 		"HOME=" + root, "PIG_HOME=" + filepath.Join(root, "pig"),
 		"PIG_CODING_AGENT_DIR=" + agentDir, "PI_CODING_AGENT_DIR=" + agentDir,
 		"PI_OFFLINE=1", "PIG_OFFLINE=1",
-	}, "--offline", "--no-session", "--no-extensions", "-e", "npm:review-missing", "--model", "anthropic/claude-sonnet-4-5")
+	}, "--offline", "--no-session", "--no-extensions", "-e", "npm:review-missing", "--model", "openai/gpt-4.1")
 	p.send(`{"id":"state","type":"get_state"}`)
 	p.await("state after optional offline npm cache miss", func(record rpcRecord) bool {
 		if record["type"] != "response" || record["id"] != "state" {

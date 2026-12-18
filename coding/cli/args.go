@@ -46,7 +46,7 @@ type Args struct {
 
 	// ── Upstream parity flags (args.ts) ──────────────────────────────
 
-	// Provider overrides the default provider name (e.g. "openai", "anthropic").
+	// Provider overrides the default provider name (e.g. "openai", or a models.json provider of your own).
 	// Mirrors upstream --provider (args.ts:79).
 	Provider string
 	// SystemPrompt selects explicit prompt text or a file. An explicitly empty option suppresses SYSTEM.md discovery and retains the built-in prompt.

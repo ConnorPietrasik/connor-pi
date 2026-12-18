@@ -267,33 +267,6 @@ func (m *InteractiveMode) probeOAuthCopilotEnv() (string, error) {
 	return fmt.Sprintf("copilot-env:match=%t:base=%s", bearer == envToken, base), nil
 }
 
-func (m *InteractiveMode) probeOAuthAnthropic() (string, error) {
-	var gotBody string
-	creds, err := withMockDefaultClient(func(req *http.Request) (*http.Response, error) {
-		if req.URL.Host == "platform.claude.com" && req.URL.Path == "/v1/oauth/token" {
-			body, _ := io.ReadAll(req.Body)
-			gotBody = string(body)
-			return jsonResponse(200, `{"access_token":"anth-access","refresh_token":"anth-refresh","expires_in":3600}`), nil
-		}
-		return nil, fmt.Errorf("unexpected anthropic request: %s %s", req.Method, req.URL.String())
-	}, func() (ai.OAuthCredentials, error) {
-		return ai.LoginAnthropic(context.Background(), ai.OAuthLoginCallbacks{
-			OnAuth:            func(ai.OAuthAuthInfo) {},
-			OnManualCodeInput: func() (string, error) { return "anth-code", nil },
-			OnProgress:        func(string) {},
-		})
-	})
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("anthropic-oauth:name=%s:refresh=%s:access=%s:grant=%t:pkce=%t:exp=%t",
-		ai.AnthropicOAuthDisplayName,
-		creds.Refresh, creds.Access,
-		strings.Contains(gotBody, `"grant_type":"authorization_code"`),
-		strings.Contains(gotBody, `"code_verifier":"`),
-		creds.Expires > time.Now().UnixMilli()), nil
-}
-
 func (m *InteractiveMode) probeOAuthCodex() (string, error) {
 	var gotForm string
 	creds, err := withMockDefaultClient(func(req *http.Request) (*http.Response, error) {

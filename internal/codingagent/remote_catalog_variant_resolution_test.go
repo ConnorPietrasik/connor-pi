@@ -47,7 +47,7 @@ func TestResolveRemoteCatalogModelResolvesAVariantFromItsRemoteBaseRecord(t *tes
 	}
 	// A provider whose remote catalog only adds models: an id that ends like a variant is not one there.
 	if err := store.Write(context.Background(), "github-copilot", ai.ModelsStoreEntry{CheckedAt: new(float64(1)), LastModified: new(*ai.GetBuiltinModelDataGeneratedAt() + 1), Models: []ai.AnyModel{
-		personalizedModel("github-copilot", "anthropic-messages", "https://api.individual.githubcopilot.com", "remote-only", 555, 5),
+		personalizedModel("github-copilot", "openai-completions", "https://api.individual.githubcopilot.com", "remote-only", 555, 5),
 	}}); err != nil {
 		t.Fatal(err)
 	}

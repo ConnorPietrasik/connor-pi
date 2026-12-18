@@ -134,7 +134,8 @@ func TestFindInitialModelMatchesUpstream(t *testing.T) {
 	gatewayOpus := codingagent.RuntimeModel{Provider: "vercel-ai-gateway", ID: "anthropic/claude-opus-4-6"}
 	savedDeepSeek := codingagent.RuntimeModel{Provider: "deepseek", ID: "deepseek-v4-flash"}
 	localDeepSeek := codingagent.RuntimeModel{Provider: "spark-two", ID: "deepseek-v4-flash"}
-	anthropicDefault := codingagent.RuntimeModel{Provider: "anthropic", ID: "claude-opus-5-5"}
+	// anthropic is no longer a default provider of this fork, so the ordering case walks to xai instead.
+	xaiDefault := codingagent.RuntimeModel{Provider: "xai", ID: "grok-4.7"}
 	openAIDefault := codingagent.RuntimeModel{Provider: "openai", ID: codingagent.DefaultModelPerProvider()["openai"]}
 	for _, tc := range []struct {
 		name            string
@@ -147,7 +148,7 @@ func TestFindInitialModelMatchesUpstream(t *testing.T) {
 		{name: "selects the ai-gateway default when available", models: []codingagent.RuntimeModel{gatewayOpus}, authenticated: []string{"vercel-ai-gateway"}, want: "vercel-ai-gateway/anthropic/claude-opus-4-6"},
 		{name: "ignores an unauthenticated saved default", models: []codingagent.RuntimeModel{savedDeepSeek, localDeepSeek}, authenticated: []string{"spark-two"}, defaultProvider: "deepseek", defaultModel: "deepseek-v4-flash", want: "spark-two/deepseek-v4-flash"},
 		{name: "uses an authenticated saved default", models: []codingagent.RuntimeModel{openAIDefault, savedDeepSeek}, authenticated: []string{"deepseek", "openai"}, defaultProvider: "deepseek", defaultModel: "deepseek-v4-flash", want: "deepseek/deepseek-v4-flash"},
-		{name: "walks known provider defaults in declaration order", models: []codingagent.RuntimeModel{localDeepSeek, openAIDefault, anthropicDefault}, authenticated: []string{"spark-two", "openai", "anthropic"}, want: "anthropic/claude-opus-5-5"},
+		{name: "walks known provider defaults in declaration order", models: []codingagent.RuntimeModel{localDeepSeek, openAIDefault, xaiDefault}, authenticated: []string{"spark-two", "xai"}, want: "xai/grok-4.7"},
 		{name: "falls back to the first available model", models: []codingagent.RuntimeModel{savedDeepSeek, localDeepSeek}, authenticated: []string{"spark-two"}, want: "spark-two/deepseek-v4-flash"},
 		{name: "no available model", models: []codingagent.RuntimeModel{savedDeepSeek}},
 	} {
@@ -201,23 +202,23 @@ func TestSelectStartupModelMatchesUpstream(t *testing.T) {
 		errContains  string
 		warnContains string
 	}{
-		{name: "built-in env key picks the provider default", want: "anthropic/claude-opus-5-5"},
-		{name: "bare --model resolves the provider from the registry", options: startupModelOptions{CLIModel: "claude-sonnet-4-6"}, settings: codingagent.Settings{DefaultProvider: "openai"}, want: "anthropic/claude-sonnet-4-6"},
-		{name: "bare --model with a thinking suffix", options: startupModelOptions{CLIModel: "anthropic/claude-sonnet-4-6:high"}, want: "anthropic/claude-sonnet-4-6", thinking: "high"},
+		{name: "built-in env key picks the provider default", want: "openai/gpt-6.2-sol"},
+		{name: "bare --model resolves the provider from the registry", options: startupModelOptions{CLIModel: "gpt-4o-mini"}, settings: codingagent.Settings{DefaultProvider: "xai", DefaultModel: "grok-4.7"}, want: "openai/gpt-4o-mini"},
+		{name: "bare --model with a thinking suffix", options: startupModelOptions{CLIModel: "openai/gpt-4.1:high"}, want: "openai/gpt-4.1", thinking: "high"},
 		{name: "unknown bare --model is an error", options: startupModelOptions{CLIModel: "no-such-model-xyz"}, errContains: `Model "no-such-model-xyz" not found`},
 		{name: "unknown --provider is an error", options: startupModelOptions{CLIProvider: "no-such-provider", CLIModel: "x"}, errContains: `Unknown provider "no-such-provider"`},
 		// Pi 1.0.0 main.ts:469-474 (#10236) rejects --provider without --model instead of running another provider's default model.
 		{name: "--provider without --model is an error", options: startupModelOptions{CLIProvider: "openai"}, errContains: "--provider requires --model (for example: --provider openai --model <pattern>)"},
-		{name: "saved default without auth falls back", settings: codingagent.Settings{DefaultProvider: "openai", DefaultModel: "gpt-4o-mini"}, want: "anthropic/claude-opus-5-5"},
-		{name: "saved default with auth is used", settings: codingagent.Settings{DefaultProvider: "anthropic", DefaultModel: "claude-sonnet-4-6"}, want: "anthropic/claude-sonnet-4-6"},
-		{name: "scope picks a new session's model and thinking", options: startupModelOptions{ScopePatterns: []string{"anthropic/claude-sonnet-4-6:low", "anthropic/claude-haiku-4-5"}}, want: "anthropic/claude-sonnet-4-6", thinking: "low"},
-		{name: "scope prefers the saved default in scope", options: startupModelOptions{ScopePatterns: []string{"anthropic/claude-sonnet-4-6", "anthropic/claude-haiku-4-5:high"}}, settings: codingagent.Settings{DefaultProvider: "anthropic", DefaultModel: "claude-haiku-4-5"}, want: "anthropic/claude-haiku-4-5", thinking: "high"},
-		{name: "scope is skipped for a continuing session", options: startupModelOptions{ScopePatterns: []string{"anthropic/claude-sonnet-4-6"}, Continuing: true}, want: "anthropic/claude-opus-5-5"},
-		{name: "scope pattern without a match warns", options: startupModelOptions{ScopePatterns: []string{"missing-model-xyz"}}, want: "anthropic/claude-opus-5-5", warnContains: `No models match pattern "missing-model-xyz"`},
+		{name: "saved default without auth falls back", settings: codingagent.Settings{DefaultProvider: "groq", DefaultModel: "openai/gpt-oss-120b"}, want: "openai/gpt-6.2-sol"},
+		{name: "saved default with auth is used", settings: codingagent.Settings{DefaultProvider: "openai", DefaultModel: "gpt-4.1"}, want: "openai/gpt-4.1"},
+		{name: "scope picks a new session's model and thinking", options: startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1:low", "openai/gpt-4o"}}, want: "openai/gpt-4.1", thinking: "low"},
+		{name: "scope prefers the saved default in scope", options: startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1", "openai/gpt-4o:high"}}, settings: codingagent.Settings{DefaultProvider: "openai", DefaultModel: "gpt-4o"}, want: "openai/gpt-4o", thinking: "high"},
+		{name: "scope is skipped for a continuing session", options: startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1"}, Continuing: true}, want: "openai/gpt-6.2-sol"},
+		{name: "scope pattern without a match warns", options: startupModelOptions{ScopePatterns: []string{"missing-model-xyz"}}, want: "openai/gpt-6.2-sol", warnContains: `No models match pattern "missing-model-xyz"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := isolateProviderAuthEnv(t)
-			t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+			t.Setenv("OPENAI_API_KEY", "sk-openai-test")
 			selected, err := selectStartupModel(context.Background(), tc.options, tc.settings, testServices(t, dir))
 			if tc.errContains != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.errContains) {
@@ -306,7 +307,7 @@ func TestSelectStartupModelAPIKey(t *testing.T) {
 	})
 	t.Run("requires a CLI or scoped model", func(t *testing.T) {
 		dir := isolateProviderAuthEnv(t)
-		t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+		t.Setenv("OPENAI_API_KEY", "sk-openai-test")
 		_, err := selectStartupModel(context.Background(), startupModelOptions{APIKey: "cli-key"}, codingagent.Settings{}, testServices(t, dir))
 		if err == nil || err.Error() != "--api-key requires a model to be specified via --model, --provider/--model, or --models" {
 			t.Fatalf("err = %v", err)
@@ -314,12 +315,12 @@ func TestSelectStartupModelAPIKey(t *testing.T) {
 	})
 	t.Run("a scoped model carries the key", func(t *testing.T) {
 		dir := isolateProviderAuthEnv(t)
-		t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+		t.Setenv("OPENAI_API_KEY", "sk-openai-test")
 		services := testServices(t, dir)
-		if _, err := selectStartupModel(context.Background(), startupModelOptions{ScopePatterns: []string{"anthropic/claude-sonnet-4-6"}, APIKey: "cli-key"}, codingagent.Settings{}, services); err != nil {
+		if _, err := selectStartupModel(context.Background(), startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1"}, APIKey: "cli-key"}, codingagent.Settings{}, services); err != nil {
 			t.Fatal(err)
 		}
-		if key, ok := services.Registry().RuntimeAPIKey("anthropic"); !ok || key != "cli-key" {
+		if key, ok := services.Registry().RuntimeAPIKey("openai"); !ok || key != "cli-key" {
 			t.Fatalf("runtime key = %q, %v", key, ok)
 		}
 	})
@@ -330,11 +331,11 @@ func TestSelectStartupModelCollectsDiagnostics(t *testing.T) {
 	for _, withScope := range []bool{false, true} {
 		t.Run(fmt.Sprintf("scope=%t", withScope), func(t *testing.T) {
 			dir := isolateProviderAuthEnv(t)
-			t.Setenv("ANTHROPIC_API_KEY", "fixture")
+			t.Setenv("OPENAI_API_KEY", "fixture")
 			options := startupModelOptions{CLIModel: "missing-model-rv-rpc", APIKey: "runtime-key", ScopePatterns: []string{"missing-scope-rv-rpc"}}
 			wantErrors := []string{`Model "missing-model-rv-rpc" not found. Use --list-models to see available models.`}
 			if withScope {
-				options.ScopePatterns = append(options.ScopePatterns, "anthropic/claude-sonnet-4-6")
+				options.ScopePatterns = append(options.ScopePatterns, "openai/gpt-4.1")
 			} else {
 				wantErrors = append(wantErrors, "--api-key requires a model to be specified via --model, --provider/--model, or --models")
 			}
@@ -350,7 +351,7 @@ func TestSelectStartupModelCollectsDiagnostics(t *testing.T) {
 			if !slices.Equal(gotErrors, wantErrors) || !slices.Equal(selected.ScopeWarnings, []string{`No models match pattern "missing-scope-rv-rpc"`}) || len(selected.Warnings) != 0 {
 				t.Fatalf("diagnostics = %+v", selected)
 			}
-			key, set := services.Registry().RuntimeAPIKey("anthropic")
+			key, set := services.Registry().RuntimeAPIKey("openai")
 			if set != withScope || withScope && key != options.APIKey {
 				t.Fatalf("runtime key set=%t, want %t", set, withScope)
 			}

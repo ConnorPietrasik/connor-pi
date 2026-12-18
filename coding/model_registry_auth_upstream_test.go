@@ -10,7 +10,7 @@ import (
 )
 
 func registryProviderWithKey(key string) map[string]any {
-	return map[string]any{"baseUrl": "https://example.com/v1", "apiKey": key, "api": "anthropic-messages", "models": []any{map[string]any{"id": "test-model", "name": "Test Model", "reasoning": false, "input": []string{"text"}, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}, "contextWindow": 100000, "maxTokens": 8000}}}
+	return map[string]any{"baseUrl": "https://example.com/v1", "apiKey": key, "api": "openai-completions", "models": []any{map[string]any{"id": "test-model", "name": "Test Model", "reasoning": false, "input": []string{"text"}, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}, "contextWindow": 100000, "maxTokens": 8000}}}
 }
 func registryTestServices(t *testing.T, dir string, providers map[string]any) *AgentSessionServices {
 	t.Helper()

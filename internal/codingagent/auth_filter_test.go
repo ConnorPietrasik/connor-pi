@@ -112,28 +112,6 @@ func TestAuthenticatedProviders_AnthropicEnvVar_Includes(t *testing.T) {
 	}
 }
 
-func TestAuthenticatedProviders_GoogleEnvVar_Includes(t *testing.T) {
-	clearAllAuthEnv(t)
-	t.Setenv("GEMINI_API_KEY", "sk-google")
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if !got["google"] {
-		t.Errorf("expected google ∈ AuthenticatedProviders via env, got %v", got)
-	}
-}
-
-func TestAuthenticatedProviders_GoogleAPIKeyOnly_Excluded(t *testing.T) {
-	// Upstream envMap maps google → GEMINI_API_KEY only.
-	// GOOGLE_API_KEY must NOT authenticate the google provider.
-	clearAllAuthEnv(t)
-	t.Setenv("GOOGLE_API_KEY", "sk-google-old")
-	dir := t.TempDir()
-	got := AuthenticatedProviders(dir)
-	if got["google"] {
-		t.Errorf("GOOGLE_API_KEY must not authenticate google provider (upstream uses GEMINI_API_KEY only), got %v", got)
-	}
-}
-
 func TestAuthenticatedProviders_MistralEnvVar_Includes(t *testing.T) {
 	clearAllAuthEnv(t)
 	t.Setenv("MISTRAL_API_KEY", "sk-mistral")

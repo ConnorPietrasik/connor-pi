@@ -43,7 +43,7 @@ func TestAudit992StrictRequireReasonKeepsObjectKeyOrder(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"name":"t","description":"","parameters":{"type":"object","properties":{"a":{"type":"string","format":{"b":2,"a":1}}},"required":["a"]},"constrainedSampling":{"type":"json_schema","strict":"require"}}`), &tool); err != nil {
 		t.Fatal(err)
 	}
-	_, err := resolveJSONSchemaStrictSampling(tool, true, anthropicStrictUnsupportedKeyword)
+	_, err := resolveJSONSchemaStrictSampling(tool, true, strictTestUnsupportedKeyword)
 	want := `Tool "t" requires JSON-schema constrained sampling, but format: {"b":2,"a":1} is unsupported.`
 	if err == nil || err.Error() != want {
 		t.Fatalf("err = %v\nwant %s", err, want)

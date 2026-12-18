@@ -125,10 +125,11 @@ func TestUnknownAPINamePrintSendsNothingAndReportsPiText(t *testing.T) {
 		{name: "built-in-provider-model-api", api: "nosuchapi", args: []string{"--model", "openai/m"}, models: func(baseURL string) string {
 			return fmt.Sprintf(`{"providers":{"openai":{"baseUrl":%q,"apiKey":"k","models":[{"id":"m","api":"nosuchapi"}]}}}`, baseURL)
 		}},
-		{name: "oauth-provider-model-api", api: "nosuchapi", args: []string{"--model", "anthropic/m"}, models: func(baseURL string) string {
-			return fmt.Sprintf(`{"providers":{"anthropic":{"baseUrl":%q,"models":[{"id":"m","api":"nosuchapi"}]}}}`, baseURL)
+		// github-copilot keeps an OAuth flow in this fork; the anthropic one went with the API.
+		{name: "oauth-provider-model-api", api: "nosuchapi", args: []string{"--model", "github-copilot/m"}, models: func(baseURL string) string {
+			return fmt.Sprintf(`{"providers":{"github-copilot":{"baseUrl":%q,"models":[{"id":"m","api":"nosuchapi"}]}}}`, baseURL)
 		}, auth: func(string) string {
-			return `{"anthropic":{"type":"oauth","access":"access-token","refresh":"refresh-token","expires":4102444800000}}`
+			return `{"github-copilot":{"type":"oauth","access":"access-token","refresh":"refresh-token","expires":4102444800000}}`
 		}},
 		{name: "settings-default-model", api: "nosuchapi", settings: func(string) string { return `{"defaultProvider":"odd","defaultModel":"m"}` }},
 		{name: "extension-registered-provider", api: "nosuchapi", args: []string{"--model", "extp/m", "-e", fixture}, models: func(string) string { return `{"providers":{}}` }},

@@ -24,21 +24,6 @@ var builtInProviders = map[API]ProviderFactory{
 			BaseURL: baseURL,
 		})
 	},
-	APIAnthropicMessages: func(apiKey, model, baseURL string) Provider {
-		return NewAnthropicProvider(AnthropicConfig{
-			APIKey:  apiKey,
-			Model:   model,
-			BaseURL: baseURL,
-		})
-	},
-	APIGoogleGenerativeAI: func(apiKey, model, baseURL string) Provider {
-		return NewGoogleProvider(GoogleConfig{
-			APIKey:     apiKey,
-			Model:      model,
-			BaseURL:    baseURL,
-			ProviderID: string(APIGoogleGenerativeAI),
-		})
-	},
 	APIOpenAICodexResponses: func(apiKey, model, baseURL string) Provider {
 		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{
 			APIKey:  apiKey,

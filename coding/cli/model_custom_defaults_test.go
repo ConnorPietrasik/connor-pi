@@ -56,15 +56,6 @@ func TestSelectStartupModelCustomModelInheritsBuiltInDefaults(t *testing.T) {
 			wantBase:   "https://api.individual.githubcopilot.com",
 		},
 		{
-			name:       "opencode-go-multiapi-explicit-anthropic-omits-baseurl",
-			provider:   "opencode-go",
-			modelID:    "my-custom-og-anth",
-			modelsJSON: `{"providers":{"opencode-go":{"models":[{"id":"my-custom-og-anth","api":"anthropic-messages"}]}}}`,
-			authJSON:   `{"opencode-go":{"type":"api_key","key":"oc-fake"}}`,
-			wantAPI:    ai.APIAnthropicMessages,
-			wantBase:   "https://opencode.ai/inference/go/anthropic",
-		},
-		{
 			name:       "explicit-api-and-baseurl-win",
 			provider:   "groq",
 			modelID:    "my-explicit-groq",

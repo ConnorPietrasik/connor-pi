@@ -396,12 +396,24 @@ func deriveOpenRouterVariantLocked(base *GeneratedModel, variant string, from *i
 	return base.OpenRouterVariant(variant)
 }
 
-// bundledOpenRouterModels returns the bundled models of OpenRouter in catalog order: a window of GeneratedModels when the catalog lists them
-// together, as the generated catalog does, and a copy of them otherwise.
+// offeredOpenRouter reports whether one of the bundled models of OpenRouter is offered: it belongs to OpenRouter and its API survives the
+// strip. ListModels and the caller's own catalog filter on the same rule, so the two lists have the same length and, when the strip removes
+// nothing, the same window of GeneratedModels; that is what lets SharedOpenRouterRoutingVariants return the held list.
+func offeredOpenRouter(i int, stripped []API) bool {
+	if GeneratedModels[i].Provider != "openrouter" { //portlint:allow providerliteral the variants are OpenRouter's own routing suffixes
+		return false
+	}
+	return !slices.Contains(stripped, GeneratedModels[i].API)
+}
+
+// bundledOpenRouterModels returns the offered models of OpenRouter in catalog order: a window of GeneratedModels when they are contiguous, as
+// the generated catalog keeps them, and a copy otherwise. A stripped API takes its models out of both this list and ListModels, so a build
+// that strips an API OpenRouter serves still shares one entry per variant with the lookups.
 func bundledOpenRouterModels() []GeneratedModel {
+	stripped := strippedAPIs()
 	count, first, last := 0, -1, -1
 	for i := range GeneratedModels {
-		if GeneratedModels[i].Provider == "openrouter" { //portlint:allow providerliteral the variants are OpenRouter's own routing suffixes
+		if offeredOpenRouter(i, stripped) {
 			count++
 			if first < 0 {
 				first = i
@@ -417,7 +429,7 @@ func bundledOpenRouterModels() []GeneratedModel {
 	}
 	models := make([]GeneratedModel, 0, count)
 	for i := range GeneratedModels {
-		if GeneratedModels[i].Provider == "openrouter" { //portlint:allow providerliteral the variants are OpenRouter's own routing suffixes
+		if offeredOpenRouter(i, stripped) {
 			models = append(models, GeneratedModels[i])
 		}
 	}

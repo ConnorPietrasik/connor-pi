@@ -149,7 +149,6 @@ var builtinProviderConstructors = map[string]func() *ModelsProvider{
 	"deepseek":                      DeepseekProvider,
 	"fireworks":                     FireworksProvider,
 	"github-copilot":                GithubCopilotProvider,
-	"google":                        GoogleProvider,
 	"groq":                          GroqProvider,
 	"huggingface":                   HuggingFaceProvider,
 	"kimi-coding":                   KimiCodingProvider,
@@ -171,7 +170,6 @@ var builtinProviderConstructors = map[string]func() *ModelsProvider{
 	"qwen-token-plan-individual-cn": QwenTokenPlanIndividualCnProvider,
 	"radius":                        func() *ModelsProvider { return NewRadiusProvider() }, // all.ts:169 radiusProvider()
 	"together":                      TogetherProvider,
-	"vercel-ai-gateway":             VercelAIGatewayProvider,
 	"xai":                           XaiProvider,
 	"xiaomi":                        XiaomiProvider,
 	"xiaomi-token-plan-ams":         XiaomiTokenPlanAmsProvider,
@@ -189,10 +187,6 @@ func BuiltinProviders() []*ModelsProvider {
 	providers := make([]*ModelsProvider, 0, len(ids))
 	for _, id := range ids {
 		if ProviderStripped(id) {
-			continue
-		}
-		if id == GoogleAIUltraProviderID {
-			// upstream: packages/ai/src/providers/all.ts excludes google-ai-ultra from builtinProviders() because each app must supply its own Google client.
 			continue
 		}
 		if construct, ok := builtinProviderConstructors[id]; ok {

@@ -129,8 +129,8 @@ func TestValidatePromptModelAuthHasOneRuleForEveryProviderShape(t *testing.T) {
 	}{
 		{name: "built-in provider with an environment key", env: map[string]string{"GROQ_API_KEY": "env-key"}, model: firstOf("groq")},
 		{name: "built-in provider without a key", model: firstOf("groq"), refused: "groq"},
-		{name: "built-in provider with a stored OAuth credential", model: firstOf("anthropic"),
-			stored: map[string]ai.Credential{"anthropic": {Type: ai.CredentialOAuth, Access: "sk-ant-oat01-access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}}},
+		{name: "built-in provider with a stored OAuth credential", model: firstOf("kimi-coding"),
+			stored: map[string]ai.Credential{"kimi-coding": {Type: ai.CredentialOAuth, Access: "kimi-access-token", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}}},
 		{name: "models.json provider with a custom base URL and a key", providers: map[string]map[string]any{"localkey": completions(map[string]any{"apiKey": "dummy"})}, model: listed("localkey")},
 		{name: "models.json provider named ollama with the dummy key of the docs", providers: map[string]map[string]any{"ollama": completions(map[string]any{"apiKey": "ollama"})}, model: listed("ollama")},
 		{name: "models.json provider named ollama without a key", providers: map[string]map[string]any{"ollama": completions(nil)}, model: listed("ollama"), refused: "ollama"},

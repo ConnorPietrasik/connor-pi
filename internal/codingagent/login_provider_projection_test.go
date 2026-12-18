@@ -18,7 +18,7 @@ func TestLoginProviderOwnedAuthOptionsProjection(t *testing.T) {
 		return ai.Credential{}, nil
 	}
 	providers := []*ai.ModelsProvider{
-		{ID: "anthropic", Name: "Anthropic", Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{Name: "Anthropic (Claude Pro/Max)", Login: oauthLogin}, APIKey: &ai.APIKeyAuth{Name: "Anthropic API key", Login: login}}, GetModels: func() ([]*ai.Model, error) { return nil, nil }},
+		{ID: "openrouter", Name: "OpenRouter", Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{Name: "OpenRouter (subscription)", Login: oauthLogin}, APIKey: &ai.APIKeyAuth{Name: "OpenRouter API key", Login: login}}, GetModels: func() ([]*ai.Model, error) { return nil, nil }},
 		{ID: "google-vertex", Name: "Google Vertex AI", Auth: ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "Google Cloud credentials"}}, GetModels: func() ([]*ai.Model, error) { return nil, nil }},
 	}
 	for _, provider := range providers {
@@ -26,10 +26,10 @@ func TestLoginProviderOwnedAuthOptionsProjection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	options := slices.DeleteFunc(m.getLoginProviderOptions(false), func(p tui.OAuthProvider) bool { return p.ID != "anthropic" && p.ID != "google-vertex" })
+	options := slices.DeleteFunc(m.getLoginProviderOptions(false), func(p tui.OAuthProvider) bool { return p.ID != "openrouter" && p.ID != "google-vertex" })
 	// Pi 1.0.0 also sets subscription from provider.auth.oauth?.isSubscription === true (interactive-mode.ts:5722); neither provider here declares it.
-	want := []tui.OAuthProvider{{ID: "anthropic", Name: "Anthropic", AuthType: "oauth", Subscription: new(false)}, {ID: "anthropic", Name: "Anthropic", AuthType: "api_key", Subscription: new(false)}, {ID: "google-vertex", Name: "Google Vertex AI", AuthType: "api_key", Subscription: new(false)}}
-	wantMethods := []string{"Anthropic (Claude Pro/Max)", "Anthropic API key", "Google Cloud credentials"}
+	want := []tui.OAuthProvider{{ID: "openrouter", Name: "OpenRouter", AuthType: "oauth", Subscription: new(false)}, {ID: "openrouter", Name: "OpenRouter", AuthType: "api_key", Subscription: new(false)}, {ID: "google-vertex", Name: "Google Vertex AI", AuthType: "api_key", Subscription: new(false)}}
+	wantMethods := []string{"OpenRouter (subscription)", "OpenRouter API key", "Google Cloud credentials"}
 	var gotMethods []string
 	for i := range options {
 		// Pi's provider.method is the provider's own auth object (interactive-mode.ts:5788-5822); compare its name, not the object.

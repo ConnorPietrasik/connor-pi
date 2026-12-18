@@ -20,6 +20,9 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
 )
 
+// concurrentFixtureProvider is the provider identity the concurrency fixtures authenticate as. Upstream used anthropic, which this fork no longer registers; the session refuses a prompt whose provider is unknown to the registry, so the fixture needs one that survives.
+const concurrentFixtureProvider = "openai"
+
 // The original MockAssistantStream emits an aborted ErrorEvent whose message still has stopReason=stop. Keep that payload, rather than silently replacing the test's terminal message.
 type concurrentProvider struct {
 	mode        string
@@ -29,10 +32,10 @@ type concurrentProvider struct {
 	sawSteering atomic.Bool
 }
 
-func (*concurrentProvider) ID() string     { return "anthropic" }
+func (*concurrentProvider) ID() string     { return concurrentFixtureProvider }
 func (p *concurrentProvider) Close() error { p.jobs.Wait(); return nil }
 func concurrentMessage(text string) *ai.AssistantMessage {
-	return &ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: ai.APIAnthropicMessages, Provider: "anthropic", Model: "mock", StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}
+	return &ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: ai.APIOpenAICompletions, Provider: concurrentFixtureProvider, Model: "mock", StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}
 }
 func (p *concurrentProvider) Stream(ctx context.Context, request ai.TranscriptContext, _ ai.StreamOptions) (*ai.AssistantMessageEventStream, error) {
 	raw, err := json.Marshal(request.Messages())
@@ -130,7 +133,7 @@ func (concurrentDummyTool) Execute(_ context.Context, _ string, args json.RawMes
 
 func newConcurrentSession(t *testing.T, p *concurrentProvider, ext extension.Extension, tools ...agent.AgentTool) *Session {
 	t.Helper()
-	catalog, ok := ai.LookupModelExact("anthropic/claude-sonnet-4-6")
+	catalog, ok := ai.LookupModelExact(concurrentFixtureProvider + "/gpt-5")
 	if !ok {
 		t.Fatal("upstream fixture model missing")
 	}
@@ -145,7 +148,7 @@ func newConcurrentSession(t *testing.T, p *concurrentProvider, ext extension.Ext
 		options.InitialActiveToolNames = []string{"read", "bash", "edit", "write"}
 	}
 	services := newTestServices(t)
-	if err := services.Auth().Set("anthropic", ai.Credential{Type: ai.CredentialAPIKey, Key: "test-key"}); err != nil {
+	if err := services.Auth().Set(concurrentFixtureProvider, ai.Credential{Type: ai.CredentialAPIKey, Key: "test-key"}); err != nil {
 		t.Fatal(err)
 	}
 	session, err := NewSession(services, options)

@@ -152,7 +152,7 @@ func sessionManagerFixture(t *testing.T) (*AgentSessionServices, *ai.Model, stri
 		t.Fatal(err)
 	}
 	t.Cleanup(services.Close)
-	model, err := BuildModel("anthropic/claude-sonnet-4-6", services)
+	model, err := BuildModel("openai/chat-latest", services)
 	if err != nil || model == nil {
 		t.Fatalf("model=%v err=%v", model, err)
 	}

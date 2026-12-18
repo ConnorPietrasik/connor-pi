@@ -183,17 +183,20 @@ func TestThinkingMaxLevel(t *testing.T) {
 		Capabilities:     ModelCapabilities{MaxThinking: ThinkingLevelMax},
 		ThinkingLevelMap: maxMap,
 	}
-	if got := mapThinkingLevelToEffort(model, ThinkingMax); got != "max" {
-		t.Fatalf("mapThinkingLevelToEffort(max) = %q, want max", got)
-	}
 	if got := ClampThinkingLevel(model, ThinkingMax); got != ThinkingMax {
 		t.Fatalf("ClampThinkingLevel(max) = %q, want max", got)
 	}
 
-	// A model that does not map max clamps the effort down to high.
+	// A reasoning model whose map removes max clamps down to the highest level it keeps. xhigh needs its own entry: a
+	// level above high is supported only when the map names it.
+	capped := &Model{ProviderMeta: ProviderMetadata{Reasoning: true}, ThinkingLevelMap: ThinkingLevelMap{ThinkingXHigh: ptr("xhigh"), ThinkingMax: nil}}
+	if got := ClampThinkingLevel(capped, ThinkingMax); got != ThinkingXHigh {
+		t.Fatalf("ClampThinkingLevel(max) unmapped = %q, want xhigh", got)
+	}
+	// A model that does not reason supports only off, so every level clamps to it.
 	plain := &Model{ThinkingLevelMap: ThinkingLevelMap{ThinkingXHigh: ptr("xhigh")}}
-	if got := mapThinkingLevelToEffort(plain, ThinkingMax); got != "high" {
-		t.Fatalf("mapThinkingLevelToEffort(max) unmapped = %q, want high", got)
+	if got := ClampThinkingLevel(plain, ThinkingMax); got != ThinkingOff {
+		t.Fatalf("ClampThinkingLevel(max) on a model that does not reason = %q, want off", got)
 	}
 }
 

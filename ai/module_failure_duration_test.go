@@ -66,18 +66,9 @@ func moduleFailureBuilt(t *testing.T, api API, provider Provider, err error) Pro
 	return provider
 }
 
-// moduleFailureProviders is every built-in provider of package ai whose Stream returns an error before it has a stream: the ones that make their request inside Stream (google, google-vertex, mistral),
-// the ones whose request starts after the stream exists but which reject a payload hook or a transcript before it (openai-completions, openai-responses, azure-openai-responses, openai-codex-responses, anthropic, pi-messages).
+// moduleFailureProviders is every built-in provider of package ai whose Stream returns an error before it has a stream: its request starts after the stream exists, but it rejects a payload hook or a transcript before that.
 // amazon-bedrock has the same two early returns (an invalid transcript and a failed client) in its own package.
 var moduleFailureProviders = []moduleFailureProvider{
-	{name: "google-generative-ai", api: APIGoogleGenerativeAI, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
-		provider := NewGoogleProvider(GoogleConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-		return provider, moduleFailureTranscript(), StreamOptions{Fetch: moduleFailureFetch(d, http.StatusBadRequest)}
-	}},
-	{name: "mistral-conversations", api: APIMistralConversations, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
-		provider, err := NewMistralAPIProvider(MistralConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-		return moduleFailureBuilt(t, APIMistralConversations, provider, err), moduleFailureTranscript(), StreamOptions{Fetch: moduleFailureFetch(d, http.StatusInternalServerError)}
-	}},
 	{name: "openai-completions", api: APIOpenAICompletions, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
 		provider := NewOpenAIProvider(OpenAIConfig{BaseURL: "http://provider.invalid/v1", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return provider, moduleFailureTranscript(), StreamOptions{OnPayload: moduleFailurePayload(d)}
@@ -90,10 +81,6 @@ var moduleFailureProviders = []moduleFailureProvider{
 		// The key is not a token with an account id, which the module rejects before it calls the hook.
 		provider := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return provider, moduleFailureTranscript(), StreamOptions{}
-	}},
-	{name: "anthropic-messages", api: APIAnthropicMessages, instant: true, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
-		provider := NewAnthropicProvider(AnthropicConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-		return provider, moduleFailureRejectedTranscript(), StreamOptions{}
 	}},
 	{name: "pi-messages", api: APIPiMessages, instant: true, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
 		provider := NewPiMessagesProvider(PiMessagesConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})

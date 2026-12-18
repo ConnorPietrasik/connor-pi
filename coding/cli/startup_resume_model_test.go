@@ -60,11 +60,11 @@ func TestStartupResumeModelPrecedence(t *testing.T) {
 		savedAuth, message                bool
 		wantProvider, wantID, wantMessage string
 	}{
-		{"explicit wins", "openai/gpt-4o", "claude-opus-4-8", true, true, "openai", "gpt-4o", ""},
-		{"saved precedes settings", "", "claude-opus-4-8", true, true, "anthropic", "claude-opus-4-8", ""},
-		{"missing saved model falls back", "", "missing-model", true, true, "openai", "gpt-4o", "Could not restore model anthropic/missing-model. Using openai/gpt-4o"},
-		{"saved without auth falls back", "", "claude-opus-4-8", false, true, "openai", "gpt-4o", "Could not restore model anthropic/claude-opus-4-8. Using openai/gpt-4o"},
-		{"metadata-only log falls back", "", "claude-opus-4-8", true, false, "openai", "gpt-4o", ""},
+		{"explicit wins", "openai/gpt-4o", "openai/gpt-oss-120b", true, true, "openai", "gpt-4o", ""},
+		{"saved precedes settings", "", "openai/gpt-oss-120b", true, true, "groq", "openai/gpt-oss-120b", ""},
+		{"missing saved model falls back", "", "missing-model", true, true, "openai", "gpt-4o", "Could not restore model groq/missing-model. Using openai/gpt-4o"},
+		{"saved without auth falls back", "", "openai/gpt-oss-120b", false, true, "openai", "gpt-4o", "Could not restore model groq/openai/gpt-oss-120b. Using openai/gpt-4o"},
+		{"metadata-only log falls back", "", "openai/gpt-oss-120b", true, false, "openai", "gpt-4o", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, key := range []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", ai.AnthropicFederationRuleIDEnv} {
@@ -73,14 +73,14 @@ func TestStartupResumeModelPrecedence(t *testing.T) {
 			services := testServices(t, t.TempDir())
 			credentials := map[string]string{"openai": "fallback-key"}
 			if tc.savedAuth {
-				credentials["anthropic"] = "saved-key"
+				credentials["groq"] = "saved-key"
 			}
 			storeStartupCredentials(t, services, credentials)
 			manager, err := coding.NewInMemorySessionManager(services.CWD())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := manager.AppendModelChange("anthropic", tc.saved); err != nil {
+			if _, err := manager.AppendModelChange("groq", tc.saved); err != nil {
 				t.Fatal(err)
 			}
 			if tc.message {

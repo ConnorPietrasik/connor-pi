@@ -87,7 +87,8 @@ func assertStoredKeySent(t *testing.T, got providerRequest) {
 // catalog base URL for a provider whose endpoint differs from the client
 // default.
 func TestStartupModelUsesCatalogBaseURL(t *testing.T) {
-	for _, spec := range []string{"opencode-go/deepseek-v4.1-flash", "opencode-go/minimax-m3"} {
+	// minimax-m3 sits on anthropic-messages, which this fork strips, so only the openai-completions row resolves.
+	for _, spec := range []string{"opencode-go/deepseek-v4.1-flash"} {
 		t.Run(spec, func(t *testing.T) {
 			catalog, ok := ai.LookupModelExact(spec)
 			if !ok || catalog.BaseURL == "" {
@@ -108,11 +109,12 @@ func TestStartupModelUsesCatalogBaseURL(t *testing.T) {
 
 // TestStartupModelUsesCatalogAPIKind checks that the startup builder picks the
 // client from the catalog API kind and authenticates with the stored key: an
-// anthropic-messages model under an OpenAI-compatible provider uses
-// /v1/messages, and an openai-completions model uses /chat/completions.
+// openai-completions model under an OpenAI-compatible provider uses
+// /chat/completions.
 func TestStartupModelUsesCatalogAPIKind(t *testing.T) {
+	// The catalog's anthropic-messages rows are stripped in this fork, so the openai-completions kind is the one a
+	// startup model resolves to.
 	for _, tc := range []struct{ spec, wantPath, wantAPI string }{
-		{"opencode-go/minimax-m3", "/v1/messages", "anthropic-messages"},
 		{"opencode-go/deepseek-v4.1-flash", "/chat/completions", "openai-completions"},
 	} {
 		t.Run(tc.spec, func(t *testing.T) {

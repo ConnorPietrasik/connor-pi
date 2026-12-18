@@ -57,7 +57,7 @@ func TestBuiltinChatModelsEqualTheConversionOfEveryListedModel(t *testing.T) {
 
 // Each reader gets its own slice and its own top-level models: replacing a field of one reader's model reaches neither the snapshot nor another reader.
 func TestBuiltinChatModelsAreIndependentAtTheTopLevel(t *testing.T) {
-	first, second := builtinChatModels("anthropic"), builtinChatModels("anthropic")
+	first, second := builtinChatModels("openai"), builtinChatModels("openai")
 	if len(first) == 0 || len(first) != len(second) {
 		t.Fatalf("readers got %d and %d models", len(first), len(second))
 	}
@@ -69,10 +69,10 @@ func TestBuiltinChatModelsAreIndependentAtTheTopLevel(t *testing.T) {
 			t.Fatalf("model %d is the same pointer in two readers", i)
 		}
 	}
-	untouched := convertedByEachReader("anthropic")
+	untouched := convertedByEachReader("openai")
 	first[0].DisplayName, first[0].ProviderMeta.BaseURL, first[0].Capabilities.ContextWindow = "changed", "https://changed.invalid", 1
 	first[1] = nil
-	if again := builtinChatModels("anthropic"); !reflect.DeepEqual(again, untouched) {
+	if again := builtinChatModels("openai"); !reflect.DeepEqual(again, untouched) {
 		t.Fatal("a reader's change of its model reached the snapshot")
 	}
 	if !reflect.DeepEqual(second, untouched) {
@@ -82,7 +82,7 @@ func TestBuiltinChatModelsAreIndependentAtTheTopLevel(t *testing.T) {
 
 // The conversion happens once: a later reader allocates its slice and one model each, where converting it again costs several allocations a model.
 func TestBuiltinChatModelsConvertOnce(t *testing.T) {
-	id := "anthropic"
+	id := "openai"
 	snapshot := builtinChatModels(id)
 	n := len(snapshot)
 	if n == 0 {

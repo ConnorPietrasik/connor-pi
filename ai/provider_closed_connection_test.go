@@ -28,22 +28,6 @@ func closedConnectionProviders() []closedConnectionProvider {
 	const connectionError = "Connection error.: other side closed (UND_ERR_SOCKET)"
 	providers := []closedConnectionProvider{
 		{
-			name: "anthropic API key",
-			make: func(u string) Provider {
-				return NewAnthropicProvider(AnthropicConfig{BaseURL: u, APIKey: "test-key", Model: "claude-sonnet-4-20250514"})
-			},
-			gatewayEvent: "event: error\ndata: " + anthropicEvent + "\n\n", gatewayError: anthropicEvent,
-			beforeByte: connectionError, afterHeaders: closedSocket, midStream: closedSocket,
-		},
-		{
-			name: "anthropic OAuth token",
-			make: func(u string) Provider {
-				return NewAnthropicProvider(AnthropicConfig{BaseURL: u, APIKey: "sk-ant-oat-test-token", Model: "claude-sonnet-4-20250514"})
-			},
-			gatewayEvent: "event: error\ndata: " + anthropicEvent + "\n\n", gatewayError: anthropicEvent,
-			beforeByte: connectionError, afterHeaders: closedSocket, midStream: closedSocket,
-		},
-		{
 			name: "openai-completions custom base URL",
 			make: func(u string) Provider {
 				return NewOpenAIProvider(OpenAIConfig{BaseURL: u, APIKey: "test-key", Model: "gateway-model", ProviderID: "my-gateway"})
@@ -67,19 +51,8 @@ func closedConnectionProviders() []closedConnectionProvider {
 			gatewayEvent: "data: {\"type\":\"error\",\"code\":\"api_error\",\"message\":\"Connection closed.\"}\n\n", gatewayError: "Error Code api_error: Connection closed.",
 			beforeByte: connectionError, afterHeaders: closedSocket, midStream: closedSocket,
 		},
-		{
-			// Google's and Mistral's SDK wording differs: a fetch rejection reads "fetch failed", and neither SDK relays a stream error
-			// event as an error message carrying the gateway's text, so there is no "Connection closed." event for them.
-			name: "google",
-			make: func(u string) Provider {
-				return NewGoogleProvider(GoogleConfig{BaseURL: u, APIKey: "test-key", Model: "gemini-2.5-flash"})
-			},
-			beforeByte: "fetch failed", afterHeaders: closedSocket, midStream: closedSocket,
-		},
 	}
-	// The Mistral case is in provider_closed_connection_mistral_test.go: a Piglet built with pig_strip_mistral_conversations has no
-	// NewMistralProvider, and this file is built for every Piglet (make piglet-strip-build vets it with every strip tag).
-	return append(providers, closedConnectionMistralProviders()...)
+	return providers
 }
 
 func TestProviderStreamErrorEventReadingConnectionClosedIsRetryable(t *testing.T) {

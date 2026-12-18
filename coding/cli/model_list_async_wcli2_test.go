@@ -106,7 +106,8 @@ func TestListModelsListsStoredOAuthAndConfiguredKeyProvidersWithoutRefreshing(t 
 	filterAllProviderEnv(t)
 	t.Setenv("HOME", t.TempDir())
 	dir := t.TempDir()
-	auth := []byte(`{"openai-codex":{"type":"oauth","refresh":"fixture-refresh","access":"fixture-access","expires":1}}`)
+	// xai keeps an OAuth flow in this fork; openai-codex's API is stripped, so it lists no model.
+	auth := []byte(`{"xai":{"type":"oauth","refresh":"fixture-refresh","access":"fixture-access","expires":1}}`)
 	if err := os.WriteFile(filepath.Join(dir, "auth.json"), auth, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestListModelsListsStoredOAuthAndConfiguredKeyProvidersWithoutRefreshing(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []string{`(?m)^openai-codex +\S`, `(?m)^shape-test +shape-model +1\.0K +64 +no +no *$`} {
+	for _, row := range []string{`(?m)^xai +\S`, `(?m)^shape-test +shape-model +1\.0K +64 +no +no *$`} {
 		if !regexp.MustCompile(row).MatchString(out) {
 			t.Fatalf("no row matches %s:\n%s", row, out)
 		}

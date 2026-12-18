@@ -21,7 +21,7 @@ func TestStrictRequireReasonStringifiesLikeJSON(t *testing.T) {
 			if err := json.Unmarshal([]byte(data), &tool); err != nil {
 				t.Fatal(err)
 			}
-			_, err := resolveJSONSchemaStrictSampling(tool, true, anthropicStrictUnsupportedKeyword)
+			_, err := resolveJSONSchemaStrictSampling(tool, true, strictTestUnsupportedKeyword)
 			want := `Tool "t" requires JSON-schema constrained sampling, but format: ` + tc.want + ` is unsupported.`
 			if err == nil || err.Error() != want {
 				t.Fatalf("err = %v\nwant %s", err, want)
@@ -48,7 +48,7 @@ func TestStrictRequireReasonStringifiesLikeJSONEdgeCases(t *testing.T) {
 			if err := json.Unmarshal([]byte(data), &tool); err != nil {
 				t.Fatal(err)
 			}
-			_, err := resolveJSONSchemaStrictSampling(tool, true, anthropicStrictUnsupportedKeyword)
+			_, err := resolveJSONSchemaStrictSampling(tool, true, strictTestUnsupportedKeyword)
 			want := `Tool "t" requires JSON-schema constrained sampling, but format: ` + tc.want + ` is unsupported.`
 			if err == nil || err.Error() != want {
 				t.Fatalf("err = %v\nwant %s", err, want)

@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -45,33 +44,6 @@ func TestIntakeOAuthAccountAndProviderFieldsShareCredentialRoundTrip(t *testing.
 	}
 	assertShapeJSON(t, stored.AvailableModelIDs, `["model-one"]`)
 	assertShapeJSON(t, stored.Extra["providerOwned"], `{"tenant":"tenant-one"}`)
-}
-
-func TestIntakeGoogleNativeThinkingOverridesLogicalMap(t *testing.T) {
-	provider := NewGoogleProvider(GoogleConfig{APIKey: "test", ProviderID: "google", Model: "gemini-3.1-pro-preview", ThinkingLevelMap: ThinkingLevelMap{ThinkingHigh: new("invalid-logical-mapping")}})
-	defer func() { _ = provider.Close() }()
-	captured := errors.New("captured before network")
-	var payload struct {
-		Config struct {
-			ThinkingConfig struct {
-				ThinkingLevel   string
-				IncludeThoughts bool
-			}
-		}
-	}
-	_, err := provider.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{Thinking: ThinkingLevelHigh, IsReasoning: true, GoogleThinking: &GoogleThinkingOptions{Enabled: true, Level: GoogleThinkingLevelMedium}, OnPayload: func(value any, _ *Model) (any, error) {
-		data, e := json.Marshal(value)
-		if e != nil {
-			return nil, e
-		}
-		if e = json.Unmarshal(data, &payload); e != nil {
-			return nil, e
-		}
-		return nil, captured
-	}})
-	if !errors.Is(err, captured) || payload.Config.ThinkingConfig.ThinkingLevel != "MEDIUM" || !payload.Config.ThinkingConfig.IncludeThoughts {
-		t.Fatalf("payload=%#v err=%v", payload, err)
-	}
 }
 
 func TestIntakeCodexSourceOptionsOwnTimeoutRetryAndResponseObservation(t *testing.T) {

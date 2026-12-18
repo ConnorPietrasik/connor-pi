@@ -29,16 +29,16 @@ func scopedModelIDs(result ResolveModelScopeResult) []string {
 
 // model-resolver.test.ts:224 "returns scoped models and structured diagnostics without writing console warnings".
 func TestResolveModelScopeWithDiagnosticsOverModelRuntime(t *testing.T) {
-	runtime := resolverRuntimeFixture(t, "anthropic", "openai")
-	result, err := ResolveModelScopeWithDiagnostics(context.Background(), []string{"sonnet:high", "gpt-4o:invalid", "missing"}, runtime)
+	runtime := resolverRuntimeFixture(t, "groq", "openai")
+	result, err := ResolveModelScopeWithDiagnostics(context.Background(), []string{"qwen:high", "gpt-4o:invalid", "missing"}, runtime)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := scopedModelIDs(result); len(got) != 2 || got[1] != "gpt-4o" || got[0] == "" {
-		t.Fatalf("scoped ids = %v, want [<sonnet> gpt-4o]", got)
+		t.Fatalf("scoped ids = %v, want [<qwen> gpt-4o]", got)
 	}
-	if got := result.ScopedModels[0]; got.ThinkingLevel != "high" || got.Model.ProviderMeta.ProviderID != "anthropic" {
-		t.Fatalf("first = %s/%s %q, want an anthropic sonnet at high", got.Model.ProviderMeta.ProviderID, got.Model.ID, got.ThinkingLevel)
+	if got := result.ScopedModels[0]; got.ThinkingLevel != "high" || got.Model.ProviderMeta.ProviderID != "groq" {
+		t.Fatalf("first = %s/%s %q, want a groq qwen at high", got.Model.ProviderMeta.ProviderID, got.Model.ID, got.ThinkingLevel)
 	}
 	if got := result.ScopedModels[1].ThinkingLevel; got != "" {
 		t.Fatalf("second thinking level = %q, want unset", got)
@@ -58,7 +58,7 @@ func TestResolveModelScopeWithDiagnosticsOverModelRuntime(t *testing.T) {
 
 // resolveModelScope reads getAvailable: a model of a provider without configured auth is not in scope, while resolveCliModel reads every catalog model.
 func TestResolveModelScopeReadsAvailableModelsOnly(t *testing.T) {
-	runtime := resolverRuntimeFixture(t, "anthropic")
+	runtime := resolverRuntimeFixture(t, "groq")
 	result, err := ResolveModelScopeWithDiagnostics(context.Background(), []string{"gpt-4o"}, runtime)
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestResolveCliModelOverModelRuntime(t *testing.T) {
 		// :330 "resolves fuzzy patterns within an explicit provider"
 		{name: "fuzzy within a provider", options: ResolveCliModelOptions{CliProvider: "openai", CliModel: "4o"}, provider: "openai", id: "gpt-4o-mini"},
 		// :353 "supports --model <pattern>:<thinking> (without explicit --thinking)"
-		{name: "thinking suffix", options: ResolveCliModelOptions{CliProvider: "anthropic", CliModel: "claude-sonnet-4-6:high"}, provider: "anthropic", id: "claude-sonnet-4-6", level: "high"},
+		{name: "thinking suffix", options: ResolveCliModelOptions{CliProvider: "groq", CliModel: "qwen3.8-27b:high"}, provider: "groq", id: "qwen/qwen3.8-27b", level: "high"},
 		// :386 "does not strip invalid :suffix as thinking level in --model (treat as raw id)"
 		{name: "invalid suffix is a raw id", options: ResolveCliModelOptions{CliProvider: "openai", CliModel: "gpt-4o:extended"}, provider: "openai", id: "gpt-4o:extended", warning: true},
 		// :402 "allows custom model ids for explicit providers without double prefixing"
@@ -106,11 +106,11 @@ func TestResolveCliModelOverModelRuntime(t *testing.T) {
 		})
 	}
 	t.Run("a custom id under a known provider builds a fallback model", func(t *testing.T) {
-		result := ResolveCliModel(ResolveCliModelOptions{CliProvider: "anthropic", CliModel: "my-custom-model", ModelRuntime: runtime})
-		if result.Error != "" || result.Model == nil || result.Model.ID != "my-custom-model" || result.Model.DisplayName != "my-custom-model" || result.Model.ProviderMeta.ProviderID != "anthropic" || result.Warning == "" {
+		result := ResolveCliModel(ResolveCliModelOptions{CliProvider: "groq", CliModel: "my-custom-model", ModelRuntime: runtime})
+		if result.Error != "" || result.Model == nil || result.Model.ID != "my-custom-model" || result.Model.DisplayName != "my-custom-model" || result.Model.ProviderMeta.ProviderID != "groq" || result.Warning == "" {
 			t.Fatalf("result = %+v", result)
 		}
-		if runtime.GetModel("anthropic", "my-custom-model") != nil {
+		if runtime.GetModel("groq", "my-custom-model") != nil {
 			t.Fatal("the fallback model was registered in the runtime catalog")
 		}
 	})

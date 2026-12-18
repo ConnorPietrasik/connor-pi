@@ -19,7 +19,6 @@ const (
 	KnownProviderGroq                      KnownProvider = "groq"
 	KnownProviderCerebras                  KnownProvider = "cerebras"
 	KnownProviderOpenrouter                KnownProvider = "openrouter"
-	KnownProviderVercelAiGateway           KnownProvider = "vercel-ai-gateway"
 	KnownProviderZai                       KnownProvider = "zai"
 	KnownProviderZaiCodingCn               KnownProvider = "zai-coding-cn"
 	KnownProviderMistral                   KnownProvider = "mistral"

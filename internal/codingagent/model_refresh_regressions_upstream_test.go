@@ -78,7 +78,7 @@ func TestScopedModelsUsesAvailableSnapshot(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/src/modes/interactive/interactive-mode.ts:5219-5221
 	clearAllAuthEnv(t)
 	t.Setenv("PI_OFFLINE", "1")
-	t.Setenv("GEMINI_API_KEY", "test-key")
+	t.Setenv("GROQ_API_KEY", "test-key")
 	synctest.Test(t, func(t *testing.T) {
 		m, _ := newExtensionDialogProbeSized(t, 100, 40)
 		m.opts.AgentDir = t.TempDir()
@@ -90,8 +90,10 @@ func TestScopedModelsUsesAvailableSnapshot(t *testing.T) {
 		go func() { m.showScopedModels(); close(done) }()
 		synctest.Wait()
 		rendered := strings.Join(m.editorContainer.Render(100), "\n")
-		if !strings.Contains(rendered, "gemini") {
-			t.Errorf("configured Google catalog missing: %q", rendered)
+		// The Google provider went with the google-generative-ai API, so the configured catalog is
+		// groq's: the picker must list a model of the provider the environment configures.
+		if !strings.Contains(rendered, "groq") {
+			t.Errorf("configured catalog missing: %q", rendered)
 		}
 		if input, _ := m.modalRoute(); input != nil {
 			input <- []byte("\x1b")

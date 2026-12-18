@@ -129,17 +129,17 @@ func TestRequestUsesTheModelObjectOfTheSession(t *testing.T) {
 	}
 	openAIKinds := []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses}
 	shapes := []shape{
-		{name: "api-key", provider: "anthropic", listed: "claude-haiku-4-5", apis: []ai.API{ai.APIAnthropicMessages},
-			prepare:          func(t *testing.T, _, _ string, _ ai.API) { t.Setenv("ANTHROPIC_API_KEY", "env-key") },
-			credentialHeader: "X-Api-Key", credential: "env-key"},
-		{name: "oauth", provider: "anthropic", listed: "claude-haiku-4-5", apis: []ai.API{ai.APIAnthropicMessages},
-			prepare: func(t *testing.T, _, _ string, _ ai.API) { t.Setenv("ANTHROPIC_API_KEY", "") },
+		{name: "api-key", provider: "groq", listed: "openai/gpt-oss-120b", apis: []ai.API{ai.APIOpenAICompletions},
+			prepare:          func(t *testing.T, _, _ string, _ ai.API) { t.Setenv("GROQ_API_KEY", "env-key") },
+			credentialHeader: "Authorization", credential: "Bearer env-key"},
+		{name: "oauth", provider: "openrouter", listed: "moonshotai/kimi-k2.7-code", apis: []ai.API{ai.APIOpenAICompletions},
+			prepare: func(t *testing.T, _, _ string, _ ai.API) { t.Setenv("OPENROUTER_API_KEY", "") },
 			register: func(t *testing.T, services *AgentSessionServices, _ string, _ ai.API) {
-				if err := services.Auth().Set("anthropic", ai.Credential{Type: ai.CredentialOAuth, Access: "sk-ant-oat01-access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
+				if err := services.Auth().Set("openrouter", ai.Credential{Type: ai.CredentialOAuth, Access: "or-access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 					t.Fatal(err)
 				}
 			},
-			credentialHeader: "Authorization", credential: "Bearer sk-ant-oat01-access"},
+			credentialHeader: "Authorization", credential: "Bearer or-access"},
 		{name: "custom-base-url-extension", provider: "acme", listed: "chat-1", apis: openAIKinds,
 			register:         extensionProvider("acme", []extension.ProviderModelConfig{{ID: "chat-1", Name: "Chat 1", Input: []string{"text"}, ContextWindow: 5555, MaxTokens: 100}}),
 			credentialHeader: "Authorization", credential: "Bearer registry-key"},

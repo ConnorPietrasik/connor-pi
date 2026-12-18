@@ -14,7 +14,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -99,7 +98,6 @@ var userAgentTestTranscript = NormalizeContext(Context{Messages: []Message{UserM
 const (
 	userAgentOpenAICompletionsSSE = "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n"
 	userAgentOpenAIResponsesSSE   = "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"
-	userAgentGoogleSSE            = "data: {\"candidates\":[{\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":1,\"candidatesTokenCount\":1,\"totalTokenCount\":2}}\n\n"
 	userAgentMistralSSE           = "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n"
 )
 
@@ -156,25 +154,6 @@ func userAgentProviderCases(t *testing.T) []userAgentProviderCase {
 				return p
 			},
 			sse: userAgentOpenAIResponsesSSE,
-		},
-		{
-			name: "google-generative-ai",
-			build: func(client *http.Client) Provider {
-				p, ok := NewGoogleProvider(GoogleConfig{APIKey: "key", Model: "gemini-2.5-flash", BaseURL: "https://example.test"}).(*googleProvider)
-				if !ok {
-					t.Fatal("NewGoogleProvider did not return *googleProvider")
-				}
-				p.client = client
-				return p
-			},
-			sse: userAgentGoogleSSE,
-		},
-		{
-			name: "mistral-conversations",
-			build: func(client *http.Client) Provider {
-				return newMistralTestProvider(MistralConfig{APIKey: "key", Model: "mistral-large-latest", BaseURL: "https://example.test/v1"}, client)
-			},
-			sse: userAgentMistralSSE,
 		},
 	}
 }
@@ -245,21 +224,6 @@ func TestProviderUserAgentOverridePrecedence(t *testing.T) {
 			sse:           userAgentOpenAIResponsesSSE,
 			optionsHeader: ProviderHeaders{"User-Agent": new("request-client")},
 		},
-		{
-			name: "google-generative-ai model header",
-			build: func(client *http.Client, extraHeaders map[string]string) Provider {
-				p := &googleProvider{cfg: GoogleConfig{BaseURL: "https://example.test", APIKey: "key", Model: "gemini-2.5-flash", ExtraHeaders: extraHeaders}, client: client}
-				return p
-			},
-			sse: userAgentGoogleSSE,
-		},
-		{
-			name: "mistral-conversations model header",
-			build: func(client *http.Client, extraHeaders map[string]string) Provider {
-				return newMistralTestProvider(MistralConfig{BaseURL: "https://example.test/v1", APIKey: "key", Model: "mistral-large-latest", ExtraHeaders: extraHeaders}, client)
-			},
-			sse: userAgentMistralSSE,
-		},
 	} {
 		if api, _, _ := strings.Cut(tc.name, " "); !BuiltAPI(API(api)) {
 			// A build with this API's pig_strip tag has no provider for the row.
@@ -286,36 +250,10 @@ func TestProviderUserAgentOverridePrecedence(t *testing.T) {
 }
 
 // openai-codex-stream.test.ts "lets model and caller headers override originator and User-Agent" (#10429): the identity headers are defaults, Authorization is not.
-func TestCodexModelAndCallerHeadersOverrideOriginatorAndUserAgent(t *testing.T) {
-	token := codexTestTokenForAccount("override")
-	var header http.Header
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		header = r.Header.Clone()
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte(userAgentOpenAIResponsesSSE))
-	}))
-	t.Cleanup(server.Close)
-	// The model's headers reach the provider the way Pi's streamOpenAICodexResponses(model, ...) reads model.headers.
-	model := cloneGeneratedModel(t, "openai-codex/gpt-5.6-sol").ToModel()
-	model.ProviderMeta.BaseURL = server.URL
-	model.ProviderMeta.Headers = map[string]string{"Originator": "my-app"}
-	stream, err := StreamSimple(t.Context(), model, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("Say hello")}}}), StreamOptions{
-		APIKey: token, Transport: TransportSSE, Headers: ProviderHeaders{"user-agent": new("my-app/1.0"), "Authorization": new("Bearer ignored")},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream.Result()
-	if got := header.Get("originator"); got != "my-app" {
-		t.Errorf("originator = %q, want the model header", got)
-	}
-	if got := header.Get("User-Agent"); got != "my-app/1.0" {
-		t.Errorf("User-Agent = %q, want the caller header", got)
-	}
-	if got := header.Get("Authorization"); got != "Bearer "+token {
-		t.Errorf("Authorization = %q, want the token", got)
-	}
-	// The WebSocket handshake builds the same base headers.
+// The WebSocket handshake builds the same base headers the HTTP request would carry: a model header wins over the
+// default Originator, a caller header over the default User-Agent. The stream half of this probe went with the
+// openai-codex-responses API this fork strips.
+func TestCodexWebSocketHeadersOverrideOriginatorAndUserAgent(t *testing.T) {
 	ws := codexWebSocketHeaders(ClientIdentityTarget{}, nil, map[string]string{"originator": "my-app"}, ProviderHeaders{"user-agent": new("my-app/1.0")}, "token", "acct", "request")
 	if ws.Get("originator") != "my-app" || ws.Get("User-Agent") != "my-app/1.0" {
 		t.Errorf("websocket originator = %q, User-Agent = %q", ws.Get("originator"), ws.Get("User-Agent"))

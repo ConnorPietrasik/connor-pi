@@ -26,19 +26,6 @@ func TestCodexUsageLimitCodeAndPlanLowerCaseLikeJS(t *testing.T) {
 	}
 }
 
-// google-shared.ts:53 lower-cases a mapped thinking level with toLowerCase before the switch.
-func TestGoogleThinkingLevelMappingLowerCasesLikeJS(t *testing.T) {
-	model := &Model{ID: "g", ProviderMeta: ProviderMetadata{ProviderID: "google"}}
-	model.ThinkingLevelMap = ThinkingLevelMap{ThinkingLow: new("MINIMAL")}
-	if got, err := resolveGoogleThinkingLevel(model, ThinkingLow); err != nil || got != ResolvedGoogleThinkingLevelMinimal {
-		t.Errorf("MINIMAL = %q, %v", got, err)
-	}
-	model.ThinkingLevelMap = ThinkingLevelMap{ThinkingLow: new("M\u0130NIMAL")}
-	if got, err := resolveGoogleThinkingLevel(model, ThinkingLow); err == nil {
-		t.Errorf("U+0130 mapping resolved to %q, want the unsupported-mapping error", got)
-	}
-}
-
 // models.ts:375-386 mergeHeaders replaces a header whose name.toLowerCase() equals the override's. Node 24:
 // mergeHeaders({"X-\u017f":"a","X-\u212a":"c","X-A":"d"}, {"x-s":"b","x-k":"e","x-a":"f"}) keeps "X-\u017f" (U+017F lower-cases to itself) and replaces the Kelvin-sign and ASCII spellings.
 func TestMergeProviderHeadersMatchesNamesLikeJSToLowerCase(t *testing.T) {

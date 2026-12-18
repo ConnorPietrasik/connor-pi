@@ -185,15 +185,15 @@ func TestModelRegistryDynamicProvidersUpstream(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1365
 	t.Run("unregisterProvider removes the runtime OAuth overlay without mutating global state", func(t *testing.T) {
 		s := registryTestServices(t, "", nil)
-		registerRegistryInput(t, s, "anthropic", ProviderConfigInput{OAuth: &ExtensionOAuthConfig{Name: "Custom Anthropic OAuth", Login: func(context.Context, ai.OAuthLoginCallbacks) (ai.Credential, error) {
+		registerRegistryInput(t, s, "openrouter", ProviderConfigInput{OAuth: &ExtensionOAuthConfig{Name: "Custom OpenRouter OAuth", Login: func(context.Context, ai.OAuthLoginCallbacks) (ai.Credential, error) {
 			return ai.Credential{Access: "custom-access-token", Refresh: "custom-refresh-token", Expires: time.Now().Add(time.Minute).UnixMilli()}, nil
 		}, RefreshToken: func(_ context.Context, c ai.Credential) (ai.Credential, error) { return c, nil }, GetAPIKey: func(c ai.Credential) string { return c.Access }}})
-		got := s.Registry().GetRegisteredProviderConfig("anthropic")
-		if got == nil || got.OAuth == nil || got.OAuth.Name != "Custom Anthropic OAuth" {
+		got := s.Registry().GetRegisteredProviderConfig("openrouter")
+		if got == nil || got.OAuth == nil || got.OAuth.Name != "Custom OpenRouter OAuth" {
 			t.Fatalf("config=%+v", got)
 		}
-		s.Registry().UnregisterProvider("anthropic")
-		if s.Registry().GetRegisteredProviderConfig("anthropic") != nil {
+		s.Registry().UnregisterProvider("openrouter")
+		if s.Registry().GetRegisteredProviderConfig("openrouter") != nil {
 			t.Fatal("OAuth registration retained")
 		}
 	})
@@ -226,11 +226,11 @@ func TestModelRegistryDynamicProvidersUpstream(t *testing.T) {
 		header         bool
 	}{
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1419
-		{name: "baseUrl-only override keeps built-in provider models after refresh", provider: "anthropic", first: ProviderConfigInput{BaseURL: "https://proxy.test/anthropic"}, url: "https://proxy.test/anthropic"},
+		{name: "baseUrl-only override keeps built-in provider models after refresh", provider: "openrouter", first: ProviderConfigInput{BaseURL: "https://proxy.test/openrouter"}, url: "https://proxy.test/openrouter"},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1430
-		{name: "models-only override replaces built-in provider models after refresh", provider: "anthropic", first: registryInput("https://custom.test/anthropic", "anthropic-messages", "custom-claude"), want: []string{"custom-claude"}, url: "https://custom.test/anthropic"},
+		{name: "models-only override replaces built-in provider models after refresh", provider: "anthropic", first: registryInput("https://custom.test/openrouter", "openai-completions", "custom-model"), want: []string{"custom-model"}, url: "https://custom.test/openrouter"},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1443
-		{name: "models plus baseUrl override replaces built-in provider models after refresh", provider: "anthropic", first: registryInput("https://custom.test/anthropic", "anthropic-messages", "custom-claude"), second: ProviderConfigInput{BaseURL: "https://proxy.test/anthropic"}, want: []string{"custom-claude"}, url: "https://proxy.test/anthropic"},
+		{name: "models plus baseUrl override replaces built-in provider models after refresh", provider: "anthropic", first: registryInput("https://custom.test/openrouter", "openai-completions", "custom-model"), second: ProviderConfigInput{BaseURL: "https://proxy.test/anthropic"}, want: []string{"custom-model"}, url: "https://proxy.test/anthropic"},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1457
 		{name: "models-only custom provider registration survives refresh", provider: "custom-provider", first: registryInput("https://custom.test/v1", "openai-completions", "custom-a", "custom-b"), want: []string{"custom-a", "custom-b"}},
 		// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1472
