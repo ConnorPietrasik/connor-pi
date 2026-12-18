@@ -14,7 +14,7 @@ import (
 
 func requireAvailabilityErrorIdentity(t *testing.T, got, want error) {
 	t.Helper()
-	//nolint:errorlint // Upstream rethrows the same rejection; accepting wrappers would weaken this identity guard.
+
 	if got != want {
 		t.Fatalf("error identity=%v want %v", got, want)
 	}

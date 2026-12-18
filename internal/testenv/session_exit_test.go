@@ -5,7 +5,6 @@ package testenv
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -22,9 +21,6 @@ func writeFakePgrep(t *testing.T, script string) string {
 }
 
 func TestLiveSessionProcessesReportsPgrepDiagnostics(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("fake pgrep shell script requires a POSIX shell")
-	}
 	fakePath := writeFakePgrep(t, `#!/bin/sh
 if [ "$1" = "-V" ]; then
 	echo "pgrep from fake-procps 9.9.9"
@@ -51,9 +47,6 @@ exit 2
 }
 
 func TestLiveSessionProcessesExitOneIsNoProcess(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("fake pgrep shell script requires a POSIX shell")
-	}
 	writeFakePgrep(t, `#!/bin/sh
 exit 1
 `)

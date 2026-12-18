@@ -40,7 +40,7 @@ type sweepCase struct {
 func sweepCases() []sweepCase {
 	all := strings.Join(sweepContent, "\n\n")
 	var cs []sweepCase
-	//nolint:gocritic // appendCombine: one case per line keeps each sweep case readable.
+
 	cs = append(cs, sweepCase{"Markdown", func(w int) []string { return NewMarkdown(all).Render(w) }})
 	cs = append(cs, sweepCase{"Text", func(w int) []string { return NewText(all).Render(w) }})
 	cs = append(cs, sweepCase{"TruncatedText", func(w int) []string { return NewTruncatedText(all, 0, 0).Render(w) }})

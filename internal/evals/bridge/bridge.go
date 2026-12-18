@@ -107,7 +107,7 @@ func Call(request Request) (Response, error) {
 		return Response{}, fmt.Errorf("%s is not set", EnvSocket)
 	}
 	// The harness chooses this local Unix socket; no network URL is resolved.
-	//nolint:gosec // G704 models arbitrary network input, not a required local IPC endpoint.
+
 	connection, err := net.Dial("unix", socket)
 	if err != nil {
 		return Response{}, err

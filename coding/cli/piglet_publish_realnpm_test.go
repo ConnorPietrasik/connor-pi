@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/sha1" //nolint:gosec // npm's packument carries a SHA-1 shasum beside the SHA-512 integrity it verifies.
+	"crypto/sha1"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
@@ -91,7 +91,7 @@ func (r *tarballRegistry) pack(dir string) map[string]any {
 		r.t.Fatal(err)
 	}
 	manifest := tarballManifest(r.t, data)
-	sha := sha1.Sum(data) //nolint:gosec // see the import.
+	sha := sha1.Sum(data)
 	integrity := sha512.Sum512(data)
 	manifest["dist"] = map[string]string{
 		"tarball":   r.server.URL + "/-/" + entries[0].Name(),

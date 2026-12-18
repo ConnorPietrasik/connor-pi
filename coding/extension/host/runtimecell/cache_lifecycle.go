@@ -457,10 +457,10 @@ func isBusyError(err error) bool {
 		}
 		// The walk inspects one wrap level at a time. errors.As would descend into joined failures and accept a busy
 		// leaf beside one that is not busy.
-		if pathErr, ok := err.(*os.PathError); ok && strings.HasPrefix(filepath.Base(pathErr.Path), ".nfs") { //nolint:errorlint // one wrap level per step; errors.As descends into joins.
+		if pathErr, ok := err.(*os.PathError); ok && strings.HasPrefix(filepath.Base(pathErr.Path), ".nfs") {
 			return true
 		}
-		if errno, ok := err.(syscall.Errno); ok { //nolint:errorlint // one wrap level per step; errors.As descends into joins.
+		if errno, ok := err.(syscall.Errno); ok {
 			return errno == syscall.EBUSY || errno == syscall.ETXTBSY
 		}
 		err = errors.Unwrap(err)

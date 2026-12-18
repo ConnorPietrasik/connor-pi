@@ -20,7 +20,7 @@ func taskkillExePath() string {
 // "C:\\Windows", so an unset or empty SystemRoot takes the default.
 // Ports packages/coding-agent/src/utils/shell.ts.
 func newTaskkillCommand(pid int) *exec.Cmd {
-	//nolint:gosec // G204 (class a): program is System32\taskkill.exe under SystemRoot (default C:\Windows), as upstream; args are fixed /F /T /PID plus the pid of the bash child PiG started.
+
 	return exec.Command(taskkillExePath(), "/F", "/T", "/PID", strconv.Itoa(pid))
 }
 
@@ -33,7 +33,7 @@ func newTaskkillCommandContext(ctx context.Context, pids ...int) *exec.Cmd {
 	for _, pid := range pids {
 		args = append(args, "/PID", strconv.Itoa(pid))
 	}
-	//nolint:gosec // G204 (class a): program is System32\taskkill.exe under SystemRoot (default C:\Windows), as upstream; args are fixed /F /T plus /PID pairs for bash children PiG started.
+
 	return exec.CommandContext(ctx, taskkillExePath(), args...)
 }
 

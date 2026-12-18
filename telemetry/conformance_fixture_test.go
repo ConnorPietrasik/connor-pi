@@ -92,7 +92,7 @@ func TestConformanceFixtureDisposesAfterAFailingCaseAndJoinsTheDisposeError(t *t
 	failing := telemetrytest.CreateTelemetryAdapterConformance(func(context.Context) (telemetrytest.TelemetryAdapterFixture, error) {
 		return telemetrytest.TelemetryAdapterFixture{Dispose: func(context.Context) error { disposed++; return nil }}, factoryFailure
 	})
-	if err := failing[0].Run(t.Context()); err != factoryFailure { //nolint:errorlint // the factory error is returned as is
+	if err := failing[0].Run(t.Context()); err != factoryFailure {
 		t.Fatalf("err = %v, want the factory error", err)
 	}
 	if disposed != 0 {

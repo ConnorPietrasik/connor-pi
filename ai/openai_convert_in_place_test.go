@@ -19,7 +19,7 @@ func TestAnAssistantMessageOfOneTextBlockIsConvertedWithoutCopyingItsText(t *tes
 	if !ok || content != text {
 		t.Fatalf("content = %#v, want the block's text", out[0].Content)
 	}
-	if unsafe.StringData(content) != unsafe.StringData(text) { //nolint:gosec // G103: the test compares the addresses of two strings.
+	if unsafe.StringData(content) != unsafe.StringData(text) {
 		t.Error("the content is a copy of the block's text")
 	}
 }

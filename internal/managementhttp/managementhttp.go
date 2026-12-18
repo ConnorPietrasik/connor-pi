@@ -72,7 +72,7 @@ func FetchWithRetry(client *http.Client, req *http.Request, options FetchRetryOp
 		}
 		// This CLI transport sends caller-selected management URLs, including local
 		// test servers. Callers own destination policy; retrying adds no trust boundary.
-		response, err := client.Do(attemptReq) //nolint:gosec // G704: caller-selected CLI management URL, not server-side user input.
+		response, err := client.Do(attemptReq)
 		if err == nil {
 			if retryOnStatus && retryableStatusCodes[response.StatusCode] && attempt < maxRetries {
 				// Discard the transient response before the next attempt.

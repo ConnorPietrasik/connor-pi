@@ -4,7 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"crypto/sha1" //nolint:gosec // npm packuments carry a SHA-1 shasum beside the SHA-512 integrity npm verifies.
+	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
@@ -106,7 +106,7 @@ func (r *localNpmRegistry) publish(t *testing.T, dir string) {
 	tarball := npmTarball(t, dir)
 	file := strings.NewReplacer("@", "", "/", "-").Replace(name) + "-" + version + ".tgz"
 	sum512 := sha512.Sum512(tarball)
-	sum1 := sha1.Sum(tarball) //nolint:gosec // registry metadata field, not a security check.
+	sum1 := sha1.Sum(tarball)
 	manifest["dist"] = map[string]string{
 		"tarball":   r.server.URL + "/-/tarballs/" + file,
 		"integrity": "sha512-" + base64.StdEncoding.EncodeToString(sum512[:]),

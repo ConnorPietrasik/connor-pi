@@ -10,7 +10,7 @@ import (
 	"unsafe"
 )
 
-func dataOf(s string) *byte { return unsafe.StringData(s) } //nolint:gosec // G103: the test compares the addresses of two strings.
+func dataOf(s string) *byte { return unsafe.StringData(s) }
 
 func largeText(seed string) string { return strings.Repeat(seed+" line of a file\n", MinBytes/8) }
 

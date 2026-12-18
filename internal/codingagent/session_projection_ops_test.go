@@ -114,7 +114,7 @@ func TestProjectionViewCacheSlicesCannotBeAppendedInPlace(t *testing.T) {
 	if cap(view.Messages) != len(view.Messages) || cap(view.Entries) != len(view.Entries) {
 		t.Fatalf("a view hands out spare capacity: messages %d/%d entries %d/%d", len(view.Messages), cap(view.Messages), len(view.Entries), cap(view.Entries))
 	}
-	//nolint:gocritic // appendAssign: the test appends to the view as a caller would, to prove the append copies instead of writing into the kept projection.
+
 	mine := append(view.Messages, mkUserMsg("a caller's append"))
 	if _, err := s.AppendMessage(mkUserMsg("next")); err != nil {
 		t.Fatal(err)

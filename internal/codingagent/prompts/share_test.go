@@ -10,7 +10,7 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-func dataOf(s string) *byte { return unsafe.StringData(s) } //nolint:gosec // G103: the test compares the addresses of two strings.
+func dataOf(s string) *byte { return unsafe.StringData(s) }
 
 // The text is what ai.GetCurrentSystemPrompt renders for the sections, every section keeps its bytes, and every non-empty section value lies inside the text:
 // the prompt is one copy, not the sections and a joined text.

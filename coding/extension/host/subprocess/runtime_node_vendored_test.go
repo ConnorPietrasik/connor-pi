@@ -11,15 +11,15 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
-// pinnedPiPackages is where `make parity-deps` installs the Pi
-// release named by coding.PigVersion.
+// pinnedPiPackages is where the Pi release named by coding.PigVersion
+// is installed, by hand: npm i @earendil-works/pi-coding-agent@<version> in extensions/sdk-ts.
 var pinnedPiPackages = filepath.Join("..", "..", "..", "..", "extensions", "sdk-ts", "node_modules", "@earendil-works", "pi-coding-agent")
 
 func readPinned(t *testing.T, parts ...string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(append([]string{pinnedPiPackages}, parts...)...))
 	if err != nil {
-		t.Fatalf("read the pinned Pi package (run make parity-deps): %v", err)
+		t.Fatalf("read the pinned Pi package (install @earendil-works/pi-coding-agent into extensions/sdk-ts/node_modules): %v", err)
 	}
 	return data
 }

@@ -308,7 +308,7 @@ func (d *decodeState) saveError(err error) {
 // addErrorContext returns a new error enhanced with information from d.errorContext
 func (d *decodeState) addErrorContext(err error) error {
 	if d.errorContext != nil && (d.errorContext.Struct != nil || len(d.errorContext.FieldStack) > 0) {
-		if err, ok := err.(*UnmarshalTypeError); ok { //nolint:errorlint // encoding/json annotates direct type errors, not errors wrapped by user unmarshallers.
+		if err, ok := err.(*UnmarshalTypeError); ok {
 			err.Struct = d.errorContext.Struct.Name()
 			fieldStack := d.errorContext.FieldStack
 			if err.Field != "" {
@@ -434,7 +434,7 @@ Switch:
 	case 't': // true
 		i += len("rue")
 	case 'f': // false
-		i += len("alse") //nolint:misspell // The initial f in the JSON literal false was already consumed.
+		i += len("alse")
 	case 'n': // null
 		i += len("ull")
 	}
@@ -619,7 +619,7 @@ func (d *decodeState) array(v reflect.Value) error {
 		}
 		// Otherwise it's invalid.
 		fallthrough
-	default: //nolint:gocritic // The interface case falls through to the shared invalid-array path.
+	default:
 		d.saveError(&UnmarshalTypeError{Value: "array", Type: v.Type(), Offset: int64(d.off)})
 		d.skip()
 		return nil
@@ -1273,7 +1273,7 @@ func (d *decodeState) literalInterface() any {
 					return smallNumbers[n]
 				}
 			}
-			if f, err := strconv.ParseFloat(unsafe.String(unsafe.SliceData(item), len(item)), 64); err == nil { //nolint:gosec // G103: item is an immutable slice of the frame that outlives this call, and ParseFloat does not retain the string.
+			if f, err := strconv.ParseFloat(unsafe.String(unsafe.SliceData(item), len(item)), 64); err == nil {
 				return f
 			}
 		}
@@ -1368,7 +1368,7 @@ func unquote(s []byte) (t string, ok bool) {
 	}
 	if owned {
 		// b was built here and nothing else holds it: the string takes it over instead of copying it.
-		return unsafe.String(unsafe.SliceData(b), len(b)), true //nolint:gosec // G103: b was built here and nothing else holds it, so the string takes it over and nothing mutates it afterwards.
+		return unsafe.String(unsafe.SliceData(b), len(b)), true
 	}
 	return string(b), true
 }

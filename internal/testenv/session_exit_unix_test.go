@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,34 +51,7 @@ func waitForZombieState(pid int) {
 	}
 }
 
-func writeFakePgrepOnPATH(t *testing.T, script string) string {
-	t.Helper()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "pgrep")
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatalf("write fake pgrep: %v", err)
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return path
-}
-
 func TestLiveSessionProcessesRealSessionAndZombie(t *testing.T) {
-	// On darwin, simulate macOS 15 where /usr/bin/pgrep rejects -s with exit status 2
-	// and assert the fake pgrep is never executed. On other Unix platforms (Linux),
-	// LiveSessionProcesses uses the real pgrep and ps.
-	var pgrepMarker string
-	if runtime.GOOS == "darwin" {
-		pgrepMarker = filepath.Join(t.TempDir(), "pgrep-called")
-		writeFakePgrepOnPATH(t, fmt.Sprintf(`#!/bin/sh
-touch %q
-echo "pgrep: illegal option -- s" >&2
-echo "usage: pgrep [-Lfilnoqvx] [-d delim] [-F pidfile] [-G gid]" >&2
-echo "             [-P ppid] [-U uid] [-g pgrp] [-t tty] [-u euid]" >&2
-echo "             pattern ..." >&2
-exit 2
-`, pgrepMarker))
-	}
-
 	t.Run("live_then_reaped", func(t *testing.T) {
 		cmd := exec.Command("sleep", "30")
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -182,10 +153,4 @@ exit 2
 			t.Fatalf("LiveSessionProcesses(%d) after leader exit = %v, want empty", leaderPID, got)
 		}
 	})
-
-	if pgrepMarker != "" {
-		if _, err := os.Stat(pgrepMarker); err == nil {
-			t.Fatalf("darwin LiveSessionProcesses executed pgrep (marker %s exists)", pgrepMarker)
-		}
-	}
 }

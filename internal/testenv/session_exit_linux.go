@@ -16,7 +16,7 @@ const pgrepDiagnosticLimit = 512
 
 // LiveSessionProcesses lists the processes of terminal session sid that have not exited. A zombie has exited and writes nothing more; it stays in the process table until its parent reaps it, which on a loaded host can lag the exit by seconds, so it does not count.
 func LiveSessionProcesses(sid int) ([]int, error) {
-	//nolint:gosec // G204 (class a): program is literal pgrep; the argument is a process ID formatted by strconv.
+
 	members, err := exec.Command("pgrep", "-s", strconv.Itoa(sid)).Output()
 	if err != nil {
 		if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
@@ -25,7 +25,7 @@ func LiveSessionProcesses(sid int) ([]int, error) {
 		return nil, formatPgrepError(sid, err)
 	}
 	var stderr bytes.Buffer
-	//nolint:gosec // G204 (class a): program is literal ps; the argument is the list of process IDs that pgrep printed.
+
 	states := exec.Command("ps", "-o", "pid=,stat=", "-p", strings.Join(strings.Fields(string(members)), ","))
 	states.Stderr = &stderr
 	out, err := states.Output()

@@ -218,7 +218,7 @@ func (process *agentProcess) prompt(ctx context.Context, text string) ([]json.Ra
 func (process *agentProcess) close() error {
 	_ = process.stdin.Close()
 	go func() {
-		for range process.lines { //nolint:revive // drain so the reader goroutine can finish
+		for range process.lines {
 		}
 	}()
 	select {

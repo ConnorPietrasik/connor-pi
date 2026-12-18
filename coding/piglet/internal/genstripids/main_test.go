@@ -29,7 +29,7 @@ func TestCommittedStripIDsMatchRegistrations(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(committed, rendered) {
-		t.Fatal("internal/pigstrip/ids_generated.go is stale; run `make piglet-strip-ids`")
+		t.Fatal("internal/pigstrip/ids_generated.go is stale; run `go run ./coding/piglet/internal/genstripids`")
 	}
 }
 
@@ -46,7 +46,7 @@ func TestCommittedSchemaStripEnumsMatchRegistrations(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(committed, rendered) {
-		t.Fatal("coding/piglet/piglet.schema.json strip ID enums are stale; run `make piglet-strip-ids`")
+		t.Fatal("coding/piglet/piglet.schema.json strip ID enums are stale; run `go run ./coding/piglet/internal/genstripids`")
 	}
 }
 

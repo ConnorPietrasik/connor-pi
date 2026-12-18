@@ -18,7 +18,7 @@ func identityOf(path string) (Identity, error) {
 	}
 	return Identity{
 		Path:    path,
-		File:    FileID{Device: uint64(stat.Dev), Index: uint64(stat.Ino)}, //nolint:unconvert // the field types differ by platform
+		File:    FileID{Device: uint64(stat.Dev), Index: uint64(stat.Ino)},
 		Size:    info.Size(),
 		ModTime: info.ModTime(),
 	}, nil

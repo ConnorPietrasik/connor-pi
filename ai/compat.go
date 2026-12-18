@@ -119,16 +119,15 @@ func UnregisterAPIProviders(sourceID string) {
 	}
 }
 
-// builtinAPIs lists the built-in APIs in compat.ts BUILTIN_APIS order.
+// builtinAPIs lists the APIs this fork implements, in compat.ts BUILTIN_APIS order. An API with no implementation in
+// this fork has no entry: removed_apis.go strips it, and a stripped API's models are refused before a provider is built.
 var builtinAPIs = []struct {
 	api     API
 	streams func() *ProviderStreams
 }{
-	{APIAnthropicMessages, AnthropicMessagesAPI},
 	{APIOpenAICompletions, OpenAICompletionsAPI},
 	{APIOpenAIResponses, OpenAIResponsesAPI},
 	{APIOpenAICodexResponses, OpenAICodexResponsesAPI},
-	{APIGoogleGenerativeAI, GoogleGenerativeAIAPI},
 	{APIPiMessages, PiMessagesAPI},
 }
 

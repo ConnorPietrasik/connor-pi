@@ -27,7 +27,7 @@ func TestRuntimeCredentialsPreservesCancellationCause(t *testing.T) {
 			case "delete":
 				err = credentials.Delete(ctx, "provider")
 			}
-			if err != reason { //nolint:errorlint // Pi throws the identical caller-provided reason; wrapping changes this local identity contract.
+			if err != reason {
 				t.Fatalf("%s returned %v, want original cause %v", operation, err, reason)
 			}
 			wantCalls := 0

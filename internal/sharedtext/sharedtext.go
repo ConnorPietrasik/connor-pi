@@ -57,14 +57,14 @@ func (t *table) share(text string) string {
 	defer t.mu.Unlock()
 	if held, ok := t.entries[hash]; ok && held.size == len(text) {
 		if data := held.data.Value(); data != nil {
-			//nolint:gosec // G103: the entry was made from a string of this length at this address, the weak pointer returned it alive, and a Go string never changes; the bytes are compared before the string is used.
+
 			if earlier := unsafe.String(data, held.size); earlier == text {
 				return earlier
 			}
 		}
 	}
 	// A different text with the same hash, or one whose earlier copy was collected, takes the entry: the table shares the latest.
-	//nolint:gosec // G103: the address identifies the text's bytes for a weak reference; nothing is read or written through it here.
+
 	t.entries[hash] = entry{data: weak.Make(unsafe.StringData(text)), size: len(text)}
 	if len(t.entries) >= t.sweepAt {
 		for key, held := range t.entries {

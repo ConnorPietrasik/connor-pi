@@ -5,7 +5,6 @@ package tools
 import (
 	"os"
 	"os/exec"
-	"runtime"
 	"syscall"
 )
 
@@ -26,7 +25,7 @@ func releaseProcessGroup(*os.Process) {}
 // killProcessGroup ends the whole process group (negative pid).
 // Ports packages/coding-agent/src/utils/shell.ts:killProcessTree (Unix branch).
 func killProcessGroup(p *os.Process) error {
-	return killProcessTree(syscall.Kill, runtime.GOOS == "darwin", p.Pid)
+	return killProcessTree(syscall.Kill, p.Pid)
 }
 
 // killTrackedProcessGroups ends every tracked process group on the exit path.
@@ -37,16 +36,9 @@ func killTrackedProcessGroups(processes []*os.Process) {
 	}
 }
 
-// killProcessTree stops the group first on macOS, then SIGKILLs it and falls back to the shell alone when the group
-// kill fails. macOS signals group members one at a time after releasing the group lock, so a killed child can wake its
-// waiting shell before the shell is signalled and let `a; b` start b during cancellation (Pi #11252). Stopping first
-// narrows that race; it is best-effort, not an atomic freeze, and a failed stop never prevents the kill. SIGKILL also
-// ends stopped processes. Linux keeps the single group SIGKILL because its group signalling holds the lock that child
-// exit notification needs.
-func killProcessTree(kill func(pid int, sig syscall.Signal) error, darwin bool, pid int) error {
-	if darwin {
-		_ = kill(-pid, syscall.SIGSTOP)
-	}
+// killProcessTree SIGKILLs the process group and falls back to the shell alone when the group kill fails. Linux holds
+// the group lock across group signalling, which child exit notification needs, so one group SIGKILL is enough.
+func killProcessTree(kill func(pid int, sig syscall.Signal) error, pid int) error {
 	err := kill(-pid, syscall.SIGKILL)
 	if err == nil {
 		return nil

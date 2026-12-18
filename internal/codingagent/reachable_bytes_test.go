@@ -134,7 +134,7 @@ func directInterface(t reflect.Type) bool {
 
 // unlock returns v, which must be addressable, without the flag that forbids reading an unexported field.
 func unlock(v reflect.Value) reflect.Value {
-	return reflect.NewAt(v.Type(), unsafe.Pointer(v.UnsafeAddr())).Elem() //nolint:gosec // G103: the walk reads fields reflect hides, at the address reflect gave.
+	return reflect.NewAt(v.Type(), unsafe.Pointer(v.UnsafeAddr())).Elem()
 }
 
 func (g *reachableBytes) walk(v reflect.Value) {
@@ -162,10 +162,10 @@ func (g *reachableBytes) walk(v reflect.Value) {
 			return
 		}
 		dynamic := v.Elem().Type()
-		data := (*[2]unsafe.Pointer)(unsafe.Pointer(v.UnsafeAddr()))[1] //nolint:gosec // G103: the data word of an interface is the second word of its (type, data) pair, which reflect does not expose.
+		data := (*[2]unsafe.Pointer)(unsafe.Pointer(v.UnsafeAddr()))[1]
 		if directInterface(dynamic) {
 			boxed := reflect.New(dynamic).Elem()
-			*(*unsafe.Pointer)(unsafe.Pointer(boxed.UnsafeAddr())) = data //nolint:gosec // G103: a pointer-shaped dynamic type is its data word, which this puts in a value reflect can walk.
+			*(*unsafe.Pointer)(unsafe.Pointer(boxed.UnsafeAddr())) = data
 			g.walk(boxed)
 			return
 		}
@@ -199,7 +199,7 @@ func (g *reachableBytes) walk(v reflect.Value) {
 			g.walk(all.Index(i))
 		}
 	case reflect.String:
-		g.addSpan(uintptr(unsafe.Pointer(unsafe.StringData(v.String()))), uintptr(v.Len())) //nolint:gosec // G103: the address of a string's bytes, which is where its span starts.
+		g.addSpan(uintptr(unsafe.Pointer(unsafe.StringData(v.String()))), uintptr(v.Len()))
 	case reflect.Map:
 		if v.IsNil() || !g.first(reachKey{v.Pointer(), 0, v.Type()}) {
 			return

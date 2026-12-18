@@ -55,11 +55,9 @@ func TestLazyAPIEntryPointsRouteToTheirOwnAPIUpstream(t *testing.T) {
 		// mistral-conversations.ts: the Mistral SDK posts to {server}/v1/chat/completions with `messages`.
 		// google-vertex.ts: streamGenerateContent with alt=sse and `contents`.
 		// anthropic-messages.ts: the Anthropic SDK posts to {baseURL}/v1/messages?beta=true.
-		{name: "anthropic-messages", api: AnthropicMessagesAPI, model: "claude-sonnet-4-5", apiKey: "k", path: "/v1/messages", bodyKey: "messages", query: "beta=true"},
 		// azure-openai-responses.ts: the Responses endpoint with api-version=v1.
 		// bedrock-converse-stream.ts: ConverseStream at /model/{id}/converse-stream (credentials come from the AWS environment).
 		// google-generative-ai.ts: streamGenerateContent with alt=sse.
-		{name: "google-generative-ai", api: GoogleGenerativeAIAPI, model: "gemini-2.5-flash", apiKey: "k", path: "/models/gemini-2.5-flash:streamGenerateContent", bodyKey: "contents", query: "alt=sse"},
 		// openai-responses.ts: {baseURL}/responses with `input`.
 		{name: "openai-responses", api: OpenAIResponsesAPI, model: "gpt-5.1", apiKey: "k", path: "/responses", bodyKey: "input"},
 	}
@@ -125,8 +123,6 @@ func TestLazyAPIEntryPointsReportSetupFailuresOnTheStreamUpstream(t *testing.T) 
 	}{
 		{"openai-completions", OpenAICompletionsAPI, "No API key for provider: p"},
 		{"openai-codex-responses", OpenAICodexResponsesAPI, "No API key for provider: p"},
-		{"anthropic-messages", AnthropicMessagesAPI, "No API key for provider: p"},
-		{"google-generative-ai", GoogleGenerativeAIAPI, "No API key for provider: p"},
 		{"openai-responses", OpenAIResponsesAPI, "No API key for provider: p"},
 	}
 	for _, tc := range cases {
@@ -159,7 +155,7 @@ func TestLazyAPIEntryPointsReportSetupFailuresOnTheStreamUpstream(t *testing.T) 
 // A nil model fails the call. Pi's model parameter cannot be undefined; an undefined model there returns a stream that never ends while
 // lazy.ts createSetupErrorMessage's read of model.api rejects unhandled, so Go's synchronous error is the type-contract guard, not a Pi output.
 func TestLazyAPIEntryPointsRejectANilModelUpstream(t *testing.T) {
-	for name, api := range map[string]func() *ProviderStreams{"openai-completions": OpenAICompletionsAPI, "openai-codex-responses": OpenAICodexResponsesAPI, "anthropic-messages": AnthropicMessagesAPI, "google-generative-ai": GoogleGenerativeAIAPI, "openai-responses": OpenAIResponsesAPI} {
+	for name, api := range map[string]func() *ProviderStreams{"openai-completions": OpenAICompletionsAPI, "openai-codex-responses": OpenAICodexResponsesAPI, "openai-responses": OpenAIResponsesAPI} {
 		if _, err := api().Stream(t.Context(), nil, TranscriptContext{}, StreamOptions{}); err == nil || !strings.Contains(err.Error(), "nil") {
 			t.Errorf("%s: Stream(nil model) error = %v", name, err)
 		}
@@ -177,7 +173,6 @@ func TestStreamOutputAPIFollowsTheModelWhereTheModuleCopiesIt(t *testing.T) {
 		api  func() *ProviderStreams
 		want API
 	}{
-		{"anthropic-messages", AnthropicMessagesAPI, modelAPI},
 		{"openai-completions", OpenAICompletionsAPI, modelAPI},
 		{"openai-responses", OpenAIResponsesAPI, modelAPI},
 	}

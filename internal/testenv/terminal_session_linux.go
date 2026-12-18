@@ -53,7 +53,7 @@ func InTerminalSession(t *testing.T) bool {
 		args = append(args, "-test.timeout="+(left-min(left/10, 5*time.Second)).String())
 	}
 	master, slave := openTerminalSessionPTY(t)
-	//nolint:gosec // G204 (class b): program is executable from os.Executable; args are -test.* flags computed from t.Name and the deadline.
+
 	cmd := exec.Command(executable, args...)
 	cmd.Env = append(os.Environ(), terminalSessionEnv+"="+name)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave

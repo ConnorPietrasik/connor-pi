@@ -2,7 +2,7 @@
 
 package codingagent
 
-// Covers packages/coding-agent/src/core/radius-mcp.ts under pig_strip_mcp (D92: a build without built-in MCP plans and writes nothing); run by make piglet-strip-build
+// Covers packages/coding-agent/src/core/radius-mcp.ts under pig_strip_mcp (D92: a build without built-in MCP plans and writes nothing); run by make vet-stripped
 
 import (
 	"os"

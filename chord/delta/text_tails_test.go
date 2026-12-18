@@ -66,7 +66,7 @@ func TestTextTailsRepeatedAppendReturnsTheStringAlreadyMade(t *testing.T) {
 	base = tails.concat(base, "-1")
 	grown := tails.concat(base, "-2")
 	again := tails.concat(base, "-2")
-	if again != grown || unsafe.StringData(again) != unsafe.StringData(grown) { //nolint:gosec // G103: the test compares the data address of strings that must share
+	if again != grown || unsafe.StringData(again) != unsafe.StringData(grown) {
 		t.Fatalf("appending the same text to the same string made a second copy")
 	}
 }

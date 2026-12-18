@@ -85,7 +85,7 @@ func TestAbortWaitsForRunToEnd(t *testing.T) {
 	}
 	defer func() { _ = sess.Close() }()
 	go func() {
-		for range sess.Events() { //nolint:revive // drain
+		for range sess.Events() {
 		}
 	}()
 	done := make(chan struct{})

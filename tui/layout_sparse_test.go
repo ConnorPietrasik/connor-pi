@@ -16,5 +16,5 @@ func sparseLayoutLines(t *testing.T, length int) []string {
 		t.Fatal("sparse fixture exceeds process address space")
 	}
 	memory := mapSparseLayoutMemory(t, length*entrySize)
-	return unsafe.Slice((*string)(unsafe.Pointer(&memory[0])), length) //nolint:gosec // Audited test-only sparse mapping: headers point only to static fixture strings; a Go allocation would require 16 GB of heap.
+	return unsafe.Slice((*string)(unsafe.Pointer(&memory[0])), length)
 }

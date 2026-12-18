@@ -73,7 +73,7 @@ func TestTrainHostHelper(t *testing.T) {
 		t.Skip("runs as the training host of TestTrainRunEndsOnTheWholeRegistration")
 	}
 	outcome := func() string {
-		conn, err := net.Dial("unix", os.Getenv("PIG_EXT_SOCKET")) //nolint:gosec // G704: the address is the training socket trainRun created for this test and passed in PIG_EXT_SOCKET.
+		conn, err := net.Dial("unix", os.Getenv("PIG_EXT_SOCKET"))
 		if err != nil {
 			return "dial: " + err.Error()
 		}

@@ -29,7 +29,7 @@ func TestNodeFetchRejectsALostConnectionWithFetchFailed(t *testing.T) {
 	if err == nil || err.Error() != "fetch failed" {
 		t.Fatalf("error = %v, want fetch failed", err)
 	}
-	if _, decorated := err.(*url.Error); decorated { //nolint:errorlint // The test checks the rejection is not the client's decoration.
+	if _, decorated := err.(*url.Error); decorated {
 		t.Fatalf("error %T keeps the http.Client decoration", err)
 	}
 }

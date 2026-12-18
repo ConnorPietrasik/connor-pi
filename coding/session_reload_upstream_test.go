@@ -119,7 +119,7 @@ func TestSessionReloadResetsAPIProvidersBeforeTheExtensionsLoad(t *testing.T) {
 	if ai.GetAPIProvider(reloaded) == nil {
 		t.Fatalf("%s registered while the extensions loaded is gone; the reset must run before loader.reload", reloaded)
 	}
-	if ai.GetAPIProvider(ai.APIAnthropicMessages) == nil {
+	if ai.GetAPIProvider(ai.APIOpenAICompletions) == nil {
 		t.Fatal("the built-in providers are not registered again after the reset")
 	}
 }

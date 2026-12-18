@@ -94,7 +94,7 @@ func TestCredentialPrintCancellationEndsTheCallBeforeRefreshing(t *testing.T) {
 }
 
 // misspelledCredentialsFlag is the upstream test's deliberately misspelled option.
-const misspelledCredentialsFlag = "credentails" //nolint:misspell // the typo is the input under test
+const misspelledCredentialsFlag = "credentails"
 
 func TestCredentialPrintReportsUnknownAuthOptionsLikePackageCommands(t *testing.T) {
 	var stdout, stderr bytes.Buffer

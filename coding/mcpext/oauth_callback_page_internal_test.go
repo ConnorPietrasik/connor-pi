@@ -40,7 +40,7 @@ func TestOAuthCallbackPageEscapesRequestValues(t *testing.T) {
 				t.Fatalf("the wait ended before it registered: %v", err)
 			}
 			tc.query.Set("state", "state-"+tc.name)
-			response, err := http.Get(server.RedirectURL + "?" + tc.query.Encode()) //nolint:noctx // loopback test server
+			response, err := http.Get(server.RedirectURL + "?" + tc.query.Encode())
 			if err != nil {
 				t.Fatal(err)
 			}

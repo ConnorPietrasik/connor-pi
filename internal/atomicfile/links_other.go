@@ -9,7 +9,7 @@ import (
 // linkCount is the number of directory entries that name the file.
 func linkCount(_ *os.File, info os.FileInfo) uint64 {
 	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
-		return uint64(stat.Nlink) //nolint:unconvert // Nlink is a uint16 on darwin and a uint64 on linux
+		return uint64(stat.Nlink)
 	}
 	return 1
 }

@@ -144,7 +144,7 @@ func TestHTTPIdleTimeoutBeginsAfterTLS(t *testing.T) {
 			}
 			answered := make(chan answer, 1)
 			go func() {
-				response, err := client.Do(request) //nolint:bodyclose // the response is handed to the test goroutine below, which closes its body
+				response, err := client.Do(request)
 				answered <- answer{response, err}
 			}()
 			select {

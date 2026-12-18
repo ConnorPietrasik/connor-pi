@@ -133,7 +133,7 @@ func (t *FindTool) Execute(ctx context.Context, _ string, rawParams json.RawMess
 	// A Windows path matcher lists every entry, so fd stops once one match past the limit arrived (--max-results would count non-matching entries).
 	fdCtx, stopFd := context.WithCancel(ctx)
 	defer stopFd()
-	//nolint:gosec // G204 (class b): program is fd resolved by PiG's tools manager; args are fixed flags, then -- and the pattern and search path from the find tool call, so the model cannot reach an fd option.
+
 	cmd := exec.CommandContext(fdCtx, fdPath, invocation.args...)
 	// Upstream's spawn finds fd with libuv's search on Windows.
 	nodespawn.SetProgram(cmd)

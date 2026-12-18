@@ -118,7 +118,7 @@ func walk(path string) (string, error) {
 // lstatInPlace lstats the path in buf without a path string: unix.Lstat keeps no reference to its argument.
 func lstatInPlace(buf []byte, st *unix.Stat_t) error {
 	for {
-		err := unix.Lstat(unsafe.String(unsafe.SliceData(buf), len(buf)), st) //nolint:gosec // G103: unix.Lstat keeps no reference to its argument, so the buffer is read in place without a copy
+		err := unix.Lstat(unsafe.String(unsafe.SliceData(buf), len(buf)), st)
 		if err != unix.EINTR {
 			return err
 		}

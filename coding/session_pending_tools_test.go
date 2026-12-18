@@ -97,7 +97,7 @@ func TestRestoredToolsActivateWhenTheyRegister(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = sess.Close() })
 		go func() {
-			for range sess.Events() { //nolint:revive // drain
+			for range sess.Events() {
 			}
 		}()
 		if _, err := sess.Send(context.Background(), "declare both tools"); err != nil {

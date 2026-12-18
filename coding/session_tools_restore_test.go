@@ -31,7 +31,7 @@ func TestNavigateTreeRestoresActiveToolsFromTranscript(t *testing.T) {
 	}
 	defer func() { _ = sess.Close() }()
 	go func() {
-		for range sess.Events() { //nolint:revive // drain
+		for range sess.Events() {
 		}
 	}()
 	if _, err := sess.Send(context.Background(), "with both tools"); err != nil {

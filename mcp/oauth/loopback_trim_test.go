@@ -36,7 +36,7 @@ func TestWaitForLoopbackSignInRegistersTheStateBeforeOnRegistered(t *testing.T) 
 	response, err := oauth.WaitForLoopbackSignIn(t.Context(), oauth.WaitForLoopbackSignInOptions{
 		Callback: loopback.Callback, Authorization: pendingRedirect(loopback.RedirectURL),
 		OnRegistered: func() {
-			got, err := http.Get(loopback.RedirectURL + "?state=state-1&code=the-code&iss=https%3A%2F%2Fas.example") //nolint:noctx // loopback test server
+			got, err := http.Get(loopback.RedirectURL + "?state=state-1&code=the-code&iss=https%3A%2F%2Fas.example")
 			if err != nil {
 				t.Error(err)
 				return

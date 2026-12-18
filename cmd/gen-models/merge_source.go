@@ -16,10 +16,10 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/modelgen"
 )
 
-// -merge-source takes named models of the models.dev response from one live fetch into the committed catalog source
-// (automation/gen/catalog-source) and leaves every other byte of every response as the committed recording has it. It exists for a
-// release line that follows Pi to a commit and must hold exactly the rows that commit's catalog code is responsible for, not the
-// whole of today's upstream data (that is a full `make model-catalogs-live`). Every merged row is real upstream data of one dated
+// -merge-source takes named models of the models.dev response from one live fetch into the catalog source and leaves every other
+// byte of every response as the recording has it. It exists for a release line that follows Pi to a commit and must hold exactly
+// the rows that commit's catalog code is responsible for, not the whole of today's upstream data (that is a full live generation).
+// Every merged row is real upstream data of one dated
 // fetch: meta.json keeps the committed recording's fetchedAt and records, per merge, the live fetch's time, the response and the ids.
 //
 // A model is named `<provider>/<id>`, a provider and a model of the models.dev v2 response (modelgen.ModelsDevURL). The live model is

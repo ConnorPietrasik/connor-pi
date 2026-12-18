@@ -565,7 +565,6 @@ func (p *CombinedProvider) walkDirectoryWithFd(ctx context.Context, baseDir, que
 		args = append(args, "--", buildFdPathQuery(query))
 	}
 
-	//nolint:gosec // G204 (class b): program is the fd that PiG resolved; args are fixed flags, "--", and the path query pattern the user typed after @.
 	cmd := exec.CommandContext(ctx, p.fdPath, args...)
 	// pig divergence (D269): fd runs in a new session, so a program that is not the real fd cannot open the terminal.
 	nodespawn.DetachFromTerminal(cmd)

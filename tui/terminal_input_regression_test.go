@@ -118,7 +118,6 @@ type stalledProgressWriter struct {
 	release chan struct{}
 }
 
-//nolint:gocritic // preferStringWriter: this is the WriteString method itself.
 func (w *stalledProgressWriter) WriteString(s string) (int, error) { return w.Write([]byte(s)) }
 
 func (w *stalledProgressWriter) Write(p []byte) (int, error) {

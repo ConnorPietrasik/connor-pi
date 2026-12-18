@@ -1224,7 +1224,7 @@ func (e *Extension) RunWithSocket(sockPath string) error {
 	if started := takeHelperConn(sockPath); started != nil {
 		return e.runWithConn(started.nc, started, sockPath)
 	}
-	//nolint:gosec // G704 models arbitrary network input, not a required local IPC endpoint.
+
 	nc, err := net.Dial("unix", sockPath)
 	if err != nil {
 		return fmt.Errorf("connect to host: %w", err)

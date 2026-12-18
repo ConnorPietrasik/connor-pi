@@ -115,11 +115,11 @@ func TestPackageUpdateWorkerCommand(t *testing.T) {
 	if err != nil || parsed.Scheme != "http" || parsed.Hostname() != "127.0.0.1" {
 		t.Fatal("worker fixture requires its loopback HTTP server")
 	}
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, endpoint, nil) //nolint:gosec // G704: test subprocess contacts only the parent's loopback fixture, validated above.
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, endpoint, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := http.DefaultClient.Do(request) //nolint:gosec // G704: test-only loopback fixture; no user-controlled or external request.
+	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}

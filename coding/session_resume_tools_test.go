@@ -20,7 +20,7 @@ func TestResumeRestoresTheTranscriptsActiveTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() {
-		for range first.Events() { //nolint:revive // drain
+		for range first.Events() {
 		}
 	}()
 	// beta is recorded and then removed: a tool the branch never mentioned would activate on resume (Pi bd3c9b82).

@@ -136,7 +136,7 @@ Input:
 		// Did the last read have an error?
 		// Delayed until now to allow buffer scan.
 		if err != nil {
-			if err == io.EOF { //nolint:errorlint // Preserve encoding/json's Reader contract: only an exact EOF is end-of-stream.
+			if err == io.EOF {
 				if dec.scan.step(&dec.scan, ' ') == scanEnd {
 					break Input
 				}

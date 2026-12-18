@@ -1,13 +1,13 @@
 package codingagent
 
 import (
-	"github.com/Pi-in-Go/PiG/ai"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/catalogfixture"
 )
 

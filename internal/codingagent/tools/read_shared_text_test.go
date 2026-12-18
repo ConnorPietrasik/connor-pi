@@ -12,7 +12,7 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-func textData(s string) *byte { return unsafe.StringData(s) } //nolint:gosec // G103: the test compares the addresses of two strings.
+func textData(s string) *byte { return unsafe.StringData(s) }
 
 // A file read again returns the string the first read returned: the conversation then holds the file's text once however often the
 // model reads it. Pi returns a new string for each read (core/tools/read.ts execute); which of two equal strings a result holds

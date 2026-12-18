@@ -281,7 +281,7 @@ func TestMCPConnectionsAsksOAuthServersThatKeepRejectingRequestsForANewSignIn(t 
 	servers := &serverSet{}
 	connection, _ := connect(t, mcpext.McpServerEntry{Name: "fake", Config: extension.McpServerConfig{URL: "http://unused.invalid"}, Source: "test"}, []transportSource{
 		func() mcp.Transport {
-			//nolint:bodyclose // the response has no body
+
 			return failingSend(servers, mcp.NewMcpAuthRequiredError(unauthorizedResponse(), ""))
 		},
 	}, nil)

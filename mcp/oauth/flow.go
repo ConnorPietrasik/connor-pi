@@ -410,7 +410,6 @@ func tokenRequest(ctx context.Context, authorizationServerURL string, options To
 		return nil, err
 	}
 	request.Header = headers
-	//nolint:bodyclose // readBody closes the body
 	response, err := fetchOrDefault(options.Fetch).Do(request)
 	if err != nil {
 		return nil, err
@@ -480,7 +479,6 @@ func RegisterClient(ctx context.Context, authorizationServerURL string, options 
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", "application/json")
-	//nolint:bodyclose // readBody closes the body
 	response, err := fetchOrDefault(options.Fetch).Do(request)
 	if err != nil {
 		return nil, err

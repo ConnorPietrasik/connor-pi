@@ -69,7 +69,7 @@ func rejectsWithSameValue(err, expected error) error {
 	if err == nil {
 		return errors.New("Expected operation to reject")
 	}
-	if err != expected { //nolint:errorlint // strictEqual: the adapter must return the callback's exact error value, so a wrapped error fails.
+	if err != expected {
 		// The values are not formatted: the unreadable error panics when inspected.
 		return errors.New("Expected the operation to reject with the thrown value")
 	}

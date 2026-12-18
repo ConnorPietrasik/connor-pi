@@ -22,7 +22,7 @@ const result = await (async () => {
 })();
 process.stdout.write(JSON.stringify(result));
 `
-	//nolint:gosec // G204 (class b): program is the qualified node from RequireQualifiedNode; the script is the test's own constant.
+
 	cmd := exec.CommandContext(t.Context(), RequireQualifiedNode(t), "--input-type=module", "-e", prelude+body+epilogue)
 	cmd.Stdin = bytes.NewReader(inputJSON)
 	var stderr bytes.Buffer

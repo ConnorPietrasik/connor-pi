@@ -14,7 +14,7 @@ import (
 // given, which would hand it the memory of s. The call is spelled out at each site rather than wrapped, so the destination keeps its concrete type
 // (a wrapper taking `v any` is counted by the any-trap ratchet as a decode into an interface value).
 func Bytes(s string) []byte {
-	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // G103: read-only view of an immutable string for a callee that neither writes nor retains it
+	return unsafe.Slice(unsafe.StringData(s), len(s))
 }
 
 // Valid is json.Valid(s) without the copy of s that json.Valid([]byte(s)) makes.

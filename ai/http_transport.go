@@ -306,8 +306,8 @@ func NewNodeFetch() *NodeFetch { return &NodeFetch{} }
 // configureHttpDispatcher reinstalling the dispatcher (interactive-mode.ts applyRuntimeSettings) does.
 func (f *NodeFetch) Do(request *http.Request) (*http.Response, error) {
 	response, err := streamingHTTPClientNoRetry().Do(request)
-	if requestError, ok := err.(*url.Error); ok { //nolint:errorlint // Only the direct client.Do decoration is stripped.
-		if _, fetchRejection := requestError.Err.(*nodeTransportError); fetchRejection { //nolint:errorlint // The decoration is stripped only from the fetch rejection.
+	if requestError, ok := err.(*url.Error); ok {
+		if _, fetchRejection := requestError.Err.(*nodeTransportError); fetchRejection {
 			err = requestError.Err
 		}
 	}
@@ -428,7 +428,7 @@ func newStreamingTransport(insecure bool) http.RoundTripper {
 		},
 		// pig additive (D191): every verified chain is checked against the compromised and removed eMudhra CAs.
 		TLSClientConfig: tlsdistrust.Harden(&tls.Config{
-			//nolint:gosec // G402: opt-in per-provider insecure TLS for self-signed/internal-CA endpoints; never the default.
+
 			// pig additive (D36): opt-in TLS-skip for self-signed/internal-CA endpoints.
 			InsecureSkipVerify: insecure,
 		}),

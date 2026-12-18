@@ -114,6 +114,6 @@ func stillConverts(m AgentMessage, old ai.Message) bool {
 // sameWords compares two values of one type word for word, including padding: a difference the compare cannot tell from a change only costs a conversion.
 func sameWords[T any](a, b *T) bool {
 	size := unsafe.Sizeof(*a)
-	//nolint:gosec // G103: reads the bytes of two live values of one type within their size; nothing is written and no pointer outlives the call, so the CLI threat model has no input that reaches it. A typed compare of every field of four structs would drift when a field is added, and reflect costs the conversion it saves.
+
 	return bytes.Equal(unsafe.Slice((*byte)(unsafe.Pointer(a)), size), unsafe.Slice((*byte)(unsafe.Pointer(b)), size))
 }

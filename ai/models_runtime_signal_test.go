@@ -47,7 +47,7 @@ func TestModelsRefreshSignalsForwardCancellationWithoutAGoroutineEach(t *testing
 		case <-time.After(10 * time.Second):
 			t.Fatal("a completed refresh signal did not follow its caller")
 		}
-		if context.Cause(signal) != cause { //nolint:errorlint // AbortSignal.any preserves the identical reason.
+		if context.Cause(signal) != cause {
 			t.Fatalf("signal cause=%v", context.Cause(signal))
 		}
 	}

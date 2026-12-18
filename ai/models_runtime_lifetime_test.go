@@ -34,7 +34,7 @@ func TestModelsCompletedRefreshSignalFollowsItsCaller(t *testing.T) {
 	}
 	cause := errors.New("later caller cancellation")
 	cancel(cause)
-	if signal.Err() == nil || context.Cause(signal) != cause { //nolint:errorlint // AbortSignal.any preserves the identical reason, not merely a wrapped match.
+	if signal.Err() == nil || context.Cause(signal) != cause {
 		t.Fatalf("signal error=%v cause=%v", signal.Err(), context.Cause(signal))
 	}
 }

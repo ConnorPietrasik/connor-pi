@@ -134,7 +134,7 @@ func configureFixtures(record, replay string) error {
 	return nil
 }
 
-// A catalog source is the committed recording a catalog is generated from (automation/gen/catalog-source): responses.tar.gz holds
+// A catalog source is the recording a catalog is generated from: responses.tar.gz holds
 // the responses of one live run (index.json and the bodies, in recorded order) and meta.json says when they were fetched and the
 // sha256 of every body. A run that replays it is offline and deterministic, and its manifest `generatedAt` is the fetch time, so a
 // regeneration from the same source writes the same bytes on any day.
@@ -149,8 +149,8 @@ type sourceMeta struct {
 	FetchedAt string `json:"fetchedAt"`
 	// PiCommit is the Pi commit whose catalog generator (packages/ai/catalog/generate.ts) the oracle runs over this source: the upstream pin.
 	PiCommit string `json:"piCommit"`
-	// PiOverlayCommit is the later Pi commit the catalog files of automation/gen/catalog-source/pi-overlay come from (the pinned release's
-	// generator does not have them): the provider files Pi main changed after the pin.
+	// PiOverlayCommit is the later Pi commit the catalog files overlaid on the source come from (the pinned release's generator does
+	// not have them): the provider files Pi main changed after the pin.
 	PiOverlayCommit string `json:"piOverlayCommit"`
 	// ArchiveSHA256 is the sha256 of responses.tar.gz.
 	ArchiveSHA256 string           `json:"archiveSha256"`

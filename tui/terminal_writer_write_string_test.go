@@ -18,7 +18,7 @@ type stringTerminal struct {
 
 // sameStringMemory reports whether two strings are the same bytes in memory, which a copy is not.
 func sameStringMemory(a, b string) bool {
-	return unsafe.StringData(a) == unsafe.StringData(b) //nolint:gosec // G103: compares two addresses of live strings; nothing is read through them or kept
+	return unsafe.StringData(a) == unsafe.StringData(b)
 }
 
 func (t *stringTerminal) Write(data string) {

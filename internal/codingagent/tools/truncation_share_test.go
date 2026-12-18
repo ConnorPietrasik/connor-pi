@@ -21,7 +21,7 @@ func sharesReturnedText(t *testing.T, text string, tr *TruncationResult) {
 	if !strings.HasPrefix(text, tr.Content) || len(text) == len(tr.Content) {
 		t.Fatalf("text %d bytes does not start with the %d-byte truncation content and a notice", len(text), len(tr.Content))
 	}
-	if unsafe.StringData(tr.Content) != unsafe.StringData(text) { //nolint:gosec // G103: compares the data pointers of two strings to prove they share bytes; nothing is read or written through them.
+	if unsafe.StringData(tr.Content) != unsafe.StringData(text) {
 		t.Fatalf("details.truncation.content is a separate %d-byte copy of the returned text", len(tr.Content))
 	}
 }

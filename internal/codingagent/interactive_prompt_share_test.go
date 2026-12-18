@@ -24,7 +24,7 @@ func TestRebuildToolSystemPromptKeepsTheCallersStringWhenTheTextIsEqual(t *testi
 	if got != known {
 		t.Fatalf("system prompt changed:\n%q\nwant\n%q", got, known)
 	}
-	if unsafe.StringData(got) != unsafe.StringData(known) { //nolint:gosec // G103: the test compares the data address of strings that must share
+	if unsafe.StringData(got) != unsafe.StringData(known) {
 		t.Fatal("the interactive mode holds a second copy of the caller's equal system prompt")
 	}
 }

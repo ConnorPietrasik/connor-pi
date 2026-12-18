@@ -76,7 +76,7 @@ func TestNoTestConstructsSubprocessHostWithoutPinningPIGHome(t *testing.T) {
 		file, err := parser.ParseFile(fset, path, src, 0)
 		if err != nil {
 			// Non-Go-parseable test fixtures (rare) are not this check's concern.
-			return nil //nolint:nilerr // parse failures are out of scope for this static scan
+			return nil
 		}
 		pkgDir := filepath.Dir(path)
 

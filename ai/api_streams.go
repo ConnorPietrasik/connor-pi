@@ -87,15 +87,6 @@ func apiStreamProvider(api API, model *Model, options StreamOptions) (Provider, 
 	return directAPIProviderFor(api, model, key, options.Env)
 }
 
-// AnthropicMessagesAPI is the anthropic-messages API (api/anthropic-messages.lazy.ts anthropicMessagesApi).
-func AnthropicMessagesAPI() *ProviderStreams { return apiStreams(APIAnthropicMessages) }
-
-// GoogleGenerativeAIAPI is the google-generative-ai API (googleGenerativeAIApi).
-func GoogleGenerativeAIAPI() *ProviderStreams { return apiStreams(APIGoogleGenerativeAI) }
-
-// GoogleInteractionsAPI is the google-interactions API (googleInteractionsApi).
-func GoogleInteractionsAPI() *ProviderStreams { return apiStreams(APIGoogleInteractions) }
-
 // OpenAICodexResponsesAPI is the openai-codex-responses API (openAICodexResponsesApi).
 func OpenAICodexResponsesAPI() *ProviderStreams { return apiStreams(APIOpenAICodexResponses) }
 
@@ -108,27 +99,7 @@ func OpenAIResponsesAPI() *ProviderStreams { return apiStreams(APIOpenAIResponse
 // PiMessagesAPI is the pi-messages API (piMessagesApi).
 func PiMessagesAPI() *ProviderStreams { return apiStreams(APIPiMessages) }
 
-// The deprecated per-API stream functions of legacy-api-aliases.ts: each is the stream or simple stream of the API's implementation.
-
-// StreamAnthropic is the anthropic-messages stream (legacy-api-aliases.ts streamAnthropic).
-func StreamAnthropic(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return AnthropicMessagesAPI().Stream(ctx, model, transcript, options)
-}
-
-// StreamSimpleAnthropic is the anthropic-messages simple stream (legacy-api-aliases.ts streamSimpleAnthropic).
-func StreamSimpleAnthropic(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return AnthropicMessagesAPI().StreamSimple(ctx, model, transcript, options)
-}
-
-// StreamGoogle is the google-generative-ai stream (legacy-api-aliases.ts streamGoogle).
-func StreamGoogle(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return GoogleGenerativeAIAPI().Stream(ctx, model, transcript, options)
-}
-
-// StreamSimpleGoogle is the google-generative-ai simple stream (legacy-api-aliases.ts streamSimpleGoogle).
-func StreamSimpleGoogle(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return GoogleGenerativeAIAPI().StreamSimple(ctx, model, transcript, options)
-}
+// The deprecated per-API stream functions of legacy-api-aliases.ts: each is the stream or simple stream of the API's implementation. This fork keeps only the ones an implemented API has.
 
 // StreamOpenAICodexResponses is the openai-codex-responses stream (legacy-api-aliases.ts streamOpenAICodexResponses).
 func StreamOpenAICodexResponses(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {

@@ -66,7 +66,7 @@ func ResolveCatalogRecord(record string) string {
 			panic("ai: " + name + ": " + err.Error())
 		}
 		// raw is never written again, so the lines may alias it: a copy of each 38 KB chunk would double what a start that reads every record allocates.
-		chunk.lines = strings.Split(unsafe.String(unsafe.SliceData(raw), len(raw)), "\n") //nolint:gosec // G103: raw is the chunk's own buffer, read-only from here on and kept alive by the strings cut from it.
+		chunk.lines = strings.Split(unsafe.String(unsafe.SliceData(raw), len(raw)), "\n")
 		expandedCatalogChunks.Add(1)
 	})
 	base := chunk.lines[row%catalogRecordChunk]

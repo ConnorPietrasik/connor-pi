@@ -68,7 +68,7 @@ func plainJSONValue(v any, path []unsafe.Pointer) bool {
 		if len(value) == 0 {
 			return true
 		}
-		self := unsafe.Pointer(unsafe.SliceData(value)) //nolint:gosec // G103: the backing array's address is the slice's identity on the path; it is only compared
+		self := unsafe.Pointer(unsafe.SliceData(value))
 		if slices.Contains(path, self) {
 			return false
 		}

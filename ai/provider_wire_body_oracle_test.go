@@ -96,9 +96,8 @@ type wireStream = func(context.Context, *ai.Model, ai.TranscriptContext, ai.Stre
 
 // providerWireStreams are the stream and streamSimple of each API kind a table drives.
 var providerWireStreams = map[string][2]wireStream{
-	"openai-completions":   {ai.StreamOpenAICompletions, ai.StreamSimpleOpenAICompletions},
-	"openai-responses":     {ai.StreamOpenAIResponses, ai.StreamSimpleOpenAIResponses},
-	"google-generative-ai": {ai.StreamGoogle, ai.StreamSimpleGoogle},
+	"openai-completions": {ai.StreamOpenAICompletions, ai.StreamSimpleOpenAICompletions},
+	"openai-responses":   {ai.StreamOpenAIResponses, ai.StreamSimpleOpenAIResponses},
 }
 
 // firstBody keeps the body of the first request it is given and answers 400, so the stream ends with that request.

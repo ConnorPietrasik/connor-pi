@@ -679,7 +679,6 @@ func TestOAuthCallbackServerPagesRendersPlainTextByDefault(t *testing.T) {
 	}
 	defer func() { _ = callback.Close() }()
 	pending := startWait(t, callback, "s1", "")
-	//nolint:bodyclose // readAllBody closes the body
 	response, err := http.Get(callback.RedirectURL + "?code=abc&state=s1")
 	if err != nil {
 		t.Fatal(err)
@@ -721,7 +720,6 @@ func TestOAuthCallbackServerPagesRendersPagesThroughRenderPage(t *testing.T) {
 	}
 	defer func() { _ = callback.Close() }()
 	denied := startWait(t, callback, "s1", "")
-	//nolint:bodyclose // readAllBody closes the body
 	failure, err := http.Get(callback.RedirectURL + "?error=access_denied&error_description=Denied&state=s1")
 	if err != nil {
 		t.Fatal(err)
@@ -741,7 +739,6 @@ func TestOAuthCallbackServerPagesRendersPagesThroughRenderPage(t *testing.T) {
 	}
 
 	pending := startWait(t, callback, "s2", "")
-	//nolint:bodyclose // readAllBody closes the body
 	success, err := http.Get(callback.RedirectURL + "?code=abc&state=s2")
 	if err != nil {
 		t.Fatal(err)
@@ -995,7 +992,6 @@ func TestOAuthCallbackServerRejectsAResponseOnAnotherPathThanTheExpectedOne(t *t
 	defer func() { _ = callback.Close() }()
 	origin := strings.TrimSuffix(callback.RedirectURL, "/callback")
 	mixedUp := startWait(t, callback, "s1", "/callback/server-id")
-	//nolint:bodyclose // readAllBody closes the body
 	wrong, err := http.Get(origin + "/callback?code=abc&state=s1")
 	if err != nil {
 		t.Fatal(err)
@@ -1009,7 +1005,6 @@ func TestOAuthCallbackServerRejectsAResponseOnAnotherPathThanTheExpectedOne(t *t
 	}
 
 	pending := startWait(t, callback, "s2", "/callback/server-id")
-	//nolint:bodyclose // readAllBody closes the body
 	right, err := http.Get(origin + "/callback/server-id?code=abc&state=s2")
 	if err != nil {
 		t.Fatal(err)
@@ -1041,7 +1036,6 @@ func TestOAuthCallbackServerClosesWhileTheBrowserKeepsAnUnusedConnectionOpen(t *
 	}
 	defer func() { _ = spare.Close() }()
 	pending := startWait(t, callback, "s1")
-	//nolint:bodyclose // readAllBody closes the body
 	response, err := http.Get(callback.RedirectURL + "?code=abc&state=s1")
 	if err != nil {
 		t.Fatal(err)
@@ -1186,7 +1180,6 @@ func TestOAuthCallbackServerFreesTheStateOfAWaitThatEndsWithItsContext(t *testin
 		t.Fatalf("cancelled wait = %v", err)
 	}
 	pending := startWait(t, callback, "s1")
-	//nolint:bodyclose // readAllBody closes the body
 	response, err := http.Get(callback.RedirectURL + "?code=abc&state=s1")
 	if err != nil {
 		t.Fatal(err)

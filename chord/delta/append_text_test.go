@@ -200,7 +200,7 @@ func TestAppendTextOwnsTheTextItKeeps(t *testing.T) {
 	tracker := Track(appendTextDocument())
 	big := []byte(strings.Repeat("x", 1<<20))
 	got := appendTextCommit(t, tracker, func(root *Object) {
-		//nolint:gosec // G103: the test cuts the text from a larger buffer on purpose, to prove AppendText copies it
+
 		mustAppend(t, root.Array("content").Object(0), "text", unsafe.String(&big[0], 40))
 	})
 	copy(big, strings.Repeat("y", 40))

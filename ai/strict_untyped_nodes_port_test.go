@@ -53,16 +53,9 @@ func strictWireAPIs() []strictWireAPI {
 		function := asObject(t, asFirst(t, body["tools"], "tools")["function"], "tools[0].function")
 		return function["strict"] == true, asObject(t, function["parameters"], "tools[0].function.parameters")
 	}
-	google := func(t *testing.T, body map[string]any) (bool, map[string]any) {
-		declaration := asFirst(t, asFirst(t, body["tools"], "tools")["functionDeclarations"], "functionDeclarations")
-		config, _ := body["toolConfig"].(map[string]any)
-		calling, _ := config["functionCallingConfig"].(map[string]any)
-		return calling["mode"] == "VALIDATED", asObject(t, declaration["parametersJsonSchema"], "parametersJsonSchema")
-	}
 	return []strictWireAPI{
 		{name: "openai-completions", api: OpenAICompletionsAPI, model: "gpt-4o-mini", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: nested},
 		{name: "openai-responses", api: OpenAIResponsesAPI, model: "gpt-5.1", apiKey: "k", compat: &ModelCompat{SupportsStrictMode: &yes}, wire: flat},
-		{name: "google-generative-ai", api: GoogleGenerativeAIAPI, model: "gemini-3-pro-preview", apiKey: "k", wire: google},
 	}
 }
 

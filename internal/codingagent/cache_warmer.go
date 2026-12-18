@@ -333,7 +333,7 @@ func (w *CacheWarmer) Close() {
 	// An empty critical section waits out an in-progress report.
 	w.publishMu.Lock()
 	//lint:ignore SA2001 the empty critical section is the wait.
-	w.publishMu.Unlock() //nolint:staticcheck // SA2001: see above.
+	w.publishMu.Unlock()
 }
 
 // Wait blocks until every scheduled or in-flight refresh has finished, then releases the closed warmer's provider and Session references. Call it after Close.

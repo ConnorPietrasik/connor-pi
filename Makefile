@@ -52,9 +52,6 @@ vet: ## Run go vet over every package
 vet-stripped: ## Run go vet with every pig_strip tag set together
 	go vet -tags "$(PIG_STRIP_TAGS)" ./...
 
-lint: ## Run golangci-lint over the root module (fetches the tool on first run)
-	go tool golangci-lint run ./...
-
 ##@ Modules
 
 tidy: ## Tidy the root module and the workspace sums
@@ -71,4 +68,4 @@ go-fix: ## Fail when go fix would change any file of the root module or a nested
 help: ## List targets by group
 	@awk '$(HELP_AWK)' Makefile
 
-.PHONY: build pig install node-runtime sdk-bundles clean test vet vet-stripped lint tidy go-fix help
+.PHONY: build pig install node-runtime sdk-bundles clean test vet vet-stripped tidy go-fix help

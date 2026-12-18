@@ -47,7 +47,7 @@ func TestStreamingTransportRefusesACompromisedCA(t *testing.T) {
 		t.Fatalf("newStreamingTransport returned %T", newStreamingTransport(false))
 	}
 	transport.direct.TLSClientConfig.RootCAs = forged.Roots
-	_, err := (&http.Client{Transport: transport}).Get(server.URL) //nolint:bodyclose // the request must fail
+	_, err := (&http.Client{Transport: transport}).Get(server.URL)
 	if !tlsdistrusttest.IsRefusal(err) {
 		t.Fatalf("GET through the streaming transport = %v, want a refusal", err)
 	}

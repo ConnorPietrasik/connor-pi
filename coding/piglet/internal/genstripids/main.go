@@ -10,7 +10,7 @@
 // Usage: go run ./coding/piglet/internal/genstripids [-check | -print-tags]
 //
 // -print-tags prints the comma-separated build tags of every strip ID a Piglet
-// Binary can compile out (make piglet-strip-build builds and vets with them).
+// Binary can compile out.
 package main
 
 import (
@@ -79,10 +79,10 @@ func run(output, schema string, check bool) error {
 			return err
 		}
 		if !bytes.Equal(current, rendered) {
-			return fmt.Errorf("%s is stale; run `make piglet-strip-ids`", output)
+			return fmt.Errorf("%s is stale; run `go run ./coding/piglet/internal/genstripids`", output)
 		}
 		if !bytes.Equal(currentSchema, renderedSchema) {
-			return fmt.Errorf("%s is stale; run `make piglet-strip-ids`", schema)
+			return fmt.Errorf("%s is stale; run `go run ./coding/piglet/internal/genstripids`", schema)
 		}
 		return nil
 	}

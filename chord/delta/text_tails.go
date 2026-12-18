@@ -35,7 +35,7 @@ type textTails struct {
 
 // find returns the entry of the strings that start at head and the first byte of its buffer, or nil when none is remembered or the buffer was collected.
 func (tails *textTails) find(head *byte) (*textTail, *byte) {
-	key := uintptr(unsafe.Pointer(head)) //nolint:gosec // G103: the address is only a map key; it is never converted back to a pointer
+	key := uintptr(unsafe.Pointer(head))
 	ref, remembered := tails.tails[key]
 	if !remembered {
 		return nil, nil
@@ -55,19 +55,19 @@ func (tails *textTails) concat(a, b string) string {
 	if len(a) == 0 || len(b) == 0 || jsstring.JoinsSurrogates(a, b) {
 		return jsstring.Concat(a, b)
 	}
-	head := unsafe.StringData(a) //nolint:gosec // G103: a's address finds the buffer this textTails made it in; the pointer is compared and its address kept only as a map key
+	head := unsafe.StringData(a)
 	tail, first := tails.find(head)
 	size := len(a) + len(b)
 	if tail != nil && len(a) <= tail.length {
-		buf := unsafe.Slice(first, tail.capacity) //nolint:gosec // G103: the buffer is capacity bytes long and alive, as first is a strong pointer to it
+		buf := unsafe.Slice(first, tail.capacity)
 		// Another change appended the same text to a: the string it made is the same bytes.
 		if size <= tail.length && string(buf[len(a):size]) == b {
-			return unsafe.String(first, size) //nolint:gosec // G103: the first size bytes of the buffer are written and never change
+			return unsafe.String(first, size)
 		}
 		if len(a) == tail.length && size <= tail.capacity {
 			copy(buf[len(a):size], b)
 			tail.length = size
-			return unsafe.String(first, size) //nolint:gosec // G103: as above
+			return unsafe.String(first, size)
 		}
 	}
 	// The first copy of a text is exact. A text that is appended to again leaves room for it to double, so n appends copy O(n) bytes in all.
@@ -84,20 +84,20 @@ func (tails *textTails) concat(a, b string) string {
 	if tails.tails == nil {
 		tails.tails = map[uintptr]textTailRef{}
 	}
-	start := unsafe.SliceData(buf) //nolint:gosec // G103: the address of the buffer's first byte is the head of the strings made from it
+	start := unsafe.SliceData(buf)
 	grown := &textTail{first: weak.Make(start), length: size, capacity: capacity}
-	tails.tails[uintptr(unsafe.Pointer(start))] = textTailRef{head: grown.first, tail: grown} //nolint:gosec // G103: the address is only a map key
+	tails.tails[uintptr(unsafe.Pointer(start))] = textTailRef{head: grown.first, tail: grown}
 	if full {
 		// The full buffer takes no more writes. Its strings find the grown one, where whoever extends the same text a second time finds the bytes already there.
 		if tail.alias != 0 {
 			delete(tails.tails, tail.alias)
 			tail.alias = 0
 		}
-		key := uintptr(unsafe.Pointer(head)) //nolint:gosec // G103: the address is only a map key; it is never converted back to a pointer
+		key := uintptr(unsafe.Pointer(head))
 		tails.tails[key] = textTailRef{head: tail.first, tail: grown}
 		grown.alias = key
 	}
-	return unsafe.String(start, size) //nolint:gosec // G103: the first size bytes of the buffer are written and never change
+	return unsafe.String(start, size)
 }
 
 // sweep forgets the buffers that were collected, and all of them when every one is still alive.

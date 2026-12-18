@@ -649,7 +649,7 @@ func TestSendBlocksWhenEventsConsumerStopsReadingThenUnblocks(t *testing.T) {
 
 	// Reading Events must unblock Send and let the turn finish.
 	go func() {
-		for range events { //nolint:revive // intentional drain
+		for range events {
 		}
 	}()
 	select {
@@ -1576,7 +1576,7 @@ func TestNavigateTreeRejectsStreamingSession(t *testing.T) {
 	}
 	defer func() { _ = sess.Close() }()
 	go func() {
-		for range sess.Events() { //nolint:revive // the test must drain the production event funnel
+		for range sess.Events() {
 		}
 	}()
 

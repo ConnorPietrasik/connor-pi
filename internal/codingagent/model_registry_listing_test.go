@@ -426,12 +426,12 @@ func TestIdentifyingModelsBuildsNoRoutingVariant(t *testing.T) {
 	// so the kept record must be a derived one.
 	//
 	// An allocation count of the read cannot hold this: the count is the whole process's, so it is not exact for one call.
-	record, base := unsafe.StringData(kept.Record), unsafe.StringData(variant.Generated.Record) //nolint:gosec // G103: the test compares the data addresses of strings
+	record, base := unsafe.StringData(kept.Record), unsafe.StringData(variant.Generated.Record)
 	if kept.Record == "" || record == base {
 		t.Fatalf("the kept variant %q has no record of its own to tell a second build by (%d bytes, its model's: %t)", kept.ID, len(kept.Record), record == base)
 	}
 	again := variant.Entry()
-	if read := unsafe.StringData(again.Record); again != kept || read != record { //nolint:gosec // G103: the test compares the data address of a string that must not be derived again
+	if read := unsafe.StringData(again.Record); again != kept || read != record {
 		t.Fatalf("the kept variant is built again (entry %p with its record at %p, kept %p with its record at %p)", again, read, kept, record)
 	}
 	var listed []ai.GeneratedModel

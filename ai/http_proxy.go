@@ -227,7 +227,7 @@ func proxyOriginTransport(direct *http.Transport, raw string) (*http.Transport, 
 		// Undici's Client inherits Node's 16 KiB response-header limit. The limit applies only to CONNECT headers, not to the tunneled response body.
 		limited := &io.LimitedReader{R: conn, N: 16_384}
 		reader := bufio.NewReader(limited)
-		//nolint:bodyclose // A successful CONNECT transfers the live socket to the transport; closing its synthetic body would drain or terminate the tunnel. Error paths close conn above.
+
 		response, err := http.ReadResponse(reader, request)
 		if err != nil {
 			return nil, err

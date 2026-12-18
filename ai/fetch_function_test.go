@@ -19,13 +19,13 @@ func TestFetchFunctionRoundTripDelegatesToTheFunction(t *testing.T) {
 		seen = r
 		return response, nil
 	})
-	got, err := transport.RoundTrip(request) //nolint:bodyclose // the response is the test's own and has no body
+	got, err := transport.RoundTrip(request)
 	if err != nil || got != response || seen != request {
 		t.Fatalf("RoundTrip = %v, %v (request passed on: %v)", got, err, seen == request)
 	}
 	failure := errors.New("fetch failed")
 	transport = FetchFunction(func(*http.Request) (*http.Response, error) { return nil, failure })
-	if got, err := transport.RoundTrip(request); got != nil || !errors.Is(err, failure) { //nolint:bodyclose // the failing round trip returns no response
+	if got, err := transport.RoundTrip(request); got != nil || !errors.Is(err, failure) {
 		t.Fatalf("RoundTrip failure = %v, %v", got, err)
 	}
 }

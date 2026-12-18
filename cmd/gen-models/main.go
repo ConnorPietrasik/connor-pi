@@ -287,7 +287,7 @@ func readModelDataGeneratedAt(manifestPath string) (*float64, error) {
 	}
 	parsed, err := time.Parse(time.RFC3339Nano, manifest.GeneratedAt)
 	if err != nil {
-		return nil, nil //nolint:nilnil // an unparseable time is "no generation time", as upstream's NaN check returns undefined
+		return nil, nil
 	}
 	return new(float64(parsed.UnixMilli())), nil
 }

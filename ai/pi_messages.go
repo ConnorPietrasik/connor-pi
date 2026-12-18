@@ -211,7 +211,7 @@ func (p *piMessagesProvider) send(ctx context.Context, transcript TranscriptCont
 	response, err := providerHTTPClient(p.client, opts.Fetch).Do(request)
 	if err != nil {
 		// fetch rejects with its own error ("fetch failed", or the signal's reason); client.Do adds the method and URL.
-		if requestError, ok := err.(*url.Error); ok { //nolint:errorlint // Only the direct client.Do decoration is stripped.
+		if requestError, ok := err.(*url.Error); ok {
 			return nil, requestError.Err
 		}
 		return nil, err

@@ -314,7 +314,7 @@ func TestAOneSegmentRequestBodyIsABytesReader(t *testing.T) {
 func TestAHeldStringIsRecognisedWithoutReadingIt(t *testing.T) {
 	cache := newQuotedStringCache(1 << 20)
 	bytesOfS := []byte(strings.Repeat("held text <&>\n", 400))
-	s := unsafe.String(&bytesOfS[0], len(bytesOfS)) //nolint:gosec // G103: the test changes the bytes under a string to show the cache does not read a held string.
+	s := unsafe.String(&bytesOfS[0], len(bytesOfS))
 	first, valid := cache.quoteValid(s)
 	if !valid || cache.misses != 1 {
 		t.Fatalf("the first lookup did not encode the string: valid=%v misses=%d", valid, cache.misses)
@@ -438,7 +438,7 @@ func TestSanitizingAHeldStringDoesNotScanIt(t *testing.T) {
 	defer func() { requestStrings = saved }()
 	requestStrings = newQuotedStringCache(1 << 20)
 	buf := []byte(strings.Repeat("held text\n", requestSpliceMinBytes/8))
-	s := unsafe.String(&buf[0], len(buf)) //nolint:gosec // G103: the test changes the bytes under a string to show a held string is not scanned.
+	s := unsafe.String(&buf[0], len(buf))
 	if _, valid := requestStrings.quoteValid(s); !valid {
 		t.Fatal("the string was not cached")
 	}

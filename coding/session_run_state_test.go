@@ -167,7 +167,7 @@ func TestAbortStopsExtensionStartedRun(t *testing.T) {
 	drained := make(chan struct{})
 	go func() {
 		defer close(drained)
-		for range session.Events() { //nolint:revive // drain
+		for range session.Events() {
 		}
 	}()
 	t.Cleanup(func() { _ = session.Close(); <-drained })

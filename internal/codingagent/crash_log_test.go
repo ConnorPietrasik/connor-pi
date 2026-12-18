@@ -500,7 +500,7 @@ func TestForwardRenderCrashReraisesOverflowOnOwnerLoop(t *testing.T) {
 		m.forwardRenderCrash(other)
 		return nil
 	}()
-	if propagated != other { //nolint:errorlint // identity: the recovered panic value itself, not an error chain
+	if propagated != other {
 		t.Fatalf("non-overflow panic = %v, want it re-panicked", propagated)
 	}
 }

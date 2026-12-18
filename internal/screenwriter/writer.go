@@ -218,7 +218,7 @@ func (w *Writer) Translate(data string) string {
 	default:
 		w.stats.Translated++
 		w.out = append(w.out, syncEnd...)
-		out = unsafe.String(unsafe.SliceData(w.out), len(w.out)) //nolint:gosec // G103: the writer's own buffer as the result, valid until the next call, without a copy of every frame.
+		out = unsafe.String(unsafe.SliceData(w.out), len(w.out))
 	}
 	if w.anyPartial && w.settle > 0 {
 		w.lastWrite = time.Now()
@@ -721,7 +721,7 @@ func (w *Writer) keepLine(index int, r *row, line string, whole bool) {
 // readRow reads the line a row keeps unread into the row's cells. The row is then what it would be had the line been read when the
 // frame wrote it: known when the writer takes the line, not known otherwise.
 func (w *Writer) readRow(r *row) {
-	line := unsafe.String(unsafe.SliceData(r.line), len(r.line)) //nolint:gosec // G103: the row's own line, read and not written while its cells are read.
+	line := unsafe.String(unsafe.SliceData(r.line), len(r.line))
 	_, _, ok := r.readLine(line, nil, w.cols, w.room, &w.symbols)
 	r.known, r.lineOnly = ok, false
 }
@@ -830,7 +830,7 @@ func (w *Writer) Settled() string {
 	w.moveTo(w.curRow, w.curCol)
 	w.setPen(pen{})
 	w.out = append(w.out, syncEnd...)
-	out := unsafe.String(unsafe.SliceData(w.out), len(w.out)) //nolint:gosec // G103: the writer's own buffer as the result, valid until the next call, without a copy.
+	out := unsafe.String(unsafe.SliceData(w.out), len(w.out))
 	w.stats.Settles++
 	w.stats.BytesOut += len(out)
 	if w.record != nil {

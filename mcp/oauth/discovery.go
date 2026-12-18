@@ -160,7 +160,7 @@ func DiscoverProtectedResourceMetadata(ctx context.Context, serverURL string, op
 		if err != nil {
 			return nil, err
 		}
-		//nolint:bodyclose // the body is closed by readBody or discard below
+
 		if response, err = fetchMetadata(ctx, rootURL, fetch, version); err != nil {
 			return nil, err
 		}

@@ -37,7 +37,7 @@ func TestOAuthErrorMessagesAreTheOnesErrorsTSBuilds(t *testing.T) {
 
 func callbackGet(t *testing.T, target string) (int, http.Header, string) {
 	t.Helper()
-	response, err := http.Get(target) //nolint:gosec,noctx // loopback test server
+	response, err := http.Get(target)
 	if err != nil {
 		t.Fatal(err)
 	}

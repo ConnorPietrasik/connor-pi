@@ -128,7 +128,7 @@ func classifierPost(ctx context.Context, options ClassifierOptions, label, targe
 	response, err := classifierHTTPClient(options.Fetch).Do(request)
 	if err != nil {
 		// Pi's fetch rejection is the error itself ("fetch failed" for a transport failure); the Go client's "Post <url>:" decoration is not part of it.
-		if requestError, ok := err.(*url.Error); ok { //nolint:errorlint // Only the direct client.Do decoration is stripped.
+		if requestError, ok := err.(*url.Error); ok {
 			err = requestError.Err
 		}
 		return fail(err)

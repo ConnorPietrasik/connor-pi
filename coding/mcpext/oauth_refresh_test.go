@@ -200,7 +200,7 @@ type hookFetch struct {
 
 func (f *hookFetch) Do(request *http.Request) (*http.Response, error) {
 	f.once.Do(func() { close(f.started) })
-	return http.DefaultClient.Do(request) //nolint:gosec // the request goes to the loopback test server
+	return http.DefaultClient.Do(request)
 }
 
 func TestMCPOAuthRefreshWaitsForARunningRefreshToSaveTheNewTokens(t *testing.T) {

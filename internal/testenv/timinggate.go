@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-// TimingReportOnlyEnv names the environment variable that turns every [TimingGate] and [TimingGateFatal] into a report. Pull-request CI sets it to 1 on its shared runners; the dedicated release perf run (make test-timing) leaves it unset.
+// TimingReportOnlyEnv names the environment variable that turns every [TimingGate] and [TimingGateFatal] into a report: a shared or loaded machine sets it to 1, a quiet one leaves it unset.
 const TimingReportOnlyEnv = "PIG_PERF_TIMING_REPORT_ONLY"
 
 // TimingGate is the one mechanism for a test that fails on a measured duration, a CPU time, an ns/op or a ratio of two timings compared to a bar. Pass the comparison's outcome as failed and the failure message as format and args; the call fails the test with t.Errorf semantics when failed is true, and the test goes on.
 //
 // A timing depends on the machine's speed and load, so the owner's ruling (2026-10-15) splits the performance gates: a gate on a count (allocations, bytes, binary size, descriptors, goroutines, processes, temp entries) stays blocking everywhere and never calls this function, while a gate on a timing is blocking only on the quiet pinned hardware of the release perf run and report-only in pull-request CI. When [TimingReportOnlyEnv] is 1, a true failed does not fail the test: it logs the message and prints the GitHub Actions workflow command "::warning title=timing gate::<test name>: <message>" on stdout, and appends the same line to the file named by GITHUB_STEP_SUMMARY when that is set, because go test hides the stdout of a passing package without -v. The test still measures and still checks; only the verdict differs. With the variable unset or any other value the gate is blocking.
 //
-// Every test that calls TimingGate or [TimingGateFatal] is listed in automation/perf/timing-gates.txt, which make test-timing runs with the variable unset; TestTimingGatesAreListed keeps that list complete.
+// Every test that calls TimingGate or [TimingGateFatal] gates a timing, so it reports instead of failing while [TimingReportOnlyEnv] is 1.
 func TimingGate(t testing.TB, failed bool, format string, args ...any) {
 	t.Helper()
 	timingGate(t, false, failed, format, args)

@@ -4,7 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/ed25519"
-	"crypto/sha1" //nolint:gosec // OpenPGP v4 fingerprints are SHA-1 by definition (RFC 4880 section 12.2); the test recomputes the published fingerprint.
+	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
@@ -82,7 +82,7 @@ func TestPinnedKeyIsRobobunsPublishedKey(t *testing.T) {
 		t.Fatalf("first packet header %#x is not a new-format public key packet", data[0])
 	}
 	packet := data[2 : 2+int(data[1])]
-	fingerprint := sha1.Sum(append([]byte{0x99, 0, byte(len(packet))}, packet...)) //nolint:gosec // see the import: the v4 fingerprint definition
+	fingerprint := sha1.Sum(append([]byte{0x99, 0, byte(len(packet))}, packet...))
 	if !bytes.Equal(fingerprint[:], signingFingerprint) {
 		t.Fatalf("fingerprint %x, pinned %x", fingerprint, signingFingerprint)
 	}

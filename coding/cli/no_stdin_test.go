@@ -36,7 +36,7 @@ func TestNoStdinStartsWithAnOpenInputPipe(t *testing.T) {
 	}
 	if err != nil {
 		var stderr string
-		if exitErr, ok := err.(*exec.ExitError); ok { //nolint:errorlint // exec.Command returns *ExitError unwrapped
+		if exitErr, ok := err.(*exec.ExitError); ok {
 			stderr = string(exitErr.Stderr)
 		}
 		t.Fatalf("pig --no-stdin: %v: %s", err, stderr)

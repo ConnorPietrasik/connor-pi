@@ -234,7 +234,7 @@ func TestDefaultTransportRefusesAForgedServer(t *testing.T) {
 	}
 	transport.TLSClientConfig.RootCAs = forged.Roots
 	transport.TLSClientConfig.ServerName = forged.ServerName
-	_, err := (&http.Client{Transport: transport}).Get(server.URL) //nolint:bodyclose // the request must fail
+	_, err := (&http.Client{Transport: transport}).Get(server.URL)
 	if !tlsdistrusttest.IsRefusal(err) {
 		t.Fatalf("GET through a clone of the default transport = %v, want a refusal", err)
 	}

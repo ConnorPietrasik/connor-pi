@@ -51,7 +51,7 @@ func TestCompactionRetryDelayIsCappedByMaxAgentDelay(t *testing.T) {
 	})
 	defer unsubscribe()
 	go func() {
-		for range sess.Events() { //nolint:revive // drain
+		for range sess.Events() {
 		}
 	}()
 	compacted := make(chan error, 1)

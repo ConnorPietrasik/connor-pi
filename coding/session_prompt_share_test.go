@@ -25,7 +25,7 @@ func TestSessionKeepsTheCallersSystemPromptStringWhenTheTextIsEqual(t *testing.T
 	if got != known {
 		t.Fatalf("base prompt %q, want the text of its sections %q", got, known)
 	}
-	if unsafe.StringData(got) != unsafe.StringData(known) { //nolint:gosec // G103: the test compares the data address of strings that must share
+	if unsafe.StringData(got) != unsafe.StringData(known) {
 		t.Fatal("the Session holds a second copy of the caller's equal system prompt")
 	}
 }

@@ -130,7 +130,7 @@ func WithCauseDetail(err error) string {
 // names the failure in the platform's words ("The system cannot find the file specified." for Windows' ERROR_FILE_NOT_FOUND) and is
 // not part of Node's message, which the FSError already is.
 func nodeCause(err error) error {
-	if _, fs := err.(*nodeerrno.FSError); fs { //nolint:errorlint // Only the fs error itself ends the chain; one that wraps it has the cause.
+	if _, fs := err.(*nodeerrno.FSError); fs {
 		return nil
 	}
 	return errors.Unwrap(err)

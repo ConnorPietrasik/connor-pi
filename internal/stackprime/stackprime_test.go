@@ -25,7 +25,7 @@ func frame(depth int) uintptr {
 //go:noinline
 func addressOfLocal() uintptr {
 	var local int
-	//nolint:gosec // G103: the address is compared and never converted back to a pointer; the test reads where the runtime put a local, which has no CLI input.
+
 	return uintptr(unsafe.Pointer(&local))
 }
 

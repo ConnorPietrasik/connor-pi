@@ -53,7 +53,7 @@ func TestBundledCatalogNotOlderThanPinnedPi(t *testing.T) {
 		t.Fatalf("read pinned @earendil-works/pi-ai catalog generatedAt from %s: %v", packFile, err)
 	}
 	if bundledTime.Before(pinnedTime) {
-		t.Fatalf("bundled catalog generatedAt (%s) is older than pinned @earendil-works/pi-ai@%s catalog (%s); regenerate with `make model-catalogs`",
+		t.Fatalf("bundled catalog generatedAt (%s) is older than pinned @earendil-works/pi-ai@%s catalog (%s); regenerate the bundled catalog with `go run ./cmd/gen-models -src <models.generated.ts> -out ai/models_generated.go`",
 			bundledTime.Format(time.RFC3339Nano), manifest.Version, pinnedTime.Format(time.RFC3339Nano))
 	}
 }

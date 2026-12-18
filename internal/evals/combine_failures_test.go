@@ -15,11 +15,11 @@ func TestCombineFailuresAggregatesAsPiRunPiCodingAgent(t *testing.T) {
 	if got := combineFailures(nil, nil); got != nil {
 		t.Fatalf("no failure = %v, want nil", got)
 	}
-	//nolint:errorlint // identity is the contract: Pi throws this error itself, so a wrapper must fail
+
 	if got := combineFailures(run, nil); got != run {
 		t.Fatalf("run error alone = %v, want it unchanged", got)
 	}
-	//nolint:errorlint // identity is the contract: Pi throws the one cleanup error itself, so a wrapper must fail
+
 	if got := combineFailures(nil, []error{first}); got != first {
 		t.Fatalf("one cleanup error = %v, want it unchanged", got)
 	}

@@ -2,8 +2,5 @@
 // auth storage for pig.
 //
 // The model catalogs are generated from the exact published Pi package pinned
-// by extensions/sdk-ts. Run `make model-catalogs` after changing the upstream
-// pin.
+// by extensions/sdk-ts.
 package ai
-
-//go:generate ../automation/gen/generate-model-catalogs.sh

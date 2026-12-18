@@ -112,8 +112,8 @@ func TestCompatRegistryOrderReplacementAndReset(t *testing.T) {
 		}
 		return out
 	}
-	// The built-in APIs of compat.go builtinAPIs: this fork registers no mistral-conversations implementation.
-	builtin := []API{APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIGoogleGenerativeAI, APIPiMessages}
+	// The built-in APIs of compat.go builtinAPIs: the APIs this fork implements no provider for have no entry.
+	builtin := []API{APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIPiMessages}
 	resetCompatRegistry(t)
 	if got := apis(); !slices.Equal(got, builtin) {
 		t.Fatalf("built-in order = %v", got)
@@ -321,7 +321,7 @@ func TestFirstRegisterAPIProviderOverridesTheBuiltInForCatalogModels(t *testing.
 	if len(call.apiKeys) != 1 {
 		t.Fatalf("override calls = %v, want one", call.apiKeys)
 	}
-	if order := GetAPIProviders(); len(order) != len(builtinAPIs) || order[0].API != APIAnthropicMessages {
+	if order := GetAPIProviders(); len(order) != len(builtinAPIs) || order[0].API != APIOpenAICompletions {
 		t.Fatalf("registry order after a first override = %d entries starting %v, want the built-in order with the override in place", len(order), order[0].API)
 	}
 }
@@ -363,8 +363,6 @@ func TestEveryLegacyAPIAliasReturnsAStreamThatEndsWithTheRequestFailure(t *testi
 		stream       APIStreamFunction
 		streamSimple APIStreamSimpleFunction
 	}{
-		{"streamAnthropic", APIAnthropicMessages, StreamAnthropic, StreamSimpleAnthropic},
-		{"streamGoogle", APIGoogleGenerativeAI, StreamGoogle, StreamSimpleGoogle},
 		{"streamOpenAICodexResponses", APIOpenAICodexResponses, StreamOpenAICodexResponses, StreamSimpleOpenAICodexResponses},
 		{"streamOpenAICompletions", APIOpenAICompletions, StreamOpenAICompletions, StreamSimpleOpenAICompletions},
 		{"streamOpenAIResponses", APIOpenAIResponses, StreamOpenAIResponses, StreamSimpleOpenAIResponses},
@@ -429,10 +427,8 @@ func TestLegacyAPIAliasesStampTheReplyLikeTheirModule(t *testing.T) {
 		streamSimple APIStreamSimpleFunction
 		want         API
 	}{
-		{"streamAnthropic", StreamAnthropic, StreamSimpleAnthropic, "other-api"},
 		{"streamOpenAICompletions", StreamOpenAICompletions, StreamSimpleOpenAICompletions, "other-api"},
 		{"streamOpenAIResponses", StreamOpenAIResponses, StreamSimpleOpenAIResponses, "other-api"},
-		{"streamGoogle", StreamGoogle, StreamSimpleGoogle, APIGoogleGenerativeAI},
 		{"streamOpenAICodexResponses", StreamOpenAICodexResponses, StreamSimpleOpenAICodexResponses, APIOpenAICodexResponses},
 	}
 	for _, c := range cases {

@@ -34,7 +34,7 @@ func TestContainerRenderReturnsABorrowedSliceThatAnAppendCannotCorrupt(t *testin
 	if len(first) != cap(first) {
 		t.Fatalf("len = %d, cap = %d: an append would write into the cache", len(first), cap(first))
 	}
-	grown := append(first, "caller append") //nolint:gocritic // appending to the borrowed slice is what this test checks
+	grown := append(first, "caller append")
 	if len(grown) != 3 {
 		t.Fatalf("grown length = %d, want 3", len(grown))
 	}

@@ -170,7 +170,7 @@ func openAISDKTransportError(ctx context.Context, err error) error {
 	message := "Connection error."
 	if isOpenAISDKTimeout(rejection, cause) {
 		message = "Request timed out."
-		if node, ok := rejection.(*nodeTransportError); ok && node.headersTimeout { //nolint:errorlint // The SDK reads the rejection's own cause code, not a wrapped one.
+		if node, ok := rejection.(*nodeTransportError); ok && node.headersTimeout {
 			message = openAISDKHeadersTimeoutMessage
 		}
 	}
@@ -183,15 +183,15 @@ func openAISDKTransportError(ctx context.Context, err error) error {
 func openAISDKFetchRejection(err error) (rejection, cause error, transport bool) {
 	node, ok := errors.AsType[*nodeTransportError](err)
 	if !ok {
-		if requestError, isURL := err.(*url.Error); isURL && requestError.Err == context.DeadlineExceeded { //nolint:errorlint // Only the bare timer abort is the SDK's AbortError.
+		if requestError, isURL := err.(*url.Error); isURL && requestError.Err == context.DeadlineExceeded {
 			return requestError.Err, nil, true
 		}
 		return nil, nil, false
 	}
-	if node.cause == context.DeadlineExceeded { //nolint:errorlint // Only the bare timer abort is the SDK's AbortError.
+	if node.cause == context.DeadlineExceeded {
 		return node.cause, nil, true
 	}
-	if fetched, ok := node.cause.(*url.Error); ok { //nolint:errorlint // Only the direct client.Do decoration is stripped.
+	if fetched, ok := node.cause.(*url.Error); ok {
 		return fetched.Err, errors.Unwrap(fetched.Err), true
 	}
 	return node, node.cause, true
@@ -204,7 +204,7 @@ var openAISDKTimeoutPattern = lazyregexp.New(`(?i)timed? ?out`)
 
 // isOpenAISDKTimeout applies openai@7.19.0 client.js:793-794 to the fetch rejection: the SDK's own timer abort (context.DeadlineExceeded, the AbortError analog), or timeout wording in the rejection text or its immediate cause text. It does not search deeper causes and does not consult net.Error.Timeout().
 func isOpenAISDKTimeout(rejection, cause error) bool {
-	if rejection == context.DeadlineExceeded { //nolint:errorlint // The SDK abort is the bare deadline error, not a wrapped one.
+	if rejection == context.DeadlineExceeded {
 		return true
 	}
 	text := rejection.Error()

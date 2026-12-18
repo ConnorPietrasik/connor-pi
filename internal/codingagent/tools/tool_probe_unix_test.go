@@ -5,7 +5,6 @@ package tools
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -142,9 +141,6 @@ func TestProbeToolVersionDoesNotCacheStartFailure(t *testing.T) {
 // Pi's libuv starts a file with no #! line through /bin/sh (glibc's execvp
 // fallback), and so do the searches; the probe has to start it the same way.
 func TestLookupToolPathAcceptsFdWrapperWithoutShebang(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("posix_spawn on macOS does not run a #!-less file through sh")
-	}
 	dir := t.TempDir()
 	p := filepath.Join(dir, "fd")
 	if err := os.WriteFile(p, []byte("echo 'fd 10.3.0'\n"), 0o755); err != nil {

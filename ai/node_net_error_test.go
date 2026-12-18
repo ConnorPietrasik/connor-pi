@@ -21,7 +21,7 @@ func TestNodeNetErrorMessageIsNodesText(t *testing.T) {
 	proxy := &url.URL{Scheme: "http", Host: ipv4.String()}
 	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy)}}
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://bedrock-runtime.us-east-1.amazonaws.com/", nil)
-	_, err = client.Do(request) //nolint:bodyclose // The request fails before any response.
+	_, err = client.Do(request)
 	if got, ok := nodeNetErrorMessage(err); !ok || got != "connect ECONNREFUSED 127.0.0.1:"+strconv.Itoa(ipv4.Port) {
 		t.Errorf("proxy: %q %v (from %v)", got, ok, err)
 	}

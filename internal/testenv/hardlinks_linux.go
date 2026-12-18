@@ -43,7 +43,7 @@ func RunWithHardLinksRefused(t *testing.T) bool {
 	if strings.Contains(t.Name(), "/") {
 		t.Fatalf("RunWithHardLinksRefused reruns a top-level test; %s is a subtest", t.Name())
 	}
-	//nolint:gosec // G204 (class b): program is os.Args[0], the running test binary; args are -test.run with QuoteMeta(t.Name()) and fixed test flags.
+
 	cmd := exec.Command(os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.v", "-test.count=1")
 	cmd.Env = append(os.Environ(), refuseHardLinksEnv+"=1")
 	out, err := cmd.CombinedOutput()
@@ -69,7 +69,7 @@ func refuseHardLinks() error {
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
 		return err
 	}
-	if _, _, errno := unix.Syscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&prog))); errno != 0 { //nolint:gosec // G103: seccomp(2) reads the caller's sock_fprog, which x/sys takes as uintptr; x/sys has no seccomp wrapper.
+	if _, _, errno := unix.Syscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&prog))); errno != 0 {
 		return errno
 	}
 	runtime.KeepAlive(filter)
