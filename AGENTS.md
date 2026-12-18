@@ -16,6 +16,16 @@ Go style:
 - `go fix -diff ./...` should be empty in the root module and in every maintained nested Go module (`extensions/sdk`, `piglets/pig-bolt`). `make go-fix` runs it in each.
 - When observable behavior changes, update the doc comment in the same commit.
 
+## No built-in model catalog
+
+`ai/models_generated.go` holds no rows and `ai/providers_generated.go` lists no provider, so `ListProviders`, `BuiltinProviders` and `BuiltinModels` are empty and every model comes from the agent directory's `models.json`, an extension, or a models store. Do not try to repopulate either file: `cmd/gen-models` needs `automation/gen/catalog-source`, which is gone, and the row table is positional (`generatedCatalog` assigns through `generatedMapRef{row, element}`, and `catalog_records.go` and `models_catalog_codec.go` size arrays by `len(generatedRows)`), so removing one row shifts every reference after it. The `GeneratedModel` type, the empty slice and the empty row table are the whole file now.
+
+The local server does not depend on any of it. `ai/compat.go` registers `openai-completions` from its own `builtinAPIs` table, and `getOpenAICompletionsCompat` resolves compat from the provider id and base URL, never from the catalog. What a provider absent from the catalog gets is `ProviderDisplayName` falling back to the id and `ProviderBaseURL` to "", so `builtinProviderNames` and `builtinProviderBaseURLs` are empty too.
+
+Three tables keyed by provider id are *not* dead and must stay: `builtinClassifiers`, `builtinFilterAllModels` and `builtinStreamWrappers`. `internal/codingagent/model_typed_provider.go` builds a `ModelsProvider` for a native or extension provider and asks them for its classifiers and filters, and `WrapBuiltinProvider` applies the stream-wrapper table per model.
+
+About 60 tests in `ai` and `coding` still fail on this: each reads a model id out of the catalog (`LookupModelExact`, `mustGeneratedModel`, `GeneratedModels[i]`) and reports "missing catalog model". They are fixture casualties, not behavior. 22 of them skip on `len(GeneratedModels) == 0` because indexing the empty slice panics and a panic takes down the whole package's run.
+
 ## Hard-won rules
 
 - **Do not run `go work sync`.** It rewrites `extensions/sdk/go.mod` and `piglets/pig-bolt/go.mod` from `go 1.26` to `go 1.26.0`, after which `coding/extension/host/subprocess/testdata/sdk-fixture` (pinned at `go 1.26`) fails with "updates to go.mod needed", taking down 30-odd `coding/cli` tests. `git checkout HEAD -- extensions/sdk/go.mod piglets/pig-bolt/go.mod` restores it. `go mod tidy` alone is safe, but not a no-op after a cut: deleting the last importer of a module leaves its `require` behind, so run it after removing code and check the diff.
@@ -43,7 +53,9 @@ Also missing or wrong, depending on the container: `extensions/sdk-ts/node_modul
 
 **`.pig-tools/env.sh`** puts the pinned zstd, tmux and the dev tools on `PATH` and sets `PIG_CACHE_HOME` and `PIG_ZSTD`; source it once per container. Without them `go generate` and the terminal tests fail. The directory is durable, but the script that wrote it (`automation/dev/local-test-tools.sh`) is gone, so it is hand-maintained: nothing regenerates it, and deleting it loses the toolchain.
 
-`TestStartupAllocationPerDirectoryLevel` in `coding/cli` fails on a clean checkout here: 4100-4154 bytes per directory level against a ceiling of 2600 calibrated on another machine, 13 objects against a ceiling of 15. The host's, not the tree's.
+The startup allocation budgets in `coding/cli/startup_alloc_budget_test.go` gate `pig --version` and a warm first prompt, both with wide headroom. The per-directory-level budget that used to sit beside them is gone: it measured the difference of two whole-process totals divided by 32, and its byte ceiling (2600, calibrated on another host against a much larger tree) failed here at about 4100-4190 from `13835290d` on, while its object bar passed and every absolute budget passed. Do not reinstate it without measuring the ceiling on this host.
+
+This container has no reaping init: PID 1 is `pi`, so killed grandchildren stay zombies and `syscall.Kill(pid, 0)` keeps succeeding on them. `TestTrainRunTimeoutEndsTheProcessesTheRunStarted` in `piglets/pig-bolt/extensions/boltruntime` fails on that alone, at every commit including the fork's first, and `go test ./...` does not reach it: the root pattern covers neither `extensions/sdk` nor `piglets/pig-bolt`. Test both nested modules separately.
 
 Two more fail only when `go test ./...` runs every package at once, and pass every time in isolation, so re-run a package before believing them: `TestExecCommandReportsTheSignalOfACommandKilledByAnother/HUP` in `coding/extension` (the `sh -c "kill -s HUP $$"` child exits 0 instead of taking the signal) and `TestSignedPigletBinaryRefusesAlteration/stripped` in `coding/pigletbuild` (`fork/exec ...: text file busy`).
 

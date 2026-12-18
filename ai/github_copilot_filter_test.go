@@ -16,8 +16,8 @@ func copilotFilterIDs(models []*Model) []string {
 
 // Mirrors github-copilot.ts filterModels: an OAuth credential whose availableModelIds is an array of strings keeps only those models; everything else keeps every model.
 func TestGitHubCopilotProviderFiltersModelsByTheAccountsAvailableModelIDs(t *testing.T) {
-	provider := builtinProvider("github-copilot")
-	if provider.FilterModels == nil {
+	filterModels := BuiltinFilterModels("github-copilot")
+	if filterModels == nil {
 		t.Fatal("github-copilot has no filterModels")
 	}
 	models := []*Model{{ID: "a"}, {ID: "b"}, {ID: "c"}}
@@ -44,7 +44,7 @@ func TestGitHubCopilotProviderFiltersModelsByTheAccountsAvailableModelIDs(t *tes
 		{"null element", oauth(`["a",null]`), []string{"a", "b", "c"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := copilotFilterIDs(provider.FilterModels(slices.Clone(models), tc.credential))
+			got := copilotFilterIDs(filterModels(slices.Clone(models), tc.credential))
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("models = %v, want %v", got, tc.want)
 			}
@@ -53,7 +53,7 @@ func TestGitHubCopilotProviderFiltersModelsByTheAccountsAvailableModelIDs(t *tes
 	if len(models) != 3 || models[0].ID != "a" || models[2].ID != "c" {
 		t.Fatalf("filter modified its input: %v", copilotFilterIDs(models))
 	}
-	if builtinProvider("openai").FilterModels != nil {
+	if BuiltinFilterModels("openai") != nil {
 		t.Fatal("only github-copilot filters models")
 	}
 }

@@ -7,6 +7,9 @@ import "testing"
 // D199: the routing variants are derived on demand, so listing the catalog costs the lists it builds and never a cache key, boxed lookup or copy
 // per variant. The held variants are warm after the first list; a list of N OpenRouter models then allocates its two result slices, not 2N cache keys.
 func TestListingOpenRouterRoutingVariantsAllocatesNothingPerVariant(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	bases := 0
 	for _, model := range GeneratedModels {
 		if isOpenRouterBase(&model) {

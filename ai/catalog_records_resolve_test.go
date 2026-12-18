@@ -77,6 +77,9 @@ func BenchmarkCatalogModelJSONAll(b *testing.B) {
 
 // Many goroutines read rows of every chunk in interleaved order, with a collection every 500 reads, and each record equals the one read before they started.
 func TestResolveCatalogRecordConcurrentInterleavedChunks(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("no built-in catalog rows to read concurrently")
+	}
 	want := make([]string, len(GeneratedModels))
 	for i := range GeneratedModels {
 		want[i] = string([]byte(ResolveCatalogRecord(GeneratedModels[i].Record)))

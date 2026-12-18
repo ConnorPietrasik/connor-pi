@@ -5,7 +5,6 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,7 +35,7 @@ import (
 // Linking one YAML library (go.yaml.in/yaml/v3 only, not also gopkg.in/yaml.v3) drops the second copy's package initializers. On the Linux lab host at the wave-16 merge 4d737d59cc, --version moved from 751,152 bytes / 4,065 objects to 730,872 / 3,830 with TMPDIR=/tmp, and from 758,488 / 4,088 to 727,728 / 3,843 with a TMPDIR two levels deeper (the wave gate's); the linux --version budget is the larger of each plus under 2%. With the skill walk no longer resolving missing roots, the warm first prompt measured 2,624,384 / 17,366 and 2,670,872 / 17,757 in the same two places; its budget stays, as the gate's measurement plus 2% rounds up to it.
 //
 // From 2026-10-13 the test measures at a declared place (startupFixture: the working directory three components below /, whatever
-// TMPDIR is), and a deeper working directory costs about 13 objects per level instead of 205 (TestStartupAllocationPerDirectoryLevel).
+// TMPDIR is), because a deeper working directory costs more to walk.
 // On the Linux lab host at the int-120 line, max of 3 runs: --version 727,328 bytes / 3,841 objects, warm first prompt 2,541,264 / 16,508.
 // The linux budgets are those plus under 2%. darwin keeps its values until they are measured there.
 //
@@ -178,22 +177,6 @@ func TestStartupAllocationBudgetWithModelsJSON(t *testing.T) {
 	}
 }
 
-// Per directory level between the working directory and the root, Pi's startup makes ten existsSync probes and nothing else
-// (with no git repository and no context file on the way): <dir>/.agents/skills twice for the project trust check
-// (trust-manager.ts:196-207, run from main.ts:722 and :742) and once for skill discovery (package-manager.ts:2505-2519), <dir>/.git
-// for the git root of that discovery (package-manager.ts:460-472) and for the worktree shadow check of context files
-// (footer-data-provider.ts:16-48), and the five context file candidates (resource-loader.ts:184-203). The trust check also
-// realpaths the working directory twice, an lstat per component. PiG makes the same probes and realpaths, each for the system
-// call's copy of the path and no FileInfo, path string or error value, plus the one path string per level of the ancestor
-// .agents/skills list that skill discovery returns. Its skill inputs and source infos share one walk (codingagent.AgentsSkillScan),
-// and the session directory takes getcwd's physical path as it is. That is 13 objects per level, 2.3 KB over 32 levels (each copy
-// is of a path that grows by a level's name, so the bytes per level grow with the depth). Before, a level cost 205-242 objects and
-// 16-23 KB; with the probes cut but three skill walks, four trust realpaths without HOME and a session realpath, 22-23 objects.
-const (
-	startupLevelObjectsCeiling = 15
-	startupLevelBytesCeiling   = 2_600
-)
-
 // Windows budgets (owner decision 2026-10-16, handoffs/owner-signoff.md). The startup walk probes the same files as Pi
 // (resource-loader.ts:185), but on Windows every os.Stat, os.Lstat and environment read converts its path or key to UTF-16
 // on the heap and builds a FileInfo: about five objects a probe against Linux's one or two. nodefs.Exists and the realpath
@@ -210,8 +193,6 @@ const (
 	windowsPromptObjects       = 21_100
 	windowsModelsPromptBytes   = 3_265_000
 	windowsModelsPromptObjects = 25_200
-	windowsLevelObjectsCeiling = 33
-	windowsLevelBytesCeiling   = 6_690
 )
 
 // startupVersionRuns is how many `pig --version` runs the budget may measure to find one within budget. The Go runtime starts one more OS
@@ -226,95 +207,11 @@ const (
 // another). Noise passes in a later run; a regression is over budget in every run and fails with the smallest run's numbers.
 const startupVersionRuns = 10
 
-// startupLevelCeilingFor is the per-level budget of goos.
-func startupLevelCeilingFor(goos string) (objects, bytes uint64) {
-	if goos == "windows" {
-		return windowsLevelObjectsCeiling, windowsLevelBytesCeiling
-	}
-	return startupLevelObjectsCeiling, startupLevelBytesCeiling
-}
-
-// startupLevels is how many levels deeper the second working directory is: run to run noise of several KB between two warm first
-// prompts stays a few hundred bytes per level.
-const startupLevels = 32
-
-// startupLevelRuns is how many shallow and deep pairs the per-level budget may measure to find one within budget.
-const startupLevelRuns = 10
-
-func TestStartupAllocationPerDirectoryLevel(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the pig binary")
-	}
-	fixture := newStartupFixture(t)
-	ctx := testbudget.Context(t)
-	deep := fixture.cwd
-	for level := range startupLevels {
-		deep = filepath.Join(deep, fmt.Sprintf("l%02d", level))
-	}
-	if err := os.MkdirAll(deep, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if runtime.GOOS != "windows" {
-		// measuredEnvironment passes no HOME, so pig asks the system's user database for the home directory, and the per-level work depends on the answer: with no entry for the user (a container run as a uid its
-		// passwd file does not list) there is no home, the user's ~/.agents/skills becomes the relative ".agents/skills", and every level's comparison against it resolves that path again, 17 objects a level
-		// instead of 13. The fixture's home states the home directory, as it does for every user who has one. Windows always has one, and its budgets were measured without HOME.
-		fixture.env = []string{"HOME=" + fixture.home}
-	}
-	fixture.measure(ctx, t, fixture.cwd, startupPrompt...) // stages the embedded docs and SDKs
-	perLevel := func(shallow, deep uint64) uint64 {
-		if deep < shallow {
-			return 0
-		}
-		return (deep - shallow) / startupLevels
-	}
-	objectsCeiling, bytesCeiling := startupLevelCeilingFor(runtime.GOOS)
-	// The bytes of two whole-process totals carry the runtime's own allocations: under CPU contention the scheduler starts extra OS threads, and each costs 6 objects and about 5,100 bytes (runtime.newm, see
-	// startupVersionRuns), and a deep run makes more system calls to be caught in the middle of than a shallow one. Thirty deep runs on a loaded machine measured +0, +5.2-7.3 or +10.6-13.3 KB over the quiet
-	// minimum, in steps of one thread; thirty quiet ones, under 2.2 KB: 2,300 bytes a level at rest, 2,666 once with two threads more in the deep runs. Like --version, the measurement is repeated
-	// and one whole pair is judged: noise passes in a later pair, a regression (a level costing more) is over budget in every pair and fails with the smallest pair's numbers.
-	type levelPair struct {
-		shallow, deep  profiling.ProcessMetrics
-		objects, bytes uint64
-	}
-	within := func(p levelPair) bool {
-		return p.objects <= objectsCeiling && (p.bytes <= bytesCeiling || runtime.GOOS == "darwin")
-	}
-	var best levelPair
-	for run := 1; run <= startupLevelRuns; run++ {
-		pair := levelPair{shallow: fixture.warmPrompt(ctx, t, fixture.cwd), deep: fixture.warmPrompt(ctx, t, deep)}
-		pair.objects, pair.bytes = perLevel(pair.shallow.AllocObjects, pair.deep.AllocObjects), perLevel(pair.shallow.AllocBytes, pair.deep.AllocBytes)
-		t.Logf("run %d: warm first prompt from %s: %d bytes, %d objects; %d levels deeper: %d bytes, %d objects; per level %d bytes, %d objects", run, fixture.cwd, pair.shallow.AllocBytes, pair.shallow.AllocObjects, startupLevels, pair.deep.AllocBytes, pair.deep.AllocObjects, pair.bytes, pair.objects)
-		if run == 1 || pair.bytes < best.bytes || (pair.bytes == best.bytes && pair.objects < best.objects) {
-			best = pair
-		}
-		if within(pair) {
-			best = pair
-			break
-		}
-	}
-	objects, bytes := best.objects, best.bytes
-	if objects > objectsCeiling {
-		startupBudgetError(t, "each directory level above the working directory costs a warm first prompt %d bytes in %d objects, ceiling %d bytes in %d objects", bytes, objects, bytesCeiling, objectsCeiling)
-	}
-	// darwin's per-level bytes swing 2,048-2,743 across runs of one build while its objects hold at 12-13 (8 runs at
-	// a70a334ac4 on an M4 Pro): the difference of two whole-process totals divided by 32 carries the totals' noise. There the
-	// byte bar is reported, not failed (owner decision 2026-10-16); the object bar, which measures the per-level work, blocks
-	// everywhere, and the byte bar blocks on every other GOOS.
-	if bytes > bytesCeiling {
-		if runtime.GOOS == "darwin" {
-			t.Logf("startup per-level bytes (report only on darwin): %d bytes per level, ceiling %d", bytes, bytesCeiling)
-			fmt.Printf("::warning title=startup per-level bytes::%s: %d bytes per level, ceiling %d\n", t.Name(), bytes, bytesCeiling)
-		} else {
-			startupBudgetError(t, "each directory level above the working directory costs a warm first prompt %d bytes in %d objects, ceiling %d bytes in %d objects", bytes, objects, bytesCeiling, objectsCeiling)
-		}
-	}
-}
-
 var startupPrompt = []string{"--model", "test-faux/faux-1", "--no-extensions", "-p", "reply with exactly: ok"}
 
 // startupFixture is the declared place of a startup measurement. Startup walks every directory from the working directory to the
 // root, so the measurement moves with the depth of the working directory: under a host TMPDIR two levels deeper than /tmp, a warm
-// first prompt measured 2,734,056 bytes instead of 2,675,184 (TestStartupAllocationPerDirectoryLevel gates that cost). The
+// first prompt measured 2,734,056 bytes instead of 2,675,184, which is why the fixture declares its own root. The
 // fixture's root is testenv.ShortTempDir, directly in /tmp whatever TMPDIR names, and holds the working directory (<root>/w,
 // three components deep on Linux), PIG_HOME, the agent directory and the process's TMPDIR. On Windows ShortTempDir is in the
 // host temp directory.

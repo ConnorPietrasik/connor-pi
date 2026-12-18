@@ -33,6 +33,9 @@ func copiedGeneratedModel(m *GeneratedModel) *Model {
 
 // ToModel still copies every catalog entry the way it did, and its models share nothing a caller can write with the catalog.
 func TestGeneratedModelToModelEqualsTheCopiedModel(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	for i := range GeneratedModels {
 		generated := &GeneratedModels[i]
 		if got, want := generated.ToModel(), copiedGeneratedModel(generated); !reflect.DeepEqual(got, want) {
@@ -93,6 +96,9 @@ var publishedRadiusModelsSink []*Model
 
 // The Radius baseline is a view of the catalog (radius.ts builds it once and getModels returns it), and what a caller gets from GetModels equals the baseline built from ToModel's copy and shares nothing with the catalog or with another call: a caller that writes through every collection of its models changes neither.
 func TestPublishedRadiusModelsAreViewsAndGetModelsIsolatesCallers(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	reference := func(id string) []*Model {
 		var models []*Model
 		for i := range GeneratedModels {

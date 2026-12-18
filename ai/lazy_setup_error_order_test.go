@@ -105,9 +105,11 @@ func TestSimpleStreamKeyAssertionIsSetupAndRequestFailureIsInModule(t *testing.T
 		{"openai-completions simple without a key", func() (*AssistantMessageEventStream, error) {
 			return apiStreams(APIOpenAICompletions).StreamSimple(context.Background(), completions, transcript, StreamOptions{})
 		}, true, `"errorMessage":"No API key for provider: demo"`},
-		{"built-in provider's simple stream without a key", func() (*AssistantMessageEventStream, error) {
+		{"module stream's simple path without a key", func() (*AssistantMessageEventStream, error) {
 			return LazyStream(context.Background(), completions, func(ctx context.Context) (*AssistantMessageEventStream, error) {
-				return builtinModuleStream(ctx, completions, transcript, StreamOptions{})
+				return APIModuleStream(ctx, completions, func(ctx context.Context) (*AssistantMessageEventStream, error) {
+					return StreamSimple(ctx, completions, transcript, StreamOptions{})
+				})
 			}), nil
 		}, true, `"errorMessage":"No API key for provider: demo"`},
 		{"openai-completions stream without a key", func() (*AssistantMessageEventStream, error) {

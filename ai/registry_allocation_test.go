@@ -9,6 +9,9 @@ import (
 
 // Filtering keeps the generated provider and model order and returns an owned slice.
 func TestListModelsAllocatesOnlyFilteredCatalog(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	providers := append(ListProviders(), "", "missing-provider")
 	for _, provider := range providers {
 		t.Run(provider, func(t *testing.T) {

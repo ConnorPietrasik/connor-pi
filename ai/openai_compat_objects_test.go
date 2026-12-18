@@ -91,8 +91,11 @@ func TestOpenAICompatKeepsObjectMemberOrder(t *testing.T) {
 // beside them or beside SamplingParams, so this fails at the first catalog entry that lists such members in another order than sorted:
 // the generator must then carry the order (the failure text says where); sorting the entry would hide a wire difference.
 func TestBundledCatalogCompatObjectsRoundTrip(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("no built-in catalog")
+	}
 	compats, withObjects, withSampling := 0, 0, 0
-	for _, model := range generatedCatalog() {
+	for _, model := range GeneratedModels {
 		var entry struct {
 			Compat         json.RawMessage `json:"compat"`
 			SamplingParams json.RawMessage `json:"samplingParams"`

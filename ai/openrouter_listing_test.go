@@ -56,6 +56,9 @@ func requireListingIdentifies(t *testing.T, shape string, models, eager []Genera
 // D199: the listing by identity is the list of entries, entry for entry, for every shape of catalog the repository ships: the bundled catalog of
 // OpenRouter (the held listing), the whole catalog, each provider's list, a list an API strip thinned, and a list that already holds variants.
 func TestOpenRouterListingIdentifiesEveryListedEntry(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	resetDerivedVariants(t)
 	bundled := bundledOpenRouterModels()
 	shapes := map[string][]GeneratedModel{"bundled OpenRouter": bundled, "whole catalog": GeneratedModels}

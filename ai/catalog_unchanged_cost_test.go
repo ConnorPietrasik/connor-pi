@@ -8,6 +8,9 @@ func listedCatalogEntries() []GeneratedModel { return WithOpenRouterRoutingVaria
 // The fast path computes no baseline: nothing is decoded from a record or encoded from a model, so the record cache stays empty, and a call allocates
 // only the copy of the record it returns and the entry's typed model it compares with.
 func TestRecognizedCatalogModelCostsTwoAllocations(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	clearCatalogRecordBaselines()
 	for i := range listedCatalogEntries() {
 		entry := listedCatalogEntries()[i]

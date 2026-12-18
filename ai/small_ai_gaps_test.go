@@ -231,21 +231,6 @@ func TestGetImageProvidersListsTheCatalogProvidersSorted(t *testing.T) {
 	}
 }
 
-// providers/typesafe.ts typesafeProvider is the typesafe provider, freshly constructed per call.
-// Pi: packages/ai/src/providers/typesafe.ts.
-func TestTypesafeProviderIsTheTypesafeProvider(t *testing.T) {
-	first, second := TypesafeProvider(), TypesafeProvider()
-	if first.ID != "typesafe" || first.Name != ProviderDisplayName("typesafe") || first.BaseURL != builtinProviderBaseURLs()["typesafe"] {
-		t.Fatalf("provider = %q %q %q", first.ID, first.Name, first.BaseURL)
-	}
-	if first == second {
-		t.Fatal("TypesafeProvider returned a shared instance")
-	}
-	if models, err := first.GetModels(); err != nil || len(models) != len(GetBuiltinModels("typesafe")) {
-		t.Fatalf("GetModels = %d models, %v, want the built-in chat models of typesafe", len(models), err)
-	}
-}
-
 // pi-messages.ts PiMessagesResponseError carries message, an optional code and diagnostic details; the code property is absent when none was sent.
 // Pi: packages/ai/src/api/pi-messages.ts PiMessagesResponseError.
 func TestPiMessagesResponseErrorCarriesCodeAndDetails(t *testing.T) {

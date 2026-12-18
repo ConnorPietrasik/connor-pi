@@ -60,6 +60,9 @@ func sharedPaths(a, b reflect.Value, path string, out *[]string) {
 
 // cloneRadiusModel's result shares no collection with its source beyond what the copy through piMessagesModel shares: once radiusGatewayModel's copy is the only one, a caller that edits the clone must still leave the published model alone.
 func TestCloneRadiusModelSharesNoCollectionWithItsSource(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	registryFQOnce.Do(initRegistryFQ)
 	registryIDOnce.Do(initRegistryID)
 	registryProviderOnce.Do(initRegistryProvider)

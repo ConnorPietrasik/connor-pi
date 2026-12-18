@@ -16,6 +16,9 @@ func TestCatalogModelJSONIsAbsentWithoutARecord(t *testing.T) {
 // Encodings share one decoded shape per catalog record. Concurrent encodings of the same models, whether they decode a
 // record first or reuse its shape, give the bytes a serial encoding gives.
 func TestCatalogModelJSONIsSafeForConcurrentEncodings(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	models := make([]*Model, 0, 64)
 	for i := range min(64, len(GeneratedModels)) {
 		models = append(models, GeneratedModels[i].ToModel())

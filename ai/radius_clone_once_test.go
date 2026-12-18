@@ -7,6 +7,9 @@ import (
 
 // cloneRadiusModel copies its model once: the result equals the model piMessagesModel builds from a second copy of the gateway view, for every bundled model shape and for empty but present collections.
 func TestCloneRadiusModelEqualsTheTwiceCopiedModel(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	registryFQOnce.Do(initRegistryFQ)
 	registryIDOnce.Do(initRegistryID)
 	registryProviderOnce.Do(initRegistryProvider)

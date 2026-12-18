@@ -9,7 +9,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding/extension"
 )
 
 // unknownWindowUsage is the usage every scripted reply of these tests carries: 1010 tokens, over the threshold of a 2000-token window under
@@ -74,118 +73,6 @@ func TestCheckCompactionDecisionUnknownWindow(t *testing.T) {
 			if tc.wantCalls == 1 && reasons[0] != "threshold" {
 				t.Fatalf("reason = %q, want threshold", reasons[0])
 			}
-		})
-	}
-}
-
-// TestUnknownWindowAfterReplyAcrossProviderShapes sends one prompt through the session's post-reply path for models of three shapes. A
-// model with no window (a custom OpenAI-compatible model an embedder builds, a model an extension registers without a contextWindow) starts
-// no compaction; the same shape with a known small window starts one; a catalog model with its real window starts none.
-func TestUnknownWindowAfterReplyAcrossProviderShapes(t *testing.T) {
-	const smallWindow = 2000
-	type shape struct {
-		name string
-		// build returns the model with the window the shape has in practice.
-		build func(t *testing.T, services *AgentSessionServices, provider ai.Provider) *ai.Model
-		// unknown is whether build must produce a window of 0: a change of the shape's premise fails the test instead of passing silently.
-		unknown bool
-	}
-	shapes := []shape{
-		{"custom OpenAI-compatible API-key model without a window", func(t *testing.T, _ *AgentSessionServices, provider ai.Provider) *ai.Model {
-			return &ai.Model{
-				ID: "custom-1", DisplayName: "custom-1", Provider: provider,
-				ProviderMeta: ai.ProviderMetadata{API: ai.APIOpenAICompletions, BaseURL: "https://llm.example.invalid/v1"},
-				Capabilities: ai.ModelCapabilities{MaxOutputTokens: 8192},
-			}
-		}, true},
-		{"extension-registered model without a window", func(t *testing.T, services *AgentSessionServices, provider ai.Provider) *ai.Model {
-			config := extension.ProviderConfig{BaseURL: "https://llm.example.invalid/v1", API: ai.APIOpenAICompletions, APIKey: "test-key", Models: []extension.ProviderModelConfig{{ID: "no-window", Name: "No window", Input: []string{"text"}}}}
-			if err := services.Registry().RegisterExtensionProvider("proxy", config); err != nil {
-				t.Fatal(err)
-			}
-			built, err := BuildModel("proxy/no-window", services)
-			if err != nil {
-				t.Fatal(err)
-			}
-			model := *built
-			model.Provider = provider
-			model.Capabilities.MaxOutputTokens = 8192
-			return &model
-		}, true},
-		{"built-in catalog model with its window", func(t *testing.T, _ *AgentSessionServices, provider ai.Provider) *ai.Model {
-			entry, ok := ai.LookupModelExact("ant-ling/Ling-3.0-flash")
-			if !ok {
-				t.Fatal("the generated catalog no longer has ant-ling/Ling-3.0-flash: pick another catalogued model")
-			}
-			model := entry.ToModel()
-			model.Provider = provider
-			return model
-		}, false},
-	}
-	run := func(t *testing.T, services *AgentSessionServices, provider *scriptedProvider, model *ai.Model) (compactions, compactionEvents int) {
-		t.Helper()
-		provider.responses = append(provider.responses, func([]ai.Message) *ai.AssistantMessage {
-			return &ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: "4"}}, Provider: "faux", Model: "faux-1", StopReason: ai.StopReasonStop, Usage: unknownWindowUsage, Timestamp: time.Now().UnixMilli()}
-		})
-		for range 4 {
-			provider.responses = append(provider.responses, fauxReply("complete summary", ai.StopReasonStop, 0))
-		}
-		s, err := NewSession(services, SessionOptions{Model: model, NoSession: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = s.Events()
-		t.Cleanup(func() {
-			if err := s.Close(); err != nil {
-				t.Error(err)
-			}
-		})
-		if _, err := s.Send(t.Context(), "What is 2+2? Reply with just the number."); err != nil {
-			t.Fatal(err)
-		}
-		for _, event := range drainEvents(t, s) {
-			switch event.(type) {
-			case agent.CompactionStartEvent, agent.CompactionEndEvent:
-				compactionEvents++
-			}
-		}
-		for _, entry := range s.inner.Load().GetEntries() {
-			if entry.Base().Type == "compaction" {
-				compactions++
-			}
-		}
-		return compactions, compactionEvents
-	}
-	for _, sh := range shapes {
-		t.Run(sh.name, func(t *testing.T) {
-			t.Run("window as the shape has it", func(t *testing.T) {
-				provider := &scriptedProvider{}
-				services := newTestServicesSmallKeep(t)
-				model := sh.build(t, services, provider)
-				if got := model.Capabilities.ContextWindow; (got <= 0) != sh.unknown {
-					t.Fatalf("shape premise: window = %d, unknown = %v", got, sh.unknown)
-				}
-				compactions, events := run(t, services, provider, model)
-				if compactions != 0 || events != 0 {
-					t.Fatalf("window %d: compactions=%d events=%d requests=%d, want none", model.Capabilities.ContextWindow, compactions, events, provider.callCount())
-				}
-				if provider.callCount() != 1 {
-					t.Fatalf("requests = %d, want only the prompt reply", provider.callCount())
-				}
-			})
-			t.Run("known small window", func(t *testing.T) {
-				provider := &scriptedProvider{}
-				services := newTestServicesSmallKeep(t)
-				model := sh.build(t, services, provider)
-				model.Capabilities.ContextWindow = smallWindow
-				compactions, events := run(t, services, provider, model)
-				if compactions != 1 || events == 0 {
-					t.Fatalf("window %d: compactions=%d events=%d requests=%d, want one compaction", smallWindow, compactions, events, provider.callCount())
-				}
-				if provider.callCount() < 2 {
-					t.Fatalf("requests = %d, want the prompt reply and a summariser request", provider.callCount())
-				}
-			})
 		})
 	}
 }

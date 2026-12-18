@@ -6,6 +6,9 @@ import "testing"
 // so their RPC objects are the entries' own JSON, lab, enabled and providers included. The provider's models are
 // clones (cloneRadiusModel), which keep the record they came from.
 func TestRadiusBaselineModelsKeepTheirCatalogJSON(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	records := map[string]string{}
 	for _, generated := range GeneratedModels {
 		if generated.Provider == RadiusProviderID {

@@ -8,6 +8,9 @@ import (
 // A built-in model changed after it was built encodes as the record with its changed members merged in, exactly as the same change to the model decoded from
 // that record does: the decoded model's shape is the reference, so the unchanged-record shortcut of a built-in model must not differ from it.
 func TestChangedBuiltinModelEncodesAsItsDecodedRecord(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	changes := map[string]func(*Model){
 		"unchanged":     func(*Model) {},
 		"name":          func(m *Model) { m.DisplayName += " (changed)" },

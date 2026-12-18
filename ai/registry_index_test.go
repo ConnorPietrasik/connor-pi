@@ -8,6 +8,9 @@ import (
 
 // The registry indexes are the same as assigning and appending each model to its key and lists in catalog order, with lists no caller can append into.
 func TestRegistryIndexesMatchPerModelAppendInCatalogOrder(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	catalog := append(slices.Clone(GeneratedModels),
 		GeneratedModel{Provider: "zz-provider", ID: "shared"}, GeneratedModel{Provider: "zz-other", ID: "shared"}, GeneratedModel{Provider: "zz-provider", ID: "shared"})
 	wantFQ := map[string]*GeneratedModel{}

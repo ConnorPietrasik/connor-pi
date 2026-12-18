@@ -21,11 +21,7 @@ func runCacheAffinityCase(t *testing.T, codex bool, key, baseURL string) {
 		expected = "cache affinity e2e success"
 		provider = NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{Model: "gpt-6.1-sol", APIKey: key, BaseURL: baseURL})
 	} else {
-		model, ok := LookupModelExact("openai/gpt-5.4")
-		if !ok {
-			t.Fatal("missing upstream model openai/gpt-5.4")
-		}
-		provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{Model: model.ID, ModelMetadata: model.ToModel(), IsReasoning: model.Reasoning, APIKey: key, BaseURL: baseURL})
+		provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{Model: "gpt-5.4", ModelMetadata: &Model{ID: "gpt-5.4", ProviderMeta: ProviderMetadata{Reasoning: true, API: APIOpenAIResponses}, Input: []string{"text"}}, IsReasoning: true, APIKey: key, BaseURL: baseURL})
 	}
 	t.Cleanup(func() {
 		if err := provider.Close(); err != nil {
@@ -110,13 +106,6 @@ func cacheAffinityFauxEndpoint(t *testing.T, codex bool) string {
 	}))
 	t.Cleanup(server.Close)
 	return server.URL
-}
-
-// .upstream/v0.87.1/packages/ai/test/openai-codex-cache-affinity-e2e.test.ts:9
-func TestOpenAICodexCacheAffinityE2EUpstream(t *testing.T) {
-	t.Run("handles SSE requests with aligned cache-affinity identifiers/hermetic", func(t *testing.T) {
-		runCacheAffinityCase(t, true, codexTestToken(t, "acct_affinity"), cacheAffinityFauxEndpoint(t, true))
-	})
 }
 
 // .upstream/v0.87.1/packages/ai/test/openai-responses-cache-affinity-e2e.test.ts:6

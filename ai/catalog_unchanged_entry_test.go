@@ -10,6 +10,9 @@ import (
 // encoding path emits: unchangedBundledRecord reports a model unchanged only when it equals the entry's typed model, so what the encoding path would emit
 // for the model is what it emits for the entry, which this test checks for all of them.
 func TestEveryListedCatalogEntryIsRecognizedAndEncodesAsItsRecord(t *testing.T) {
+	if len(GeneratedModels) == 0 {
+		t.Skip("the built-in catalog is empty in this fork")
+	}
 	entries := listedCatalogEntries()
 	if len(entries) <= len(GeneratedModels) {
 		t.Fatalf("the listed catalog holds %d entries and the bundled one %d: no D199 variants", len(entries), len(GeneratedModels))

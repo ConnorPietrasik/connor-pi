@@ -6,9 +6,14 @@ package ai
 // Ports packages/ai/src/providers/github-copilot.ts (its classifier registration: builtinClassifiers, the typesafe-system-one entry).
 
 import (
-	"context"
 	"slices"
 )
+
+// This fork registers no built-in provider: GeneratedProviders is empty, so BuiltinProviders and BuiltinModels return
+// nothing and every model comes from the agent directory's models.json, an extension, or a models store. What stays here
+// is the catalog accessors above and the two provider-keyed policy tables below, which serve providers that register
+// themselves rather than catalog providers: internal/codingagent builds a ModelsProvider for a native or extension
+// provider and asks these tables for its model filter and its classifier implementations.
 
 // GetBuiltinClassifierModels lists the built-in classifier models of one provider, in catalog order. The models are
 // copies: changing one does not change the catalog.
@@ -95,108 +100,15 @@ var builtinFilterAllModels = map[string]func([]AnyModel, *Credential) []AnyModel
 	},
 }
 
-// builtinStreamWrappers are the providers whose upstream constructor wraps its API streams (providers/opencode.ts, opencode-go.ts: withOpenCodeSessionHeader).
+// builtinStreamWrappers are the providers whose upstream constructor wraps their API streams (providers/opencode.ts, opencode-go.ts: withOpenCodeSessionHeader). WrapBuiltinProvider applies the same table to a per-model provider.
 var builtinStreamWrappers = map[string]func(*ProviderStreams) *ProviderStreams{
 	"opencode":    WithOpenCodeSessionHeader,
 	"opencode-go": WithOpenCodeSessionHeader,
 }
 
-func withBuiltinStreamWrapper(id string, streams *ProviderStreams) *ProviderStreams {
-	if wrap := builtinStreamWrappers[id]; wrap != nil {
-		return wrap(streams)
-	}
-	return streams
-}
-
-// builtinModuleStream is a built-in provider's API module stream: StreamSimple with the module's own failures ending the stream (APIModuleStream).
-func builtinModuleStream(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return APIModuleStream(ctx, model, func(ctx context.Context) (*AssistantMessageEventStream, error) {
-		return StreamSimple(ctx, model, transcript, options)
-	})
-}
-
-// builtinProvider assembles one built-in provider: its chat models routed through the registered API implementations,
-// its image models and its classifier models.
-func builtinProvider(id string) *ModelsProvider {
-	auth, err := BuiltinProviderAuth(id)
-	if err != nil {
-		panic(err)
-	}
-	options := CreateProviderOptions{ID: id, Name: new(ProviderDisplayName(id)), BaseURL: builtinProviderBaseURLs()[id], Auth: auth, Models: GetAllBuiltinModels(id), FilterAllModels: builtinFilterAllModels[id], Classifiers: builtinClassifiers(id)}
-	if id == "github-copilot" {
-		// upstream: packages/ai/src/providers/github-copilot.ts:githubCopilotProvider filterModels.
-		options.FilterModels = filterGitHubCopilotModels
-	}
-	if len(GetBuiltinModels(id)) > 0 {
-		options.API = withBuiltinStreamWrapper(id, &ProviderStreams{Stream: builtinModuleStream, StreamSimple: builtinModuleStream})
-	}
-	if len(GetImageModels(BuiltinImageProvider(id))) > 0 {
-		options.Images = ProviderImageAPIMap{APIImagesOpenRouterChat: OpenRouterChatImagesAPI(), APIImagesOpenRouter: OpenRouterImagesAPI()}
-	}
-	return CreateProvider(options)
-}
-
-// TypesafeProvider is the TypeSafe provider: classifier models only.
-func TypesafeProvider() *ModelsProvider { return builtinProvider("typesafe") }
-
-// builtinProviderConstructors lists the per-provider constructors (providers/all.ts builtinModels): BuiltinProviders builds each provider through its own constructor.
-var builtinProviderConstructors = map[string]func() *ModelsProvider{
-	"all":                           BuiltinProvider,
-	"ant-ling":                      AntLingProvider,
-	"anthropic":                     AnthropicProvider,
-	"baseten":                       BasetenProvider,
-	"cerebras":                      CerebrasProvider,
-	"deepseek":                      DeepseekProvider,
-	"fireworks":                     FireworksProvider,
-	"github-copilot":                GithubCopilotProvider,
-	"groq":                          GroqProvider,
-	"huggingface":                   HuggingFaceProvider,
-	"kimi-coding":                   KimiCodingProvider,
-	"meta":                          MetaProvider,
-	"minimax":                       MinimaxProvider,
-	"minimax-cn":                    MinimaxCnProvider,
-	"mistral":                       MistralProvider,
-	"moonshotai":                    MoonshotaiProvider,
-	"moonshotai-cn":                 MoonshotaiCnProvider,
-	"nvidia":                        NvidiaProvider,
-	"openai":                        OpenaiProvider,
-	"openai-codex":                  OpenaiCodexProvider,
-	"opencode":                      OpencodeProvider,
-	"opencode-go":                   OpenCodeGoProvider,
-	"openrouter":                    OpenrouterProvider,
-	"qwen-token-plan":               QwenTokenPlanProvider,
-	"qwen-token-plan-cn":            QwenTokenPlanCnProvider,
-	"qwen-token-plan-individual":    QwenTokenPlanIndividualProvider,
-	"qwen-token-plan-individual-cn": QwenTokenPlanIndividualCnProvider,
-	"radius":                        func() *ModelsProvider { return NewRadiusProvider() }, // all.ts:169 radiusProvider()
-	"together":                      TogetherProvider,
-	"xai":                           XaiProvider,
-	"xiaomi":                        XiaomiProvider,
-	"xiaomi-token-plan-ams":         XiaomiTokenPlanAmsProvider,
-	"xiaomi-token-plan-cn":          XiaomiTokenPlanCnProvider,
-	"xiaomi-token-plan-sgp":         XiaomiTokenPlanSgpProvider,
-	"zai":                           ZaiProvider,
-	"zai-coding-cn":                 ZaiCodingCnProvider,
-	"typesafe":                      TypesafeProvider,
-}
-
-// BuiltinProviders returns every built-in provider, freshly constructed.
-// pig additive (D92): a provider whose catalog models are all on stripped APIs (ProviderStripped) is left out, so BuiltinModels and the collection the compat streams consult do not hold it. Stock PiG strips no API and returns every catalog provider.
-func BuiltinProviders() []*ModelsProvider {
-	ids := ListProviders()
-	providers := make([]*ModelsProvider, 0, len(ids))
-	for _, id := range ids {
-		if ProviderStripped(id) {
-			continue
-		}
-		if construct, ok := builtinProviderConstructors[id]; ok {
-			providers = append(providers, construct())
-			continue
-		}
-		providers = append(providers, builtinProvider(id))
-	}
-	return providers
-}
+// BuiltinProviders returns every built-in provider, freshly constructed. This fork's catalog lists no provider, so
+// there is none to construct: every model comes from the agent directory's models.json, an extension, or a models store.
+func BuiltinProviders() []*ModelsProvider { return nil }
 
 // BuiltinModels returns a Models collection with every built-in provider registered.
 func BuiltinModels(options ...CreateModelsOptions) *Models {
@@ -206,12 +118,3 @@ func BuiltinModels(options ...CreateModelsOptions) *Models {
 	}
 	return models
 }
-
-// HuggingFaceProvider is the Hugging Face provider (providers/huggingface.ts huggingfaceProvider).
-func HuggingFaceProvider() *ModelsProvider { return builtinProvider("huggingface") }
-
-// OpenCodeGoProvider is the OpenCode Go provider (providers/opencode-go.ts opencodeGoProvider).
-func OpenCodeGoProvider() *ModelsProvider { return builtinProvider("opencode-go") }
-
-// XiaomiProvider is the Xiaomi provider (providers/xiaomi.ts xiaomiProvider).
-func XiaomiProvider() *ModelsProvider { return builtinProvider("xiaomi") }
