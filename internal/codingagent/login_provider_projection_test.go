@@ -12,6 +12,8 @@ import (
 
 // Ports packages/coding-agent/test/oauth-selector.test.ts:18-72. The real registry also contains builtins; compare the same two explicitly supplied provider definitions.
 func TestLoginProviderOwnedAuthOptionsProjection(t *testing.T) {
+	// OpenRouter sorts first as the test's preferred partner; this fork names none on its own.
+	withPreferredProviders(t, "openrouter")
 	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: NewModelRegistry(t.TempDir())})
 	login := func(context.Context, ai.AuthInteraction) (ai.Credential, error) { return ai.Credential{}, nil }
 	oauthLogin := func(context.Context, ai.AuthInteraction, ai.LoginOptions) (ai.Credential, error) {

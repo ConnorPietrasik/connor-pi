@@ -159,29 +159,21 @@ func oauthRefresh(provider OAuthProviderInterface) func(context.Context, Credent
 }
 
 // builtinOAuthNames mirrors each built-in upstream lazyOAuth name and
-// subscription flag.
+// subscription flag. A provider whose OAuth flow this fork does not ship has no row here.
 var builtinOAuthNames = map[string]struct {
 	name         string
 	subscription bool
 }{
 	"anthropic":      {"Anthropic (Claude Pro/Max)", true},
 	"github-copilot": {"GitHub Copilot", true},
-	"kimi-coding":    {"Kimi Code (subscription)", true},
-	"meta":           {"Meta (Muse subscription)", true},
-	"openai":         {OpenAIChatGPTOAuthName, true},
 	"openai-codex":   {"OpenAI (ChatGPT Plus/Pro)", true},
 	"openrouter":     {"OpenRouter OAuth", false},
 	"radius":         {"Radius", false},
-	"xai":            {"xAI (Grok/X subscription)", true},
 }
 
 // Provider-owned labels from the matching packages/ai/src/providers/*.ts lazyOAuth metadata.
 var builtinOAuthLoginLabels = map[string]string{
-	"openai":      "Sign in with ChatGPT",
-	"openrouter":  "Sign in with OpenRouter",
-	"kimi-coding": "Sign in with Kimi Code",
-	"meta":        "Sign in with Meta",
-	"xai":         "Sign in with SuperGrok or X Premium",
+	"openrouter": "Sign in with OpenRouter",
 }
 
 // OAuthProviderAuth returns the OAuth auth method for a provider registered

@@ -3,7 +3,6 @@ package ai
 // Mirrors upstream .upstream/current/packages/ai/src/providers/radius-config.ts.
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -17,7 +16,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
-	"github.com/Pi-in-Go/PiG/internal/jsstring"
 	"github.com/Pi-in-Go/PiG/internal/nodeurl"
 )
 
@@ -141,22 +139,6 @@ var radiusModelFields = []struct {
 	kind byte
 }{
 	{"id", '"'}, {"name", '"'}, {"reasoning", 'b'}, {"input", '['}, {"cost", '{'}, {"contextWindow", 'n'}, {"maxTokens", 'n'},
-}
-
-func jsonKind(raw json.RawMessage) byte {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return 0
-	}
-	switch trimmed[0] {
-	case 't', 'f':
-		return 'b'
-	case 'n':
-		return 'z'
-	case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
-		return 'n'
-	}
-	return trimmed[0]
 }
 
 // decodeRadiusGatewayModel mirrors upstream isRadiusGatewayModel and the spread that copies an accepted model: a value
@@ -518,21 +500,8 @@ func truncateHTTPBody(body string) string {
 }
 
 // utf16Length is JavaScript's string.length: UTF-16 units, with a lone surrogate carried as WTF-8 counting as one unit.
-func utf16Length(value string) int {
-	return jsstring.Length(value)
-}
 
 // truncateUTF16 is value.slice(0, limit) in UTF-16 units. A cut inside a surrogate pair keeps the lone high surrogate as WTF-8, as every PiG string carries a JavaScript string's unpaired unit.
-func truncateUTF16(value string, limit int) string {
-	return jsstring.Slice(value, 0, limit)
-}
-
-func utf16Units(r rune) int {
-	if r >= 0x10000 {
-		return 2
-	}
-	return 1
-}
 
 // LoadRadiusGatewayConfig fetches and sanitizes <gateway>/v1/config.
 // Mirrors upstream loadRadiusGatewayConfig. PiG sets no User-Agent here, so

@@ -42,7 +42,9 @@ func TestRefreshedOpenRouterProviderListsRoutingVariantsOfTheRefreshedList(t *te
 	keepRefreshed := func(catalog []ai.AnyModel, _ ai.RefreshModelsContext) ([]ai.AnyModel, error) {
 		return slices.DeleteFunc(slices.Clone(catalog), func(model ai.AnyModel) bool { return model.ModelID() != "vendor/refreshed" }), nil
 	}
-	provider := WithPersonalizedCatalog(builtinTypedBase(openRouterProviderID, nil), keepRefreshed, server.URL, nil)
+	// This fork's catalog builds no provider, so the test supplies the base the refresh replaces.
+	base := &ai.ModelsProvider{ID: openRouterProviderID, GetModels: func() ([]*ai.Model, error) { return nil, nil }}
+	provider := WithPersonalizedCatalog(base, keepRefreshed, server.URL, nil)
 	store := ai.NewInMemoryModelsStore()
 	if err := refreshCatalogProvider(t, provider, store, refreshOverrides{}); err != nil {
 		t.Fatal(err)

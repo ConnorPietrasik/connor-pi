@@ -132,7 +132,7 @@ func TestRunAuthCommandListJSONIsStableAndSecretFree(t *testing.T) {
 	for i, target := range output.Targets {
 		ids[i] = target.ID
 	}
-	for _, want := range []string{"github-copilot", "openai-codex", "xai"} {
+	for _, want := range []string{"github-copilot", "openai-codex", "radius"} {
 		if !strings.Contains(strings.Join(ids, ","), want) {
 			t.Fatalf("missing %s in %v", want, ids)
 		}

@@ -124,18 +124,25 @@ func TestModelRuntimeExtensionImageModelsUseTheirImplementationHeadersAndBaseURL
 func TestModelRegistryTypedFacadeMatchesTheRuntime(t *testing.T) {
 	services, _ := nativeCompatServices(t, "", nil)
 	registry, runtime := services.Registry(), services.ModelRuntime()
-	images := registry.GetModelsOfType(ai.ModelTypeImage, "openrouter")
-	if len(images) == 0 || len(images) != len(runtime.GetModelsOfType(ai.ModelTypeImage, "openrouter")) {
+	// This fork's catalog lists no image model, so the test registers one the way an extension does.
+	const providerID = "facade-images"
+	image := imagesTestImageModel(providerID, "shared")
+	if err := runtime.RegisterProvider(providerID, ProviderConfigInput{Models: []ai.AnyModel{image}}); err != nil {
+		t.Fatal(err)
+	}
+	images := registry.GetModelsOfType(ai.ModelTypeImage, providerID)
+	if len(images) == 0 || len(images) != len(runtime.GetModelsOfType(ai.ModelTypeImage, providerID)) {
 		t.Fatalf("images = %d", len(images))
 	}
 	id := images[0].ModelID()
-	if registry.FindOfType(ai.ModelTypeImage, "openrouter", id) != images[0] || registry.GetModelOfType(ai.ModelTypeImage, "openrouter", id) != images[0] {
+	found := registry.FindOfType(ai.ModelTypeImage, providerID, id)
+	if found == nil || found.ModelID() != id || registry.GetModelOfType(ai.ModelTypeImage, providerID, id) == nil {
 		t.Fatal("FindOfType/GetModelOfType did not return the listed model")
 	}
-	if registry.FindOfType(ai.ModelTypeImage, "openrouter", "missing") != nil || registry.FindOfType(ai.ModelTypeChat, "openrouter", id) != nil {
+	if registry.FindOfType(ai.ModelTypeImage, providerID, "missing") != nil || registry.FindOfType(ai.ModelTypeChat, providerID, id) != nil {
 		t.Fatal("found a model of the wrong type or id")
 	}
-	if available, err := registry.GetAvailableOfType(t.Context(), ai.ModelTypeImage, "openrouter"); err != nil || len(available) != 0 {
+	if available, err := registry.GetAvailableOfType(t.Context(), ai.ModelTypeImage, providerID); err != nil || len(available) != 0 {
 		t.Fatalf("available without credentials = %d, %v", len(available), err)
 	}
 }

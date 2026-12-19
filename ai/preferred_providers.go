@@ -7,7 +7,9 @@ package ai
 import "slices"
 
 // PreferredProviderIDs are the ids of the preferred partner providers, most preferred first (PREFERRED_PROVIDER_IDS).
-var PreferredProviderIDs = []string{RadiusProviderID, "openrouter"}
+// This fork names none: the two upstream partners were cloud providers it does not ship. The slice stays so
+// IsPreferredProvider keeps its shape and every provider lists as unpreferred.
+var PreferredProviderIDs []string
 
 // IsPreferredProvider reports whether the provider is a preferred partner (isPreferredProvider).
 func IsPreferredProvider(providerID string) bool {

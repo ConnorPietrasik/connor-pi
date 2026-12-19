@@ -2,7 +2,6 @@ package coding
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"reflect"
@@ -12,10 +11,12 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// Ports .upstream/v0.99.1/packages/coding-agent/test/model-runtime-classifiers.test.ts and the three cases of
-// model-runtime-images.test.ts that read ModelRuntime.classify (model_runtime_images_upstream_test.go holds the others):
-// :143-185 (extension image and classifier models with their implementations) and :319-322 (composed chat-only providers
-// and the typesafe classify method).
+// Ports the classifier cases of .upstream/v0.99.1/packages/coding-agent/test/model-runtime-classifiers.test.ts and the
+// ModelRuntime.classify cases of model-runtime-images.test.ts (:143-185: extension image and classifier models with
+// their implementations; :319-322: composed chat-only providers and a classifier provider's classify method).
+//
+// This fork ships no built-in classifier catalog, so every classifier here is one the test registers the way an
+// extension registers one: the model definitions plus the classifier implementation for each model's API.
 
 var classifiersTestContext = ai.ClassifierContext{
 	State: ai.JsonObject{"text": "Looks good"},
@@ -35,11 +36,44 @@ func classifiersTestOKResult(model *ai.ClassifierModel) ai.ClassifierResult {
 	return ai.ClassifierResult{API: model.API, Provider: model.Provider, Model: model.ID, Answers: ai.ClassifierAnswers{{ID: "approved", Answer: ai.ClassifierBoolAnswer{Probability: 0.9}}}, StopReason: ai.ClassifierStopReasonStop}
 }
 
+// classifiersTestAPIs is the classifier implementation of one of the APIs these tests exercise, so a registered model
+// classifies through the real API conversion rather than a stub.
+func classifiersTestAPIs(api ai.ClassifierAPI) *ai.ProviderClassifier {
+	switch api {
+	case ai.ClassifierAPITypesafeSystemOne:
+		return ai.TypesafeSystemOneAPI()
+	case ai.ClassifierAPIOpenAIDecisions:
+		return ai.OpenAIDecisionsAPI()
+	}
+	return nil
+}
+
+// registerClassifierProvider registers provider with the given classifier models and the implementation of each model's
+// API, without an API key so the caller can resolve auth the way a session does.
+func registerClassifierProvider(t *testing.T, runtime *ModelRuntime, provider string, models ...*ai.ClassifierModel) {
+	t.Helper()
+	implemented := ai.ProviderClassifierMap{}
+	definitions := make([]ai.AnyModel, 0, len(models))
+	for _, model := range models {
+		if classifier := classifiersTestAPIs(model.API); classifier != nil {
+			implemented[model.API] = classifier
+		}
+		definitions = append(definitions, model)
+	}
+	if err := runtime.RegisterProvider(provider, ProviderConfigInput{Models: definitions, Classifiers: implemented}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestModelRuntimeClassifiersUpstream(t *testing.T) {
 	// model-runtime-classifiers.test.ts:15
-	t.Run("lists Jev separately and classifies with runtime-resolved auth", func(t *testing.T) {
+	t.Run("lists a classifier separately and classifies with runtime-resolved auth", func(t *testing.T) {
 		services, _ := nativeCompatServices(t, "", nil)
 		runtime := services.ModelRuntime()
+		registerClassifierProvider(t, runtime, "typesafe", &ai.ClassifierModel{
+			ID: "jev-latest", Name: "Jev", API: ai.ClassifierAPITypesafeSystemOne, Provider: "typesafe",
+			BaseURL: "https://classifier.test/v1", Input: []string{"text"}, ContextWindow: 64000,
+		})
 		jev, _ := runtime.GetModelOfType(ai.ModelTypeClassifier, "typesafe", "jev-latest").(*ai.ClassifierModel)
 		if jev == nil || jev.ModelType() != ai.ModelTypeClassifier {
 			t.Fatalf("jev = %+v", jev)
@@ -71,25 +105,32 @@ func TestModelRuntimeClassifiersUpstream(t *testing.T) {
 	})
 
 	// model-runtime.ts:808 (v1.1.0): assertClassifierInputSupported runs before auth, so a model without image input never
-	// reaches the provider, and GPT-6 Luna takes images through the runtime-resolved API key.
-	t.Run("rejects classifier images for models without image input and sends them to GPT-6 Luna", func(t *testing.T) {
+	// reaches the provider, and a model that takes images sends them through the runtime-resolved API key.
+	t.Run("rejects classifier images for models without image input and sends them to a model that takes them", func(t *testing.T) {
 		services, _ := nativeCompatServices(t, "", nil)
 		runtime := services.ModelRuntime()
 		withImages := classifiersTestContext
 		withImages.Images = []ai.ImageContent{{Data: "aW1hZ2U=", MimeType: "image/png"}}
-		// opencode/jev-1.13 takes images since Pi v1.8.0; vercel-ai-gateway/typesafe-ai/jev is a text-only classifier.
-		jev, _ := runtime.GetModelOfType(ai.ModelTypeClassifier, "vercel-ai-gateway", "typesafe-ai/jev").(*ai.ClassifierModel)
-		luna, _ := runtime.GetModelOfType(ai.ModelTypeClassifier, "openai", "gpt-6-luna").(*ai.ClassifierModel)
-		if jev == nil || luna == nil {
-			t.Fatalf("jev=%v luna=%v", jev, luna)
+		registerClassifierProvider(t, runtime, "text-only", &ai.ClassifierModel{
+			ID: "text-only-classifier", Name: "Text only", API: ai.ClassifierAPITypesafeSystemOne, Provider: "text-only",
+			BaseURL: "https://classifier.test/v1", Input: []string{"text"}, ContextWindow: 64000,
+		})
+		registerClassifierProvider(t, runtime, "vision", &ai.ClassifierModel{
+			ID: "vision-classifier", Name: "Vision", API: ai.ClassifierAPIOpenAIDecisions, Provider: "vision",
+			BaseURL: "https://api.openai.com/v1", Input: []string{"text", "image"}, ContextWindow: 922000,
+		})
+		textOnly, _ := runtime.GetModelOfType(ai.ModelTypeClassifier, "text-only", "text-only-classifier").(*ai.ClassifierModel)
+		vision, _ := runtime.GetModelOfType(ai.ModelTypeClassifier, "vision", "vision-classifier").(*ai.ClassifierModel)
+		if textOnly == nil || vision == nil {
+			t.Fatalf("textOnly=%v vision=%v", textOnly, vision)
 		}
 
-		rejected := runtime.Classify(t.Context(), jev, withImages)
-		if rejected.StopReason != ai.ClassifierStopReasonError || rejected.ErrorMessage != "Model vercel-ai-gateway/typesafe-ai/jev does not accept image input" {
+		rejected := runtime.Classify(t.Context(), textOnly, withImages)
+		if rejected.StopReason != ai.ClassifierStopReasonError || rejected.ErrorMessage != "Model text-only/text-only-classifier does not accept image input" {
 			t.Fatalf("rejected = %+v", rejected)
 		}
 
-		services.Registry().SetRuntimeAPIKey("openai", "sk-openai")
+		services.Registry().SetRuntimeAPIKey("vision", "sk-openai")
 		var url, authorization, input string
 		fetch := classifiersTestFetch(func(request *http.Request) (*http.Response, error) {
 			url, authorization = request.URL.String(), request.Header.Get("Authorization")
@@ -97,7 +138,7 @@ func TestModelRuntimeClassifiersUpstream(t *testing.T) {
 			input = string(body)
 			return &http.Response{StatusCode: 200, Status: "OK", Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"answers":[{"type":"predicate","name":"approved","probability":0.7}]}`))}, nil
 		})
-		result := runtime.Classify(t.Context(), luna, withImages, ai.ModelsClassifierOptions{Fetch: &http.Client{Transport: fetch}})
+		result := runtime.Classify(t.Context(), vision, withImages, ai.ModelsClassifierOptions{Fetch: &http.Client{Transport: fetch}})
 		if result.StopReason != ai.ClassifierStopReasonStop || len(result.Answers) != 1 || result.Answers[0].Answer != (ai.ClassifierBoolAnswer{Probability: 0.7}) {
 			t.Fatalf("result = %+v", result)
 		}
@@ -151,15 +192,20 @@ func TestModelRuntimeClassifiersUpstream(t *testing.T) {
 		}
 	})
 
-	// model-runtime-images.test.ts:319-322: composed chat-only providers get no classify; the typesafe provider has one.
+	// model-runtime-images.test.ts:319-322: composed chat-only providers get no classify; a provider that serves a
+	// classifier model has one.
 	t.Run("does not add classification to composed chat-only providers", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, `{"providers":{"anthropic":{"headers":{"X-Title":"pi"}}}}`, nil)
+		services, _ := nativeCompatServices(t, `{"providers":{"chat-only":{"baseUrl":"https://chat.test/v1","apiKey":"k","api":"openai-completions","models":[{"id":"m"}]}}}`, nil)
 		runtime := services.ModelRuntime()
-		if provider := runtime.GetProvider("anthropic"); provider == nil || provider.Classify != nil {
-			t.Fatalf("anthropic = %+v", provider)
+		registerClassifierProvider(t, runtime, "with-classifier", &ai.ClassifierModel{
+			ID: "jev-latest", Name: "Jev", API: ai.ClassifierAPITypesafeSystemOne, Provider: "with-classifier",
+			BaseURL: "https://classifier.test/v1", Input: []string{"text"}, ContextWindow: 64000,
+		})
+		if provider := runtime.GetProvider("chat-only"); provider == nil || provider.Classify != nil {
+			t.Fatalf("chat-only = %+v", provider)
 		}
-		if provider := runtime.GetProvider("typesafe"); provider == nil || provider.Classify == nil {
-			t.Fatalf("typesafe = %+v", provider)
+		if provider := runtime.GetProvider("with-classifier"); provider == nil || provider.Classify == nil {
+			t.Fatalf("with-classifier = %+v", provider)
 		}
 	})
 }
@@ -168,8 +214,12 @@ func TestModelRuntimeClassifiersUpstream(t *testing.T) {
 // Pi: packages/coding-agent/src/core/model-registry.ts classify/generateImages; model-runtime.ts classify.
 func TestModelRegistryClassifyForwardsOptionsAndACancelledRequestIsAborted(t *testing.T) {
 	services, _ := nativeCompatServices(t, "", nil)
-	services.Registry().SetRuntimeAPIKey("typesafe", "sk-typesafe")
 	runtime := services.ModelRuntime()
+	registerClassifierProvider(t, runtime, "typesafe", &ai.ClassifierModel{
+		ID: "jev-latest", Name: "Jev", API: ai.ClassifierAPITypesafeSystemOne, Provider: "typesafe",
+		BaseURL: "https://classifier.test/v1", Input: []string{"text"}, ContextWindow: 64000,
+	})
+	services.Registry().SetRuntimeAPIKey("typesafe", "sk-typesafe")
 	jev, _ := runtime.GetModelOfType(ai.ModelTypeClassifier, "typesafe", "jev-latest").(*ai.ClassifierModel)
 	if jev == nil {
 		t.Fatal("jev-latest is missing")
@@ -211,58 +261,4 @@ func TestModelRegistryClassifyForwardsOptionsAndACancelledRequestIsAborted(t *te
 	if len(apiKeys) != 1 || apiKeys[0] != "caller-key" {
 		t.Errorf("the provider saw API keys %q, want the caller's option to reach it through the registry", apiKeys)
 	}
-}
-
-// Ports the two models.json image cases of packages/coding-agent/test/model-runtime-classifiers.test.ts (Pi 7f225f25).
-func TestModelRuntimeClassifierImagesUpstream(t *testing.T) {
-	withImage := classifiersTestContext
-	withImage.Images = []ai.ImageContent{{Data: "cG5n", MimeType: "image/png"}}
-	type captured struct {
-		url, optIn string
-		body       map[string]any
-	}
-	captureImageRequest := func(t *testing.T, config, provider, id string) captured {
-		t.Helper()
-		services, _ := nativeCompatServices(t, config, nil)
-		runtime := services.ModelRuntime()
-		services.Registry().SetRuntimeAPIKey(provider, "secret")
-		model, _ := runtime.GetModelOfType(ai.ModelTypeClassifier, provider, id).(*ai.ClassifierModel)
-		if model == nil {
-			t.Fatalf("missing classifier model %s/%s", provider, id)
-		}
-		var requests []captured
-		fetch := classifiersTestFetch(func(request *http.Request) (*http.Response, error) {
-			raw, _ := io.ReadAll(request.Body)
-			var body map[string]any
-			if err := json.Unmarshal(raw, &body); err != nil {
-				t.Errorf("body %s: %v", raw, err)
-			}
-			requests = append(requests, captured{url: request.URL.String(), optIn: request.Header.Get("typesafe-danger-zone-images"), body: body})
-			return &http.Response{StatusCode: 200, Status: "OK", Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"answers":{"approved":{"type":"noul","noul":0.8}}}`))}, nil
-		})
-		result := runtime.Classify(t.Context(), model, withImage, ai.ModelsClassifierOptions{Fetch: &http.Client{Transport: fetch}})
-		if result.StopReason != ai.ClassifierStopReasonStop || len(requests) != 1 {
-			t.Fatalf("result = %+v, requests = %d", result, len(requests))
-		}
-		return requests[0]
-	}
-	wantState := []any{map[string]any{"type": "image_url", "image_url": map[string]any{"url": "data:image/png;base64,cG5n"}}, map[string]any{"text": "Looks good"}}
-
-	// model-runtime-classifiers.test.ts:88 (Pi 7f225f25)
-	t.Run("keeps OpenRouter's image form when models.json routes OpenRouter through a proxy", func(t *testing.T) {
-		request := captureImageRequest(t, `{"providers":{"openrouter":{"baseUrl":"https://proxy.example.com/v1"}}}`, "openrouter", "typesafe/jev-1.14")
-
-		// OpenRouter answers TypeSafe assets with 200 but drops the images.
-		if request.url != "https://proxy.example.com/v1/systemone" || !reflect.DeepEqual(request.body["state"], wantState) || request.body["assets"] != nil || request.optIn != "" {
-			t.Fatalf("request = %+v", request)
-		}
-	})
-	// model-runtime-classifiers.test.ts:104 (Pi 7f225f25)
-	t.Run("applies provider compat from models.json to classifier models", func(t *testing.T) {
-		request := captureImageRequest(t, `{"providers":{"typesafe":{"baseUrl":"https://proxy.example.com/v1","compat":{"imageInput":"state-image-urls","sendImageOptInHeader":false}}}}`, "typesafe", "jev-latest")
-
-		if request.url != "https://proxy.example.com/v1/systemone" || !reflect.DeepEqual(request.body["state"], wantState) || request.optIn != "" {
-			t.Fatalf("request = %+v", request)
-		}
-	})
 }

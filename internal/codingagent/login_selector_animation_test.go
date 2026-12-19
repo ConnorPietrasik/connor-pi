@@ -45,8 +45,10 @@ func brandAnimationGoroutines() int {
 // animates and dispose ends the animation when the selector closes: SelectAuthProvider hands the picker the TUI's render
 // request, and disposes it when the selection ends.
 func TestSelectAuthProviderAnimatesAPartnerRowAndDisposesTheAnimation(t *testing.T) {
+	// OpenRouter is the partner: it is the one provider this fork gives a brand style to, so only its row animates.
+	withPreferredProviders(t, "openrouter")
 	providers := []tui.OAuthProvider{
-		{ID: "radius", Name: "Radius", AuthType: "oauth"},
+		{ID: "openrouter", Name: "OpenRouter", AuthType: "oauth"},
 		{ID: "anthropic", Name: "Anthropic", AuthType: "api_key"},
 	}
 	input := make(chan []byte)
@@ -66,7 +68,7 @@ func TestSelectAuthProviderAnimatesAPartnerRowAndDisposesTheAnimation(t *testing
 	select {
 	case <-ui.requested:
 	case <-time.After(30 * time.Second):
-		t.Fatal("the animation requested no render while the Radius row was selected")
+		t.Fatal("the animation requested no render while the partner row was selected")
 	}
 	if got := brandAnimationGoroutines(); got != before+1 {
 		t.Errorf("%d animation goroutines while the picker is open, want %d", got, before+1)

@@ -79,6 +79,9 @@ func TestImageProvidersAndModelsAreListedSorted(t *testing.T) {
 	if model, ok := GetImageModel("no-such-provider", "x"); ok || model.ID != "" {
 		t.Fatalf("GetImageModel of an unknown provider = %+v, %v", model, ok)
 	}
+	if len(providers) == 0 {
+		return
+	}
 	if _, ok := GetImageModel(providers[0], "no-such-model"); ok {
 		t.Fatal("GetImageModel found a model that is not in the catalog")
 	}

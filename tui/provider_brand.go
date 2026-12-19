@@ -1,16 +1,14 @@
 package tui
 
 // Port of coding-agent components/provider-brand.ts: animated brand styles for the names of preferred partner
-// providers in selectors. Radius shimmers in its logo colors and OpenRouter glows in its brand color. Selectors apply
-// them to the selected row only.
+// providers in selectors. Selectors apply them to the selected row only. This fork has no preferred partner, so only
+// a provider named in models.json can reach the one style left here.
 
 import (
 	"math"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/ai"
 )
 
 // ProviderBrandStyle colors text for animation time elapsed (ProviderBrandStyle).
@@ -20,10 +18,6 @@ type ProviderBrandStyle func(text string, elapsed time.Duration) string
 // (getProviderBrandStyle).
 func GetProviderBrandStyle(providerID string) ProviderBrandStyle {
 	switch providerID {
-	case ai.RadiusProviderID:
-		return func(text string, elapsed time.Duration) string {
-			return RadiusShimmer(text, elapsed, ActiveTheme().GetColorMode())
-		}
 	case "openrouter": //portlint:allow providerliteral provider-brand.ts getProviderBrandStyle `if (providerId === "openrouter")` names the same partner
 		return openRouterGlow
 	}
@@ -77,6 +71,7 @@ func RadiusShimmer(text string, elapsed time.Duration, mode TerminalColorMode) s
 
 // openRouterGlowColors are OpenRouter's brand colors per theme appearance: lime on dark backgrounds, violet on light
 // ones, where lime would be unreadable. The glow breathes between base and the brighter peak (OPENROUTER_GLOW).
+
 var openRouterGlowColors = sync.OnceValue(func() map[ThemeAppearance][2]Color {
 	parse := func(hex string) Color {
 		color, err := ParseColor(hex)

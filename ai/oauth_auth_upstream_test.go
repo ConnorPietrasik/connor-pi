@@ -25,9 +25,9 @@ func oauthAuthCatalogProvider(t *testing.T, id string) *ModelsProvider {
 
 // Ports packages/ai/test/oauth-auth.test.ts:21,30,37,42,47,53,58,64,83,101,130,148.
 func TestOAuthAuthAdaptersUpstream(t *testing.T) {
-	// .upstream/v0.99.1/packages/ai/test/oauth-auth.test.ts:32 adds openaiChatGPTOAuth ("openai") to the subscription flows.
+	// This fork ships an OAuth flow for github-copilot, openai-codex and openrouter; the rest of upstream's list is cut.
 	t.Run("identifies only subscription-backed OAuth flows as subscriptions", func(t *testing.T) {
-		for _, id := range []string{"openai", "openai-codex", "github-copilot", "kimi-coding", "xai", "openrouter"} {
+		for _, id := range []string{"openai-codex", "github-copilot", "openrouter"} {
 			method, ok := OAuthProviderAuth(id)
 			if !ok || method.IsSubscription != (id != "openrouter") {
 				t.Errorf("%s method=%+v present=%v", id, method, ok)
@@ -37,14 +37,7 @@ func TestOAuthAuthAdaptersUpstream(t *testing.T) {
 			}
 		}
 	})
-	// .upstream/v0.99.1/packages/ai/test/oauth-auth.test.ts:51
-	t.Run("OpenAI exposes ChatGPT OAuth alongside API-key auth", func(t *testing.T) {
-		provider := oauthAuthCatalogProvider(t, "openai")
-		if provider.Auth.APIKey == nil || provider.Auth.OAuth == nil || provider.Auth.OAuth.Name != "OpenAI (ChatGPT subscription)" || !provider.Auth.OAuth.IsSubscription || provider.Auth.OAuth.LoginLabel != "Sign in with ChatGPT" {
-			t.Fatalf("auth=%+v oauth=%+v", provider.Auth, provider.Auth.OAuth)
-		}
-	})
-	for _, id := range []string{"openai-codex", "xai", "openrouter"} {
+	for _, id := range []string{"openai-codex", "openrouter"} {
 		t.Run(id+" toAuth derives the api key from the access token", func(t *testing.T) {
 			method, ok := OAuthProviderAuth(id)
 			if !ok {

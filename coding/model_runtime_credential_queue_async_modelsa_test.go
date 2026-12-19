@@ -15,8 +15,10 @@ import (
 // model-runtime.ts:580-597 enqueueCredentialOperation chains every credential operation of one provider (login, logout, setRuntimeApiKey, removeRuntimeApiKey) on one FIFO tail whose predecessor failure is swallowed, races an abort against the start only, and keeps other providers' chains apart.
 func TestModelRuntimeCredentialOperationsShareOneFIFOQueuePerProvider(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const blocked, other = "openrouter", "groq"
-		runtime, _ := loginTestRuntime(t, "")
+		// The queue is per provider and does not care which provider, so both are ones this test declares.
+		const modelsJSON = `{"providers":{"queue-blocked":{"baseUrl":"https://blocked.invalid/v1","apiKey":"$QUEUE_TEST_KEY_1","api":"openai-completions","models":[{"id":"blocked-model"}]},"queue-other":{"baseUrl":"https://other.invalid/v1","apiKey":"$QUEUE_TEST_KEY_2","api":"openai-completions","models":[{"id":"other-model"}]}}}`
+		const blocked, other = "queue-blocked", "queue-other"
+		runtime, _ := loginTestRuntime(t, modelsJSON)
 		release := make(chan struct{})
 		loginFailure := errors.New("login prompt failed")
 		var wg sync.WaitGroup

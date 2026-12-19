@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -28,12 +27,16 @@ func TestImagesUpstream(t *testing.T) {
 		{"should handle image input", "Create a variation of this image with a blue background.", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			model, ok := GetImageModel(ProviderImagesOpenRouter, "google/gemini-2.5-flash-image")
-			if !ok {
-				t.Fatal("missing upstream image model")
-			}
-			if !slices.Contains(model.Input, "image") {
-				t.Fatal("upstream test model no longer supports the exercised capabilities")
+			// This fork ships no image catalog, so the model is a local fixture. The chat-completions API is the one that
+			// carries an image as an image_url part, which the payload assertion below checks.
+			model := ImageModel{
+				ID:       "google/gemini-2.5-flash-image",
+				Name:     "Google: Nano Banana (Gemini 2.5 Flash Image)",
+				API:      APIImagesOpenRouterChat,
+				Provider: ProviderImagesOpenRouter,
+				BaseURL:  "https://openrouter.ai/api/v1",
+				Input:    []string{"image", "text"},
+				Output:   []string{"image", "text"},
 			}
 			input := []ContentBlock{TextContent{Text: tc.prompt}}
 			if tc.imageInput {

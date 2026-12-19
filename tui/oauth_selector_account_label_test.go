@@ -7,6 +7,7 @@ import (
 
 // oauth-selector.ts:27-52 (Pi 1.0.0): an OAuth sign-in whose provider is not subscription-backed is an "account" both in the auth-type label and in the "configured" status of the provider's other row; unset keeps "subscription".
 func TestOAuthSelectorLabelsNonSubscriptionOAuthAsAccount(t *testing.T) {
+	withPreferredProviders(t, "radius")
 	notSubscription, subscription := false, true
 	// The released one-argument call is upstream's call with subscription unset.
 	for authType, want := range map[string]string{"oauth": "subscription", "api_key": "API key"} {

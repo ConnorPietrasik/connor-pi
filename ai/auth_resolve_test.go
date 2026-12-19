@@ -263,16 +263,8 @@ func TestBuiltinAPIKeyAuthResolution(t *testing.T) {
 }
 
 func TestOAuthToAuthMirrorsBuiltinProviders(t *testing.T) {
-	kimi, ok := OAuthProviderAuth("kimi-coding")
-	if !ok {
-		t.Fatal("kimi-coding OAuth not registered")
-	}
-	auth, err := kimi.ToAuth(Credential{Type: CredentialOAuth, Access: "tok"})
-	if err != nil || auth.APIKey != "" || *auth.Headers["Authorization"] != "Bearer tok" {
-		t.Fatalf("kimi toAuth = %+v, %v", auth, err)
-	}
 	codex, _ := OAuthProviderAuth("openai-codex")
-	auth, err = codex.ToAuth(Credential{Type: CredentialOAuth, Access: "tok"})
+	auth, err := codex.ToAuth(Credential{Type: CredentialOAuth, Access: "tok"})
 	if err != nil || auth.APIKey != "tok" || auth.Headers != nil {
 		t.Fatalf("codex toAuth = %+v, %v", auth, err)
 	}

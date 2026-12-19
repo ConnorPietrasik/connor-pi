@@ -96,11 +96,6 @@ func TestFooterWidthUpstream(t *testing.T) {
 		footer := upstreamFooter(t, &ai.Usage{Input: 100, Output: 10, CacheRead: 50, CacheWrite: 50, Cost: ai.UsageCost{Total: 0.001}}, "test", "test-model")
 		assertUpstreamFooterStats(t, footer, "CH25.0%")
 	})
-	// .upstream/v0.87.1/packages/coding-agent/test/footer-width.test.ts:210
-	t.Run("marks Kimi Coding costs as subscription estimates", func(t *testing.T) {
-		footer := upstreamFooter(t, &ai.Usage{Input: 100, Output: 10, Cost: ai.UsageCost{Total: 1.234}}, "kimi-coding", "test-model")
-		assertUpstreamFooterStats(t, footer, "$1.234 (sub)")
-	})
 	// .upstream/v0.87.1/packages/coding-agent/test/footer-width.test.ts:227
 	t.Run("marks explicitly identified subscription auth", func(t *testing.T) {
 		footer := upstreamFooter(t, nil, "anthropic", "test-model")

@@ -44,16 +44,18 @@ func typedModelIDs(models []ai.AnyModel) []string {
 	return ids
 }
 
-// provider-composer.ts composeModelProvider: an extension definition takes its missing baseUrl from the models.json-composed model list (applyExtension over applyModelsJson), so models.json's provider baseUrl reaches an extension image model without one.
-func TestModelRuntimeExtensionImageDefaultsComeFromModelsJSON(t *testing.T) {
-	services, _ := nativeCompatServices(t, `{"providers":{"openrouter":{"baseUrl":"https://or-config.test/v1"}}}`, nil)
+// provider-composer.ts composeModelProvider: an extension image model composes under the baseUrl its provider
+// registration declares. It cannot inherit one from models.json: readConfig drops a "type" written there, so the
+// composed list holds no image model to take defaults from, and the fork ships no built-in image catalog either.
+func TestModelRuntimeExtensionImageComposesUnderItsProviderBaseURL(t *testing.T) {
+	services, _ := nativeCompatServices(t, `{"providers":{}}`, nil)
 	runtime := services.ModelRuntime()
-	image := &ai.ImageModel{ID: "google/gemini-3-pro-image", Name: "Proxy image", Input: []string{"text"}, Output: []string{"image"}}
-	if err := runtime.RegisterProvider("openrouter", ProviderConfigInput{APIKey: "extension-secret", Models: []ai.AnyModel{image}}); err != nil {
+	image := &ai.ImageModel{ID: "proxy-image", Name: "Proxy image", API: ai.APIImagesOpenRouter, Input: []string{"text"}, Output: []string{"image"}}
+	if err := runtime.RegisterProvider("ext-images", ProviderConfigInput{BaseURL: "https://or-config.test/v1", APIKey: "extension-secret", Models: []ai.AnyModel{image}}); err != nil {
 		t.Fatal(err)
 	}
-	model, _ := runtime.GetModelOfType(ai.ModelTypeImage, "openrouter", image.ID).(*ai.ImageModel)
-	if model == nil || model.BaseURL != "https://or-config.test/v1" || model.API == "" {
+	model, _ := runtime.GetModelOfType(ai.ModelTypeImage, "ext-images", image.ID).(*ai.ImageModel)
+	if model == nil || model.BaseURL != "https://or-config.test/v1" || model.API != ai.APIImagesOpenRouter {
 		t.Fatalf("image model = %+v", model)
 	}
 }
@@ -139,11 +141,12 @@ func TestComposedProviderMissingImageImplementationResolvesAnErrorResult(t *test
 	}
 }
 
-// model-runtime.ts getProvider returns a usable Provider; a built-in chat provider keeps its stream functions.
+// model-runtime.ts getProvider returns a usable Provider; a provider with chat models keeps its stream functions. Every
+// provider here is one this fork declares itself: the built-in catalog lists no provider.
 func TestModelRuntimeGetProviderKeepsStreamFunctions(t *testing.T) {
-	services, _ := nativeCompatServices(t, `{"providers":{"anthropic":{"headers":{"X-Title":"pi"}},"custom-compatible":{"baseUrl":"https://compat.test/v1","apiKey":"k","api":"openai-completions","models":[{"id":"m"}]}}}`, nil)
+	services, _ := nativeCompatServices(t, `{"providers":{"custom-compatible":{"baseUrl":"https://compat.test/v1","apiKey":"k","api":"openai-completions","models":[{"id":"m"}]},"plain-key":{"apiKey":"k"}}}`, nil)
 	runtime := services.ModelRuntime()
-	for _, id := range []string{"anthropic", "openai", "openrouter", "custom-compatible"} {
+	for _, id := range []string{"custom-compatible", "plain-key"} {
 		provider := runtime.GetProvider(id)
 		if provider == nil || provider.Stream == nil || provider.StreamSimple == nil {
 			t.Fatalf("%s provider = %+v", id, provider)

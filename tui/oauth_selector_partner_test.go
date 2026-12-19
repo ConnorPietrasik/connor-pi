@@ -8,38 +8,53 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// Port of oauth-selector.test.ts "shows the brand style of a preferred partner only on its selected row".
+// This fork names no preferred provider, so the partner tests install one: what they cover is the marker and the brand
+// animation on a preferred row, not which providers upstream preferred. OpenRouter is the partner because it is the one
+// provider this fork still gives a brand style to.
+func withPreferredProviders(t *testing.T, ids ...string) {
+	t.Helper()
+	saved := ai.PreferredProviderIDs
+	ai.PreferredProviderIDs = ids
+	t.Cleanup(func() { ai.PreferredProviderIDs = saved })
+}
+
+// Port of oauth-selector.test.ts "shows the brand style of a preferred partner only on its selected row". OpenRouter is
+// the partner and the one provider this fork gives a brand style to, so its selected row is animated instead of taking
+// the accent; a non-partner row keeps the accent when selected and the text style otherwise.
 func TestOAuthSelectorShowsTheBrandStyleOnlyOnTheSelectedPartnerRow(t *testing.T) {
+	withPreferredProviders(t, "openrouter")
 	th := ActiveTheme()
 	providers := []OAuthProvider{
-		{ID: "radius", Name: "Radius", AuthType: "oauth"},
-		{ID: "openrouter", Name: "OpenRouter", AuthType: "api_key"},
+		{ID: "openrouter", Name: "OpenRouter", AuthType: "oauth"},
+		{ID: "anthropic", Name: "Anthropic", AuthType: "api_key"},
 	}
 	selector := NewOAuthSelectorComponentAnimated("login", providers, func(string, string) {}, func() {}, "", renderFuncTUI{f: func() {}})
 	defer selector.Dispose()
 
 	output := strings.Join(selector.Render(120), "\n")
-	if strings.Contains(output, th.Fg("accent", "Radius")) {
-		t.Errorf("selected Radius row kept the accent style: %q", output)
+	if strings.Contains(output, th.Fg("accent", "OpenRouter")) {
+		t.Errorf("selected OpenRouter row kept the accent style instead of its brand style: %q", output)
 	}
-	if !strings.Contains(output, th.Fg("text", "OpenRouter")) {
-		t.Errorf("unselected OpenRouter row lost the text style: %q", output)
+	if !strings.Contains(output, th.Fg("text", "Anthropic")) {
+		t.Errorf("unselected Anthropic row lost the text style: %q", output)
 	}
-	if !strings.Contains(stripANSI(output), "→ Radius") {
+	if !strings.Contains(stripANSI(output), "→ OpenRouter") {
 		t.Errorf("selected row missing: %q", stripANSI(output))
 	}
 
 	selector.HandleInput("\x1b[B")
 	moved := strings.Join(selector.Render(120), "\n")
-	if !strings.Contains(moved, th.Fg("text", "Radius")) {
-		t.Errorf("unselected Radius row lost the text style: %q", moved)
+	if !strings.Contains(moved, th.Fg("text", "OpenRouter")) {
+		t.Errorf("unselected OpenRouter row lost the text style: %q", moved)
 	}
-	if strings.Contains(moved, th.Fg("accent", "OpenRouter")) {
-		t.Errorf("selected OpenRouter row kept the accent style: %q", moved)
+	if !strings.Contains(moved, th.Fg("accent", "Anthropic")) {
+		t.Errorf("selected non-partner Anthropic row did not take the accent style: %q", moved)
 	}
-	if !strings.Contains(stripANSI(moved), "→ OpenRouter") {
+	if !strings.Contains(stripANSI(moved), "→ Anthropic") {
 		t.Errorf("selected row missing: %q", stripANSI(moved))
 	}
 }
@@ -54,6 +69,7 @@ func TestOAuthSelectorKeepsTheAccentStyleWithoutATUI(t *testing.T) {
 
 // Port of oauth-selector.test.ts "marks preferred partners with a star".
 func TestOAuthSelectorMarksPreferredPartnersWithAStar(t *testing.T) {
+	withPreferredProviders(t, "radius", "openrouter")
 	selector := NewOAuthSelectorComponent("login", []OAuthProvider{
 		{ID: "radius", Name: "Radius", AuthType: "oauth"},
 		{ID: "openrouter", Name: "OpenRouter", AuthType: "api_key"},
@@ -87,8 +103,9 @@ func TestOAuthSelectorAnimatesAPartnerRowUntilDisposed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var disposed atomic.Bool
 		var requests atomic.Int64
+		withPreferredProviders(t, "openrouter")
 		selector := NewOAuthSelectorComponentAnimated("login", []OAuthProvider{
-			{ID: "radius", Name: "Radius", AuthType: "oauth"},
+			{ID: "openrouter", Name: "OpenRouter", AuthType: "oauth"},
 			{ID: "anthropic", Name: "Anthropic", AuthType: "api_key"},
 		}, func(string, string) {}, func() {}, "", renderFuncTUI{f: func() {
 			requests.Add(1)
@@ -100,7 +117,7 @@ func TestOAuthSelectorAnimatesAPartnerRowUntilDisposed(t *testing.T) {
 		time.Sleep(3 * BrandAnimationFrame)
 		synctest.Wait()
 		if requests.Load() == 0 {
-			t.Fatal("no render was requested while the Radius row was selected")
+			t.Fatal("no render was requested while the partner row was selected")
 		}
 		if got := brandAnimationGoroutines(); got != 1 {
 			t.Fatalf("%d animation goroutines while the selector is open, want 1", got)

@@ -1,14 +1,21 @@
 package ai
 
-import "testing"
+import (
+	"maps"
+	"slices"
+	"testing"
+)
 
 // upstream: packages/ai/src/image-models.ts:12-14,23-26,40-42: BuiltinImageProvider names exactly the catalog providers with at least one image model, getImageProviders lists those, and getImageModel(provider, id) reads the model by that provider.
 func TestGetImageProvidersAreBuiltinImageProvidersWithModels(t *testing.T) {
-	providers := GetImageProviders()
-	if len(providers) == 0 {
-		t.Fatal("no built-in image providers")
+	want := map[BuiltinImageProvider]bool{}
+	for _, model := range GeneratedImageModels {
+		want[BuiltinImageProvider(model.Provider)] = true
 	}
-	seen := map[string]bool{}
+	if len(want) == 0 {
+		t.Skip("the image catalog holds no rows")
+	}
+	providers := GetImageProviders()
 	for _, provider := range providers {
 		named := provider
 		models := GetImageModels(named)
@@ -21,10 +28,10 @@ func TestGetImageProvidersAreBuiltinImageProvidersWithModels(t *testing.T) {
 				t.Errorf("GetImageModel(%s, %s) = %+v, %v", named, model.ID, got, ok)
 			}
 		}
-		seen[string(provider)] = true
+		delete(want, named)
 	}
-	if !seen["openrouter"] {
-		t.Errorf("openrouter missing from %v", providers)
+	if len(want) != 0 {
+		t.Errorf("catalog image providers missing from %v: %v", providers, slices.Sorted(maps.Keys(want)))
 	}
 	if len(GetImageModels("no-such-provider")) != 0 {
 		t.Error("a provider outside the catalog must have no image models")

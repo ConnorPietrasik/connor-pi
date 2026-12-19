@@ -1,14 +1,15 @@
 package ai
 
-// pi: packages/coding-agent/src/core/preferred-providers.ts
-
 import "testing"
 
-// Port of coding-agent test/preferred-providers.test.ts "isPreferredProvider".
+// IsPreferredProvider is false for every provider: this fork names no preferred partner.
 func TestIsPreferredProviderRecognizesOnlyThePreferredPartners(t *testing.T) {
-	for id, want := range map[string]bool{"radius": true, "openrouter": true, "anthropic": false} {
-		if got := IsPreferredProvider(id); got != want {
-			t.Errorf("IsPreferredProvider(%q) = %v, want %v", id, got, want)
+	for _, id := range []string{"radius", "openrouter", "anthropic", "github-copilot"} {
+		if got := IsPreferredProvider(id); got {
+			t.Errorf("IsPreferredProvider(%q) = %v, want false", id, got)
 		}
+	}
+	if len(PreferredProviderIDs) != 0 {
+		t.Errorf("PreferredProviderIDs = %v, want none", PreferredProviderIDs)
 	}
 }

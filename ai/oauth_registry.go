@@ -8,16 +8,13 @@ import (
 	"sync"
 )
 
-// builtInOAuthProviders mirrors upstream utils/oauth/index.ts provider registry,
-// limited to the providers pig has actually ported in Go.
+// builtInOAuthProviders mirrors upstream utils/oauth/index.ts provider registry, limited to the providers pig has
+// actually ported in Go. A provider whose OAuth flow this fork cut has no row: openai (ChatGPT), kimi-coding, meta and
+// xai are gone, so an OAuth provider reaches the registry only through these or an extension's own registration.
 var builtInOAuthProviders = map[string]OAuthProviderInterface{
 	"github-copilot": copilotOAuthRegistryProvider{},
-	"kimi-coding":    newKimiOAuthProvider(),
-	"meta":           newMetaOAuthProvider(),
-	"openai":         OpenAIChatGPTOAuthProvider{},
 	"openai-codex":   CodexOAuthProvider{},
 	"openrouter":     OpenRouterOAuthProvider{},
-	"xai":            newXaiOAuthProvider(),
 	"radius":         CreateRadiusOAuth(RadiusOAuthOptions{ID: "radius", Name: "Radius", Gateway: DefaultRadiusGateway}),
 }
 

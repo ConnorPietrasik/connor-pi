@@ -7,64 +7,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
-
-// H1: Coding-level test proving ModelRuntime.GetAvailableOfType("classifier", "github-copilot")
-// filters out microsoft-decision-1 when the stored Copilot OAuth credential's
-// availableClassifierModelIds excludes it, and keeps all classifiers for legacy credentials.
-func TestModelRuntimeCopilotClassifierFiltering(t *testing.T) {
-	t.Run("filters classifiers by availableClassifierModelIds", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, "", map[string]ai.Credential{
-			"github-copilot": {
-				Type:                        ai.CredentialOAuth,
-				Access:                      "tid=test;exp=9999999999;proxy-ep=proxy.business.githubcopilot.com;",
-				Refresh:                     "refresh",
-				Expires:                     time.Now().UnixMilli() + 3_600_000,
-				AvailableModelIDs:           json.RawMessage(`["gpt-6-luna"]`),
-				AvailableClassifierModelIDs: json.RawMessage(`["gpt-6-luna-decisions"]`),
-			},
-		})
-		runtime := services.ModelRuntime()
-		avail, err := runtime.GetAvailableOfType(t.Context(), ai.ModelTypeClassifier, "github-copilot")
-		if err != nil {
-			t.Fatalf("GetAvailableOfType: %v", err)
-		}
-		for _, m := range avail {
-			if m.ModelID() == "microsoft-decision-1" {
-				t.Fatalf("expected microsoft-decision-1 filtered out by availableClassifierModelIds, got %v", avail)
-			}
-		}
-	})
-
-	t.Run("keeps microsoft-decision-1 when availableClassifierModelIds is omitted (legacy login)", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, "", map[string]ai.Credential{
-			"github-copilot": {
-				Type:              ai.CredentialOAuth,
-				Access:            "tid=test;exp=9999999999;proxy-ep=proxy.enterprise.githubcopilot.com;",
-				Refresh:           "refresh",
-				Expires:           time.Now().UnixMilli() + 3_600_000,
-				AvailableModelIDs: json.RawMessage(`["gpt-6-luna"]`),
-			},
-		})
-		runtime := services.ModelRuntime()
-		avail, err := runtime.GetAvailableOfType(t.Context(), ai.ModelTypeClassifier, "github-copilot")
-		if err != nil {
-			t.Fatalf("GetAvailableOfType: %v", err)
-		}
-		found := false
-		for _, m := range avail {
-			if m.ModelID() == "microsoft-decision-1" {
-				found = true
-			}
-		}
-		if !found {
-			t.Fatalf("expected legacy credential without availableClassifierModelIds to keep microsoft-decision-1, got %v", avail)
-		}
-	})
-}
 
 // H2: Coding-level test proving Radius classifier models refreshed from a Radius gateway
 // are listed via ModelRuntime.GetModelsOfType / GetAvailableOfType and callable through ModelRuntime.Classify.
@@ -152,83 +97,4 @@ func TestModelRuntimeRadiusOAuthLoginPresent(t *testing.T) {
 	if strings.Contains(err.Error(), "does not support") {
 		t.Fatalf("unexpected unsupported error: %v", err)
 	}
-}
-
-// N2 & N6: Verify BuiltinFilterModels is wired on the typed Copilot base and extension-registered
-// provider objects keep their own availability snapshot instead of being overridden by builtinFilterAllModels.
-func TestModelRuntimeCopilotFilterModelsAndExtensionPrecedence(t *testing.T) {
-	t.Run("typed github-copilot provider exposes both FilterModels and FilterAllModels (N6)", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, "", nil)
-		provider := services.ModelRuntime().GetProvider("github-copilot")
-		if provider == nil {
-			t.Fatal("github-copilot provider is nil")
-		}
-		if provider.FilterModels == nil || provider.FilterAllModels == nil {
-			t.Fatalf("expected both FilterModels and FilterAllModels on github-copilot, got FilterModels=%v FilterAllModels=%v", provider.FilterModels != nil, provider.FilterAllModels != nil)
-		}
-		cred := &ai.Credential{
-			Type:              ai.CredentialOAuth,
-			AvailableModelIDs: json.RawMessage(`["gpt-6-luna"]`),
-		}
-		filtered := provider.FilterModels([]*ai.Model{{ID: "gpt-6-luna"}, {ID: "gpt-4o"}}, cred)
-		if len(filtered) != 1 || filtered[0].ID != "gpt-6-luna" {
-			t.Fatalf("FilterModels = %+v, want [gpt-6-luna]", filtered)
-		}
-	})
-
-	t.Run("openai OAuth credential hides gpt-6-luna classifier in coding agent (L5)", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, "", map[string]ai.Credential{
-			"openai": {
-				Type:    ai.CredentialOAuth,
-				Access:  "oauth-tok",
-				Refresh: "refresh",
-				Expires: time.Now().UnixMilli() + 3_600_000,
-			},
-		})
-		avail, err := services.ModelRuntime().GetAvailableOfType(t.Context(), ai.ModelTypeClassifier, "openai")
-		if err != nil {
-			t.Fatalf("GetAvailableOfType(openai): %v", err)
-		}
-		for _, m := range avail {
-			if m.ModelID() == "gpt-6-luna" {
-				t.Fatalf("expected openai OAuth login to hide gpt-6-luna classifier, got %v", avail)
-			}
-		}
-	})
-
-	t.Run("extension provider registered over openai keeps its own availability instead of builtinFilterAllModels (N2)", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, "", map[string]ai.Credential{
-			"openai": {
-				Type:    ai.CredentialOAuth,
-				Access:  "oauth-tok",
-				Refresh: "refresh",
-				Expires: time.Now().UnixMilli() + 3_600_000,
-			},
-		})
-		customCls := &ai.ClassifierModel{
-			ID:       "ext-openai-cls",
-			Name:     "Ext OpenAI Classifier",
-			API:      ai.ClassifierAPIPiDecision,
-			Provider: "openai",
-			BaseURL:  "https://ext.example/v1",
-			Input:    []string{"text"},
-		}
-		if err := services.ModelRuntime().RegisterNativeProvider(&ai.ModelsProvider{
-			ID:           "openai",
-			Name:         "Ext OpenAI",
-			Auth:         ai.ProviderAuth{APIKey: ai.EnvAPIKeyAuth("OPENAI_API_KEY", "OPENAI_API_KEY")},
-			GetModels:    func() ([]*ai.Model, error) { return []*ai.Model{}, nil },
-			GetAllModels: func() ([]ai.AnyModel, error) { return []ai.AnyModel{customCls}, nil },
-		}); err != nil {
-			t.Fatalf("RegisterNativeProvider: %v", err)
-		}
-		services.Registry().SetRuntimeAPIKey("openai", "ext-key")
-		avail, err := services.ModelRuntime().GetAvailableOfType(t.Context(), ai.ModelTypeClassifier, "openai")
-		if err != nil {
-			t.Fatalf("GetAvailableOfType(ext openai): %v", err)
-		}
-		if len(avail) != 1 || avail[0].ModelID() != "ext-openai-cls" {
-			t.Fatalf("expected extension provider classifier preserved, got %v", avail)
-		}
-	})
 }

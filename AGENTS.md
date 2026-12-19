@@ -5,6 +5,8 @@ Main things to keep: Base functionality with a local OpenAI-style server. RPC su
 
 **Linux only.** No `//go:build` line in the tree names darwin, windows or any BSD, and `GOOS=darwin` / `GOOS=windows` do not build. Don't add a platform fallback, and don't name a file `_unix.go` or `_other.go` expecting a constraint from it: those suffixes are not GOOS values, so the file compiles everywhere. Put the real constraint on the line.
 
+That last rule cuts both ways, and the trap is live in `coding/extension/host/runtimecell`: `readdir_shared_other.go` and `vanished_dir_other.go` carry no build constraint and hold the *only* definitions of `readDirShared` and `windowsDeletion`, so on Linux they are not dead Windows branches but the implementation itself. `ReadDirShared` calls `readDirShared`, and deleting the `_other.go` file breaks the build. The names are misleading; treat them as the real code.
+
 ## Code and lint policy
 
 Code and interface style:
@@ -26,7 +28,7 @@ The local server does not depend on any of it. `ai/compat.go` registers `openai-
 
 Three tables keyed by provider id are *not* dead and must stay: `builtinClassifiers`, `builtinFilterAllModels` and `builtinStreamWrappers`. `internal/codingagent/model_typed_provider.go` builds a `ModelsProvider` for a native or extension provider and asks them for its classifiers and filters, and `WrapBuiltinProvider` applies the stream-wrapper table per model.
 
-About 60 tests in `ai` and `coding` still fail on this: each reads a model id out of the catalog (`LookupModelExact`, `mustGeneratedModel`, `GeneratedModels[i]`) and reports "missing catalog model". They are fixture casualties, not behavior. 22 of them skip on `len(GeneratedModels) == 0` because indexing the empty slice panics and a panic takes down the whole package's run.
+The catalog's fixture casualties are fixed: `ai` and `coding` both pass with an empty catalog (`ai` ~90 s, `coding` ~55-65 s warm). Nothing reads a model id out of `GeneratedModels` any more. Do not re-add such a lookup; a model in a test comes from a fixture, an extension or `models.json`.
 
 ## Hard-won rules
 
@@ -57,8 +59,8 @@ Also missing or wrong, depending on the container: `extensions/sdk-ts/node_modul
 
 The startup allocation budgets in `coding/cli/startup_alloc_budget_test.go` gate `pig --version` and a warm first prompt, both with wide headroom. The per-directory-level budget that used to sit beside them is gone: it measured the difference of two whole-process totals divided by 32, and its byte ceiling (2600, calibrated on another host against a much larger tree) failed here at about 4100-4190 from `13835290d` on, while its object bar passed and every absolute budget passed. Do not reinstate it without measuring the ceiling on this host.
 
-This container has no reaping init: PID 1 is `pi`, so killed grandchildren stay zombies and `syscall.Kill(pid, 0)` keeps succeeding on them. `TestTrainRunTimeoutEndsTheProcessesTheRunStarted` in `piglets/pig-bolt/extensions/boltruntime` fails on that alone, at every commit including the fork's first, and `go test ./...` does not reach it: the root pattern covers neither `extensions/sdk` nor `piglets/pig-bolt`. Test both nested modules separately.
+This container has no reaping init: PID 1 is `pi`, so killed grandchildren stay zombies and `syscall.Kill(pid, 0)` keeps succeeding on them. `go test ./...` does not reach `piglets/pig-bolt` anyway, because the root pattern covers neither `extensions/sdk` nor `piglets/pig-bolt`; test both nested modules separately. `TestTrainRunTimeoutEndsTheProcessesTheRunStarted` in `piglets/pig-bolt/extensions/boltruntime` used to fail on the zombie problem alone but passes now (0.5 s), so treat a failure there as real, not environmental.
 
-Two more fail only when `go test ./...` runs every package at once, and pass every time in isolation, so re-run a package before believing them: `TestExecCommandReportsTheSignalOfACommandKilledByAnother/HUP` in `coding/extension` (the `sh -c "kill -s HUP $$"` child exits 0 instead of taking the signal) and `TestSignedPigletBinaryRefusesAlteration/stripped` in `coding/pigletbuild` (`fork/exec ...: text file busy`).
+Four more fail only when `go test ./...` runs every package at once, and pass every time in isolation, so re-run a package before believing them: `TestExecCommandReportsTheSignalOfACommandKilledByAnother/HUP` in `coding/extension` (the `sh -c "kill -s HUP $$"` child exits 0 instead of taking the signal), `TestSignedPigletBinaryRefusesAlteration/stripped` in `coding/pigletbuild` (`fork/exec ...: text file busy`), `TestInspectContextFooterRendersTheBuiltInFooter` in `internal/evals/evalsuites` (needs tmux on `PATH`, so source `.pig-tools/env.sh` in the same shell that runs `make test`), and `TestUnescapeForStringifyCopiesSpans` in `internal/jsstring` (a *relative* timing gate wanting `UnescapeForStringify` at least 2x faster than a byte loop, which 16-way load collapses). `make test` in a shell that never sourced the toolchain fails on the tmux one alone.
 
 Slow on a warm cache: `coding/cli` (791 s), `coding/extension/host/subprocess` (255 s), `internal/codingagent` (177 s), `tui` (170 s), `ai` (85 s), `coding` (70 s). `go test`'s 10-minute default package timeout is too short for `coding/cli`; `make test` raises it to 30 minutes.

@@ -100,8 +100,17 @@ func TestResumedPricedSessionFooterShowsStoredCost(t *testing.T) {
 func TestResumedSubscriptionSessionFooterShowsZeroStoredCost(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	session := writePricedSession(t, 0, 0)
-	active := footerTestModel("kimi-coding", "kimi-for-coding", 60, 300)
-	line := resumedFooterLine(t, session, active, t.TempDir())
+	active := footerTestModel("github-copilot", "gpt-5-codex", 60, 300)
+	// The (sub) marker follows a stored OAuth credential of a subscription provider.
+	agentDir := t.TempDir()
+	auth, err := ai.NewAuthStorage(filepath.Join(agentDir, "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := auth.Set("github-copilot", ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	line := resumedFooterLine(t, session, active, agentDir)
 	if !strings.Contains(line, "$0.000 (sub)") {
 		t.Fatalf("footer = %q, want $0.000 (sub)", line)
 	}
@@ -113,7 +122,7 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, provider := range []string{"openai", "openrouter"} {
+	for _, provider := range []string{"github-copilot", "openrouter"} {
 		if err := auth.Set(provider, ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 			t.Fatal(err)
 		}
@@ -126,11 +135,10 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 		provider string
 		want     bool
 	}{
-		{"openai", true},        // subscription OAuth login
-		{"openrouter", false},   // OAuth, but not a subscription login
-		{"openai-codex", false}, // subscription provider, API-key auth
-		{"kimi-coding", true},   // subscription-backed despite API-key auth
-		{"github-copilot", false},
+		{"github-copilot", true}, // subscription OAuth login
+		{"openrouter", false},    // OAuth, but not a subscription login
+		{"openai-codex", false},  // subscription provider, API-key auth
+		{"anthropic", false},     // subscription provider, no credential stored
 	} {
 		if got := m.footerUsingSubscription(footerTestModel(tc.provider, "model", 1, 1)); got != tc.want {
 			t.Errorf("%s: usingSubscription = %v, want %v", tc.provider, got, tc.want)
@@ -139,7 +147,7 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 
 	// The marker follows the active model when it changes.
 	footer := m.newFooter()
-	footer.SetModel(footerTestModel("openai", "gpt-5-codex", 1, 1))
+	footer.SetModel(footerTestModel("github-copilot", "gpt-5-codex", 1, 1))
 	if !footer.usingSubscription {
 		t.Fatal("switching to a subscription model did not set (sub)")
 	}

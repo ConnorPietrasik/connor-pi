@@ -851,9 +851,6 @@ func (m *InteractiveMode) footerUsingSubscription(model *ai.Model) bool {
 	if providerID == "" && model.Provider != nil {
 		providerID = model.Provider.ID()
 	}
-	if providerID == "kimi-coding" {
-		return true
-	}
 	if !ai.IsOAuthSubscriptionProvider(providerID) {
 		return false
 	}

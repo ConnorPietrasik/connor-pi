@@ -14,11 +14,12 @@ func TestLazyOAuthCostsOneAllocationPlusItsMethods(t *testing.T) {
 	if allocs := testing.AllocsPerRun(100, func() { lazyOAuthSink = LazyOAuth(LazyOAuthInput{Name: "Lazy", Load: load}) }); allocs > 4 {
 		t.Fatalf("LazyOAuth = %v allocations, want at most 4", allocs)
 	}
+	// github-copilot is the one provider this fork still ships an OAuth flow for.
 	if allocs := testing.AllocsPerRun(100, func() {
 		var ok bool
-		lazyOAuthSink, ok = OAuthProviderAuth("openai")
+		lazyOAuthSink, ok = OAuthProviderAuth("github-copilot")
 		if !ok {
-			panic("openai has no OAuth")
+			panic("github-copilot has no OAuth")
 		}
 	}); allocs > 5 {
 		t.Fatalf("OAuthProviderAuth = %v allocations, want at most 5", allocs)

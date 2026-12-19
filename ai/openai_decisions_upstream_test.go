@@ -117,11 +117,19 @@ func TestOpenAIDecisionsUpstream(t *testing.T) {
 
 	// openai-decisions.test.ts:142
 	t.Run("reports cached and cache-write input tokens separately at the catalog price", func(t *testing.T) {
-		luna := GetBuiltinClassifierModel("openai", "gpt-6-luna")
-		if luna == nil {
-			t.Fatal("missing OpenAI Decisions model")
+		// This fork ships no classifier catalog, so the model is a local fixture carrying the Decisions price: the base
+		// rate below 272000 input tokens, and the tier above it the long-context case exercises.
+		luna := ClassifierModel{
+			ID:            "gpt-6-luna",
+			Name:          "GPT-6 Luna",
+			API:           ClassifierAPIOpenAIDecisions,
+			Provider:      "openai",
+			BaseURL:       "https://api.openai.com/v1",
+			Input:         []string{"text", "image"},
+			Cost:          ModelCost{Input: 0.1, Output: 0, CacheRead: 0.1, CacheWrite: 0.1, Tiers: []CostTier{{InputTokensAbove: 272000, InputCostPer1M: 0.2, OutputCostPer1M: 0, CacheReadCostPer1M: 0.2, CacheWriteCostPer1M: 0.2}}},
+			ContextWindow: 922000,
 		}
-		result := ClassifyOpenAIDecisions(t.Context(), *luna, request, openAIDecisionsOptions(func(*http.Request) (*http.Response, error) {
+		result := ClassifyOpenAIDecisions(t.Context(), luna, request, openAIDecisionsOptions(func(*http.Request) (*http.Response, error) {
 			return clsJSON(200, `{"answers":`+all+`,"usage":{"input_tokens":2000,"input_tokens_details":{"cached_tokens":1600,"cache_write_tokens":100},"output_tokens":0,"total_tokens":2000}}`), nil
 		}))
 

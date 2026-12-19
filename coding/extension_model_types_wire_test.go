@@ -73,6 +73,12 @@ func typedWireFind(models []map[string]any, provider, id string) map[string]any 
 // model-runtime.ts:800-815 through model-registry.ts:170-177: classify resolves auth at request time, sends the caller's model object, and never rejects.
 func TestExtensionClassifyAction(t *testing.T) {
 	services, _ := nativeCompatServices(t, "", nil)
+	// The caller supplies the model object, so the registry only needs the provider to exist and to serve the API.
+	if err := services.ModelRuntime().RegisterProvider("typesafe", ProviderConfigInput{
+		Classifiers: ai.ProviderClassifierMap{ai.ClassifierAPITypesafeSystemOne: ai.TypesafeSystemOneAPI()},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	probe := wireTypedModelOperations(t, services)
 	rawClassify := probe.actions["classify"].(func(context.Context, map[string]any, json.RawMessage, map[string]any) (json.RawMessage, error))
 	classify := func(ctx context.Context, model, request, options map[string]any) (map[string]any, error) {
@@ -133,6 +139,12 @@ func TestExtensionClassifyAction(t *testing.T) {
 // model-runtime.ts:783-798 through model-registry.ts:181-188 (Pi 1.0.0): generateImages resolves auth at request time, sends the caller's model object, and never rejects.
 func TestExtensionGenerateImagesAction(t *testing.T) {
 	services, _ := nativeCompatServices(t, "", nil)
+	// The caller supplies the model object, so the registry only needs the provider to exist and to serve the API.
+	if err := services.ModelRuntime().RegisterProvider("openrouter", ProviderConfigInput{
+		Images: ai.ProviderImageAPIMap{ai.APIImagesOpenRouter: ai.OpenRouterImagesAPI()},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	probe := wireTypedModelOperations(t, services)
 	rawGenerate, ok := probe.actions["generateImages"].(func(context.Context, map[string]any, json.RawMessage, map[string]any) (json.RawMessage, error))
 	if !ok {

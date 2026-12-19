@@ -21,7 +21,6 @@ func TestBuiltinProviderAuthMetaAndRadiusMethods(t *testing.T) {
 		provider, apiKeyName, envVar, oauthName string
 		subscription                            bool
 	}{
-		{"meta", "Meta Model API key", "META_API_KEY", "Meta (Muse subscription)", true},
 		{"radius", "Radius API key", "RADIUS_API_KEY", "Radius", false},
 	} {
 		auth, err := BuiltinProviderAuth(tc.provider)

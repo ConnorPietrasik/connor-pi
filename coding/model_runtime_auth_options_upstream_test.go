@@ -143,9 +143,10 @@ func TestModelRuntimeRecordsRealStoreReadFailureUpstream(t *testing.T) {
 func TestCreateModelRuntimeInjectedOAuthIsActiveAuthUpstream(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
-	credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{"openai": {Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
+	// github-copilot is a provider this fork still ships an OAuth flow for.
+	credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{"github-copilot": {Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
 	runtime := createRuntimeOnCredentials(t, credentials, t.TempDir())
-	check, err := runtime.CheckAuth(t.Context(), "openai")
+	check, err := runtime.CheckAuth(t.Context(), "github-copilot")
 	if err != nil || check == nil || check.Type != ai.CredentialOAuth {
 		t.Fatalf("CheckAuth = %+v, %v", check, err)
 	}
