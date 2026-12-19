@@ -2,10 +2,8 @@ package coding
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"reflect"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -44,58 +42,6 @@ func typedModelIDs(models []ai.AnyModel) []string {
 		ids = append(ids, string(model.ModelType())+":"+model.ModelID())
 	}
 	return ids
-}
-
-// models.ts getAvailableOfType filters getAllAvailable: a provider's filterModels decides which chat models are available and every other model type is kept. getAvailableOfType("chat") therefore agrees with getAvailable.
-func TestModelRuntimeAvailableOfTypeAppliesChatAvailability(t *testing.T) {
-	t.Run("native provider filterModels", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, "", nil)
-		runtime := services.ModelRuntime()
-		if err := runtime.RegisterNativeProvider(ai.CreateProvider(ai.CreateProviderOptions{
-			ID:   "filtered",
-			Auth: imagesTestKeyAuth("Filtered key"),
-			Models: []ai.AnyModel{
-				nativeCompatModel("kept", "filtered", "https://filtered.test/v1"),
-				nativeCompatModel("hidden", "filtered", "https://filtered.test/v1"),
-				imagesTestImageModel("filtered", "flux"),
-			},
-			API: &ai.ProviderStreams{Stream: nativeUnusedStream, StreamSimple: nativeUnusedStream},
-			FilterModels: func(models []*ai.Model, _ *ai.Credential) []*ai.Model {
-				return slices.DeleteFunc(slices.Clone(models), func(model *ai.Model) bool { return model.ID == "hidden" })
-			},
-		})); err != nil {
-			t.Fatal(err)
-		}
-		services.Registry().SetRuntimeAPIKey("filtered", "sk-filtered")
-		chat, err := runtime.GetAvailableOfType(t.Context(), ai.ModelTypeChat, "filtered")
-		if err != nil || !reflect.DeepEqual(typedModelIDs(chat), []string{"chat:kept"}) {
-			t.Fatalf("available chat = %v, %v", typedModelIDs(chat), err)
-		}
-		images, err := runtime.GetAvailableOfType(t.Context(), ai.ModelTypeImage, "filtered")
-		if err != nil || !reflect.DeepEqual(typedModelIDs(images), []string{"image:flux"}) {
-			t.Fatalf("available images = %v, %v", typedModelIDs(images), err)
-		}
-	})
-	t.Run("github-copilot account models", func(t *testing.T) {
-		models := ai.ListModels("github-copilot")
-		if len(models) < 2 {
-			t.Fatal("expected GitHub Copilot models")
-		}
-		ids, err := json.Marshal([]string{models[0].ID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		services, _ := nativeCompatServices(t, "", map[string]ai.Credential{"github-copilot": {Type: ai.CredentialOAuth, Refresh: "github-access-token", Access: "tid=test;exp=9999999999;proxy-ep=proxy.individual.githubcopilot.com;", Expires: time.Now().Add(time.Minute).UnixMilli(), AvailableModelIDs: ids}})
-		runtime := services.ModelRuntime()
-		chat, err := runtime.GetAvailableOfType(t.Context(), ai.ModelTypeChat, "github-copilot")
-		if err != nil || !reflect.DeepEqual(typedModelIDs(chat), []string{"chat:" + models[0].ID}) {
-			t.Fatalf("available chat = %v, %v", typedModelIDs(chat), err)
-		}
-		available, err := runtime.GetAvailable(t.Context(), "github-copilot")
-		if err != nil || len(available) != 1 || available[0].ID != models[0].ID {
-			t.Fatalf("GetAvailable = %v, %v", available, err)
-		}
-	})
 }
 
 // provider-composer.ts composeModelProvider: an extension definition takes its missing baseUrl from the models.json-composed model list (applyExtension over applyModelsJson), so models.json's provider baseUrl reaches an extension image model without one.
@@ -224,46 +170,5 @@ func TestModelRuntimeGetAllModelsLeavesTheProviderListUnchanged(t *testing.T) {
 	}
 	if owned[0] != ai.AnyModel(chat) {
 		t.Fatalf("provider list was rewritten: %p != %p", owned[0], chat)
-	}
-}
-
-// model-runtime.ts getAllAvailable(providerId?) and getModels(providerId?): every available model of every type for one provider or all of them, and the chat models of one provider.
-func TestModelRuntimeGetAllAvailableAndGetModelsTakeAProviderFilter(t *testing.T) {
-	services, _ := nativeCompatServices(t, "", nil)
-	runtime := services.ModelRuntime()
-	if err := runtime.RegisterNativeProvider(ai.CreateProvider(ai.CreateProviderOptions{
-		ID:   "filtered",
-		Auth: imagesTestKeyAuth("Filtered key"),
-		Models: []ai.AnyModel{
-			nativeCompatModel("kept", "filtered", "https://filtered.test/v1"),
-			nativeCompatModel("hidden", "filtered", "https://filtered.test/v1"),
-			imagesTestImageModel("filtered", "flux"),
-		},
-		API: &ai.ProviderStreams{Stream: nativeUnusedStream, StreamSimple: nativeUnusedStream},
-		FilterModels: func(models []*ai.Model, _ *ai.Credential) []*ai.Model {
-			return slices.DeleteFunc(slices.Clone(models), func(model *ai.Model) bool { return model.ID == "hidden" })
-		},
-	})); err != nil {
-		t.Fatal(err)
-	}
-	services.Registry().SetRuntimeAPIKey("filtered", "sk-filtered")
-
-	all, err := runtime.GetAllAvailable(t.Context(), "filtered")
-	if err != nil || !reflect.DeepEqual(typedModelIDs(all), []string{"chat:kept", "image:flux"}) {
-		t.Fatalf("GetAllAvailable(filtered) = %v, %v; want the filtered chat model and the image model", typedModelIDs(all), err)
-	}
-	if everything, err := runtime.GetAllAvailable(t.Context()); err != nil || len(everything) < len(all) {
-		t.Fatalf("GetAllAvailable() = %d models, %v; want at least the provider's", len(everything), err)
-	}
-	models := runtime.GetModels("filtered")
-	var ids []string
-	for _, model := range models {
-		ids = append(ids, model.ID)
-	}
-	if !reflect.DeepEqual(ids, []string{"kept", "hidden"}) {
-		t.Fatalf("GetModels(filtered) = %v, want that provider's chat models, unfiltered by availability", ids)
-	}
-	if len(runtime.GetModels()) <= len(models) {
-		t.Fatalf("GetModels() must list every provider's chat models")
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
@@ -20,27 +19,6 @@ func drainIntegratedCatalogTasks(m *InteractiveMode) {
 	for len(m.uiTaskCh) > 0 {
 		(<-m.uiTaskCh)()
 		m.backgroundTasks.Wait()
-	}
-}
-
-// Pi 0.87.1 interactive-mode.ts:5879-5979 selects and persists the provider
-// default after login when startup could not select a model.
-func TestIntegratedAPIKeyLoginSelectsProviderDefault(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	if err := setPostLoginAPIKey(m, "opencode-go", "fake-key"); err != nil {
-		t.Fatal(err)
-	}
-	waitPostLoginStatus(t, m, "Selected kimi-k3.1-pro")
-	if got := modelSpec(m.opts.Model); got != "opencode-go/kimi-k3.1-pro" {
-		t.Fatalf("login left model %q, want opencode-go/kimi-k3.1-pro", got)
-	}
-	saved := NewSettingsManager(t.TempDir(), m.opts.AgentDir)
-	if got := saved.GetDefaultProvider() + "/" + saved.GetDefaultModel(); got != "opencode-go/kimi-k3.1-pro" {
-		t.Fatalf("saved default = %q", got)
-	}
-	want := "Saved API key for OpenCode Go. Selected kimi-k3.1-pro. Credentials saved to " + filepath.Join(m.opts.AgentDir, "auth.json")
-	if got := plainRender(m.chatContainer); !strings.Contains(got, want) {
-		t.Fatalf("chat = %q, want %q", got, want)
 	}
 }
 
@@ -139,74 +117,6 @@ func (h *postLoginModelHandle) SetModel(model *ai.Model, options ...ModelMutatio
 	return nil
 }
 
-func TestPostLoginOAuthUsesSessionPersistenceAndThinking(t *testing.T) {
-	for _, provider := range []string{"openai", "github-copilot"} {
-		t.Run(provider, func(t *testing.T) {
-			m := newPostLoginTestMode(t)
-			handle := &postLoginModelHandle{recordingCompactHandle: &recordingCompactHandle{agent: m.agent}, settings: m.opts.SettingsManager}
-			m.opts.SessionHandle = handle
-			if err := handle.settings.UpdateGlobal(func(s *Settings) { s.EnabledModels = []string{"other/model"}; s.DefaultThinkingLevel = "low" }); err != nil {
-				t.Fatal(err)
-			}
-			m.scopedModelIDs = []string{"other/model"}
-			handle.scopedModels = []extension.ScopedModel{{Model: &ai.Model{ID: "model", ProviderMeta: ai.ProviderMetadata{ProviderID: "other"}}}}
-			auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := auth.Set(provider, ai.Credential{Type: ai.CredentialOAuth, Access: "fake-access"}); err != nil {
-				t.Fatal(err)
-			}
-			previous := &ai.Model{ID: "unknown", ProviderMeta: ai.ProviderMetadata{ProviderID: "unknown", API: "unknown"}}
-			m.opts.Model = previous
-			m.completeProviderAuthentication(provider, "Provider", "oauth", previous, "", nil)
-			waitPostLoginStatus(t, m, "Logged in to Provider. Selected")
-			if !handle.persisted {
-				t.Fatal("Session.SetModel did not receive Persist")
-			}
-			want := m.opts.DefaultModelPerProvider[provider]
-			if m.opts.Model == nil || m.opts.Model.ID != want || m.opts.SettingsManager.GetDefaultModel() != want {
-				t.Fatalf("default selection = %v", m.opts.Model)
-			}
-			if m.thinkingLevel != "high" || m.editor.ThinkingLevel != "high" || handle.settings.GetDefaultThinkingLevel() != "low" {
-				t.Fatalf("thinking level %q, editor %q, default %q", m.thinkingLevel, m.editor.ThinkingLevel, handle.settings.GetDefaultThinkingLevel())
-			}
-			if !slices.Contains(m.scopedModelIDs, provider+"/"+want) || !slices.Contains(handle.settings.GetEnabledModels(), provider+"/"+want) {
-				t.Fatal("default missing from nonempty scope")
-			}
-			if got := plainRender(m.chatContainer); !strings.Contains(got, "Logged in to Provider. Selected "+want+". Credentials saved to ") {
-				t.Fatalf("chat = %q", got)
-			}
-		})
-	}
-}
-
-func TestPostLoginSelectionFailuresAreReported(t *testing.T) {
-	for _, failure := range []string{"builder", "session", "settings"} {
-		t.Run(failure, func(t *testing.T) {
-			m := newPostLoginTestMode(t)
-			switch failure {
-			case "builder":
-				m.opts.ModelBuilder = func(string) (*ai.Model, error) { return nil, errors.New("build failed") }
-			case "session":
-				m.opts.SessionHandle = &postLoginModelHandle{recordingCompactHandle: &recordingCompactHandle{}, err: errors.New("session failed")}
-			case "settings":
-				if err := os.Mkdir(filepath.Join(m.opts.AgentDir, "settings.json"), 0o700); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := setPostLoginAPIKey(m, "opencode-go", "fake-key"); err != nil {
-				t.Fatal(err)
-			}
-			waitPostLoginStatus(t, m, "selecting its default model failed:")
-			got := plainRender(m.chatContainer)
-			if !strings.Contains(got, "Saved API key for OpenCode Go. Credentials saved to ") || !strings.Contains(got, "Saved API key for OpenCode Go, but selecting its default model failed:") || !strings.Contains(got, "Use /model to select a model.") || strings.Contains(got, ". Selected ") {
-				t.Fatalf("chat = %q", got)
-			}
-		})
-	}
-}
-
 // Pi defers missing defaults until refresh and checks Session and model identity
 // before finishing (interactive-mode.ts:5889-5894,5961-5963).
 func TestPostLoginDeferredCatalog(t *testing.T) {
@@ -302,26 +212,6 @@ func (*postLoginOAuthProvider) ID() string   { return "opencode-go" }
 func (*postLoginOAuthProvider) Name() string { return "OpenCode Go" }
 func (*postLoginOAuthProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
 	return ai.OAuthCredentials{Access: "fake-access", Refresh: "fake-refresh"}, nil
-}
-
-func TestRegisteredOAuthLoginCompletesDefaultSelection(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.layout = tui.NewContainer()
-	// An extension's registerProvider oauth registers the flow the login dialog finds (lookupOAuthProvider), and gives the
-	// provider the OAuth method that makes its stored OAuth credential count (models.ts:656-658).
-	provider := &postLoginOAuthProvider{}
-	ai.RegisterOAuthProvider(provider.ID(), provider)
-	t.Cleanup(func() { ai.UnregisterOAuthProvider(provider.ID()) })
-	if err := m.runLoginRegisteredOAuth(t.Context(), provider, ai.ProviderDisplayName("opencode-go"), ""); err != nil {
-		t.Fatal(err)
-	}
-	waitPostLoginStatus(t, m, "Selected kimi-k3.1-pro")
-	if got := modelSpec(m.opts.Model); got != "opencode-go/kimi-k3.1-pro" {
-		t.Fatalf("OAuth left model %q", got)
-	}
-	if got := plainRender(m.chatContainer); !strings.Contains(got, "Logged in to OpenCode Go. Selected kimi-k3.1-pro. Credentials saved to ") {
-		t.Fatalf("chat = %q", got)
-	}
 }
 
 func TestPostLoginRefreshWarnings(t *testing.T) {

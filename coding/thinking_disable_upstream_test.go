@@ -35,17 +35,6 @@ func thinkingDisableCases() []thinkingDisableCase {
 	}
 }
 
-func TestThinkingDisableUpstream(t *testing.T) {
-	for _, tc := range thinkingDisableCases() {
-		t.Run(tc.provider+"/"+tc.name, func(t *testing.T) {
-			t.Run("hermetic", func(t *testing.T) {
-				server := thinkingDisableFauxEndpoint(t, tc)
-				runThinkingDisable(t, t.Context(), tc, "test", server.URL)
-			})
-		})
-	}
-}
-
 func runThinkingDisable(t *testing.T, ctx context.Context, tc thinkingDisableCase, key, baseURL string) {
 	t.Helper()
 	dir := t.TempDir()

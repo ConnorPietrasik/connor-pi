@@ -1,11 +1,9 @@
 package cli
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 // filterAllProviderEnv clears every provider credential env var that
@@ -24,24 +22,5 @@ func filterAllProviderEnv(t *testing.T) {
 		ai.AnthropicServiceAccountIDEnv, ai.AnthropicWorkspaceIDEnv,
 	} {
 		t.Setenv(key, "")
-	}
-}
-
-// TestPrintModelList_OpenCodeEnvKey_ListsOpenCodeGo drives the production
-// --list-models path: an OPENCODE_API_KEY must surface both opencode providers.
-// This is the caller boundary for the catalog-derived auth filter.
-func TestPrintModelList_OpenCodeEnvKey_ListsOpenCodeGo(t *testing.T) {
-	filterAllProviderEnv(t)
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("OPENCODE_API_KEY", "x")
-	dir := t.TempDir()
-	reg := codingagent.NewModelRegistry(dir)
-
-	out := captureStdout(func() { printModelTable(reg, "") })
-
-	for _, want := range []string{"opencode", "opencode-go"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("printModelTable with OPENCODE_API_KEY missing %q:\n%s", want, out)
-		}
 	}
 }

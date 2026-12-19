@@ -5,6 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Pi-in-Go/PiG/coding/extension"
+	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
+	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
+	"github.com/Pi-in-Go/PiG/internal/profiling"
+	"github.com/Pi-in-Go/PiG/tui"
 	"io"
 	"os"
 	"os/exec"
@@ -16,15 +21,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
-	"testing/synctest"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding/extension"
-	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
-	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
-	"github.com/Pi-in-Go/PiG/internal/profiling"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // Issue #165: an interactive session "exited on its own while idle, a few minutes after a successful prompt round trip",
@@ -472,81 +469,6 @@ func TestBackgroundGroupPanicReachesTheHandlerWithItsStack(t *testing.T) {
 	if got.value != "task failed" || !strings.Contains(got.stack, "TestBackgroundGroupPanicReachesTheHandlerWithItsStack") {
 		t.Fatalf("report = %+v", got)
 	}
-}
-
-// The suspected idle exit: the cache-warm timer fires minutes after a round trip, on a bare timer goroutine. Pi's refresh
-// (packages/coding-agent/src/core/cache-warmer.ts:refresh) catches whatever the extension decision and the refresh
-// request throw, and reschedules; only a throw outside those try blocks escapes the floating promise to the
-// uncaughtException handler. A panic in the request is therefore swallowed and the run reschedules.
-func TestCacheWarmerRefreshRequestPanicIsCaughtAndReschedules(t *testing.T) {
-	models := newCacheWarmingModels(t)
-	synctest.Test(t, func(t *testing.T) {
-		reported := make(chan any, 2)
-		t.Cleanup(SetUncaughtGoroutineHandler(func(value any, _ []byte) { reported <- value }))
-		f := newFakeWarmRuntime(t, withResult(func(*ai.Model) *ai.AssistantMessageEventStream { panic("provider conversion failed") }))
-		f.warmer.Start(warmRequest(models.adaptive, ai.StreamOptions{Thinking: ai.ThinkingLevel(ai.ThinkingHigh), SessionID: "s"}), alwaysCurrent)
-		advance(270 * time.Second)
-		advance(270 * time.Second)
-		if got := f.callCount(); got != 2 {
-			t.Fatalf("calls = %d, want 2: a caught refresh failure reschedules", got)
-		}
-		select {
-		case value := <-reported:
-			t.Fatalf("a refresh-request panic reached the uncaught handler: %v", value)
-		default:
-		}
-	})
-}
-
-// An extension decision that fails keeps Pi's own decision (cache-warmer.ts:refresh, first try block).
-func TestCacheWarmerDecisionPanicKeepsPisDecision(t *testing.T) {
-	models := newCacheWarmingModels(t)
-	synctest.Test(t, func(t *testing.T) {
-		reported := make(chan any, 1)
-		t.Cleanup(SetUncaughtGoroutineHandler(func(value any, _ []byte) { reported <- value }))
-		f := newFakeWarmRuntime(t, withDecide(func(CacheWarmingDecisionEvent) CacheWarmingAction { panic("decide failed") }))
-		f.warmer.Start(warmRequest(models.adaptive, ai.StreamOptions{Thinking: ai.ThinkingLevel(ai.ThinkingHigh), SessionID: "s"}), alwaysCurrent)
-		advance(270 * time.Second)
-		if got := f.callCount(); got != 1 {
-			t.Fatalf("calls = %d, want 1: Pi's warm decision stands", got)
-		}
-		select {
-		case value := <-reported:
-			t.Fatalf("a decide panic reached the uncaught handler: %v", value)
-		default:
-		}
-	})
-}
-
-// A panic outside Pi's try blocks rejects the floating refresh promise, which reaches uncaughtException. Here the
-// run check at the start of the refresh fails.
-func TestCacheWarmerRefreshPanicOutsideTheCaughtRequestReachesTheUncaughtHandler(t *testing.T) {
-	models := newCacheWarmingModels(t)
-	synctest.Test(t, func(t *testing.T) {
-		reported := make(chan any, 1)
-		t.Cleanup(SetUncaughtGoroutineHandler(func(value any, _ []byte) { reported <- value }))
-		f := newFakeWarmRuntime(t)
-		var armed atomic.Bool
-		f.warmer.Start(warmRequest(models.adaptive, ai.StreamOptions{Thinking: ai.ThinkingLevel(ai.ThinkingHigh), SessionID: "s"}), func() bool {
-			if armed.Load() {
-				panic("isCurrent failed")
-			}
-			return true
-		})
-		armed.Store(true)
-		advance(270 * time.Second)
-		select {
-		case value := <-reported:
-			if value != "isCurrent failed" {
-				t.Fatalf("value = %v", value)
-			}
-		default:
-			t.Fatal("the refresh panic did not reach the handler")
-		}
-		if got := f.callCount(); got != 0 {
-			t.Fatalf("calls = %d, want 0", got)
-		}
-	})
 }
 
 // An in-process extension's ctx.shutdown() ends the session without a user request, like the subprocess host action.

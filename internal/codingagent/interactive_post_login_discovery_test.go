@@ -195,51 +195,6 @@ func TestPostLoginCompletesBeforeBackgroundRefresh(t *testing.T) {
 	})
 }
 
-func TestPostLoginPreservesKnownModelAndReportsSelectionFailure(t *testing.T) {
-	for _, name := range []string{"known", "builder failure", "persistence failure", "unknown sentinel"} {
-		t.Run(name, func(t *testing.T) {
-			m := newPostLoginTestMode(t)
-			previous := &ai.Model{ID: "my-custom-id", ProviderMeta: ai.ProviderMetadata{ProviderID: "openai"}}
-			if name != "known" {
-				previous = nil
-			}
-			if name == "unknown sentinel" {
-				previous = &ai.Model{ID: "unknown", ProviderMeta: ai.ProviderMetadata{ProviderID: "unknown", API: "unknown"}}
-			}
-			m.opts.Model = previous
-			if name == "builder failure" {
-				m.opts.ModelBuilder = func(string) (*ai.Model, error) { return nil, errors.New("cannot build") }
-			}
-			if name == "persistence failure" {
-				m.opts.SessionHandle = &postLoginFailingHandle{}
-			}
-			if err := setPostLoginAPIKey(m, "openai", "test-key"); err != nil {
-				t.Fatal(err)
-			}
-			switch name {
-			case "known":
-				if m.opts.Model != previous || m.opts.SettingsManager.GetDefaultModel() != "" {
-					t.Fatal("known model replaced or persisted")
-				}
-				if got := plainRender(m.chatContainer); strings.Contains(got, "Selected") || strings.Contains(got, "Error:") {
-					t.Fatal(got)
-				}
-			case "unknown sentinel":
-				waitPostLoginStatus(t, m, "Selected "+providerDefault("openai")+".")
-			default:
-				reason := "cannot build"
-				if name == "persistence failure" {
-					reason = "cannot persist"
-				}
-				waitPostLoginStatus(t, m, "Saved API key for OpenAI, but selecting its default model failed: "+reason+". Use /model to select a model.")
-				if got := plainRender(m.chatContainer); strings.Contains(got, "Selected") {
-					t.Fatal(got)
-				}
-			}
-		})
-	}
-}
-
 func BenchmarkPostLoginModelSelection(b *testing.B) {
 	var models []tui.ModelSelectorItem
 	for _, model := range ai.ListModels("") {
@@ -252,25 +207,6 @@ func BenchmarkPostLoginModelSelection(b *testing.B) {
 		if selected != want || problem != "" {
 			b.Fatalf("selection = %s, %s", selected, problem)
 		}
-	}
-}
-
-// Pi: packages/coding-agent/src/core/settings-manager.ts:1429 (SettingsManager.getEnabledModels).
-func TestPostLoginPersistsDefaultIntoNonEmptyScope(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.scopedModelIDs = []string{"openai/other"}
-	if err := m.opts.SettingsManager.UpdateGlobal(func(s *Settings) { s.EnabledModels = []string{"openai/other"} }); err != nil {
-		t.Fatal(err)
-	}
-	if err := setPostLoginAPIKey(m, "openai", "test-key"); err != nil {
-		t.Fatal(err)
-	}
-	waitPostLoginStatus(t, m, "Selected "+providerDefault("openai")+".")
-	if got := strings.Join(m.scopedModelIDs, ","); got != "openai/other,openai/"+providerDefault("openai") {
-		t.Fatalf("scope = %s", got)
-	}
-	if got := strings.Join(m.opts.SettingsManager.GetEnabledModels(), ","); got != "openai/other,openai/"+providerDefault("openai") {
-		t.Fatalf("saved scope = %s", got)
 	}
 }
 

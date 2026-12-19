@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding"
 )
 
 // outputTerminal records the lines of an AuthOutput.
@@ -53,44 +52,6 @@ func TestAuthLogoutRequiresExactlyOneProvider(t *testing.T) {
 	}
 }
 
-func TestAuthLogoutRemovesAStoredAccountLogin(t *testing.T) {
-	runtime, store := authTestRuntime(t, map[string]ai.Credential{"radius": logoutOAuthCredential()})
-	terminal, code := runAuthLogoutForTest(t, runtime, "radius")
-	if code != 0 || !reflect.DeepEqual(terminal.lines, []string{"Logged out of Radius."}) {
-		t.Fatalf("code %d, lines %q, errors %q", code, terminal.lines, terminal.errors)
-	}
-	if got := readStoredCredential(t, store, "radius"); got != nil {
-		t.Fatalf("stored %+v", got)
-	}
-}
-
-func TestAuthLogoutRemovesAStoredAPIKeyByProviderNameAndKeepsOtherCredentials(t *testing.T) {
-	runtime, store := authTestRuntime(t, map[string]ai.Credential{
-		"openai": {Type: ai.CredentialAPIKey, Key: "sk-test"},
-		"radius": logoutOAuthCredential(),
-	})
-	terminal, code := runAuthLogoutForTest(t, runtime, "OpenAI")
-	want := []string{"Removed stored API key for OpenAI. Environment variables and models.json config are unchanged."}
-	if code != 0 || !reflect.DeepEqual(terminal.lines, want) {
-		t.Fatalf("code %d, lines %q, errors %q", code, terminal.lines, terminal.errors)
-	}
-	if got := readStoredCredential(t, store, "openai"); got != nil {
-		t.Fatalf("openai stored %+v", got)
-	}
-	if got := readStoredCredential(t, store, "radius"); got == nil || got.Type != ai.CredentialOAuth {
-		t.Fatalf("radius stored %+v", got)
-	}
-}
-
-func TestAuthLogoutSucceedsWhenNothingIsStoredSoItCanBeRepeated(t *testing.T) {
-	runtime, _ := authTestRuntime(t, nil)
-	terminal, code := runAuthLogoutForTest(t, runtime, "radius")
-	want := []string{"No stored credentials for Radius. Environment variables and models.json config are unchanged."}
-	if code != 0 || !reflect.DeepEqual(terminal.lines, want) {
-		t.Fatalf("code %d, lines %q", code, terminal.lines)
-	}
-}
-
 func TestAuthLogoutRemovesCredentialsOfProvidersThatAreNotLoadedMatchedByID(t *testing.T) {
 	runtime, store := authTestRuntime(t, map[string]ai.Credential{"extension-provider": logoutOAuthCredential()})
 	terminal, code := runAuthLogoutForTest(t, runtime, "extension-provider")
@@ -107,17 +68,6 @@ func TestAuthLogoutReportsCredentialRemovalFailures(t *testing.T) {
 	override := logoutRuntimeOverride{AuthLogoutRuntime: runtime, logout: func(context.Context, string) error { return errors.New("storage failed") }}
 	terminal, code := runAuthLogoutForTest(t, override, "radius")
 	if code != 1 || !reflect.DeepEqual(terminal.errors, []string{"Logout failed: storage failed"}) {
-		t.Fatalf("code %d, errors %q", code, terminal.errors)
-	}
-}
-
-func TestAuthLogoutReportsCommittedCredentialRemovalSeparatelyFromAFailedLogout(t *testing.T) {
-	runtime, _ := authTestRuntime(t, map[string]ai.Credential{"radius": logoutOAuthCredential()})
-	override := logoutRuntimeOverride{AuthLogoutRuntime: runtime, logout: func(context.Context, string) error {
-		return coding.NewCredentialSynchronizationError("radius", coding.CredentialSynchronizationLogout, nil, errors.New("snapshot failed"))
-	}}
-	terminal, code := runAuthLogoutForTest(t, override, "radius")
-	if code != 1 || len(terminal.errors) == 0 || terminal.errors[0][:len("Credentials removed for Radius, but local model state could not be synchronized:")] != "Credentials removed for Radius, but local model state could not be synchronized:" {
 		t.Fatalf("code %d, errors %q", code, terminal.errors)
 	}
 }

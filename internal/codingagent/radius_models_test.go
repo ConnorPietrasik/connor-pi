@@ -173,24 +173,6 @@ func TestRadiusWithoutAuthIsUnavailableAndNotFetched(t *testing.T) {
 	}
 }
 
-func TestRadiusEnvironmentKeyMakesPublicCatalogAvailable(t *testing.T) {
-	t.Setenv("RADIUS_API_KEY", "env-key")
-	registry, _, _ := radiusTestRegistry(t, "", nil)
-
-	available := 0
-	for _, entry := range registry.GetAvailable() {
-		if entry.ProviderID == "radius" && entry.API == "pi-messages" {
-			available++
-		}
-	}
-	if available != len(ai.ListModels("radius")) {
-		t.Fatalf("available radius models = %d, want the public catalog %d", available, len(ai.ListModels("radius")))
-	}
-	if entry, ok := registry.Resolve("radius", "balanced"); !ok || entry.APIKey != "env-key" {
-		t.Fatalf("radius/balanced = %+v, %t", entry, ok)
-	}
-}
-
 // Ported from radius.test.ts "supports custom Radius gateways from models.json".
 func TestRadiusSupportsCustomGatewaysFromModelsJSON(t *testing.T) {
 	gateway := newRadiusTestGateway(t, serveRadiusConfig)

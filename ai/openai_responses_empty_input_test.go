@@ -25,20 +25,3 @@ func TestConvertAnchoredMessagesEncodesAnEmptyInputAsAnArray(t *testing.T) {
 		})
 	}
 }
-
-// buildParams sends the converted messages as `input` (openai-responses.ts:316-332), so a context with no system
-// prompt and no messages sends `input: []`, for an official endpoint and an OpenAI-compatible endpoint with a custom
-// base URL alike.
-func TestOpenAIResponsesRequestSendsAnEmptyInputArray(t *testing.T) {
-	for name, cfg := range map[string]OpenAIResponsesConfig{
-		"official":   responsesCompatConfig(t, "openai", "gpt-5.4"),
-		"custom URL": {Model: "local-model", ProviderID: "proxy", BaseURL: "https://proxy.example.com/v1", APIKey: "sk-test-key"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			payload, _, _ := captureResponsesCompat(t, cfg, Context{}, StreamOptions{}, "data: [DONE]\n\n")
-			if got := string(payload["input"]); got != "[]" {
-				t.Fatalf("input = %s, want []", got)
-			}
-		})
-	}
-}

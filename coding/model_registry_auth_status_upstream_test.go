@@ -1,45 +1,13 @@
 package coding
 
 import (
-	"encoding/json"
+	"github.com/Pi-in-Go/PiG/ai"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/Pi-in-Go/PiG/ai"
 )
-
-func TestModelRegistryCopilotAvailabilityUpstream(t *testing.T) {
-	// .upstream/v0.87.1/packages/coding-agent/test/model-registry.test.ts:1997
-	t.Run("getAvailable filters GitHub Copilot OAuth models to account picker availability", func(t *testing.T) {
-		models := ai.ListModels("github-copilot")
-		if len(models) == 0 {
-			t.Fatal("expected GitHub Copilot models")
-		}
-		ids, err := json.Marshal([]string{models[0].ID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		services := registryTestServices(t, "", nil)
-		if err := services.Auth().Set("github-copilot", ai.Credential{Type: ai.CredentialOAuth, Refresh: "github-access-token", Access: "tid=test;exp=9999999999;proxy-ep=proxy.individual.githubcopilot.com;", Expires: time.Now().Add(time.Minute).UnixMilli(), AvailableModelIDs: ids}); err != nil {
-			t.Fatal(err)
-		}
-		// Pi's test creates the registry after the credential is stored (createModelRegistry awaits the refresh); the facade's synchronous read follows an awaited refresh.
-		services.ModelRuntime().Refresh(t.Context())
-		var actual []string
-		for _, model := range services.Registry().GetAvailable() {
-			if model.ProviderID() == "github-copilot" {
-				actual = append(actual, model.ID)
-			}
-		}
-		if !reflect.DeepEqual(actual, []string{models[0].ID}) {
-			t.Fatalf("available=%v", actual)
-		}
-	})
-}
 
 func TestModelRegistryAuthStatusUpstream(t *testing.T) {
 	for _, tc := range []struct {

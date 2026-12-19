@@ -64,30 +64,6 @@ func TestModelRuntimeGenerateImagesReportsFailuresAsResults(t *testing.T) {
 	}
 }
 
-// Built-in providers with image models stay separated by type for available models, and a chat-only provider lists none.
-func TestModelRuntimeAvailableModelsOfTypeAcrossProviderShapes(t *testing.T) {
-	services, _ := nativeCompatServices(t, `{"providers":{"custom-compatible":{"baseUrl":"https://compat.test/v1","apiKey":"k","api":"openai-completions","models":[{"id":"m"}]}}}`, nil)
-	runtime := services.ModelRuntime()
-	services.Registry().SetRuntimeAPIKey("openrouter", "sk-or")
-	images, err := runtime.GetAvailableOfType(t.Context(), ai.ModelTypeImage)
-	if err != nil || len(images) == 0 {
-		t.Fatalf("available images = %d, %v", len(images), err)
-	}
-	for _, model := range images {
-		if model.ProviderID() != "openrouter" || model.ModelType() != ai.ModelTypeImage {
-			t.Fatalf("unexpected available image model %s/%s (%s)", model.ProviderID(), model.ModelID(), model.ModelType())
-		}
-	}
-	for _, provider := range []string{"anthropic", "custom-compatible"} {
-		if got := runtime.GetModelsOfType(ai.ModelTypeImage, provider); len(got) != 0 {
-			t.Errorf("%s image models = %d", provider, len(got))
-		}
-	}
-	if got := runtime.GetModelsOfType(ai.ModelTypeChat, "custom-compatible"); len(got) != 1 {
-		t.Errorf("custom-compatible chat models = %d", len(got))
-	}
-}
-
 // The image half of model-runtime-images.test.ts:129 for an extension registration on three provider shapes: an API-key provider, an OpenAI-compatible base URL, and a provider registered over a built-in provider. The classifier half waits for family 3.
 func TestModelRuntimeExtensionImageModelsUseTheirImplementationHeadersAndBaseURL(t *testing.T) {
 	for _, tc := range []struct {

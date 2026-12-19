@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -135,34 +134,6 @@ func TestResolveProjectTrustedPromptConditions(t *testing.T) {
 			got, err := resolveProjectTrusted(t.Context(), projectTrustResolutionOptions{CWD: cwd, Store: store, Override: tc.override, Default: tc.fallback, UI: ui})
 			if err != nil || got != tc.wantTrusted || (ui.title != "") != tc.wantPrompt {
 				t.Fatalf("trusted=%v, prompt=%q, err=%v; want trusted=%v, prompt=%v", got, ui.title, err, tc.wantTrusted, tc.wantPrompt)
-			}
-		})
-	}
-}
-
-// Pi 0.87.1 core/project-trust.ts:83-94 declines without UI; only InteractiveMode.renderInitialMessages emits the warning.
-func TestProjectTrustNoninteractiveDoesNotPromptOrWarn(t *testing.T) {
-	binary := buildPigBinaryForSignalTest(t)
-	for _, mode := range []string{"print", "json", "rpc"} {
-		t.Run(mode, func(t *testing.T) {
-			cwd := trustProjectFixture(t)
-			args := []string{"--offline", "--no-extensions", "--no-session", "--model", "openai/gpt-4.1"}
-			if mode == "print" {
-				args = append(args, "--print")
-			} else {
-				args = append(args, "--mode", mode)
-			}
-			cmd := exec.CommandContext(t.Context(), binary, args...)
-			cmd.Dir = cwd
-			cmd.Env = append(os.Environ(), "PIG_HOME="+t.TempDir(), "PIG_CODING_AGENT_DIR="+t.TempDir())
-			output, err := cmd.CombinedOutput()
-			if err != nil {
-				t.Fatalf("%s: %v\n%s", mode, err, output)
-			}
-			for _, forbidden := range []string{"Trust project folder?", "This project is not trusted."} {
-				if strings.Contains(string(output), forbidden) {
-					t.Errorf("%s emitted %q: %s", mode, forbidden, output)
-				}
 			}
 		})
 	}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 )
 
@@ -82,31 +81,5 @@ func TestLoginGitHubCopilotStepFailuresAreTheStepsOwnErrors(t *testing.T) {
 				t.Fatalf("login error = %v, want the step's own error %q", err, want)
 			}
 		})
-	}
-}
-
-// enableGitHubCopilotModels (github-copilot.ts:468) lets a caller cancellation through; loginGitHubCopilot does not wrap it either.
-func TestLoginGitHubCopilotEnableModelsCancellationIsNotPrefixed(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	withMockCopilotClient(t, func(req *http.Request) (*http.Response, error) {
-		switch req.URL.Path {
-		case "/login/device/code":
-			return copilotJSONResp(200, `{"device_code":"dev-1","user_code":"CODE-1234","verification_uri":"https://github.com/login/device","interval":0,"expires_in":60}`), nil
-		case "/login/oauth/access_token":
-			return copilotJSONResp(200, `{"access_token":"ghu_test"}`), nil
-		case "/copilot_internal/v2/token":
-			return copilotJSONResp(200, `{"token":"tid=x;proxy-ep=proxy.individual.githubcopilot.com","expires_at":4102444800}`), nil
-		case "/models":
-			return copilotJSONResp(200, `{"data":[{"id":"gpt-6.1-sol","model_picker_enabled":true,"policy":{"state":"unconfigured"},"capabilities":{"supports":{"tool_calls":true}}}]}`), nil
-		case "/models/gpt-6.1-sol/policy":
-			cancel()
-			return nil, req.Context().Err()
-		}
-		return nil, fmt.Errorf("unexpected request: %s", req.URL)
-	})
-	_, err := LoginGitHubCopilot(ctx, CopilotLoginCallbacks{OnPrompt: func(context.Context) (string, error) { return "", nil }})
-	if err == nil || !errors.Is(err, context.Canceled) || strings.HasPrefix(err.Error(), "github-copilot:") {
-		t.Fatalf("error = %v, want the cancellation itself with no github-copilot: prefix", err)
 	}
 }

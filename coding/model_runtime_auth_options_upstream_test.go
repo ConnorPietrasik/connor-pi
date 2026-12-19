@@ -73,42 +73,6 @@ func createRuntimeOnCredentials(t *testing.T, credentials ai.CredentialStore, ag
 	return runtime
 }
 
-// model-runtime-auth-options.test.ts:36 "accepts a pi-ai CredentialStore": ModelRuntime.create({credentials}) resolves the stored key from the injected store, and no auth.json is opened or created (model-runtime.ts:174).
-func TestCreateModelRuntimeAcceptsCredentialStoreUpstream(t *testing.T) {
-	t.Setenv("ANTHROPIC_API_KEY", "")
-	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
-	credentials := ai.NewInMemoryCredentialStore()
-	if _, err := credentials.Modify(t.Context(), "openai", func(*ai.Credential) (*ai.Credential, error) {
-		return &ai.Credential{Type: ai.CredentialAPIKey, Key: "stored-key"}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	agentDir := t.TempDir()
-	runtime := createRuntimeOnCredentials(t, credentials, agentDir)
-
-	check, err := runtime.CheckAuth(t.Context(), "openai")
-	if err != nil || check == nil || check.Type != ai.CredentialAPIKey {
-		t.Fatalf("CheckAuth = %+v, %v", check, err)
-	}
-	var model *ai.Model
-	for _, candidate := range runtime.GetModels() {
-		if candidate.ProviderMeta.ProviderID == "openai" {
-			model = candidate
-			break
-		}
-	}
-	if model == nil {
-		t.Fatal("the catalog is empty")
-	}
-	_, _, options, err := runtime.prepareRequest(t.Context(), model, ai.StreamOptions{})
-	if err != nil || options.APIKey != "stored-key" {
-		t.Fatalf("prepareRequest apiKey = %q, %v", options.APIKey, err)
-	}
-	if _, err := os.Stat(filepath.Join(agentDir, "auth.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("auth.json was opened despite an injected store: %v", err)
-	}
-}
-
 // model-runtime-auth-options.test.ts:44 "scopes provider availability reads and records refresh failures" on a wrapping CredentialStore passed as CreateModelRuntimeOptions.Credentials: a provider-scoped availability read touches only that provider, a failing read surfaces "Credential store read failed for <id>" and the Availability refresh error record, and a later unscoped refresh clears it.
 func TestCreateModelRuntimeScopesAvailabilityReadsUpstream(t *testing.T) {
 	credentials := &countingCredentialStore{CredentialStore: ai.NewInMemoryCredentialStore()}
@@ -175,23 +139,6 @@ func TestModelRuntimeRecordsRealStoreReadFailureUpstream(t *testing.T) {
 	}
 }
 
-// model-runtime-auth-options.test.ts:108 "attaches the provider's active auth status to every method option".
-func TestModelRuntimeAuthStatusForProviderWithBothMethodsUpstream(t *testing.T) {
-	credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{"openai": {Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
-	runtime, err := icodingagent.NewRequestAuthRuntime(t.Context(), icodingagent.RequestAuthRuntimeOptions{Credentials: credentials})
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider := runtime.GetProvider("openai")
-	if provider == nil || provider.Auth.OAuth == nil || provider.Auth.APIKey == nil {
-		t.Fatalf("the provider must offer both methods: %+v", provider)
-	}
-	check, err := runtime.CheckAuth(t.Context(), "openai")
-	if err != nil || check == nil || check.Type != ai.CredentialOAuth {
-		t.Fatalf("CheckAuth = %+v, %v", check, err)
-	}
-}
-
 // model-runtime-auth-options.test.ts:108 on ModelRuntime.create({credentials: AuthStorage.inMemory(...)}): the injected OAuth credential is the active credential. coding.ModelRuntime has no getProviders, so the method projection runs on the request-auth runtime above.
 func TestCreateModelRuntimeInjectedOAuthIsActiveAuthUpstream(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "")
@@ -201,21 +148,6 @@ func TestCreateModelRuntimeInjectedOAuthIsActiveAuthUpstream(t *testing.T) {
 	check, err := runtime.CheckAuth(t.Context(), "openai")
 	if err != nil || check == nil || check.Type != ai.CredentialOAuth {
 		t.Fatalf("CheckAuth = %+v, %v", check, err)
-	}
-}
-
-// model-runtime-auth-options.test.ts:126 on ModelRuntime.create({credentials}): the create-time refresh publishes OAuth usage from the injected store without a later availability call, and only this provider is a subscription.
-func TestCreateModelRuntimeInjectedSubscriptionOAuthUpstream(t *testing.T) {
-	credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{
-		"openai":     {Type: ai.CredentialOAuth, Access: "openai-access", Refresh: "openai-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
-		"openrouter": {Type: ai.CredentialOAuth, Access: "openrouter-key", Refresh: "", Expires: 9007199254740991},
-		"radius":     {Type: ai.CredentialOAuth, Access: "radius-access", Refresh: "radius-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()},
-	})
-	runtime := createRuntimeOnCredentials(t, credentials, t.TempDir())
-	for _, id := range []string{"openai", "openrouter", "radius"} {
-		if !runtime.IsUsingOAuth(id) || runtime.IsUsingSubscription(id) != (id == "openai") {
-			t.Fatalf("%s OAuth=%v subscription=%v", id, runtime.IsUsingOAuth(id), runtime.IsUsingSubscription(id))
-		}
 	}
 }
 

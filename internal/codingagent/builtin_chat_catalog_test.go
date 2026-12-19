@@ -2,8 +2,6 @@ package codingagent
 
 import (
 	"reflect"
-	"strconv"
-	"sync"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -50,52 +48,6 @@ func checkBuiltinChatCatalog(t *testing.T, stage string) int {
 	return listed
 }
 
-// builtinChatCatalog lists what ai.ListModels lists for every provider, in order, shares one clipped list per provider, and follows a change of the stripped APIs (a Piglet's strip list is applied at startup).
-func TestBuiltinChatCatalogListsWhatListModelsLists(t *testing.T) {
-	all := checkBuiltinChatCatalog(t, "stock")
-	if allocs := testing.AllocsPerRun(20, func() { builtinChatCatalogSink = builtinChatCatalog("anthropic") }); allocs != 0 {
-		t.Fatalf("builtinChatCatalog = %v allocations, want 0", allocs)
-	}
-	undo := pigstrip.Strip(pigstrip.ListAPIs, string(ai.APIOpenAICompletions))
-	stripped := checkBuiltinChatCatalog(t, "openai-completions stripped")
-	undo()
-	if stripped >= all {
-		t.Fatalf("stripping openai-completions left %d of %d models", stripped, all)
-	}
-	if restored := checkBuiltinChatCatalog(t, "strip undone"); restored != all {
-		t.Fatalf("undoing the strip lists %d models, want %d", restored, all)
-	}
-	if catalogs := currentBuiltinChatCatalogs.Load(); len(catalogs.byProvider) > len(ai.ListProviders()) {
-		t.Fatalf("the catalog keeps %d lists for %d providers", len(catalogs.byProvider), len(ai.ListProviders()))
-	}
-}
-
-// Callers on several goroutines share the first list of a provider, each time the stripped APIs change.
-func TestBuiltinChatCatalogIsSharedAcrossGoroutines(t *testing.T) {
-	const callers = 16
-	for round := range 50 {
-		undo := pigstrip.Strip(pigstrip.ListAPIs, "no-such-api-"+strconv.Itoa(round))
-		firsts := make([]*ai.GeneratedModel, callers)
-		start := make(chan struct{})
-		var wg sync.WaitGroup
-		for i := range callers {
-			wg.Go(func() {
-				<-start
-				firsts[i] = &builtinChatCatalog("openai")[0]
-			})
-		}
-		close(start)
-		wg.Wait()
-		for _, first := range firsts {
-			if first != &builtinChatCatalog("openai")[0] {
-				undo()
-				t.Fatalf("round %d: concurrent callers got different lists", round)
-			}
-		}
-		undo()
-	}
-}
-
 // windowOfGeneratedModels reports whether list is a window of ai.GeneratedModels rather than a copy.
 func windowOfGeneratedModels(list []ai.GeneratedModel) bool {
 	for i := range ai.GeneratedModels {
@@ -104,83 +56,6 @@ func windowOfGeneratedModels(list []ai.GeneratedModel) bool {
 		}
 	}
 	return false
-}
-
-// A provider whose offered models sit together in the generated catalog gets a window of it, without a copy; a strip that leaves gaps gets a copy of exactly the offered models.
-func TestBuiltinChatCatalogSharesTheGeneratedCatalog(t *testing.T) {
-	windows := 0
-	for _, id := range ai.ListProviders() {
-		if got := builtinChatCatalog(id); len(got) > 0 {
-			if !windowOfGeneratedModels(got) {
-				t.Fatalf("builtinChatCatalog(%q) copied models that sit together in the generated catalog", id)
-			}
-			windows++
-		}
-	}
-	if windows == 0 {
-		t.Fatal("no provider lists a bundled chat model")
-	}
-
-	// Stripping an API whose offered models sit between the provider's other offered models leaves a gap.
-	// A provider this fork stripped a whole API out of can offer one API and therefore never gap, so the
-	// search skips the APIs the build already removed.
-	already := make(map[ai.API]bool)
-	for _, api := range ai.StrippableAPIs() {
-		already[api] = true
-	}
-	var gapped, api string
-	for i := range ai.GeneratedModels {
-		model := ai.GeneratedModels[i]
-		if already[model.API] {
-			continue
-		}
-		kept, gap := 0, false
-		for j := range ai.GeneratedModels {
-			other := ai.GeneratedModels[j]
-			if other.Provider != model.Provider || already[other.API] || other.API == model.API {
-				continue
-			}
-			if kept > 0 && j > 0 && ai.GeneratedModels[j-1].Provider == model.Provider && !already[ai.GeneratedModels[j-1].API] && ai.GeneratedModels[j-1].API == model.API {
-				gap = true
-			}
-			kept++
-		}
-		if gap {
-			gapped, api = model.Provider, string(model.API)
-			break
-		}
-	}
-	if gapped != "" {
-		// A gap forces a copy: the remainder is not a window of the generated catalog.
-		undo := pigstrip.Strip(pigstrip.ListAPIs, api)
-		defer undo()
-		checkBuiltinChatCatalog(t, api+" stripped")
-		if got := builtinChatCatalog(gapped); len(got) == 0 || windowOfGeneratedModels(got) {
-			t.Fatalf("stripping %s from %s: %d models, window %v; want a copy of the rest", api, gapped, len(got), len(got) > 0 && windowOfGeneratedModels(got))
-		}
-		return
-	}
-	// This build offers no provider whose models of two APIs interleave, so every strip leaves a provider
-	// with one contiguous API and a window is the right answer. Assert that instead: each strip yields
-	// exactly the models the strip leaves, never a stale window over a model the strip removed.
-	for _, api := range ai.StrippableAPIs() {
-		if api == "" || already[api] {
-			continue
-		}
-		name := string(api)
-		undo := pigstrip.Strip(pigstrip.ListAPIs, name)
-		checkBuiltinChatCatalog(t, name+" stripped")
-		for _, id := range ai.ListProviders() {
-			got := builtinChatCatalog(id)
-			for i := range got {
-				if got[i].Provider == id && string(got[i].API) == string(api) {
-					undo()
-					t.Fatalf("stripping %s still listed %s/%s", api, id, got[i].ID)
-				}
-			}
-		}
-		undo()
-	}
 }
 
 // providerOfAPI is the first bundled provider with a model on api.
@@ -212,59 +87,4 @@ func TestBuiltinChatCatalogDoesNotAllocateWhileAnAPIIsStripped(t *testing.T) {
 	if allocs := testing.AllocsPerRun(20, func() { builtinChatCatalogSink = builtinChatCatalog("anthropic") }); allocs != 0 {
 		t.Fatalf("builtinChatCatalog = %v allocations with an API stripped, want 0", allocs)
 	}
-}
-
-// A strip recorded between two lookups is seen by the next one, and its undo too: the catalog never serves a model of a stripped API.
-func TestBuiltinChatCatalogSeesAStripBetweenTwoLookups(t *testing.T) {
-	api := ai.APIOpenAICompletions
-	provider := providerOfAPI(t, api)
-	if !catalogHasAPI(builtinChatCatalog(provider), api) {
-		t.Fatalf("%s lists no %s model before the strip", provider, api)
-	}
-	undo := pigstrip.Strip(pigstrip.ListAPIs, string(api))
-	if catalogHasAPI(builtinChatCatalog(provider), api) {
-		t.Fatalf("%s still lists a %s model after the strip", provider, api)
-	}
-	again := pigstrip.Strip(pigstrip.ListAPIs, string(api))
-	again()
-	if catalogHasAPI(builtinChatCatalog(provider), api) {
-		t.Fatalf("a strip that recorded nothing, undone, brought back a %s model of %s", api, provider)
-	}
-	undo()
-	if !catalogHasAPI(builtinChatCatalog(provider), api) {
-		t.Fatalf("%s lists no %s model after the strip is undone", provider, api)
-	}
-}
-
-// Lookups racing a Strip never read a torn catalog, and once the Strip has returned every later lookup omits the API.
-func TestBuiltinChatCatalogLookupsRaceAStrip(t *testing.T) {
-	api := ai.APIOpenAICompletions
-	provider := providerOfAPI(t, api)
-	stop := make(chan struct{})
-	var readers sync.WaitGroup
-	for range 4 {
-		readers.Go(func() {
-			for {
-				select {
-				case <-stop:
-					return
-				default:
-					_ = builtinChatCatalog(provider)
-					_ = builtinChatModels(provider)
-				}
-			}
-		})
-	}
-	for range 50 {
-		undo := pigstrip.Strip(pigstrip.ListAPIs, string(api))
-		if catalogHasAPI(builtinChatCatalog(provider), api) {
-			t.Error("a lookup after the strip returned a model of the stripped API")
-		}
-		undo()
-		if !catalogHasAPI(builtinChatCatalog(provider), api) {
-			t.Error("a lookup after the undo omitted the API")
-		}
-	}
-	close(stop)
-	readers.Wait()
 }

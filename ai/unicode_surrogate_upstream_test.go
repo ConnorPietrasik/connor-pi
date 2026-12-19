@@ -1,11 +1,7 @@
 package ai
 
 import (
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"strings"
-	"testing"
 )
 
 type unicodeUpstreamCase struct {
@@ -13,71 +9,6 @@ type unicodeUpstreamCase struct {
 	kind                  int
 	oauth                 bool
 	effort                string
-}
-
-func TestUnicodeSurrogateUpstream(t *testing.T) {
-	for _, tc := range unicodeUpstreamCases() {
-		if !BuiltCatalogModel(tc.provider + "/" + tc.model) {
-			// A build with this API's pig_strip tag has no provider for the row.
-			continue
-		}
-		t.Run(tc.provider+"/"+tc.model+"/"+tc.name, func(t *testing.T) {
-			model, ok := LookupModelExact(tc.provider + "/" + tc.model)
-			if !ok {
-				t.Fatal("missing upstream model")
-			}
-			request, text := unicodeToolRequest(model, tc.kind)
-			expected := text
-			if tc.kind == 2 {
-				expected = strings.ReplaceAll(text, "\xed\xa0\xbd", "")
-			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				body, err := decodeMatrixRequest(r)
-				if err != nil {
-					t.Error(err)
-					w.WriteHeader(http.StatusBadRequest)
-					return
-				}
-				// The faux endpoint validates the original text and Pi's sanitized unpaired-code-unit result before responding.
-				if !jsonContainsText(body, expected) {
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(http.StatusBadRequest)
-					_, _ = io.WriteString(w, `{"error":{"message":"tool text was lost or changed"}}`)
-					return
-				}
-				writeMatrixUsageResponse(t, w, model.API, "The tool returned text.", false)
-			}))
-			defer server.Close()
-			provider := newMatrixProvider(t, model, server.URL, tc.oauth)
-			defer func() {
-				if err := provider.Close(); err != nil {
-					t.Error(err)
-				}
-			}()
-			options := StreamOptions{IsReasoning: model.Reasoning, ReasoningEffort: tc.effort, ModelCost: model.ToModel().CostRates(), Transport: TransportSSE}
-			stream, err := provider.Stream(invalidRequest(t), NormalizeContext(request), options)
-			if err != nil {
-				t.Fatal(err)
-			}
-			response := stream.Result()
-			if response.StopReason == StopReasonError || response.ErrorMessage != "" {
-				t.Fatalf("stopReason=%s error=%s", response.StopReason, response.ErrorMessage)
-			}
-			if tc.kind == 1 {
-				hasText := false
-				for _, block := range response.Content {
-					if _, ok := block.(TextContent); ok {
-						hasText = true
-					}
-				}
-				if !hasText {
-					t.Fatal("missing text response")
-				}
-			} else if len(response.Content) == 0 {
-				t.Fatal("empty response")
-			}
-		})
-	}
 }
 
 func jsonContainsText(value any, text string) bool {

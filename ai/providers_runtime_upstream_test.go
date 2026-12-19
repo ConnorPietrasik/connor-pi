@@ -2,57 +2,11 @@ package ai_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding"
 )
-
-// .upstream/v0.99.1/packages/ai/test/providers.test.ts:56: builtinModels() registers builtinProviders(), each with
-// models of every type (getAllModels), so the classifier-only typesafe provider is registered too.
-func TestBuiltinModelsRuntimeRegistersCatalog(t *testing.T) {
-	builtin := ai.BuiltinModels()
-	providers := builtin.GetProviders()
-	// The catalog without google-ai-ultra (requires an app-supplied Google client, excluded from BuiltinProviders()) and
-	// without the providers this fork strips: every catalog model of one sits on an API it builds no provider for.
-	var catalog int
-	for _, id := range ai.ListProviders() {
-		if id == string(ai.KnownProviderGoogleAIUltra) || ai.ProviderStripped(id) {
-			continue
-		}
-		catalog++
-	}
-	if len(providers) != len(ai.BuiltinProviders()) || len(providers) != catalog {
-		t.Fatalf("runtime providers=%d builtin providers=%d catalog providers=%d", len(providers), len(ai.BuiltinProviders()), catalog)
-	}
-	if !slices.ContainsFunc(providers, func(p *ai.ModelsProvider) bool { return p.ID == "openai" }) || len(builtin.GetModels()) <= 500 {
-		t.Fatalf("incomplete builtin runtime: %d models", len(builtin.GetModels()))
-	}
-	for _, provider := range providers {
-		list := builtin.GetAllModels(provider.ID)
-		if len(list) == 0 {
-			t.Fatal("provider has no runtime models", provider.ID)
-		}
-		for _, model := range list {
-			if model.ProviderID() != provider.ID {
-				t.Fatal("model of another provider", provider.ID, model.ProviderID())
-			}
-		}
-	}
-	services, err := coding.CreateAgentSessionServices(coding.CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	openai := services.ModelRuntime().GetModel("openai", "gpt-4.1")
-	if openai == nil || openai.ProviderMeta.API != ai.APIOpenAIResponses {
-		t.Fatal("missing OpenAI API model")
-	}
-	radius := services.ModelRuntime().GetModel("radius", "balanced")
-	if radius == nil || radius.ProviderMeta.API != ai.APIPiMessages || radius.ProviderMeta.ProviderID != "radius" {
-		t.Fatal("missing Radius model")
-	}
-}
 
 // .upstream/v0.87.1/packages/ai/test/providers.test.ts:734
 func TestFauxQueuedResponsesThroughModelRuntime(t *testing.T) {

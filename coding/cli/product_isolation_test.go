@@ -163,10 +163,6 @@ func TestRawPigContainsNoPlatformAPIPaths(t *testing.T) {
 			if entry.Name() == ".upstream" || entry.Name() == "testdata" || entry.Name() == "tmp" {
 				return filepath.SkipDir
 			}
-			// internal/modelgen is not part of the Pig binary and talks to a platform HTTP route, not to a model API.
-			if rel, relErr := filepath.Rel(root, path); relErr == nil && filepath.ToSlash(rel) == "internal/modelgen" {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {

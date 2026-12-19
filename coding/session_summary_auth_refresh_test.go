@@ -369,23 +369,6 @@ func summaryAuthSession(t *testing.T, shape summaryAuthShape, turn bool) (*summa
 	return world, services, session
 }
 
-// The pure layer: the request auth a summary resolves for the Session the CLI builds. Pi pre-resolves nothing for it (agent-session.ts:603 runtimeStreamFunctions
-// check), so the stream resolves the credential of every request when it sends it, as a turn's does.
-func TestSummarizationRequestResolvesNoCredentialForARuntimeSession(t *testing.T) {
-	for _, shape := range summaryAuthShapes() {
-		t.Run(shape.name, func(t *testing.T) {
-			_, _, session := summaryAuthSession(t, shape, false)
-			request, err := session.prepareSummarizationRequest(t.Context(), session.Model())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if request.apiKey != "" || len(request.headers) != 0 || len(request.env) != 0 {
-				t.Fatalf("the summary request carries credentials resolved before it streams: apiKey=%q headers=%v env=%v", request.apiKey, request.headers, request.env)
-			}
-		})
-	}
-}
-
 // summaryOperation is one non-turn model request path that resolves its request auth through prepareSummarizationRequest.
 type summaryOperation struct {
 	name string
@@ -425,90 +408,6 @@ func summaryOperations() []summaryOperation {
 	}
 }
 
-// The nearest caller: a summary that takes more than one attempt (a transient failure, then the retry after its backoff) while the credential expires, after a
-// turn that succeeded with the same Session. The retry must carry a credential resolved when it is sent.
-func TestSummaryAttemptsEachSendAFreshCredentialAfterExpiry(t *testing.T) {
-	for _, shape := range summaryAuthShapes() {
-		if shape.offline {
-			continue
-		}
-		for _, operation := range summaryOperations() {
-			t.Run(shape.name+"/"+operation.name, func(t *testing.T) {
-				world, services, session := summaryAuthSession(t, shape, true)
-				turnBearer := world.bearers()[0]
-				world.arm(1, func(n int) {
-					if n == 1 {
-						world.advance(services, shape.credentialProvider, 31*time.Minute)
-					}
-				})
-				refreshesBefore := world.refreshes()
-				if err := operation.run(t, session); err != nil {
-					t.Fatalf("%s: %v; seen %q", operation.name, err, world.bearers())
-				}
-				bearers := world.bearers()
-				if len(bearers) != 2 {
-					t.Fatalf("the summary sent %d requests, want the failed one and its retry: %q", len(bearers), bearers)
-				}
-				if shape.expires && bearers[1] == bearers[0] {
-					t.Fatalf("the retry after expiry sent the expired credential %q again", bearers[1])
-				}
-				wantRefreshes := 0
-				if shape.expires {
-					wantRefreshes = 1
-				}
-				if got := world.refreshes() - refreshesBefore; got != wantRefreshes {
-					t.Fatalf("the summary refreshed the credential %d times across the expiry, want %d", got, wantRefreshes)
-				}
-				if shape.expires && bearers[0] != turnBearer {
-					t.Fatalf("the first summary request sent %q, the turn sent %q: the credential had not expired yet", bearers[0], turnBearer)
-				}
-				if shape.expires {
-					refreshed, found, err := services.Auth().Get(shape.credentialProvider)
-					if err != nil || !found {
-						t.Fatalf("stored credential = %+v, %v, %v", refreshed, found, err)
-					}
-					if strings.Contains(bearers[0], refreshed.Access) || !strings.Contains(bearers[1], refreshed.Access) {
-						t.Fatalf("the attempts sent %q, want the old token and then the refreshed %q", bearers, refreshed.Access)
-					}
-				}
-			})
-		}
-	}
-}
-
-// Fresh credentials and credentials that expired before the summary started are both resolved by the stream, as a turn's are.
-func TestCompactionResolvesCredentialWhenItStartsFreshAndExpired(t *testing.T) {
-	for _, shape := range summaryAuthShapes() {
-		for _, expired := range []bool{false, true} {
-			if shape.offline {
-				continue
-			}
-			t.Run(fmt.Sprintf("%s/expired=%t", shape.name, expired), func(t *testing.T) {
-				world, services, session := summaryAuthSession(t, shape, true)
-				if expired {
-					world.advance(services, shape.credentialProvider, 31*time.Minute)
-				}
-				world.arm(0, nil)
-				refreshesBefore := world.refreshes()
-				result, err := session.Compact(t.Context(), "")
-				if err != nil || !strings.Contains(result.Summary, "summary text") {
-					t.Fatalf("compaction = %+v, %v; seen %q", result, err, world.bearers())
-				}
-				if bearers := world.bearers(); len(bearers) != 1 {
-					t.Fatalf("the summary sent %d requests: %q", len(bearers), bearers)
-				}
-				wantRefreshes := 0
-				if shape.expires && expired {
-					wantRefreshes = 1
-				}
-				if got := world.refreshes() - refreshesBefore; got != wantRefreshes {
-					t.Fatalf("the summary refreshed the credential %d times, want %d", got, wantRefreshes)
-				}
-			})
-		}
-	}
-}
-
 // An API key has nothing to refresh: the provider's refusal of it surfaces as the summary's error after one request, with no retry loop and no token endpoint call.
 func TestSummaryWithARefusedAPIKeySurfacesTheProviderErrorOnce(t *testing.T) {
 	for _, shape := range summaryAuthShapes() {
@@ -535,51 +434,5 @@ func TestSummaryWithARefusedAPIKeySurfacesTheProviderErrorOnce(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// Hermetic failure: the refresh the summary needs is refused. The error surfaces once, as Pi's refresh failure does for a turn, no request carries a dead
-// credential, and automatic compaction leaves the Session consistent: no compaction entry, one end event.
-func TestAutoCompactionSurfacesRefreshFailureOnce(t *testing.T) {
-	for _, shape := range summaryAuthShapes() {
-		if !shape.expires || shape.offline {
-			continue
-		}
-		t.Run(shape.name, func(t *testing.T) {
-			world, services, session := summaryAuthSession(t, shape, true)
-			world.advance(services, shape.credentialProvider, 31*time.Minute)
-			world.mu.Lock()
-			world.refreshStatus = http.StatusUnauthorized
-			world.mu.Unlock()
-			world.arm(0, nil)
-			var mu sync.Mutex
-			var ends []agent.CompactionEndEvent
-			session.Subscribe(func(event agent.AgentEvent) {
-				if end, ok := event.(agent.CompactionEndEvent); ok {
-					mu.Lock()
-					ends = append(ends, end)
-					mu.Unlock()
-				}
-			})
-			refreshesBefore := world.refreshes()
-			compacted, err := session.runAutoCompaction(t.Context(), "threshold", false)
-			if compacted || err != nil {
-				t.Fatalf("runAutoCompaction = %v, %v", compacted, err)
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			if len(ends) != 1 || !strings.HasPrefix(ends[0].ErrorMessage, "Auto-compaction failed: ") || !strings.Contains(ends[0].ErrorMessage, "summarization failed: OAuth refresh failed for "+shape.credentialProvider) {
-				t.Fatalf("end events = %+v", ends)
-			}
-			if bearers := world.bearers(); len(bearers) != 0 {
-				t.Fatalf("a request was sent although its credential could not be resolved: %q", bearers)
-			}
-			if got := world.refreshes() - refreshesBefore; got != 1 {
-				t.Fatalf("the refused refresh was attempted %d times, want once", got)
-			}
-			if got := len(suiteCompactions(t, session)); got != 0 {
-				t.Fatalf("the failed compaction left %d compaction entries", got)
-			}
-		})
 	}
 }

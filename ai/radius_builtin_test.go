@@ -10,32 +10,6 @@ import (
 	"testing"
 )
 
-// providers/all.ts:169: builtinProviders() builds Radius with radiusProvider(), so builtinModels() (and compat.ts:217) refreshes the account's gateway catalog instead of serving a static one.
-func TestBuiltinModelsRadiusIsRadiusProvider(t *testing.T) {
-	requests := routeRadiusGateway(t, func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Header().Set("content-type", "application/json")
-		_, _ = writer.Write([]byte(radiusTestConfig))
-	})
-	credentials := NewInMemoryCredentialStore()
-	if err := setRadiusKey(credentials); err != nil {
-		t.Fatal(err)
-	}
-	models := BuiltinModels(CreateModelsOptions{Credentials: credentials, ModelsStore: NewInMemoryModelsStore()})
-	provider := models.GetProvider("radius")
-	if provider == nil || provider.RefreshModels == nil {
-		t.Fatal("builtin radius provider has no refreshModels")
-	}
-	if result := models.Refresh(context.Background(), ModelsRefreshOptions{Providers: []string{"radius"}}); len(result.Errors) != 0 || result.Aborted {
-		t.Fatalf("refresh = %+v", result)
-	}
-	if ids := radiusModelIDs(models.GetModels("radius")); !slices.Equal(ids, []string{"balanced", "organization-only"}) {
-		t.Fatalf("builtin radius models after refresh = %v", ids)
-	}
-	if recorded := requests(); len(recorded) != 1 || recorded[0].URL != "https://radius.pi.dev/v1/config" {
-		t.Fatalf("requests = %+v", recorded)
-	}
-}
-
 // Ported through createModels from radius-provider.test.ts "replaces the static public catalog with a cached catalog without network access".
 func TestRadiusProviderModelsRestoreCachedCatalogOffline(t *testing.T) {
 	routeRadiusGateway(t, func(http.ResponseWriter, *http.Request) { t.Error("offline refresh contacted the gateway") })

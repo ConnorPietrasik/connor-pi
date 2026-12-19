@@ -1,8 +1,6 @@
 package ai
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -49,67 +47,6 @@ func textAfterCall() []Message {
 		validityToolResult("a"),
 		AssistantMessage{Content: []AssistantContentBlock{TextContent{Text: "done"}}, StopReason: StopReasonStop},
 		UserMessage{Content: UserText("next prompt")},
-	}
-}
-
-// A provider that receives a tool result with no tool call in the previous assistant message is a bug in the code that built the history, whatever the provider answers. In a test binary the request checker records it on every API's send path: wire bodies for the JSON APIs, the Converse input for Bedrock, and the transcript for every provider.
-func TestProviderSendSeamChecksEveryAPIsRequest(t *testing.T) {
-	for _, spec := range []string{
-		"anthropic/claude-sonnet-4-6", "openai/gpt-5", "openai-codex/gpt-5.6-sol", "groq/openai/gpt-oss-120b",
-		"google/gemini-2.5-flash", "mistral/mistral-medium-latest",
-	} {
-		if !BuiltCatalogModel(spec) {
-			// A build with the pig_strip tag of this model's API has no provider to send its request.
-			continue
-		}
-		t.Run(spec, func(t *testing.T) {
-			model, ok := LookupModelExact(spec)
-			if !ok {
-				t.Fatalf("model %s is not in the catalog", spec)
-			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusBadRequest)
-				_, _ = w.Write([]byte(`{"error":{"message":"rejected"}}`))
-			}))
-			defer server.Close()
-			provider := newMatrixProvider(t, model, server.URL, false)
-			t.Cleanup(func() {
-				if err := provider.Close(); err != nil {
-					t.Error(err)
-				}
-			})
-			send := func(messages []Message) []string {
-				ctx, collector := requestvalidity.Collect(t.Context())
-				stream, err := provider.Stream(ctx, NormalizeContext(Context{Messages: messages}), StreamOptions{
-					Transport: TransportSSE,
-				})
-				if err == nil && stream != nil {
-					_ = stream.Result()
-				}
-				return collector.Violations()
-			}
-			if got := send(validToolFlow()); len(got) != 0 {
-				t.Fatalf("a valid tool flow was reported: %v", got)
-			}
-			if got := send(textAfterCall()); len(got) != 0 {
-				t.Fatalf("text after a tool call in one assistant message was reported: %v", got)
-			}
-			got := send(orphanAfterSummary())
-			if len(got) == 0 {
-				t.Fatal("the orphan tool results were not reported")
-			}
-			// The transcript check reports the history for every provider; the API's own check reports the request its converter
-			// built, and the Codex module checks its body under the openai-responses contract it shares.
-			wireAPI := string(model.API)
-			if wireAPI == string(APIOpenAICodexResponses) {
-				wireAPI = string(APIOpenAIResponses)
-			}
-			rule := " result-has-call"
-			if !strings.Contains(strings.Join(got, "\n"), wireAPI+rule) {
-				t.Fatalf("violations = %v, want a %s%s from the converted request", got, wireAPI, rule)
-			}
-		})
 	}
 }
 

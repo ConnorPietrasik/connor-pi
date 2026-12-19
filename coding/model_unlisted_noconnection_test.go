@@ -107,46 +107,6 @@ func completeOnce(t *testing.T, services *AgentSessionServices, model *ai.Model)
 	services.ModelRuntime().CompleteSimple(ctx, model, ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("hello")}}}, ai.StreamOptions{MaxRetries: new(0)})
 }
 
-// A model nothing lists is no model: no entry that names one by provider and id makes a request, to the provider's host or to any other, with the provider's credential. The cell is the credential
-// disclosure of v0.7.0: a bare object of an API-key provider went as OpenAI chat completions to api.openai.com with that provider's key. Each shape runs a control first (a listed model of the same provider
-// does reach the counter), so zero connections after the unlisted ids is a measurement, not a proxy that was never consulted.
-func TestUnlistedModelMakesNoConnection(t *testing.T) {
-	for _, sh := range unlistedShapes() {
-		t.Run(sh.name, func(t *testing.T) {
-			counter := newConnectionCounter(t)
-			counter.routeAllRequestsTo(t)
-			sh.models = strings.ReplaceAll(sh.models, "https://acme.example/v1", "http://"+counter.addr+"/v1")
-			services := unlistedServices(t, sh, "")
-			listed := services.ModelRuntime().GetModel(sh.provider, sh.listedID)
-			if listed == nil {
-				t.Fatalf("the runtime does not list %s/%s", sh.provider, sh.listedID)
-			}
-			entries := unlistedModelEntries(t, services, listed)
-			for name, call := range entries {
-				for _, id := range []string{"not-listed-anywhere", "gpt-4o-mini", "gpt-5.4"} {
-					if sh.listedID == id {
-						continue
-					}
-					if err := call(sh.provider, id); err == nil || err.Error() != "Model not found: "+sh.provider+"/"+id {
-						t.Errorf("%s of %s/%s: error %v, want 'Model not found: %s/%s'", name, sh.provider, id, err, sh.provider, id)
-					}
-				}
-			}
-			if got := counter.count.Load(); got != 0 {
-				t.Fatalf("%d connections after the unlisted ids; want none", got)
-			}
-			model, err := BuildModel(sh.provider+"/"+sh.listedID, services)
-			if err != nil {
-				t.Fatal(err)
-			}
-			completeOnce(t, services, model)
-			if counter.count.Load() == 0 {
-				t.Fatalf("control: a request for the listed model %s/%s reached no counter, so the cell above measured nothing", sh.provider, sh.listedID)
-			}
-		})
-	}
-}
-
 // A provider object that fills its API in itself (the Copilot shape) posts to its own host for whatever model it is handed; an id it does not list is never handed to it.
 func TestUnlistedModelOfAProviderObjectMakesNoConnection(t *testing.T) {
 	counter := newConnectionCounter(t)

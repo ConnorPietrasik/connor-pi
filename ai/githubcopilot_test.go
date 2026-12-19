@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -10,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -708,114 +706,6 @@ func TestCopilotEnvTokenFallback(t *testing.T) {
 
 // ─── parseGitHubCopilotModelCatalog ────────────────────────────────────────────
 
-// TestParseGitHubCopilotModelCatalog mirrors upstream parseGitHubCopilotModelCatalog
-// (github-copilot.ts:93-133): only a model whose account policy state is
-// "unconfigured" needs a policy-enable POST, and an unconfigured model that
-// pig's catalog doesn't recognize is never enabled.
-func TestParseGitHubCopilotModelCatalog(t *testing.T) {
-	item := func(id string, pickerEnabled bool, policyState string, toolCalls any) map[string]any {
-		m := map[string]any{"id": id, "model_picker_enabled": pickerEnabled}
-		if policyState != "" {
-			m["policy"] = map[string]any{"state": policyState}
-		}
-		if toolCalls != nil {
-			m["capabilities"] = map[string]any{"supports": map[string]any{"tool_calls": toolCalls}}
-		}
-		return m
-	}
-	body := func(items ...map[string]any) []byte {
-		raw := make([]any, len(items))
-		for i, it := range items {
-			raw[i] = it
-		}
-		b, err := json.Marshal(map[string]any{"data": raw})
-		if err != nil {
-			t.Fatalf("marshal fixture: %v", err)
-		}
-		return b
-	}
-
-	cases := []struct {
-		name                string
-		body                []byte
-		allowPolicyFallback bool
-		wantAvailable       []string
-		wantPolicy          []string
-		wantErr             bool
-	}{
-		{
-			name:          "already enabled needs no policy call",
-			body:          body(item("gpt-4o", true, "enabled", true)),
-			wantAvailable: []string{"gpt-4o"},
-		},
-		{
-			name:          "unconfigured known model needs a policy call",
-			body:          body(item("gpt-6.1-sol", true, "unconfigured", true)),
-			wantAvailable: []string{"gpt-6.1-sol"},
-			wantPolicy:    []string{"gpt-6.1-sol"},
-		},
-		{
-			name:          "unconfigured unknown model is picker-visible but not policy-enabled",
-			body:          body(item("not-a-real-copilot-model", true, "unconfigured", true)),
-			wantAvailable: []string{"not-a-real-copilot-model"},
-		},
-		{
-			name: "disabled state drops the model from the picker",
-			body: body(item("gpt-6.1-sol", true, "disabled", true)),
-		},
-		{
-			name: "tool_calls:false drops the model entirely",
-			body: body(item("gpt-6.1-sol", true, "unconfigured", false)),
-		},
-		{
-			name:                "policy fallback surfaces an enabled model despite picker=false",
-			body:                body(item("gpt-6.1-sol", false, "enabled", true)),
-			allowPolicyFallback: true,
-			wantAvailable:       []string{"gpt-6.1-sol"},
-		},
-		{
-			name:                "policy fallback also authorizes an unconfigured model despite picker=false",
-			body:                body(item("gpt-6.1-sol", false, "unconfigured", true)),
-			allowPolicyFallback: true,
-			wantPolicy:          []string{"gpt-6.1-sol"},
-		},
-		{
-			name:    "missing data key is rejected",
-			body:    []byte(`{}`),
-			wantErr: true,
-		},
-		{
-			name:    "non-array data is rejected",
-			body:    []byte(`{"data":"nope"}`),
-			wantErr: true,
-		},
-		{
-			name: "empty catalog",
-			body: body(),
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := parseGitHubCopilotModelCatalog(tc.body, tc.allowPolicyFallback)
-			if tc.wantErr {
-				if err == nil {
-					t.Fatal("expected error, got nil")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !slices.Equal(got.AvailableModelIDs, tc.wantAvailable) {
-				t.Errorf("AvailableModelIDs = %v, want %v", got.AvailableModelIDs, tc.wantAvailable)
-			}
-			if !slices.Equal(got.PolicyModelIDs, tc.wantPolicy) {
-				t.Errorf("PolicyModelIDs = %v, want %v", got.PolicyModelIDs, tc.wantPolicy)
-			}
-		})
-	}
-}
-
 // ─── copilotRetryDelay ──────────────────────────────────────────────────────────
 
 // TestCopilotRetryDelay mirrors upstream fetchWithRateLimitRetry's backoff
@@ -868,91 +758,6 @@ func copilotJSONResp(status int, body string) *http.Response {
 	}
 }
 
-// TestLoginGitHubCopilot_PolicyOnlyForUnconfigured is a serialized-request
-// regression test for parity-triage.md cluster C8: upstream 0.87.1
-// loginGitHubCopilot posts /models/{id}/policy only for catalog models whose
-// account policy is "unconfigured" (github-copilot.ts:93-133, 471-480), and
-// only prints "Enabling models..." when that list is non-empty.
-//
-// This test fails on the pre-fix pig behavior: the old enableAllCopilotModels
-// posted a policy update to a fixed 14-model list unconditionally, so it
-// would have made a policy POST (and reported "Enabling models...") even
-// though this catalog says the model's policy is already "enabled".
-func TestLoginGitHubCopilot_PolicyOnlyForUnconfigured(t *testing.T) {
-	const copilotAccessToken = "tid=x;proxy-ep=proxy.individual.githubcopilot.com"
-	catalogBody := func(id, policyState string) string {
-		return fmt.Sprintf(`{"data":[{"id":%q,"model_picker_enabled":true,"policy":{"state":%q},"capabilities":{"supports":{"tool_calls":true}}}]}`, id, policyState)
-	}
-
-	run := func(t *testing.T, modelID, policyState string) (policyPaths []string, sawEnablingProgress bool) {
-		t.Helper()
-		withMockCopilotClient(t, func(req *http.Request) (*http.Response, error) {
-			switch {
-			case req.URL.Host == "github.com" && req.URL.Path == "/login/device/code":
-				return copilotJSONResp(200, `{"device_code":"dev-1","user_code":"CODE-1234","verification_uri":"https://github.com/login/device","interval":0,"expires_in":60}`), nil
-			case req.URL.Host == "github.com" && req.URL.Path == "/login/oauth/access_token":
-				return copilotJSONResp(200, `{"access_token":"ghu_test"}`), nil
-			case req.URL.Host == "api.github.com" && req.URL.Path == "/copilot_internal/v2/token":
-				return copilotJSONResp(200, fmt.Sprintf(`{"token":%q,"expires_at":4102444800}`, copilotAccessToken)), nil
-			case req.URL.Host == "api.individual.githubcopilot.com" && req.URL.Path == "/models":
-				return copilotJSONResp(200, catalogBody(modelID, policyState)), nil
-			case req.URL.Host == "api.individual.githubcopilot.com" && strings.HasPrefix(req.URL.Path, "/models/") && strings.HasSuffix(req.URL.Path, "/policy"):
-				reqBody, _ := io.ReadAll(req.Body)
-				if !strings.Contains(string(reqBody), `"state":"enabled"`) {
-					t.Errorf("policy POST body = %q, want state:enabled", reqBody)
-				}
-				if got := req.Header.Get("openai-intent"); got != "chat-policy" {
-					t.Errorf("openai-intent header = %q, want chat-policy", got)
-				}
-				if got := req.Header.Get("x-interaction-type"); got != "chat-policy" {
-					t.Errorf("x-interaction-type header = %q, want chat-policy", got)
-				}
-				if want := "Bearer " + copilotAccessToken; req.Header.Get("Authorization") != want {
-					t.Errorf("Authorization header = %q, want %q", req.Header.Get("Authorization"), want)
-				}
-				policyPaths = append(policyPaths, req.URL.Path)
-				return copilotJSONResp(200, `{"ok":true}`), nil
-			default:
-				return nil, fmt.Errorf("unexpected request: %s %s", req.Method, req.URL.String())
-			}
-		})
-
-		_, err := LoginGitHubCopilot(context.Background(), CopilotLoginCallbacks{
-			OnPrompt: func(context.Context) (string, error) { return "", nil },
-			OnAuth:   func(string, string) {},
-			OnProgress: func(msg string) {
-				if msg == "Enabling models..." {
-					sawEnablingProgress = true
-				}
-			},
-		})
-		if err != nil {
-			t.Fatalf("LoginGitHubCopilot: %v", err)
-		}
-		return policyPaths, sawEnablingProgress
-	}
-
-	t.Run("catalog model already enabled: no policy POST, no progress message", func(t *testing.T) {
-		paths, progress := run(t, "gpt-6.1-sol", "enabled")
-		if len(paths) != 0 {
-			t.Errorf("policy POSTs = %v, want none", paths)
-		}
-		if progress {
-			t.Error(`OnProgress("Enabling models...") called, want not called`)
-		}
-	})
-
-	t.Run("catalog model unconfigured: exactly one policy POST, progress message shown", func(t *testing.T) {
-		paths, progress := run(t, "gpt-6.1-sol", "unconfigured")
-		if want := []string{"/models/gpt-6.1-sol/policy"}; !slices.Equal(paths, want) {
-			t.Errorf("policy POSTs = %v, want %v", paths, want)
-		}
-		if !progress {
-			t.Error(`OnProgress("Enabling models...") not called, want called`)
-		}
-	})
-}
-
 // TestCopilotRuntimeTokenOutranksStoredCredential mirrors upstream's
 // RuntimeCredentials overlay: a runtime key (--api-key) is the bearer ahead
 // of a stored login and the env token, and clearing it reveals the stored
@@ -985,63 +790,6 @@ func TestCopilotRuntimeTokenOutranksStoredCredential(t *testing.T) {
 	}
 	if got, err := mgr.getBaseURL(context.Background()); err != nil || got != "https://api.enterprise.githubcopilot.com" {
 		t.Fatalf("baseURL after removal = %q, %v; want the OAuth token's proxy endpoint", got, err)
-	}
-}
-
-// TestNewCopilotProviderCatalogCompat asserts a Copilot provider built without
-// ModelMetadata still reads the generated github-copilot model's compat, as
-// upstream API leaves read model.compat. github-copilot.json gives
-// gemini-3.8-flash supportsStore false, so its request omits store (the system
-// instruction role is the openai-completions default for every host except
-// OpenAI's). The catalog's claude rows sit on anthropic-messages, which this
-// fork strips, so no case builds one.
-func TestNewCopilotProviderCatalogCompat(t *testing.T) {
-	cases := []struct {
-		model string
-		api   API
-		check func(t *testing.T, body string)
-	}{
-		{"gemini-3.8-flash", APIOpenAICompletions, func(t *testing.T, body string) {
-			if !strings.Contains(body, `"role":"system"`) || strings.Contains(body, `"role":"developer"`) {
-				t.Errorf("gemini-3.8-flash must send the system role: %s", body)
-			}
-			if strings.Contains(body, `"store"`) {
-				t.Errorf("gemini-3.8-flash must omit store (catalog compat supportsStore=false): %s", body)
-			}
-		}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.model, func(t *testing.T) {
-			auth, err := NewAuthStorage(t.TempDir() + "/auth.json")
-			if err != nil {
-				t.Fatal(err)
-			}
-			access := "tid=test;exp=9999999999;proxy-ep=proxy.enterprise.githubcopilot.com;"
-			if err := auth.Set("github-copilot", Credential{Type: CredentialOAuth, Refresh: "ghu", Access: access, Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
-				t.Fatal(err)
-			}
-			provider, err := NewCopilotProvider(CopilotProviderConfig{Auth: auth, Model: tc.model, API: tc.api, Reasoning: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var body string
-			fetch := &http.Client{Transport: copilotRoundTripper(func(request *http.Request) (*http.Response, error) {
-				data, _ := io.ReadAll(request.Body)
-				body = string(data)
-				return &http.Response{StatusCode: http.StatusBadRequest, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"stop"}}`))}, nil
-			})}
-			transcript := NormalizeContext(Context{
-				SystemPrompt: "system",
-				Messages:     []Message{UserMessage{Content: UserText("hi")}},
-				Tools:        []ToolSchema{{Name: "lookup", Description: "Look up", Parameters: map[string]any{"type": "object"}}},
-			})
-			// The stubbed 400 ends the request; only the captured body matters.
-			if stream, err := provider.Stream(t.Context(), transcript, StreamOptions{Fetch: fetch, IsReasoning: true}); err == nil {
-				for range stream.Events(t.Context()) {
-				}
-			}
-			tc.check(t, body)
-		})
 	}
 }
 

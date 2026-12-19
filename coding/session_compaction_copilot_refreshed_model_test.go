@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -98,90 +97,4 @@ func copilotFableSession(t *testing.T, handler func(n int, w http.ResponseWriter
 func copilotFableStream(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	_, _ = io.WriteString(w, copilotFableSummaryStream)
-}
-
-func TestCompactionOfARefreshedCopilotFableModelSendsTheModelRequest(t *testing.T) {
-	s, requests := copilotFableSession(t, func(_ int, w http.ResponseWriter) { copilotFableStream(w) })
-	// The thinkingLevelMap of the model has off: null, so the session level off is the lowest level the model supports.
-	if level := s.ThinkingLevel(); level != ai.ThinkingMinimal {
-		t.Fatalf("session level=%q", level)
-	}
-	if _, err := s.Compact(t.Context(), ""); err != nil {
-		t.Fatal(err)
-	}
-	got := requests()
-	if len(got) != 1 {
-		t.Fatalf("requests=%d", len(got))
-	}
-	request := got[0]
-	if request.path != "/responses" || request.authorization != "Bearer copilot-token" {
-		t.Fatalf("path=%q authorization=%q", request.path, request.authorization)
-	}
-	// The summary request names the refreshed model, asks for the output limit of the model (Pi 6fcb4867:
-	// no fixed cap), sends the reasoning effort at the clamped level, and carries no tools. It was written
-	// against the Messages wire; the members are the responses ones now.
-	want := map[string]any{"model": "zz-fixture-copilot-1", "max_output_tokens": float64(128000), "stream": true, "reasoning": map[string]any{"effort": "minimal", "summary": "auto"}}
-	for key, value := range want {
-		if fmt.Sprint(request.body[key]) != fmt.Sprint(value) {
-			t.Errorf("%s=%v, want %v", key, request.body[key], value)
-		}
-	}
-	if _, ok := request.body["tools"]; ok {
-		t.Error("summary request carries tools")
-	}
-}
-
-func TestCompactionFaultsOfARefreshedCopilotFableModelShowTheProviderText(t *testing.T) {
-	const overloaded = "503 Sorry, the upstream model provider is currently experiencing high demand. Please try another model.\n"
-	const promptCount = `{"error":{"message":"prompt token count of 1050000 exceeds the limit of 1000000","code":"model_max_prompt_tokens_exceeded"}}`
-	reply := func(status int, contentType, body string) func(int, http.ResponseWriter) {
-		return func(_ int, w http.ResponseWriter) {
-			w.Header().Set("Content-Type", contentType)
-			w.WriteHeader(status)
-			_, _ = io.WriteString(w, body)
-		}
-	}
-	for _, tc := range []struct {
-		name     string
-		handler  func(int, http.ResponseWriter)
-		wantErr  string
-		requests int // per Compact call: the first plus the retries of the retry policy for a transient status
-	}{
-		{"429 with retry-after", func(n int, w http.ResponseWriter) {
-			w.Header().Set("Retry-After", "1")
-			reply(429, "text/plain", "429 too many requests\n")(n, w)
-		}, "429 429 too many requests", 3},
-		{"prompt token count over the window", reply(400, "application/json", promptCount), "prompt token count of 1050000 exceeds the limit of 1000000", 1},
-		{"503 high demand", reply(503, "text/plain", overloaded), "503 " + overloaded, 3},
-		{"expired token", reply(401, "application/json", `{"type":"error","error":{"type":"authentication_error","message":"Unauthorized: token expired"}}`), "Unauthorized: token expired", 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s, requests := copilotFableSession(t, tc.handler)
-			var ends []agent.CompactionEndEvent
-			s.Subscribe(func(event agent.AgentEvent) {
-				if end, ok := event.(agent.CompactionEndEvent); ok {
-					ends = append(ends, end)
-				}
-			})
-			entries := len(s.inner.Load().GetBranch())
-			for attempt := 1; attempt <= 2; attempt++ {
-				_, err := s.Compact(t.Context(), "")
-				// The user sees the text of the provider after the prefix of Pi, never a bare "Compaction failed".
-				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-					t.Fatalf("attempt %d: error=%v, want it to contain %q", attempt, err, tc.wantErr)
-				}
-				end := ends[len(ends)-1]
-				if end.Aborted || end.HasResult || end.ErrorMessage != "Compaction failed: "+err.Error() {
-					t.Fatalf("attempt %d: compaction_end=%+v", attempt, end)
-				}
-				// An errored compaction writes no entry, as in Pi, and /compact can run again at once: it repeats the request.
-				if got := len(s.inner.Load().GetBranch()); got != entries {
-					t.Fatalf("attempt %d: %d entries, want %d", attempt, got, entries)
-				}
-				if got := len(requests()); got != attempt*tc.requests {
-					t.Fatalf("attempt %d: %d requests, want %d", attempt, got, attempt*tc.requests)
-				}
-			}
-		})
-	}
 }

@@ -30,30 +30,6 @@ func (testExternalOAuthProvider) StoreOAuthCredentials(ai.OAuthCredentials) (str
 }
 func (testExternalOAuthProvider) DeleteOAuthCredentials() (bool, error) { return true, nil }
 
-// Pi 0.99.2 interactive-mode.ts:5668-5694 getLoginProviderOptions names every entry provider.name, never the OAuth
-// flow's own name: openai.ts:11 "OpenAI" (flow "OpenAI (ChatGPT subscription)"), openai-codex.ts:10 "OpenAI Codex
-// (legacy)" (flow "OpenAI (ChatGPT Plus/Pro)") and meta.ts "Meta" (flow "Meta (Muse subscription)"). The names come
-// from the provider catalog for every built-in provider, not from a per-provider override.
-func TestOAuthProviderListMatchesUpstreamAccountProviderNames(t *testing.T) {
-	m := &InteractiveMode{opts: InteractiveModeOptions{AgentDir: t.TempDir()}}
-
-	providers := m.oauthProviderList("login-oauth")
-	for _, id := range ai.GeneratedProviders {
-		got, ok := findOAuthProvider(providers, id)
-		if !ok {
-			continue
-		}
-		if want := ai.ProviderDisplayName(id); got.Name != want {
-			t.Errorf("%s picker name = %q, want the catalog provider name %q", id, got.Name, want)
-		}
-	}
-	for id, want := range map[string]string{"openai": "OpenAI", "openrouter": "OpenRouter", "meta": "Meta"} {
-		if got, ok := findOAuthProvider(providers, id); !ok || got.Name != want {
-			t.Errorf("%s picker entry = %+v (found %v), want name %q", id, got, ok, want)
-		}
-	}
-}
-
 // A provider outside the catalog (an extension's OAuth provider) keeps the name its OAuth flow declares, as Pi's
 // provider.name is whatever the registering extension named it.
 func TestOAuthProviderListKeepsTheFlowNameOfAProviderOutsideTheCatalog(t *testing.T) {
@@ -89,24 +65,6 @@ func findOAuthProvider(providers []tui.OAuthProvider, id string) (tui.OAuthProvi
 		}
 	}
 	return tui.OAuthProvider{}, false
-}
-
-// Pi 0.99.2 getLoginProviderOptions (interactive-mode.ts:5668-5694) lists the composed runtime provider's name, which a
-// models.json `name` replaces over the catalog name (provider-composer.ts:588:
-// `extension?.name ?? config?.name ?? base?.name ?? ...`). A provider the runtime composes keeps its catalog name only
-// when nothing renames it.
-func TestOAuthProviderListUsesTheComposedRuntimeProviderName(t *testing.T) {
-	runtime := &RequestAuthRuntime{providers: []*RuntimeProvider{
-		{ID: "openrouter", Name: "Corp OpenRouter", Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{}}},
-		{ID: "github-copilot", Name: "GitHub Copilot", Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{}}},
-	}}
-	m := &InteractiveMode{opts: InteractiveModeOptions{AgentDir: t.TempDir(), RequestAuthRuntime: runtime}}
-	providers := m.oauthProviderList("login-oauth", false)
-	for id, want := range map[string]string{"openrouter": "Corp OpenRouter", "github-copilot": "GitHub Copilot", "meta": "Meta"} {
-		if got, ok := findOAuthProvider(providers, id); !ok || got.Name != want {
-			t.Errorf("%s picker entry = %+v (found %v), want name %q", id, got, ok, want)
-		}
-	}
 }
 
 // Pi composes the registering extension's oauth as the provider's account login (provider-composer.ts: `extension?.oauth ?? base.auth.oauth`)

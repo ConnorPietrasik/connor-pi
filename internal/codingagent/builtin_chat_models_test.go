@@ -1,7 +1,6 @@
 package codingagent
 
 import (
-	"reflect"
 	"strconv"
 	"sync"
 	"testing"
@@ -27,75 +26,6 @@ func convertedByEachReader(id string) []*ai.Model {
 		models = append(models, model)
 	}
 	return models
-}
-
-// The shared snapshot's models are, for every provider and the OpenRouter routing variants, deeply equal to what each reader converted itself.
-func TestBuiltinChatModelsEqualTheConversionOfEveryListedModel(t *testing.T) {
-	total := 0
-	for _, id := range append(ai.ListProviders(), "no-such-provider") {
-		want, got := convertedByEachReader(id), builtinChatModels(id)
-		if len(want) != len(got) {
-			t.Fatalf("builtinChatModels(%q) = %d models, want %d", id, len(got), len(want))
-		}
-		if want == nil && got != nil {
-			t.Fatalf("builtinChatModels(%q) is %v for a provider that lists none, want nil", id, got)
-		}
-		for i := range want {
-			if !reflect.DeepEqual(want[i], got[i]) {
-				t.Fatalf("builtinChatModels(%q)[%d] = %+v, want %+v", id, i, got[i], want[i])
-			}
-		}
-		total += len(got)
-	}
-	if total < 1000 {
-		t.Fatalf("%d models converted, the bundled catalog lists more", total)
-	}
-	if variants := len(builtinChatModels("openrouter")); variants <= len(builtinChatCatalog("openrouter")) {
-		t.Fatalf("openrouter snapshot holds %d models, no routing variants beyond its %d bundled models", variants, len(builtinChatCatalog("openrouter")))
-	}
-}
-
-// Each reader gets its own slice and its own top-level models: replacing a field of one reader's model reaches neither the snapshot nor another reader.
-func TestBuiltinChatModelsAreIndependentAtTheTopLevel(t *testing.T) {
-	first, second := builtinChatModels("openai"), builtinChatModels("openai")
-	if len(first) == 0 || len(first) != len(second) {
-		t.Fatalf("readers got %d and %d models", len(first), len(second))
-	}
-	if &first[0] == &second[0] {
-		t.Fatal("two readers share one slice")
-	}
-	for i := range first {
-		if first[i] == second[i] {
-			t.Fatalf("model %d is the same pointer in two readers", i)
-		}
-	}
-	untouched := convertedByEachReader("openai")
-	first[0].DisplayName, first[0].ProviderMeta.BaseURL, first[0].Capabilities.ContextWindow = "changed", "https://changed.invalid", 1
-	first[1] = nil
-	if again := builtinChatModels("openai"); !reflect.DeepEqual(again, untouched) {
-		t.Fatal("a reader's change of its model reached the snapshot")
-	}
-	if !reflect.DeepEqual(second, untouched) {
-		t.Fatal("a reader's change of its model reached another reader")
-	}
-}
-
-// The conversion happens once: a later reader allocates its slice and one model each, where converting it again costs several allocations a model.
-func TestBuiltinChatModelsConvertOnce(t *testing.T) {
-	id := "openai"
-	snapshot := builtinChatModels(id)
-	n := len(snapshot)
-	if n == 0 {
-		t.Fatalf("%s lists no model", id)
-	}
-	reads := testing.AllocsPerRun(20, func() { builtinChatModelsSink = builtinChatModels(id) })
-	if want := float64(n + 1); reads != want {
-		t.Fatalf("a reader of the snapshot allocates %v, want %v: its slice and one model each", reads, want)
-	}
-	converting := testing.AllocsPerRun(20, func() { builtinChatModelsSink = convertedByEachReader(id) })
-	if converting < 3*float64(n) {
-		t.Fatalf("converting the listed catalog allocates %v for %d models: the comparison no longer measures a conversion", converting, n)
-	}
 }
 
 // A change of the stripped APIs replaces the snapshot as a whole: the models read afterwards are those of the new set, and a reader never gets a mix. Run under -race.

@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"reflect"
 	"slices"
 	"testing"
 )
@@ -246,29 +245,6 @@ func TestCalculateCost(t *testing.T) {
 	}
 	if got := CalculateCost(base, nil); got != (UsageCost{}) {
 		t.Fatalf("CalculateCost(nil usage) = %#v", got)
-	}
-}
-
-// TestCalculateCostTierBoundaryMatchesUpstream pins Pi 0.87.1 calculateCost
-// values for openai/gpt-5.5: a prompt exactly at the tier threshold keeps the
-// base rates; one token more switches every rate to the tier.
-func TestCalculateCostTierBoundaryMatchesUpstream(t *testing.T) {
-	generated, ok := LookupModelExact("openai/gpt-5.5")
-	if !ok {
-		t.Fatal("catalog model missing")
-	}
-	model := &Model{Capabilities: generated.ToCapabilities()}
-	for _, tc := range []struct {
-		input int
-		want  UsageCost
-	}{
-		{272_000, UsageCost{Input: 1.36, Output: 0.03, Total: 1.3900000000000001, TotalFromProvider: new(false)}},
-		{272_001, UsageCost{Input: 2.7200100000000003, Output: 0.045, Total: 2.76501, TotalFromProvider: new(false)}},
-	} {
-		usage := &Usage{Input: tc.input, Output: 1000}
-		if got := CalculateCost(model, usage); !reflect.DeepEqual(got, tc.want) {
-			t.Fatalf("input %d: cost = %#v, want %#v", tc.input, got, tc.want)
-		}
 	}
 }
 

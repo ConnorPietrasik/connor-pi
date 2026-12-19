@@ -4,18 +4,11 @@ package cli
 
 import (
 	"context"
-	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 // Upstream model-resolver.test.ts mock models.
@@ -187,178 +180,6 @@ func isolateProviderAuthEnv(t *testing.T) string {
 	return dir
 }
 
-// TestSelectStartupModelMatchesUpstream drives startup model selection over
-// the real catalog. MAIN-01: a built-in provider's env key alone picks its
-// default model. MAIN-02: a bare --model resolves its provider from the
-// registry. MAIN-03: a saved default without auth falls back. MAIN-04: the
-// --models scope picks a new session's starting model and thinking level.
-func TestSelectStartupModelMatchesUpstream(t *testing.T) {
-	for _, tc := range []struct {
-		name         string
-		options      startupModelOptions
-		settings     codingagent.Settings
-		want         string
-		thinking     string
-		errContains  string
-		warnContains string
-	}{
-		{name: "built-in env key picks the provider default", want: "openai/gpt-6.2-sol"},
-		{name: "bare --model resolves the provider from the registry", options: startupModelOptions{CLIModel: "gpt-4o-mini"}, settings: codingagent.Settings{DefaultProvider: "xai", DefaultModel: "grok-4.7"}, want: "openai/gpt-4o-mini"},
-		{name: "bare --model with a thinking suffix", options: startupModelOptions{CLIModel: "openai/gpt-4.1:high"}, want: "openai/gpt-4.1", thinking: "high"},
-		{name: "unknown bare --model is an error", options: startupModelOptions{CLIModel: "no-such-model-xyz"}, errContains: `Model "no-such-model-xyz" not found`},
-		{name: "unknown --provider is an error", options: startupModelOptions{CLIProvider: "no-such-provider", CLIModel: "x"}, errContains: `Unknown provider "no-such-provider"`},
-		// Pi 1.0.0 main.ts:469-474 (#10236) rejects --provider without --model instead of running another provider's default model.
-		{name: "--provider without --model is an error", options: startupModelOptions{CLIProvider: "openai"}, errContains: "--provider requires --model (for example: --provider openai --model <pattern>)"},
-		{name: "saved default without auth falls back", settings: codingagent.Settings{DefaultProvider: "groq", DefaultModel: "openai/gpt-oss-120b"}, want: "openai/gpt-6.2-sol"},
-		{name: "saved default with auth is used", settings: codingagent.Settings{DefaultProvider: "openai", DefaultModel: "gpt-4.1"}, want: "openai/gpt-4.1"},
-		{name: "scope picks a new session's model and thinking", options: startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1:low", "openai/gpt-4o"}}, want: "openai/gpt-4.1", thinking: "low"},
-		{name: "scope prefers the saved default in scope", options: startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1", "openai/gpt-4o:high"}}, settings: codingagent.Settings{DefaultProvider: "openai", DefaultModel: "gpt-4o"}, want: "openai/gpt-4o", thinking: "high"},
-		{name: "scope is skipped for a continuing session", options: startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1"}, Continuing: true}, want: "openai/gpt-6.2-sol"},
-		{name: "scope pattern without a match warns", options: startupModelOptions{ScopePatterns: []string{"missing-model-xyz"}}, want: "openai/gpt-6.2-sol", warnContains: `No models match pattern "missing-model-xyz"`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := isolateProviderAuthEnv(t)
-			t.Setenv("OPENAI_API_KEY", "sk-openai-test")
-			selected, err := selectStartupModel(context.Background(), tc.options, tc.settings, testServices(t, dir))
-			if tc.errContains != "" {
-				if err == nil || !strings.Contains(err.Error(), tc.errContains) {
-					t.Fatalf("err = %v, want %q", err, tc.errContains)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if selected.Model == nil {
-				t.Fatalf("no model selected, want %s", tc.want)
-			}
-			if got := selected.Model.ProviderMeta.ProviderID + "/" + selected.Model.ID; got != tc.want || selected.Thinking != tc.thinking {
-				t.Fatalf("model = %s:%s, want %s:%s", got, selected.Thinking, tc.want, tc.thinking)
-			}
-			if tc.warnContains != "" && !slices.ContainsFunc(slices.Concat(selected.ScopeWarnings, selected.Warnings), func(w string) bool { return strings.Contains(w, tc.warnContains) }) {
-				t.Fatalf("warnings = %q / %q, want %q", selected.ScopeWarnings, selected.Warnings, tc.warnContains)
-			}
-		})
-	}
-}
-
-// TestSelectStartupModelUsesStoredLoginProvider covers a /login credential
-// as the only auth: its provider is available and supplies the default.
-func TestSelectStartupModelUsesStoredLoginProvider(t *testing.T) {
-	dir := isolateProviderAuthEnv(t)
-	if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"openai":{"type":"api_key","key":"stored-key"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	selected, err := selectStartupModel(context.Background(), startupModelOptions{}, codingagent.Settings{}, testServices(t, dir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if selected.Model == nil || selected.Model.ProviderMeta.ProviderID != "openai" || selected.Model.ID != codingagent.DefaultModelPerProvider()["openai"] {
-		t.Fatalf("model = %+v, want openai/%s", selected.Model, codingagent.DefaultModelPerProvider()["openai"])
-	}
-}
-
-// TestSelectStartupModelAPIKey mirrors upstream main.ts --api-key handling:
-// the key becomes a non-persistent runtime credential for the CLI model's
-// provider that outranks stored and env keys, and it requires a model from
-// --model or --models.
-func TestSelectStartupModelAPIKey(t *testing.T) {
-	t.Run("sets a runtime key for the CLI model provider", func(t *testing.T) {
-		authorization := make(chan string, 1)
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			select {
-			case authorization <- r.Header.Get("Authorization"):
-			default:
-			}
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(w, "data: [DONE]\n\n")
-		}))
-		defer server.Close()
-		dir := isolateProviderAuthEnv(t)
-		t.Setenv("OPENAI_API_KEY", "env-key")
-		if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"openai":{"type":"api_key","key":"stored-key"}}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(`{"providers":{"openai":{"baseUrl":"`+server.URL+`"}}}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		services := testServices(t, dir)
-		selected, err := selectStartupModel(context.Background(), startupModelOptions{CLIModel: "openai/gpt-4o-mini", APIKey: "cli-key"}, codingagent.Settings{}, services)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if key, ok := services.Registry().RuntimeAPIKey("openai"); !ok || key != "cli-key" {
-			t.Fatalf("runtime key = %q, %v", key, ok)
-		}
-		transcript := ai.NormalizeContext(ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("Hello")}}})
-		stream, err := selected.Model.Provider.Stream(context.Background(), transcript, ai.StreamOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for range stream.Events(context.Background()) {
-		}
-		if got := <-authorization; got != "Bearer cli-key" {
-			t.Fatalf("Authorization = %q, want the --api-key", got)
-		}
-		stored, err := os.ReadFile(filepath.Join(dir, "auth.json"))
-		if err != nil || strings.Contains(string(stored), "cli-key") {
-			t.Fatalf("auth.json = %s, %v; the runtime key must not persist", stored, err)
-		}
-	})
-	t.Run("requires a CLI or scoped model", func(t *testing.T) {
-		dir := isolateProviderAuthEnv(t)
-		t.Setenv("OPENAI_API_KEY", "sk-openai-test")
-		_, err := selectStartupModel(context.Background(), startupModelOptions{APIKey: "cli-key"}, codingagent.Settings{}, testServices(t, dir))
-		if err == nil || err.Error() != "--api-key requires a model to be specified via --model, --provider/--model, or --models" {
-			t.Fatalf("err = %v", err)
-		}
-	})
-	t.Run("a scoped model carries the key", func(t *testing.T) {
-		dir := isolateProviderAuthEnv(t)
-		t.Setenv("OPENAI_API_KEY", "sk-openai-test")
-		services := testServices(t, dir)
-		if _, err := selectStartupModel(context.Background(), startupModelOptions{ScopePatterns: []string{"openai/gpt-4.1"}, APIKey: "cli-key"}, codingagent.Settings{}, services); err != nil {
-			t.Fatal(err)
-		}
-		if key, ok := services.Registry().RuntimeAPIKey("openai"); !ok || key != "cli-key" {
-			t.Fatalf("runtime key = %q, %v", key, ok)
-		}
-	})
-}
-
-// Pi main.ts:795-821 resolves the scope even with an explicit model and retains both model and --api-key errors. A scope model can still receive the runtime key after explicit model resolution fails.
-func TestSelectStartupModelCollectsDiagnostics(t *testing.T) {
-	for _, withScope := range []bool{false, true} {
-		t.Run(fmt.Sprintf("scope=%t", withScope), func(t *testing.T) {
-			dir := isolateProviderAuthEnv(t)
-			t.Setenv("OPENAI_API_KEY", "fixture")
-			options := startupModelOptions{CLIModel: "missing-model-rv-rpc", APIKey: "runtime-key", ScopePatterns: []string{"missing-scope-rv-rpc"}}
-			wantErrors := []string{`Model "missing-model-rv-rpc" not found. Use --list-models to see available models.`}
-			if withScope {
-				options.ScopePatterns = append(options.ScopePatterns, "openai/gpt-4.1")
-			} else {
-				wantErrors = append(wantErrors, "--api-key requires a model to be specified via --model, --provider/--model, or --models")
-			}
-			services := testServices(t, dir)
-			selected, err := selectStartupModel(t.Context(), options, codingagent.Settings{}, services)
-			if err == nil || err.Error() != strings.Join(wantErrors, "\n") {
-				t.Fatalf("error = %v, want %q", err, wantErrors)
-			}
-			var gotErrors []string
-			for _, err := range selected.Errors {
-				gotErrors = append(gotErrors, err.Error())
-			}
-			if !slices.Equal(gotErrors, wantErrors) || !slices.Equal(selected.ScopeWarnings, []string{`No models match pattern "missing-scope-rv-rpc"`}) || len(selected.Warnings) != 0 {
-				t.Fatalf("diagnostics = %+v", selected)
-			}
-			key, set := services.Registry().RuntimeAPIKey("openai")
-			if set != withScope || withScope && key != options.APIKey {
-				t.Fatalf("runtime key set=%t, want %t", set, withScope)
-			}
-		})
-	}
-}
-
 // TestSelectStartupModelKeepsTestFaux keeps the uncatalogued test-only
 // provider selectable by --model when PIG_TEST_FAUX=1.
 func TestSelectStartupModelKeepsTestFaux(t *testing.T) {
@@ -372,18 +193,6 @@ func TestSelectStartupModelKeepsTestFaux(t *testing.T) {
 		if selected.Model == nil || selected.Model.ProviderMeta.ProviderID != "test-faux" || selected.Model.ID != "faux-1" || selected.Thinking != "high" {
 			t.Fatalf("%+v: model = %+v thinking %q", options, selected.Model, selected.Thinking)
 		}
-	}
-}
-
-// TestSelectStartupModelHidesTestFauxWithoutOptIn keeps the test-only
-// provider out of normal runs (CH-021): without PIG_TEST_FAUX=1, --model
-// test-faux/... resolves like any unknown model.
-func TestSelectStartupModelHidesTestFauxWithoutOptIn(t *testing.T) {
-	dir := isolateProviderAuthEnv(t)
-	t.Setenv("PIG_TEST_FAUX", "")
-	_, err := selectStartupModel(context.Background(), startupModelOptions{CLIModel: "test-faux/faux-1"}, codingagent.Settings{}, testServices(t, dir))
-	if err == nil || !strings.Contains(err.Error(), `Model "test-faux/faux-1" not found`) {
-		t.Fatalf("err = %v, want upstream's not-found error", err)
 	}
 }
 

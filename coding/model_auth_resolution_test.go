@@ -2,10 +2,8 @@ package coding
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -14,54 +12,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/catalogfixture"
 	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
 )
-
-// Pi model-registry.ts:66-103 resolves a catalog model through the same auth facade, retaining compatibility headers when credentials are absent.
-func TestExtensionModelAuthUsesSharedCompatibilityResolution(t *testing.T) {
-	t.Setenv("OPENAI_API_KEY", "")
-	for _, tc := range []struct {
-		name, config, key, model string
-		want                     ResolvedRequestAuth
-	}{
-		{name: "stored", key: "stored-key", model: "gpt-5.4", want: ResolvedRequestAuth{OK: true, APIKey: new("stored-key")}},
-		{name: "unconfigured", model: "gpt-5.4", want: ResolvedRequestAuth{OK: true}},
-		{name: "unknown", model: "missing-model", want: ResolvedRequestAuth{Error: "model not found"}},
-		{name: "compatibility headers", config: `{"providers":{"openai":{"headers":{"X-Only":"value"}}}}`, model: "gpt-5.4", want: ResolvedRequestAuth{OK: true, Headers: ai.ProviderHeaders{"X-Only": new("value")}}},
-		{name: "required key", config: `{"providers":{"openai":{"authHeader":true}}}`, model: "gpt-5.4", want: ResolvedRequestAuth{Error: `No API key found for "openai"`}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			if tc.config != "" {
-				if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(tc.config), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			services, err := CreateAgentSessionServices(CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: dir})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if tc.key != "" {
-				if err := services.Auth().Set("openai", ai.Credential{Type: ai.CredentialAPIKey, Key: tc.key}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			probe := &modelOperationBridgeProbe{actions: map[string]any{}}
-			detach := icodingagent.WireModelOperations(probe, icodingagent.ModelOperationBindings{Registry: services.Registry().ModelRegistry})
-			defer detach()
-			value := probe.actions["getModelAuth"].(func(context.Context, string, string) map[string]any)(t.Context(), "openai", tc.model)
-			data, err := json.Marshal(value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got ResolvedRequestAuth
-			if err := json.Unmarshal(data, &got); err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("auth=%s, want %+v", data, tc.want)
-			}
-		})
-	}
-}
 
 // modelAuthFixture is a session's services over the fixture of internal/catalogfixture (models.json of catalogfixture.ModelsJSON, providers without a key), with a stored API key for the provider of the first fixture entry of provider openai: the API-key provider and the model whose auth the benchmark resolves. The built-in catalog is not an input of the benchmark.
 func modelAuthFixture(tb testing.TB) (services *AgentSessionServices, providerID, modelID string) {
@@ -113,14 +63,6 @@ func builtinAuthServices(tb testing.TB) (services *AgentSessionServices, entries
 		tb.Fatal(err)
 	}
 	return services, len(services.ModelRuntime().GetModels("openai"))
-}
-
-// The divisor of BenchmarkCatalogModelAuth is the number of models the lookup composes, not a constant: it equals the provider's model data the lookup reads.
-func TestCatalogModelAuthBenchmarkDivisorIsTheModelsItComposes(t *testing.T) {
-	services, entries := builtinAuthServices(t)
-	if walked := len(services.Registry().GetProviderModelData("openai")); entries == 0 || entries != walked {
-		t.Fatalf("divisor %d, the lookup composes %d openai models", entries, walked)
-	}
 }
 
 // BenchmarkCatalogModelAuth resolves the auth of a built-in openai model. The lookup composes every model of the provider to find the one asked for, so its cost follows the provider's model count: allocs/op is allocations per 1,000 openai models (internal/benchalloc), and a catalog refresh that adds models does not move the row.

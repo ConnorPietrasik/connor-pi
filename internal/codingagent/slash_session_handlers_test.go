@@ -3,17 +3,15 @@ package codingagent
 import (
 	"context"
 	"errors"
+	"github.com/Pi-in-Go/PiG/coding/extension"
+	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
+	"github.com/Pi-in-Go/PiG/tui"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding/extension"
-	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // fakeSlashRunner captures Append output so handlers can be tested
@@ -835,121 +833,6 @@ func TestSettingsHandlerTUI_ThemeSubmenuPersistsSelectedTheme(t *testing.T) {
 	}
 	if shown != "light" || len(out) != 0 {
 		t.Fatalf("row shows %q and printed %v, want light and nothing", shown, out)
-	}
-}
-
-// TestSettingsHandlerTUI_ModelThinkingSubmenuSetsPerModelOverride mirrors
-// upstream settings-selector.ts's "model-thinking" SteppedSubmenu: picking a
-// model, then a level for it, persists a per-model override (not the global
-// default), and the "N configured" summary reflects it on the next render.
-func TestSettingsHandlerTUI_ModelThinkingSubmenuSetsPerModelOverride(t *testing.T) {
-	tmp := t.TempDir()
-	sm := NewSettingsManager(tmp, tmp)
-	const spec = "anthropic/claude-sonnet-5-5"
-	fixtureModel, ok := ai.LookupModelExact(spec)
-	if !ok {
-		t.Fatal("missing fixture model")
-	}
-	model := fixtureModel.ToModel()
-	wantLevels := levelsForModel(model)
-	if len(wantLevels) == 0 {
-		t.Fatal("test fixture model has no supported thinking levels")
-	}
-
-	var applied []string
-	sc := &SlashContext{
-		Append:          func(string) {},
-		SettingsManager: sm,
-		SettingsModels:  func() ([]*ai.Model, *ai.Model) { return []*ai.Model{model}, model },
-		ApplyModelThinkingLevel: func(provider, modelID, level string) {
-			applied = append(applied, provider+"/"+modelID+"="+level)
-		},
-	}
-	useSettingsSelector(sc, func(selector *SettingsSelectorComponent) {
-		list := selector.GetSettingsList()
-		list.HandleInput("Default thinking level per model")
-		list.HandleInput("\r")
-		list.HandleInput("\r")
-		text := stripANSITest(strings.Join(list.Render(100), "\n"))
-		if !strings.Contains(text, "Thinking Level for claude-sonnet-5-5 [anthropic]") || !strings.Contains(text, "Select default thinking level for this model") {
-			t.Fatalf("level step = %s", text)
-		}
-		if strings.Contains(text, "(clear override)") || strings.Contains(text, "✓") {
-			t.Fatalf("level step without an override shows a clear row or a check: %s", text)
-		}
-		for range len(wantLevels) - 1 {
-			list.HandleInput("\x1b[B")
-		}
-		list.HandleInput("\r")
-		if got := stripANSITest(strings.Join(list.Render(100), "\n")); !strings.Contains(got, "Per-Model Thinking Level") {
-			t.Fatalf("submenu did not loop to the model step after saving: %s", got)
-		}
-		list.HandleInput("\x1b")
-		if got := strings.Join(list.Render(100), "\n"); !strings.Contains(got, "1 configured") || !strings.Contains(got, "> Default thinking level per model") {
-			t.Fatalf("summary/filter after returning: %s", got)
-		}
-	})
-
-	if err := settingsHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	if got := sm.Get().ModelThinkingLevels[spec]; got != wantLevels[len(wantLevels)-1] {
-		t.Fatalf("ModelThinkingLevels override = %q, want %q", got, wantLevels[len(wantLevels)-1])
-	}
-	if want := []string{spec + "=" + wantLevels[len(wantLevels)-1]}; !slices.Equal(applied, want) {
-		t.Fatalf("session applications = %v, want %v", applied, want)
-	}
-}
-
-// TestSettingsHandlerTUI_ModelThinkingSubmenuClearsOverride mirrors upstream's
-// CLEAR_OVERRIDE_VALUE row, shown only once a model has an override, which
-// reverts to the global default.
-func TestSettingsHandlerTUI_ModelThinkingSubmenuClearsOverride(t *testing.T) {
-	tmp := t.TempDir()
-	sm := NewSettingsManager(tmp, tmp)
-	const spec = "anthropic/claude-sonnet-5-5"
-	fixtureModel, ok := ai.LookupModelExact(spec)
-	if !ok {
-		t.Fatal("missing fixture model")
-	}
-	model := fixtureModel.ToModel()
-	levels := levelsForModel(model)
-	if err := sm.SetModelThinkingLevel("anthropic", "claude-sonnet-5-5", ai.ThinkingLevel(levels[0])); err != nil {
-		t.Fatal(err)
-	}
-
-	var applied []string
-	sc := &SlashContext{
-		Append:          func(string) {},
-		SettingsManager: sm,
-		SettingsModels:  func() ([]*ai.Model, *ai.Model) { return []*ai.Model{model}, model },
-		ApplyModelThinkingLevel: func(provider, modelID, level string) {
-			applied = append(applied, provider+"/"+modelID+"="+level)
-		},
-	}
-	var levelStep string
-	useSettingsSelector(sc, func(selector *SettingsSelectorComponent) {
-		list := selector.GetSettingsList()
-		list.HandleInput("Default thinking level per model")
-		list.HandleInput("\r")
-		list.HandleInput("\r")
-		levelStep = stripANSITest(strings.Join(list.Render(100), "\n"))
-		list.HandleInput("\x1b[A")
-		list.HandleInput("\r")
-		list.HandleInput("\x1b")
-	})
-
-	if err := settingsHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := sm.Get().ModelThinkingLevels[spec]; ok {
-		t.Fatalf("ModelThinkingLevels override not cleared: %v", sm.Get().ModelThinkingLevels)
-	}
-	if !strings.Contains(levelStep, "(clear override)") || !strings.Contains(levelStep, "Revert to global default (medium)") {
-		t.Fatalf("clear-override row missing from the level step: %s", levelStep)
-	}
-	if want := []string{spec + "="}; !slices.Equal(applied, want) {
-		t.Fatalf("session applications = %v, want %v", applied, want)
 	}
 }
 

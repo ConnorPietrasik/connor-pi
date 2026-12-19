@@ -2,9 +2,7 @@ package ai
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 	"testing"
 )
@@ -71,51 +69,4 @@ func borrowCanaryModels(t *testing.T) []*GeneratedModel {
 		}
 	}
 	return out
-}
-
-// A request build borrows the transcript's messages instead of copying them (TranscriptContext.borrowed), so no API's conversion may change the transcript or anything it references. The transcript is compared with a deep copy taken before the build, for one catalog model of every request shape (borrowCanaryModels: every API, models that take images and models that do not, providers that take mid-conversation system messages and tool changes and providers that fold them), additive and non-additive tool changes, and a frozen transcript (which shares the caller's messages).
-func TestRequestBuildLeavesTheTranscriptUnchanged(t *testing.T) {
-	models := borrowCanaryModels(t)
-	apis := map[API]bool{}
-	midConversation := false
-	for _, model := range models {
-		apis[model.API] = true
-		midConversation = midConversation || (model.Compat != nil && model.Compat.SupportsMidConvoSystemMessages != nil && *model.Compat.SupportsMidConvoSystemMessages)
-	}
-	if len(apis) < 7 || !midConversation {
-		t.Fatalf("the catalog selection lost a request shape: %d APIs, mid-conversation system messages %v", len(apis), midConversation)
-	}
-	for _, model := range models {
-		if !BuiltAPI(model.API) {
-			// A build with this API's pig_strip tag has no provider for the row.
-			continue
-		}
-		for _, variant := range []struct{ frozen, removal bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
-			frozen := variant.frozen
-			t.Run(fmt.Sprintf("%s/%s/frozen=%v/removal=%v", model.Provider, model.ID, frozen, variant.removal), func(t *testing.T) {
-				var provider Provider
-				if model.API == APIPiMessages {
-					provider = NewPiMessagesProvider(PiMessagesConfig{BaseURL: "http://127.0.0.1:1", APIKey: "matrix-key", Model: model.ID, ProviderID: model.Provider})
-				} else {
-					provider = newMatrixProvider(t, model, "http://127.0.0.1:1", false)
-				}
-				t.Cleanup(func() { _ = provider.Close() })
-				transcript := NormalizeContext(Context{Messages: richTranscriptMessages(model, variant.removal), Frozen: frozen})
-				before := cloneMessages(transcript.messages)
-				built := 0
-				options := StreamOptions{APIKey: "matrix-key", Transport: TransportSSE, OnPayload: func(any, *Model) (any, error) { built++; return nil, errors.New("stop") }}
-				for range 2 {
-					if stream, err := provider.Stream(invalidRequest(t), transcript, options); err == nil && stream != nil {
-						_ = stream.Result()
-					}
-				}
-				if built == 0 {
-					t.Fatal("the request was never built")
-				}
-				if !reflect.DeepEqual(before, transcript.messages) {
-					t.Fatalf("a request build changed the transcript (frozen=%v)", frozen)
-				}
-			})
-		}
-	}
 }

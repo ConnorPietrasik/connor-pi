@@ -3,11 +3,9 @@ package coding
 import (
 	"context"
 	"errors"
+	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
 	"reflect"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/ai"
-	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 // resolveCliModelOverOwnedModels is ResolveCliModel over GetModels' built models, the reference the lazily built resolution must equal.
@@ -89,43 +87,5 @@ func assertResolutionsEqual(t *testing.T, runtime *ModelRuntime, cases []Resolve
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("ResolveCliModel(%+v):\n got %+v\nwant %+v", options, got, want)
 		}
-	}
-}
-
-// The selected model shares no slice, map or pointer with the bundled catalog: changing it, or the model its backend streams, changes no later
-// resolution.
-func TestResolveCliModelReturnsAModelTheCatalogDoesNotShare(t *testing.T) {
-	runtime := resolverRuntimeFixture(t, "openai")
-	first := ResolveCliModel(ResolveCliModelOptions{CliModel: "openai/gpt-4o", ModelRuntime: runtime}).Model
-	if first == nil {
-		t.Fatal("openai/gpt-4o did not resolve")
-	}
-	reference := ResolveCliModel(ResolveCliModelOptions{CliModel: "openai/gpt-4o", ModelRuntime: runtime}).Model
-	scribble := func(model *ai.Model) {
-		model.Input = append(model.Input[:0], "scribbled")
-		for level := range model.ThinkingLevelMap {
-			model.ThinkingLevelMap[level] = nil
-		}
-		if model.ProviderMeta.Headers == nil {
-			model.ProviderMeta.Headers = map[string]string{}
-		}
-		model.ProviderMeta.Headers["X-Scribbled"] = "1"
-		if model.ProviderMeta.Compat != nil && model.ProviderMeta.Compat.SupportsStore != nil {
-			*model.ProviderMeta.Compat.SupportsStore = !*model.ProviderMeta.Compat.SupportsStore
-		}
-		if model.InputLimits != nil {
-			*model.InputLimits = ai.ModelInputLimits{}
-		}
-	}
-	scribble(first)
-	if backend, ok := first.Provider.(*catalogModelBackend); ok {
-		scribble(backend.model)
-	} else {
-		t.Fatalf("provider %T is not the catalog backend", first.Provider)
-	}
-	again := ResolveCliModel(ResolveCliModelOptions{CliModel: "openai/gpt-4o", ModelRuntime: runtime}).Model
-	again.Provider, reference.Provider = nil, nil
-	if !reflect.DeepEqual(again, reference) {
-		t.Fatalf("a changed resolution changed the catalog:\n got %+v\nwant %+v", again, reference)
 	}
 }

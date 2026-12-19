@@ -5,7 +5,6 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"slices"
-	"sync"
 	"testing"
 )
 
@@ -224,54 +223,6 @@ func TestLazilyBuiltOpenRouterVariantEqualsTheListedOne(t *testing.T) {
 		}
 		if listed := SharedOpenRouterRoutingVariants(bundled); !reflect.DeepEqual(listed, eager) {
 			t.Fatalf("%s: the list built at the end is not the eager list", order)
-		}
-	}
-}
-
-// First uses from several goroutines, listings by identity, lists of entries, single variants and lookups mixed, identify one listing and build
-// one list, and every reader sees the same variants. Run under -race.
-func TestConcurrentFirstUsesIdentifyOneOpenRouterListing(t *testing.T) {
-	resetDerivedVariants(t)
-	bundled := bundledOpenRouterModels()
-	const readers = 16
-	listings := make([][]ListedOpenRouterModel, readers)
-	found := make([][]*GeneratedModel, readers)
-	var start, done sync.WaitGroup
-	start.Add(1)
-	for r := range readers {
-		done.Go(func() {
-			start.Wait()
-			switch r % 4 {
-			case 0:
-				listings[r] = OpenRouterListing(bundled)
-			case 1:
-				for i := r; i < len(bundled); i += 3 {
-					found[r] = append(found[r], HeldOpenRouterVariant(&bundled[i], "floor"))
-				}
-			case 2:
-				for i := r; i < len(bundled); i += 3 {
-					entry, _ := LookupModel("openrouter/" + bundled[i].ID + ":floor")
-					found[r] = append(found[r], entry)
-				}
-			default:
-				_ = SharedOpenRouterRoutingVariants(bundled)
-			}
-		})
-	}
-	start.Done()
-	done.Wait()
-	listing := OpenRouterListing(bundled)
-	entries := SharedOpenRouterRoutingVariants(bundled)
-	requireListingIdentifies(t, "after concurrent first uses", bundled, entries, listing)
-	for r := range readers {
-		if r%4 == 0 && (&listings[r][0] != &listing[0] || len(listings[r]) != len(listing)) {
-			t.Fatalf("reader %d identified a listing of its own", r)
-		}
-		for _, entry := range found[r] {
-			now, ok := LookupModelExact("openrouter/" + entry.ID)
-			if !ok || !reflect.DeepEqual(*entry, *now) {
-				t.Fatalf("reader %d found %+v, the list holds %+v", r, entry, now)
-			}
 		}
 	}
 }

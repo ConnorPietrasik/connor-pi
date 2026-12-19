@@ -1,11 +1,9 @@
 package codingagent
 
 import (
+	"github.com/Pi-in-Go/PiG/internal/catalogfixture"
 	"reflect"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/catalogfixture"
 )
 
 func TestCloneCatalogInputDoesNotAllocateInlineStructs(t *testing.T) {
@@ -32,24 +30,6 @@ func BenchmarkCloneCatalogInput(b *testing.B) {
 		if _, ok := cloneCatalogInput(value); !ok {
 			b.Fatal("catalog snapshot rejected")
 		}
-	}
-}
-
-// The snapshot copy of the shipped catalog costs a bounded number of allocations per entry: more entries are not a regression, a record that costs more to copy is. The budget is the mean of 17.69 allocations per entry on 2026-11-16 (1,663 entries) and 13 % more.
-func TestCloneCatalogInputLiveAllocationBudget(t *testing.T) {
-	const budget = 20
-	models := make([]*ai.Model, len(ai.GeneratedModels))
-	for i := range ai.GeneratedModels {
-		models[i] = ai.GeneratedModels[i].ToModel()
-	}
-	value := reflect.ValueOf(models)
-	got := testing.AllocsPerRun(5, func() {
-		if _, ok := cloneCatalogInput(value); !ok {
-			t.Fatal("catalog snapshot rejected")
-		}
-	})
-	if perModel := got / float64(len(models)); perModel > budget {
-		t.Fatalf("the catalog snapshot allocates %.1f times per catalog model, budget %d: make the clone cheaper per entry, or raise the budget with the attribution of what got richer, by the coordinator's word", perModel, budget)
 	}
 }
 

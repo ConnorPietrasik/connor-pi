@@ -60,21 +60,6 @@ func assertLoginFailureShownAsPi(t *testing.T, m *InteractiveMode, want string) 
 	}
 }
 
-func TestSlashLoginRejectedGitHubCopilotClosesDialogAndReportsError(t *testing.T) {
-	t.Setenv("PIG_PARITY_LOGIN_DIALOG", "unauthorized")
-	m := newLoginFailureMode(t)
-	done := runLoginCommand(t, m, "/login github-copilot")
-	waitForRender(t, m.editorContainer, "Select authentication method for GitHub Copilot")
-	deliverModalInput(t, m, []byte("\r"))
-	waitForRender(t, m.editorContainer, "GitHub Enterprise URL/domain")
-	deliverModalInput(t, m, []byte("\r"))
-	awaitLoginCommand(t, done)
-	assertLoginFailureShownAsPi(t, m, "Error: Failed to login to "+buildAuthProviderName("github-copilot")+": ")
-	if chat := plainRender(m.chatContainer); !strings.Contains(chat, "401") {
-		t.Fatalf("transcript lacks the 401 the device endpoint answered:\n%s", chat)
-	}
-}
-
 func TestRegisteredOAuthLoginRejectedReturnsPiFailure(t *testing.T) {
 	m := newLoginFailureMode(t)
 	provider := rejectedLoginProvider{parityOAuthProvider{id: "openrouter", name: "OpenRouter"}}

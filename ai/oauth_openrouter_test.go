@@ -20,44 +20,6 @@ import (
 	"testing"
 )
 
-// upstream: packages/ai/test/openrouter-oauth.test.ts:29,37.
-func TestOpenRouterOAuthProvidersUpstream(t *testing.T) {
-	auth, err := BuiltinProviderAuth("openrouter")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// .upstream/v0.99.1/packages/ai/test/openrouter-oauth.test.ts:29
-	t.Run("is exposed alongside API-key auth", func(t *testing.T) {
-		if auth.APIKey == nil || auth.OAuth == nil || auth.OAuth.LoginLabel != "Sign in with OpenRouter" {
-			t.Fatalf("OpenRouter auth = %#v", auth)
-		}
-	})
-	// .upstream/v0.99.1/packages/ai/test/openrouter-oauth.test.ts:34
-	t.Run("resolves the same stored OAuth key for chat and image models", func(t *testing.T) {
-		credentials := NewInMemoryCredentialStore()
-		defer credentials.operations.Wait()
-		_, err := credentials.Modify(t.Context(), "openrouter", func(*Credential) (*Credential, error) {
-			return &Credential{Type: CredentialOAuth, Access: "sk-or-stored", Refresh: "", Expires: 9007199254740991}, nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		models := CreateModels(CreateModelsOptions{Credentials: credentials})
-		models.SetProvider(openRouterTestProvider(auth))
-		chat := models.GetModels("openrouter")
-		images := models.GetModelsOfType(ModelTypeImage, "openrouter")
-		if len(chat) == 0 || len(images) == 0 {
-			t.Fatalf("chat=%d image=%d models", len(chat), len(images))
-		}
-		for _, model := range []AnyModel{chat[0], images[0]} {
-			result, err := models.GetModelAuth(t.Context(), model)
-			if err != nil || result == nil || result.Auth.APIKey != "sk-or-stored" {
-				t.Fatalf("stored OpenRouter OAuth key for %s = %#v, %v", GetModelType(model), result, err)
-			}
-		}
-	})
-}
-
 // openRouterTestProvider is the OpenRouter provider with its chat and image models under one credential.
 func openRouterTestProvider(auth ProviderAuth) *ModelsProvider {
 	var list []AnyModel

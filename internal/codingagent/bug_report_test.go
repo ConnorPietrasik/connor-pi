@@ -454,23 +454,3 @@ func TestBugReportIDUsesTheSharedUUIDv7Generator(t *testing.T) {
 		t.Fatalf("report id %q does not follow the shared generator's %q (sequence step %d)", metadata.ID, before, step)
 	}
 }
-
-// bug-report.ts describeProvider reports provider.baseUrl, which a built-in provider declares in providers/<id>.ts (`baseUrl: "https://api.openai.com/v1"`); a provider with no declared base URL reports null.
-func TestBugReportProviderInfoReportsTheBuiltInProviderBaseURL(t *testing.T) {
-	registry := NewModelRegistry(t.TempDir())
-	for providerID, want := range map[string]string{
-		"openai":    "https://api.openai.com/v1",
-		"anthropic": "https://api.anthropic.com",
-		"groq":      "https://api.groq.com/openai/v1",
-	} {
-		info := registry.BugReportProviderInfo(providerID)
-		if info == nil || info.BaseURL == nil || *info.BaseURL != want {
-			t.Errorf("%s base URL = %v, want %s", providerID, info, want)
-		}
-	}
-	for _, providerID := range []string{"opencode", "amazon-bedrock", "not-a-provider"} {
-		if info := registry.BugReportProviderInfo(providerID); info == nil || info.BaseURL != nil {
-			t.Errorf("%s declares no provider base URL, got %+v", providerID, info)
-		}
-	}
-}

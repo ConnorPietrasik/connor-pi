@@ -3,20 +3,14 @@ package coding
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"maps"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/ai"
 )
 
 // Ports .upstream/v0.99.2/packages/coding-agent/test/model-catalog-protocol.test.ts (1 case, regression test for #9099).
@@ -238,164 +232,6 @@ type catalogRoundTripper func(*http.Request) (*http.Response, error)
 
 func (f catalogRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
 	return f(request)
-}
-
-func TestModelCatalogProtocolWithTheCurrentClient(t *testing.T) {
-	legacyModel, mixedAPIModel := catalogProtocolModels()
-	index := modelCatalogIndex{
-		SchemaVersion:   1,
-		DefaultRevision: catalogMixedAPIRevision,
-		Catalogs: []modelCatalogIndexEntry{
-			{MinimumPiVersion: "0.80.7", Revision: catalogLegacyRevision},
-			{MinimumPiVersion: "0.85.0", Revision: catalogMixedAPIRevision},
-		},
-	}
-	// The legacy revision predates typed shards, so typed requests fall back to the chat-only shard (test.ts:45-50).
-	typedMixedAPIModel := maps.Clone(mixedAPIModel)
-	typedMixedAPIModel["type"] = "chat"
-	objects := map[string]any{
-		modelCatalogIndexKey: index,
-		getModelCatalogProviderKey(catalogLegacyRevision, "openrouter", "legacy"):   map[string]any{catalogModelID: legacyModel},
-		getModelCatalogProviderKey(catalogMixedAPIRevision, "openrouter", "legacy"): map[string]any{catalogModelID: mixedAPIModel},
-		getModelCatalogProviderKey(catalogMixedAPIRevision, "openrouter", "typed"):  []any{typedMixedAPIModel},
-	}
-	// Newer than the bundled catalog, so the client applies the remote overlay (test.ts:14-15).
-	const lastModified = "Thu, 01 Jan 2099 00:00:00 GMT"
-
-	var mu sync.Mutex
-	var requests []string
-	// The stand-in for pi.dev's /api/models/providers/:provider route (test.ts:56-93).
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		requests = append(requests, r.URL.Path+"?"+r.URL.RawQuery)
-		mu.Unlock()
-		provider := ""
-		if rest, ok := strings.CutPrefix(r.URL.Path, "/api/models/providers/"); ok && rest != "" && !strings.Contains(rest, "/") {
-			provider = rest
-		}
-		catalogRequest := parseModelCatalogRequest(r.URL, r.UserAgent())
-		switch {
-		case provider == "":
-			w.WriteHeader(http.StatusNotFound)
-		case catalogRequest.kind == "invalid":
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte(catalogRequest.err))
-		default:
-			parsed, err := parseModelCatalogIndex(objects[modelCatalogIndexKey])
-			if err != nil {
-				t.Error(err)
-			}
-			catalog := selectModelCatalog(parsed, catalogRequest.piVersion)
-			var body any
-			if catalog != nil {
-				body = objects[getModelCatalogProviderKey(catalog.Revision, provider, catalogRequest.representation)]
-				if body == nil {
-					body = objects[getModelCatalogProviderKey(catalog.Revision, provider, "legacy")]
-				}
-			}
-			if catalog == nil || body == nil {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			w.Header().Set("content-type", "application/json")
-			w.Header().Set("last-modified", lastModified)
-			w.Header().Set("x-pi-model-catalog-revision", catalog.Revision)
-			_ = json.NewEncoder(w).Encode(body)
-		}
-	}))
-	t.Cleanup(func() {
-		server.CloseClientConnections()
-		server.Close()
-	})
-
-	// model-catalog-protocol.test.ts:107 "negotiates the catalog for its version and reaches the OpenRouter API"
-	credentials := ai.NewInMemoryCredentialStore()
-	// Upstream calls runtime.setRuntimeApiKey("openrouter", "test-key"); ModelRuntime has no such method here, so the key is stored.
-	if _, err := credentials.Modify(t.Context(), "openrouter", func(*ai.Credential) (*ai.Credential, error) {
-		return &ai.Credential{Type: ai.CredentialAPIKey, Key: "test-key"}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	// A refresh with a key also asks the provider for the models that key may use (personalizeOpenRouterCatalog: GET <base>/models/user, openrouter.ai
-	// unless models.json moves it). Upstream's test lets that request reach openrouter.ai, which answers the made-up key with 401 and leaves the catalog as
-	// it is; a reset connection there failed this test in a gate run. The stand-in answers the same without the network, and any other host goes on to the
-	// real transport.
-	var userModelsMu sync.Mutex
-	var userModelsAuth []string
-	defaultTransport := http.DefaultTransport
-	http.DefaultTransport = catalogRoundTripper(func(request *http.Request) (*http.Response, error) {
-		if request.URL.Scheme == "https" && request.URL.Host == "openrouter.ai" && request.URL.Path == "/api/v1/models/user" {
-			userModelsMu.Lock()
-			userModelsAuth = append(userModelsAuth, request.Header.Get("authorization"))
-			userModelsMu.Unlock()
-			return &http.Response{StatusCode: http.StatusUnauthorized, Status: "401 Unauthorized", Header: http.Header{}, Body: http.NoBody, Request: request}, nil
-		}
-		return defaultTransport.RoundTrip(request)
-	})
-	t.Cleanup(func() { http.DefaultTransport = defaultTransport })
-	t.Setenv("PI_OFFLINE", "")
-	runtime, err := CreateModelRuntime(t.Context(), CreateModelRuntimeOptions{
-		Credentials: credentials, ModelsPath: new((*string)(nil)), CatalogBaseURL: server.URL, RefreshOnCreate: new(false),
-		ModelsStore: ai.NewInMemoryModelsStore(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(runtime.Close)
-	refresh := runtime.Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(true), Force: new(true), Providers: []string{"openrouter"}})
-	if len(refresh.Errors) != 0 {
-		t.Fatalf("refresh errors = %v", refresh.Errors)
-	}
-	userModelsMu.Lock()
-	gotUserModelsAuth := slices.Clone(userModelsAuth)
-	userModelsMu.Unlock()
-	if !slices.Equal(gotUserModelsAuth, []string{"Bearer test-key"}) {
-		t.Fatalf("openrouter /models/user authorization headers = %q, want [Bearer test-key]", gotUserModelsAuth)
-	}
-
-	catalogURL := "/api/models/providers/openrouter?types=chat%2Cimage%2Cclassifier"
-	// Upstream expects exactly [catalogUrl] since 62752fd4c: the stand-in serves pi/<VERSION> clients the catalog for their
-	// version instead of redirecting them to a pi-version URL. PiG identifies as pig/<version> (D65), which the catalog
-	// protocol does not recognize as Pi, so the request is answered with the default catalog; still one request.
-	mu.Lock()
-	gotRequests := slices.Clone(requests)
-	mu.Unlock()
-	if !slices.Equal(gotRequests, []string{catalogURL}) {
-		t.Fatalf("catalog requests = %v, want [%s]", gotRequests, catalogURL)
-	}
-
-	// selectModelCatalog(index, VERSION): PiG's version is below every minimum, so the default (mixed API) revision applies.
-	version := Version
-	expected := mixedAPIModel
-	if selected := selectModelCatalog(index, &version); selected != nil && selected.Revision == catalogLegacyRevision {
-		expected = legacyModel
-	}
-	model := runtime.GetModel("openrouter", catalogModelID)
-	if model == nil {
-		t.Fatalf("missing model: openrouter/%s", catalogModelID)
-	}
-	if string(model.ProviderMeta.API) != expected["api"] || model.ProviderMeta.BaseURL != expected["baseUrl"] {
-		t.Fatalf("model api/baseUrl = %s/%s, want %v/%v", model.ProviderMeta.API, model.ProviderMeta.BaseURL, expected["api"], expected["baseUrl"])
-	}
-
-	// Capture the provider request instead of sending it (upstream stubs globalThis.fetch for any origin but openrouter.ai).
-	var providerURL *url.URL
-	captured := errors.New("Provider request captured")
-	_ = runtime.CompleteSimple(t.Context(), model,
-		ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("Hello")}}},
-		ai.StreamOptions{APIKey: "test-key", MaxRetries: new(0), Fetch: &http.Client{Transport: catalogRoundTripper(func(request *http.Request) (*http.Response, error) {
-			providerURL = request.URL
-			return nil, captured
-		})}})
-	// The overlay's api decides the request path: completions posts to /chat/completions and responses to
-	// its own route. It was written against anthropic-messages, which this fork strips.
-	want := "/api/v1/chat/completions"
-	if expected["api"] == "openai-responses" {
-		want = "/api/responses"
-	}
-	if providerURL == nil || providerURL.Path != want {
-		t.Fatalf("provider request URL = %v, want path %s", providerURL, want)
-	}
 }
 
 // Ports scripts/model-catalog-protocol.test.ts "serves Pi user agents the catalog for their version" (62752fd4c).

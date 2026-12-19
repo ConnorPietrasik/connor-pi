@@ -35,24 +35,3 @@ func TestRPCModelProjectionCarriesModelType(t *testing.T) {
 		})
 	}
 }
-
-// Pi 1.1.0 catalog entries carry "type":"chat" (packages/ai/src/providers/data/*.json), and Pi's RPC model objects keep
-// it. The member's position follows each catalog entry (gpt-4o has it last, other entries first), so only its value is
-// asserted here.
-func TestRPCBuiltinChatModelCarriesType(t *testing.T) {
-	model := ai.GetBuiltinModel("openai", "gpt-4o")
-	if model == nil {
-		t.Fatal("openai/gpt-4o missing from the catalog")
-	}
-	data, err := json.Marshal(rpcModelValue(model))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var wire map[string]any
-	if err := json.Unmarshal(data, &wire); err != nil {
-		t.Fatal(err)
-	}
-	if wire["type"] != "chat" {
-		t.Fatalf("RPC model JSON = %.160s..., want \"type\":\"chat\" as Pi's has", data)
-	}
-}

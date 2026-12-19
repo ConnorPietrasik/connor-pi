@@ -92,42 +92,6 @@ func TestOpenRouterRoutingVariantsMirrorTheirBaseEntries(t *testing.T) {
 	}
 }
 
-func TestOpenRouterRoutingVariantsAreLookedUpFromTheirBase(t *testing.T) {
-	base := piListedModels(ListModels("openrouter"))[0]
-	for _, variant := range OpenRouterRoutingVariants {
-		spec := "openrouter/" + base.ID + ":" + variant
-		want := base.OpenRouterVariant(variant)
-		for name, lookup := range map[string]func(string) (*GeneratedModel, bool){"LookupModelExact": LookupModelExact, "LookupModel": LookupModel} {
-			got, ok := lookup(spec)
-			if !ok || !reflect.DeepEqual(*got, want) {
-				t.Errorf("%s(%q) = %+v, %t; want %+v", name, spec, got, ok, want)
-			}
-			if again, _ := lookup(spec); again != got {
-				t.Errorf("%s(%q) returns a new entry on every lookup", name, spec)
-			}
-		}
-	}
-	// A variant of a model the catalog lacks, of another provider's model or of a variant is no entry; an unknown suffix is no variant.
-	other := piListedModels(ListModels("openai"))[0]
-	for _, spec := range []string{
-		"openrouter/no-such/model:nitro", "openai/" + other.ID + ":nitro", "openrouter/" + base.ID + ":nitro:nitro",
-		"openrouter/" + base.ID + ":turbo", "openrouter/" + base.ID + ":",
-	} {
-		if got, ok := LookupModelExact(spec); ok {
-			t.Errorf("LookupModelExact(%q) = %+v, want no entry", spec, got)
-		}
-	}
-	// A catalog variant (:free) takes the routing variants on top, as the variants page's "free:nitro" example does.
-	for _, model := range ListModels("openrouter") {
-		if strings.HasSuffix(model.ID, ":free") {
-			if got, ok := LookupModelExact("openrouter/" + model.ID + ":nitro"); !ok || got.ID != model.ID+":nitro" {
-				t.Errorf("no :nitro variant of %s: %+v, %t", model.ID, got, ok)
-			}
-			break
-		}
-	}
-}
-
 func TestWithOpenRouterRoutingVariantsKeepsAListedVariantAndOtherProviders(t *testing.T) {
 	models := []GeneratedModel{
 		{Provider: "openai", ID: "m", DisplayName: "M", Record: `{"id":"m"}`},
@@ -170,38 +134,5 @@ func TestRewriteRecordIdentity(t *testing.T) {
 		if got := rewriteRecordIdentity(record, "i", "n"); got != record {
 			t.Errorf("%q changed to %q", record, got)
 		}
-	}
-}
-
-// The derived variants are held once per variant of each bundled model: listing again, or looking a variant up, builds none and the
-// entries it returns are the held ones.
-func TestDerivedOpenRouterVariantsAreBuiltOnce(t *testing.T) {
-	bases := piListedModels(ListModels("openrouter"))
-	count := func() int {
-		held := 0
-		if bundle := derivedVariants.bundle.Load(); bundle != nil {
-			held = len(bundle.models) - len(bundle.source)
-		}
-		derivedVariants.RLock()
-		defer derivedVariants.RUnlock()
-		return held + len(derivedVariants.byKey)
-	}
-	first := count()
-	if first < len(bases)*len(OpenRouterRoutingVariants) {
-		t.Fatalf("%d derived variants held after a list of %d bases", first, len(bases))
-	}
-	bundle := derivedVariants.bundle.Load()
-	allocs := testing.AllocsPerRun(5, func() { _ = ListModels("openrouter") })
-	if second := count(); second != first || derivedVariants.bundle.Load() != bundle {
-		t.Errorf("a second list holds %d derived variants, the first held %d", second, first)
-	}
-	// Copying held entries costs the two lists it builds, not the 2,661 deriving every variant took.
-	if allocs > 1000 {
-		t.Errorf("a list allocates %v times; it should copy held entries, not derive them", allocs)
-	}
-	spec := "openrouter/" + bases[0].ID + ":nitro"
-	got, _ := LookupModelExact(spec)
-	if held := bundle.variant(&bases[0], "nitro"); held == nil || got != held {
-		t.Error("a lookup returns an entry other than the held one")
 	}
 }

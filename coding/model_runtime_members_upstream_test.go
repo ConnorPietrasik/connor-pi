@@ -53,44 +53,6 @@ func TestModelRuntimeRegistrationMembersUpstream(t *testing.T) {
 	}
 }
 
-func TestModelRuntimeGetProvidersUpstream(t *testing.T) {
-	// model-runtime.ts:433 getProviders delegates to models.getProviders: built-in providers, then registrations.
-	services, _ := nativeCompatServices(t, "", nil)
-	runtime := services.ModelRuntime()
-	native := nativeCompatProvider(nativeCompatModel("native", "ext-native", "https://native.test/v1"))
-	if err := runtime.RegisterNativeProvider(native); err != nil {
-		t.Fatal(err)
-	}
-	var order []string
-	for _, provider := range runtime.GetProviders() {
-		order = append(order, provider.ID)
-	}
-	var builtin []string
-	for _, id := range ai.ListProviders() {
-		if !ai.ProviderStripped(id) { // a provider whose every model is on a stripped API is no provider of this build
-			builtin = append(builtin, id)
-		}
-	}
-	for _, id := range builtin[:3] {
-		if !slices.Contains(order, id) {
-			t.Fatalf("built-in provider %q missing from %v", id, order)
-		}
-	}
-	index := slices.Index(order, "ext-native")
-	if index < 0 || index < slices.Index(order, builtin[0]) {
-		t.Fatalf("registered provider order = %v", order)
-	}
-	if got := runtime.GetProviders()[index]; got.ID != "ext-native" || got.Name != "Extension Native" {
-		t.Fatalf("composed provider = %+v", got)
-	}
-	runtime.UnregisterProvider("ext-native")
-	for _, provider := range runtime.GetProviders() {
-		if provider.ID == "ext-native" {
-			t.Fatal("unregistered provider still listed")
-		}
-	}
-}
-
 func TestModelRuntimeRuntimeApiKeyUpstream(t *testing.T) {
 	// model-runtime.ts:613-640 setRuntimeApiKey, removeRuntimeApiKey, listCredentials; getAuth(providerId); getAllAvailable.
 	services, _ := nativeCompatServices(t, "", nil)

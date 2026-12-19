@@ -100,77 +100,6 @@ func writeModelsJSON(t *testing.T, dir, content string) {
 	}
 }
 
-// TestModelRegistryResolvesAPIKeyFromEnv proves wiring at the
-// ModelRegistry call site: a models.json entry whose APIKey is an explicit
-// "$ENV_VAR" reference resolves to the env value when read via Resolve.
-// Mirrors upstream model-registry.ts (v0.78.1), where bare names are
-// literals and env references require the "$" sigil.
-func TestModelRegistryResolvesAPIKeyFromEnv(t *testing.T) {
-	t.Setenv("PIG_TEST_REG_KEY", "sk-from-env-via-registry")
-
-	dir := t.TempDir()
-	writeModelsJSON(t, dir, `{
-		"providers": {
-			"openai": {
-				"apiKey": "$PIG_TEST_REG_KEY",
-				"models": [{"id": "gpt-4o"}]
-			}
-		}
-	}`)
-
-	r := NewModelRegistry(dir)
-	got, ok := r.Resolve("openai", "gpt-4o")
-	if !ok {
-		t.Fatalf("Resolve missed openai/gpt-4o")
-	}
-	if got.APIKey != "sk-from-env-via-registry" {
-		t.Errorf("APIKey not resolved; got %q want sk-from-env-via-registry", got.APIKey)
-	}
-}
-
-// TestModelRegistryResolvesBangCmd proves the !cmd path is honored
-// at the registry call site.
-func TestModelRegistryResolvesBangCmd(t *testing.T) {
-	dir := t.TempDir()
-	writeModelsJSON(t, dir, `{
-		"providers": {
-			"anthropic": {
-				"apiKey": "!echo sk-from-shell",
-				"models": [{"id": "claude-x"}]
-			}
-		}
-	}`)
-
-	r := NewModelRegistry(dir)
-	got, ok := r.Resolve("anthropic", "claude-x")
-	if !ok {
-		t.Fatalf("Resolve missed anthropic/claude-x")
-	}
-	if got.APIKey != "sk-from-shell" {
-		t.Errorf("!cmd not executed; got %q", got.APIKey)
-	}
-}
-
-// TestModelRegistryLiteralAPIKeyPreserved proves a literal key (env-var
-// unset, no !cmd prefix) flows through verbatim.
-func TestModelRegistryLiteralAPIKeyPreserved(t *testing.T) {
-	dir := t.TempDir()
-	writeModelsJSON(t, dir, `{
-		"providers": {
-			"openai": {
-				"apiKey": "sk-literal-xyz",
-				"models": [{"id": "gpt-4o"}]
-			}
-		}
-	}`)
-
-	r := NewModelRegistry(dir)
-	got, _ := r.Resolve("openai", "gpt-4o")
-	if got.APIKey != "sk-literal-xyz" {
-		t.Errorf("literal must pass through; got %q", got.APIKey)
-	}
-}
-
 // ─── Compaction settings ──────────────────────────────────────────────────────
 
 // TestGetCompactionSettings_Defaults proves zero-value Settings returns the
@@ -918,36 +847,6 @@ func TestModelRegistryUpstreamSchema_LiteLLMProxy(t *testing.T) {
 	}
 }
 
-func TestModelRegistryUpstreamSchema_ModelOverride(t *testing.T) {
-	dir := t.TempDir()
-	writeModelsJSON(t, dir, `{
-		"providers": {
-			"openai": {
-				"modelOverrides": {
-					"gpt-4o": {
-						"name": "GPT-4o Custom",
-						"contextWindow": 200000
-					}
-				}
-			}
-		}
-	}`)
-
-	r := NewModelRegistry(dir)
-
-	// Provider-level config exists (even without models), so Resolve finds the override.
-	got, ok := r.Resolve("openai", "gpt-4o")
-	if !ok {
-		t.Fatal("Resolve missed openai/gpt-4o override")
-	}
-	if got.DisplayName != "GPT-4o Custom" {
-		t.Errorf("DisplayName = %q, want GPT-4o Custom", got.DisplayName)
-	}
-	if got.ContextWindow != 200000 {
-		t.Errorf("ContextWindow = %d, want 200000", got.ContextWindow)
-	}
-}
-
 func TestModelRegistryUpstreamSchema_PerModelCompat(t *testing.T) {
 	dir := t.TempDir()
 	writeModelsJSON(t, dir, `{
@@ -1084,22 +983,6 @@ func TestModelRegistryValidation_MissingBaseUrl(t *testing.T) {
 	}
 	if !strings.Contains(r.LoadError(), "\"baseUrl\" is required") {
 		t.Errorf("unexpected error: %s", r.LoadError())
-	}
-}
-
-func TestModelRegistryValidation_BuiltInNoBaseUrl(t *testing.T) {
-	dir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(dir, "models.json"), []byte(`{
-		"providers": {
-			"openai": {
-				"models": [{"id": "custom-model"}]
-			}
-		}
-	}`), 0o644)
-	r := NewModelRegistry(dir)
-	// Built-in providers don't require baseUrl.
-	if r.LoadError() != "" {
-		t.Errorf("built-in provider should not require baseUrl, got: %s", r.LoadError())
 	}
 }
 

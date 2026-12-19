@@ -5,8 +5,6 @@ package codingagent
 // are derived from it where it is read, not from the bundled models alone.
 
 import (
-	"context"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -58,51 +56,5 @@ func TestRefreshedOpenRouterProviderListsRoutingVariantsOfTheRefreshedList(t *te
 	saved, err := store.Read(t.Context(), openRouterProviderID)
 	if err != nil || saved == nil || len(saved.Models) != 1 || saved.Models[0].ModelID() != "vendor/refreshed" {
 		t.Fatalf("saved entry = %+v, %v; want only vendor/refreshed", saved, err)
-	}
-}
-
-// Every registry listing of a saved OpenRouter list: the composed provider data, all-provider data, the native collection, the selection metadata, a lookup by id.
-func TestSavedOpenRouterListShowsRoutingVariantsOnEveryRegistryListing(t *testing.T) {
-	dir := t.TempDir()
-	auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := auth.Set(openRouterProviderID, ai.Credential{Type: ai.CredentialAPIKey, Key: "fixture-key"}); err != nil {
-		t.Fatal(err)
-	}
-	store := ai.NewFileModelsStore(filepath.Join(dir, "models-store.json"))
-	if err := store.Write(context.Background(), openRouterProviderID, ai.ModelsStoreEntry{Models: []ai.AnyModel{openRouterRefreshedModel("vendor/refreshed")}, CheckedAt: new(float64(1))}); err != nil {
-		t.Fatal(err)
-	}
-	registry := NewModelRegistry(dir)
-	registry.SetAuthStorage(auth)
-	registry.SetModelsStore(store)
-	if result := registry.RefreshCatalogs(context.Background(), CatalogRefreshOptions{AllowNetwork: false, Providers: []string{openRouterProviderID}}); len(result.Errors) != 0 || result.Aborted {
-		t.Fatalf("restore = %+v", result)
-	}
-
-	requireIDs(t, "GetProviderModelData", openRouterModelIDs(registry.GetProviderModelData(openRouterProviderID)), refreshedOpenRouterIDs)
-	requireIDs(t, "GetAllModelData", openRouterModelIDs(registry.GetAllModelData()), refreshedOpenRouterIDs)
-	var typed []string
-	for _, model := range registry.GetProviderAllModelData(openRouterProviderID) {
-		typed = append(typed, model.ModelID())
-	}
-	requireIDs(t, "GetProviderAllModelData", typed, refreshedOpenRouterIDs)
-	available, err := registry.GetAvailableModelDataContext(context.Background(), openRouterProviderID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	requireIDs(t, "GetAvailableModelDataContext", openRouterModelIDs(available), refreshedOpenRouterIDs)
-	var selection []string
-	for _, model := range registry.RuntimeModels() {
-		if model.Provider == openRouterProviderID {
-			selection = append(selection, model.ID)
-		}
-	}
-	requireIDs(t, "RuntimeModels", selection, refreshedOpenRouterIDs)
-	variant := registry.GetProviderModelDataByID(openRouterProviderID, "vendor/refreshed:nitro")
-	if variant == nil || variant.DisplayName != "Refreshed vendor/refreshed (nitro)" || variant.Capabilities.ContextWindow != 1000 {
-		t.Errorf("GetProviderModelDataByID(vendor/refreshed:nitro) = %+v, want the variant of the refreshed model", variant)
 	}
 }

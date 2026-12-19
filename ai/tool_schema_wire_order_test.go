@@ -101,20 +101,3 @@ var providerToolsWire = []struct {
 	{"google-generative-ai", "google", "gemini-2.5-flash", "tools",
 		`[{"functionDeclarations":[{"name":"enum_probe","description":"probe","parametersJsonSchema":{"type":"object","properties":{"zeta":{"type":"string","description":"z"},"mode":{"type":"string","enum":["fast","slow"],"description":"how","default":"fast"},"alpha":{"type":"number"}},"required":["zeta","mode"],"additionalProperties":false}}]}]`},
 }
-
-// A tool whose schema carries StringEnum reaches each provider's request with its members in the order the author wrote them, as in Pi. Pi writes a JavaScript object's members in
-// insertion order; before StringEnum was an ordered object the schema was a Go map, and every provider wrote it with its members sorted by name.
-func TestToolSchemaKeepsAuthoredOrderInProviderRequests(t *testing.T) {
-	for _, c := range providerToolsWire {
-		if !BuiltAPI(API(c.api)) {
-			// A build with this API's pig_strip tag has no provider for the row.
-			continue
-		}
-		t.Run(c.api, func(t *testing.T) {
-			body := captureToolsBody(t, c.provider, c.model, []ToolSchema{orderedProbeSchema(t)})
-			if got := toolsMember(t, body, c.member); got != c.want {
-				t.Errorf("%s %s\n got: %s\nwant: %s", c.provider, c.member, got, c.want)
-			}
-		})
-	}
-}

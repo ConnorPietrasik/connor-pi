@@ -166,58 +166,6 @@ func TestModelPickerReopensInScopeOrderAfterSavingDefault(t *testing.T) {
 	}
 }
 
-// showModelSelector passes persist=false for Enter and persist=true only for Ctrl+S.
-func TestModelPickerPersistsOnlyExplicitDefault(t *testing.T) {
-	for _, tc := range []struct {
-		name, key       string
-		persist, cancel bool
-	}{
-		{"Enter", "\r", false, false}, {"CtrlS", "\x13", true, false}, {"Escape", "\x1b", false, true}, {"CtrlC", "\x03", false, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			m := modelPickerTestMode(t)
-			t.Setenv("OPENAI_API_KEY", "fake-openai")
-			target := ai.ListModels("openai")[0].ID
-			m.opts.ModelBuilder = func(string) (*ai.Model, error) {
-				return &ai.Model{ID: target, Provider: captureStreamOptionsProvider{}}, nil
-			}
-			m.scopedModelIDs = []string{"capture/original"}
-			if err := m.opts.SettingsManager.UpdateGlobal(func(settings *Settings) { settings.EnabledModels = []string{"capture/original"} }); err != nil {
-				t.Fatal(err)
-			}
-			input, release := m.acquireModalInputChannel()
-			defer release()
-			input <- []byte(tc.key)
-			input <- []byte("\x1b")
-			sc := m.buildSlashContext(context.Background())
-			spec, ok := sc.PickModel(target)
-			if ok == tc.cancel {
-				t.Fatalf("selection accepted=%v, want %v", ok, !tc.cancel)
-			}
-			if ok {
-				if err := settleSwitchModel(t, m, sc, spec); err != nil {
-					t.Fatal(err)
-				}
-			}
-			want := "original"
-			if tc.persist {
-				want = target
-			}
-			m.opts.SettingsManager.Reload()
-			if got := m.opts.SettingsManager.GetDefaultModel(); got != want {
-				t.Fatalf("default model=%q, want %q", got, want)
-			}
-			wantScope := []string{"capture/original"}
-			if tc.persist {
-				wantScope = append(wantScope, "capture/"+target)
-			}
-			if !slices.Equal(m.scopedModelIDs, wantScope) || !slices.Equal(m.opts.SettingsManager.GetEnabledModels(), wantScope) {
-				t.Fatalf("scope=%v, saved scope=%v, want %v", m.scopedModelIDs, m.opts.SettingsManager.GetEnabledModels(), wantScope)
-			}
-		})
-	}
-}
-
 // model-selector.ts:184-221: the catalog refresh outcome is applied to the picker on the loop that owns it. The selector's refresh goroutine
 // reaches the picker only through TUI.PostToOwner, and the modal loop that reads the picker's keys runs the posted task, so the picker's state has
 // one writer at a time (-race: the refresh's updateList and HandleInput share m.filtered).

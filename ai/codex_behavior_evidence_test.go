@@ -32,21 +32,6 @@ func TestKimiRefreshRejectsInvalidGrantWithoutRetry(t *testing.T) {
 	}
 }
 
-// Provider constructors in qwen-token-plan.ts and qwen-token-plan-cn.ts bind
-// their catalogs to different endpoints but the same completion API.
-func TestQwenTokenPlanCatalogRoutes(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct{ provider, base string }{
-		{"qwen-token-plan", "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"},
-		{"qwen-token-plan-cn", "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"},
-	} {
-		model := mustGeneratedModel(t, tc.provider, "qwen3.8-max")
-		if model.BaseURL != tc.base || model.API != APIOpenAICompletions {
-			t.Errorf("%s route = %s %s", tc.provider, model.BaseURL, model.API)
-		}
-	}
-}
-
 // pi-messages.test.ts requires an error when SSE ends before its terminal
 // event. An in-memory SSE body exercises that production path without a server.
 func TestPiMessagesInMemoryPrematureEnd(t *testing.T) {

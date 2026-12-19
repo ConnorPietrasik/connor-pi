@@ -4,15 +4,9 @@ package codingagent
 // model-runtime.ts:create (withPersonalizedCatalog for provider "openrouter").
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
-	"sync"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -140,87 +134,6 @@ func TestPersonalizedCatalogProviderPersonalizesTheBuiltInModelsPlusANewerPiDevC
 	broken := newCatalogServer(t, true, catalogResponse{status: http.StatusInternalServerError})
 	if err := refreshCatalogProvider(t, WithPersonalizedCatalog(catalogBuiltinProvider(), personalize, broken.URL, nil), ai.NewInMemoryModelsStore(), refreshOverrides{}); err == nil || err.Error() != "Model catalog request failed for test-provider: 500" {
 		t.Fatalf("a 500 from the catalog: %v", err)
-	}
-}
-
-// model-runtime.ts:create wires withPersonalizedCatalog and personalizeOpenRouterCatalog for provider "openrouter": a refresh with the user's key asks the provider's
-// configured base URL (a models.json override, here a regional host) for /models/user, keeps only the listed chat models with the key's limits, and the composed
-// catalog lists exactly those, offline too.
-func TestRegistryPersonalizesTheOpenRouterCatalogThroughTheConfiguredBaseURL(t *testing.T) {
-	var mu sync.Mutex
-	var userModelRequests []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		if r.URL.Path != "/regional/v1/models/user" {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		userModelRequests = append(userModelRequests, r.Header.Get("authorization"))
-		w.Header().Set("content-type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{"id": "openai/gpt-4o-mini", "top_provider": map[string]any{"context_length": 4321, "max_completion_tokens": 123}, "pricing": map[string]any{"prompt": "0.000002", "completion": "0.000004"}}}})
-	}))
-	defer server.Close()
-
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(`{"providers":{"openrouter":{"baseUrl":"`+server.URL+`/regional/v1"}}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := auth.Set("openrouter", ai.Credential{Type: ai.CredentialAPIKey, Key: "sk-or"}); err != nil {
-		t.Fatal(err)
-	}
-	store := ai.NewFileModelsStore(filepath.Join(dir, "models-store.json"))
-	newRegistry := func() *ModelRegistry {
-		registry := NewModelRegistry(dir)
-		registry.SetAuthStorage(auth)
-		registry.SetModelsStore(store)
-		registry.SetCatalogBaseURL(server.URL)
-		return registry
-	}
-	ids := func(registry *ModelRegistry) []string {
-		var out []string
-		for _, model := range registry.GetProviderModelData("openrouter") {
-			out = append(out, model.ID)
-		}
-		return out
-	}
-
-	registry := newRegistry()
-	if len(ids(registry)) < 2 {
-		t.Fatalf("the bundled openrouter catalog lists %v", ids(registry))
-	}
-	if result := registry.RefreshCatalogs(context.Background(), CatalogRefreshOptions{AllowNetwork: true, Providers: []string{"openrouter"}}); len(result.Errors) != 0 || result.Aborted {
-		t.Fatalf("refresh = %+v", result)
-	}
-	// The key's list replaces the bundled one; OpenRouter's routing variants (D199) follow the listed model, as they follow every bundled model.
-	personalized := []string{"openai/gpt-4o-mini", "openai/gpt-4o-mini:nitro", "openai/gpt-4o-mini:floor"}
-	if got := ids(registry); !slices.Equal(got, personalized) {
-		t.Fatalf("personalized chat models = %v, want only the listed model and its routing variants", got)
-	}
-	listed := registry.GetProviderModelData("openrouter")[0].Capabilities
-	if listed.ContextWindow != 4321 || listed.MaxOutputTokens != 123 || listed.InputCostPer1M != 2 || listed.OutputCostPer1M != 4 {
-		t.Fatalf("listed model limits and prices = %+v", listed)
-	}
-	mu.Lock()
-	if len(userModelRequests) != 1 || userModelRequests[0] != "Bearer sk-or" {
-		t.Fatalf("/models/user requests = %v, want one with the key", userModelRequests)
-	}
-	mu.Unlock()
-
-	// A new registry over the same store restores the personalized list as is, without the network.
-	restored := newRegistry()
-	restored.RefreshCatalogs(context.Background(), CatalogRefreshOptions{AllowNetwork: false, Providers: []string{"openrouter"}})
-	if got := ids(restored); !slices.Equal(got, personalized) {
-		t.Fatalf("restored models = %v", got)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if len(userModelRequests) != 1 {
-		t.Fatalf("the offline refresh requested /models/user again: %v", userModelRequests)
 	}
 }
 

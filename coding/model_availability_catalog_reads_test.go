@@ -72,52 +72,6 @@ func clearProviderEnvKeys(t *testing.T) {
 	}
 }
 
-// A registration snapshot publishes the models of every configured provider, including a static built-in provider whose catalog it composes only after learning that the provider is configured.
-func TestRegistrationSnapshotPublishesConfiguredStaticProviderCatalog(t *testing.T) {
-	clearProviderEnvKeys(t)
-	services := registrationServices(t, map[string]ai.Credential{"groq": {Type: ai.CredentialAPIKey, Key: "stored"}})
-	runtime := services.ModelRuntime()
-	if _, err := runtime.GetAvailable(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if err := runtime.RegisterNativeProvider(&ai.ModelsProvider{ID: "snapshot-native", GetModels: func() ([]*ai.Model, error) {
-		return []*ai.Model{nativeCompatModel("m", "snapshot-native", "https://native.invalid/v1")}, nil
-	}}); err != nil {
-		t.Fatal(err)
-	}
-	snapshot := runtime.GetAvailableSnapshot()
-	if snapshot == nil {
-		t.Fatal("snapshot is nil, want an empty or populated list")
-	}
-	want := len(ai.ListModels("groq"))
-	if got := len(providerModelIDs(snapshot, "groq")); got != want || want == 0 {
-		t.Fatalf("configured static provider published %d models, want %d", got, want)
-	}
-	if got := providerModelIDs(snapshot, "openai"); len(got) != 0 {
-		t.Fatalf("unconfigured provider published %v", got)
-	}
-}
-
-// An unconfigured deployment has no static catalog to publish, so a full pass must not compose the built-in catalog only to drop it. GetModels composes it for a caller that asked for it.
-func TestFullAvailabilityPassDoesNotComposeUnconfiguredStaticCatalog(t *testing.T) {
-	clearProviderEnvKeys(t)
-	services := registrationServices(t, nil)
-	runtime := services.ModelRuntime()
-	ctx := context.Background()
-	if _, err := runtime.GetAvailable(ctx); err != nil {
-		t.Fatal(err)
-	}
-	catalog := testing.AllocsPerRun(5, func() { _ = runtime.GetModels() })
-	pass := testing.AllocsPerRun(5, func() {
-		if err := runtime.queueAvailabilityRefresh(ctx); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if pass > catalog/2 {
-		t.Fatalf("a full pass allocates %.0f times, more than half of the %.0f allocations that composing the catalog takes", pass, catalog)
-	}
-}
-
 // Pi's registerProvider and unregisterProvider run updateModelSnapshot, which publishes only configured providers' models. With no provider configured, a registration snapshot over the built-in provider order must not compose the built-in catalog only to drop it.
 func TestRegistrationSnapshotDoesNotComposeUnconfiguredStaticCatalog(t *testing.T) {
 	clearProviderEnvKeys(t)

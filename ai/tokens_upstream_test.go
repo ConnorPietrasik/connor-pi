@@ -1,16 +1,11 @@
 package ai
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
-	"time"
-	"unicode/utf16"
 )
 
 type tokensUpstreamCase struct {
@@ -29,116 +24,6 @@ func abortUsageClass(m *GeneratedModel) int {
 		return 1
 	}
 	return 2
-}
-
-func TestTokensOnAbortUpstream(t *testing.T) {
-	for _, tc := range tokensUpstreamCases() {
-		if tc.api == "" && !BuiltCatalogModel(tc.provider+"/"+tc.model) {
-			// A build with this API's pig_strip tag has no provider for the row.
-			continue
-		}
-		t.Run(tc.provider+"/"+tc.model+"/"+tc.name, func(t *testing.T) {
-			var generated *GeneratedModel
-			if tc.model == "preferred" {
-				models := ListModels("cerebras")
-				if len(models) == 0 {
-					t.Fatal("No Cerebras models available")
-				}
-				generated = &models[0]
-				for i := range models {
-					if slices.Contains([]string{"gpt-oss-120b", "zai-glm-4.7", "llama3.1-8b"}, models[i].ID) {
-						generated = &models[i]
-						break
-					}
-				}
-			} else {
-				var ok bool
-				generated, ok = LookupModelExact(tc.provider + "/" + tc.model)
-				if !ok {
-					t.Fatal("missing upstream model")
-				}
-			}
-			model := *generated
-			if tc.api != "" {
-				model.API = tc.api
-				model.Compat = nil
-			}
-			closed := make(chan struct{})
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				defer close(closed)
-				body, err := decodeMatrixRequest(r)
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				if !jsonContainsText(body, "Write a long poem with 20 stanzas about the beauty of nature.") {
-					t.Error("missing original prompt")
-				}
-				writeAbortPrefix(t, w, &model)
-				w.(http.Flusher).Flush()
-				// The response cannot finish before cancellation is observed by the transport.
-				<-r.Context().Done()
-			}))
-			t.Cleanup(server.Close)
-			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-			t.Cleanup(cancel)
-			provider := newMatrixProvider(t, &model, server.URL, tc.oauth)
-			t.Cleanup(func() {
-				if err := provider.Close(); err != nil {
-					t.Error(err)
-				}
-			})
-			options := StreamOptions{IsReasoning: model.Reasoning, ModelCost: model.ToModel().CostRates(), ReasoningEffort: tc.effort, Transport: TransportSSE}
-			if tc.googleThinking {
-				options.GoogleThinking = &GoogleThinkingOptions{Enabled: true}
-			}
-			stream, err := provider.Stream(ctx, NormalizeContext(Context{SystemPrompt: "You are a helpful assistant.", Messages: []Message{UserMessage{Content: UserText("Write a long poem with 20 stanzas about the beauty of nature."), Timestamp: 1}}}), options)
-			if err != nil {
-				t.Fatal(err)
-			}
-			aborted := false
-			text := ""
-			for event := range stream.Events(t.Context()) {
-				var delta string
-				switch event := event.(type) {
-				case TextDeltaEvent:
-					delta = event.Delta
-				case ThinkingDeltaEvent:
-					delta = event.Delta
-				}
-				if !aborted {
-					text += delta
-					if len(utf16.Encode([]rune(text))) >= 1000 {
-						aborted = true
-						cancel()
-					}
-				}
-			}
-			response := stream.Result()
-			if !aborted || response.StopReason != StopReasonAborted {
-				t.Fatalf("abort fired=%t response=%+v", aborted, response)
-			}
-			usage := response.Usage
-			switch abortUsageClass(&model) {
-			case 0:
-				if usage.Input != 0 || usage.Output != 0 {
-					t.Fatalf("late-only usage = %+v", usage)
-				}
-			case 1:
-				if usage.Input <= 0 || usage.Output != 0 {
-					t.Fatalf("input-only usage = %+v", usage)
-				}
-			case 2:
-				if usage.Input <= 0 || usage.Output <= 0 {
-					t.Fatalf("early usage = %+v", usage)
-				}
-				if model.InputCostPerMTokens > 0 && (usage.Cost.Input <= 0 || usage.Cost.Total <= 0) {
-					t.Fatalf("early costs = %+v", usage.Cost)
-				}
-			}
-			<-closed
-		})
-	}
 }
 
 func writeAbortPrefix(t *testing.T, w http.ResponseWriter, m *GeneratedModel) {

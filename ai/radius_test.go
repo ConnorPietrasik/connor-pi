@@ -98,15 +98,6 @@ func findPiMessagesModel(models []*Model, id string) (*Model, bool) {
 	return &Model{}, false
 }
 
-// Ported from radius-provider.test.ts "ships a static public catalog for the default gateway".
-func TestRadiusProviderShipsPublicCatalogForDefaultGateway(t *testing.T) {
-	provider := NewRadiusGatewayProvider(RadiusProviderOptions{})
-	balanced, ok := findPiMessagesModel(provider.GetModels(), "balanced")
-	if !ok || balanced.ProviderMeta.ProviderID != "radius" || balanced.ProviderMeta.API != APIPiMessages || provider.Name() != "Radius" || provider.Gateway() != DefaultRadiusGateway {
-		t.Fatalf("balanced = %+v, %t", balanced, ok)
-	}
-}
-
 // Ported from radius-provider.test.ts "does not apply the public Radius catalog to custom gateways".
 func TestRadiusProviderCustomGatewayHasNoPublicCatalog(t *testing.T) {
 	provider := NewRadiusGatewayProvider(RadiusProviderOptions{ID: "radius-dev", Gateway: "http://localhost:8788"})
@@ -149,25 +140,6 @@ func TestRadiusProviderOverlaysRefreshedModels(t *testing.T) {
 	}
 	if stored, _ := store.Read(context.Background(), "radius"); stored == nil || len(stored.Models) != 2 || stored.CheckedAt == nil {
 		t.Fatalf("stored = %+v", stored)
-	}
-}
-
-// Ported from radius-provider.test.ts "exposes no models when the organization disabled all of them": an empty effective catalog replaces the shipped one.
-func TestRadiusProviderExposesNoModelsWhenTheOrganizationDisabledAll(t *testing.T) {
-	routeRadiusGateway(t, func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Header().Set("content-type", "application/json")
-		_, _ = writer.Write([]byte(`{"baseUrl":"https://radius.example/v1","models":[]}`))
-	})
-	provider := NewRadiusGatewayProvider(RadiusProviderOptions{})
-	store := NewInMemoryModelsStore()
-	if len(provider.GetModels()) == 0 {
-		t.Fatal("the shipped catalog is empty before the refresh")
-	}
-
-	refreshRadiusForTest(t, provider, store, &Credential{Type: CredentialAPIKey, Key: "radius-key"}, true)
-
-	if models := provider.GetModels(); len(models) != 0 {
-		t.Fatalf("models after the organization disabled all of them = %d, want 0", len(models))
 	}
 }
 
@@ -219,53 +191,5 @@ func TestRadiusProviderStopsWhenPublicationIsSuperseded(t *testing.T) {
 	}
 	if _, ok := findPiMessagesModel(provider.GetModels(), "organization-only"); ok {
 		t.Fatal("a superseded publication updated the catalog")
-	}
-}
-
-// radius.ts:19-90 radiusProvider returns the Provider that providers/all.ts lists: id, name, auth, getModels, refreshModels, stream and
-// streamSimple. The built-in provider list carries it, so Models restores and refreshes the Radius catalog through it.
-func TestRadiusModelsProviderIsTheListedRadiusProvider(t *testing.T) {
-	var listed *ModelsProvider
-	for _, provider := range BuiltinProviders() {
-		if provider.ID == RadiusProviderID {
-			listed = provider
-		}
-	}
-	if listed == nil || listed.Name != "Radius" || listed.Stream == nil || listed.StreamSimple == nil || listed.RefreshModels == nil || listed.Auth.APIKey == nil || listed.Auth.OAuth == nil || listed.Auth.OAuth.Name != "Radius" {
-		t.Fatalf("listed radius provider = %+v", listed)
-	}
-	models, err := listed.GetModels()
-	if balanced, ok := findPiMessagesModel(models, "balanced"); err != nil || !ok || balanced.ProviderMeta.API != APIPiMessages {
-		t.Fatalf("baseline models = %d, %v", len(models), err)
-	}
-
-	routeRadiusGateway(t, func(http.ResponseWriter, *http.Request) { t.Error("offline refresh contacted the gateway") })
-	ctx := context.Background()
-	store := NewInMemoryModelsStore()
-	if err := store.Write(ctx, "radius", *radiusStoreEntry(GetRadiusModelsFromConfig("radius", radiusTestGatewayConfig(t)))); err != nil {
-		t.Fatal(err)
-	}
-	stored, err := store.Read(ctx, "radius")
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = listed.RefreshModels(RefreshModelsContext{Stored: stored, Signal: ctx, Publish: func(publication ModelsPublication) (bool, error) {
-		publication.Update()
-		return true, nil
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	models, _ = listed.GetModels()
-	if balanced, _ := findPiMessagesModel(models, "balanced"); balanced.DisplayName != "Fresh Balanced" {
-		t.Fatalf("restored balanced = %+v", balanced)
-	}
-	if _, ok := findPiMessagesModel(models, "organization-only"); !ok {
-		t.Fatal("the stored catalog replaces the baseline: organization-only is missing")
-	}
-
-	custom := NewRadiusProvider(RadiusProviderOptions{ID: "radius-dev", Name: "Dev", Gateway: "http://localhost:8788"})
-	if models, _ := custom.GetModels(); custom.ID != "radius-dev" || custom.Name != "Dev" || len(models) != 0 || custom.Auth.OAuth.Name != "Dev" {
-		t.Fatalf("custom gateway provider = %+v with %d models", custom, len(models))
 	}
 }

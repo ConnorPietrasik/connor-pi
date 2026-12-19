@@ -7,11 +7,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 const opencodeGoTestKey = "oc_sk_test"
@@ -81,84 +79,4 @@ func assertStoredKeySent(t *testing.T, got providerRequest) {
 	if got.authorization != "Bearer "+opencodeGoTestKey && got.apiKey != opencodeGoTestKey {
 		t.Fatalf("stored key not sent: Authorization=%q x-api-key=%q", got.authorization, got.apiKey)
 	}
-}
-
-// TestStartupModelUsesCatalogBaseURL checks that the startup builder uses the
-// catalog base URL for a provider whose endpoint differs from the client
-// default.
-func TestStartupModelUsesCatalogBaseURL(t *testing.T) {
-	// minimax-m3 sits on anthropic-messages, which this fork strips, so only the openai-completions row resolves.
-	for _, spec := range []string{"opencode-go/deepseek-v4.1-flash"} {
-		t.Run(spec, func(t *testing.T) {
-			catalog, ok := ai.LookupModelExact(spec)
-			if !ok || catalog.BaseURL == "" {
-				t.Fatalf("catalog has no base URL for %s", spec)
-			}
-			dir := isolateProviderAuthEnv(t)
-			writeOpencodeGoAuth(t, dir, "")
-			model, _, _, err := resolveModel(spec, "", codingagent.Settings{}, testServices(t, dir))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := model.ProviderMeta.BaseURL; got != catalog.BaseURL {
-				t.Fatalf("baseURL = %q, want %q", got, catalog.BaseURL)
-			}
-		})
-	}
-}
-
-// TestStartupModelUsesCatalogAPIKind checks that the startup builder picks the
-// client from the catalog API kind and authenticates with the stored key: an
-// openai-completions model under an OpenAI-compatible provider uses
-// /chat/completions.
-func TestStartupModelUsesCatalogAPIKind(t *testing.T) {
-	// The catalog's anthropic-messages rows are stripped in this fork, so the openai-completions kind is the one a
-	// startup model resolves to.
-	for _, tc := range []struct{ spec, wantPath, wantAPI string }{
-		{"opencode-go/deepseek-v4.1-flash", "/chat/completions", "openai-completions"},
-	} {
-		t.Run(tc.spec, func(t *testing.T) {
-			server, requests := recordingProviderServer(t)
-			dir := isolateProviderAuthEnv(t)
-			writeOpencodeGoAuth(t, dir, server.URL)
-			model, _, _, err := resolveModel(tc.spec, "", codingagent.Settings{}, testServices(t, dir))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := string(model.ProviderMeta.API); got != tc.wantAPI {
-				t.Fatalf("API = %q, want %q", got, tc.wantAPI)
-			}
-			got := streamOnce(t, model, requests)
-			if !strings.HasSuffix(got.path, tc.wantPath) {
-				t.Fatalf("request path = %q, want suffix %q", got.path, tc.wantPath)
-			}
-			assertStoredKeySent(t, got)
-		})
-	}
-}
-
-// TestSavedDefaultModelUsesCatalogConstruction checks the saved defaultModel
-// path: a new session starting from settings builds the model the same way as
-// --model.
-func TestSavedDefaultModelUsesCatalogConstruction(t *testing.T) {
-	server, requests := recordingProviderServer(t)
-	dir := isolateProviderAuthEnv(t)
-	writeOpencodeGoAuth(t, dir, server.URL)
-	services := testServices(t, dir)
-	settings := codingagent.Settings{DefaultProvider: "opencode-go", DefaultModel: "deepseek-v4.1-flash"}
-	selected, err := selectStartupModel(context.Background(), startupModelOptions{}, settings, services)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if selected.Model == nil {
-		t.Fatal("no model selected")
-	}
-	if got := selected.Model.ProviderMeta.ProviderID + "/" + selected.Model.ID; got != "opencode-go/deepseek-v4.1-flash" {
-		t.Fatalf("selected %s, want opencode-go/deepseek-v4.1-flash", got)
-	}
-	got := streamOnce(t, selected.Model, requests)
-	if !strings.HasSuffix(got.path, "/chat/completions") {
-		t.Fatalf("request path = %q, want suffix /chat/completions", got.path)
-	}
-	assertStoredKeySent(t, got)
 }

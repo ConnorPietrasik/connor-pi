@@ -48,34 +48,6 @@ func newPostLoginTestMode(t *testing.T) *InteractiveMode {
 // model the default is. The ids themselves are pinned once, in the port of Pi's model-resolver.test.ts (TestModelResolverDefaultsUpstream).
 func providerDefault(provider string) string { return DefaultModelPerProvider()[provider] }
 
-// Pi interactive-mode.ts:5879-5969 completes both authentication methods through
-// one path, selecting and persisting the provider default only from unknown.
-func TestAPIKeyLoginSelectsProviderDefault(t *testing.T) {
-	for _, tc := range []struct{ provider, name, model string }{
-		{"openai", "OpenAI", providerDefault("openai")},
-		{"openrouter", "OpenRouter", providerDefault("openrouter")},
-	} {
-		t.Run(tc.provider, func(t *testing.T) {
-			m := newPostLoginTestMode(t)
-			if err := setPostLoginAPIKey(m, tc.provider, "test-secret"); err != nil {
-				t.Fatal(err)
-			}
-			waitPostLoginStatus(t, m, "Selected "+tc.model)
-			if got := modelSpec(m.opts.Model); got != tc.provider+"/"+tc.model {
-				t.Fatalf("selected %q, want %s/%s", got, tc.provider, tc.model)
-			}
-			sm := NewSettingsManager(t.TempDir(), m.opts.AgentDir)
-			if sm.GetDefaultProvider() != tc.provider || sm.GetDefaultModel() != tc.model {
-				t.Fatalf("default not persisted: %+v", sm.Get())
-			}
-			want := "Saved API key for " + tc.name + ". Selected " + tc.model + ". Credentials saved to " + filepath.Join(m.opts.AgentDir, "auth.json")
-			if got := plainRender(m.chatContainer); !strings.Contains(got, want) {
-				t.Fatalf("chat = %s; want %s", got, want)
-			}
-		})
-	}
-}
-
 func waitPostLoginStatus(t *testing.T, m *InteractiveMode, want string) {
 	t.Helper()
 	deadline := time.NewTimer(5 * time.Second)
@@ -87,34 +59,6 @@ func waitPostLoginStatus(t *testing.T, m *InteractiveMode, want string) {
 		case <-deadline.C:
 			t.Fatalf("missing %q: %s", want, plainRender(m.chatContainer))
 		}
-	}
-}
-
-func TestRegisteredOAuthLoginSelectsProviderDefault(t *testing.T) {
-	for _, tc := range []struct{ provider, name, model string }{
-		{"openrouter", "OpenRouter", providerDefault("openrouter")},
-		{"kimi-coding", "Kimi For Coding", "kimi-for-coding"},
-		{"custom-oauth", "Custom OAuth", ""},
-	} {
-		t.Run(tc.provider, func(t *testing.T) {
-			m := newPostLoginTestMode(t)
-			m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-			provider := successfulLoginProvider{parityOAuthProvider{id: tc.provider, name: tc.name}}
-			if err := m.runLoginRegisteredOAuth(t.Context(), provider, testOAuthLoginName(provider), ""); err != nil {
-				t.Fatal(err)
-			}
-			if tc.model != "" {
-				waitPostLoginStatus(t, m, "Logged in to "+tc.name+". Selected "+tc.model+". Credentials saved to")
-				if got := modelSpec(m.opts.Model); got != tc.provider+"/"+tc.model {
-					t.Fatalf("model = %s", got)
-				}
-				if got := m.opts.SettingsManager.GetDefaultModel(); got != tc.model {
-					t.Fatalf("default = %s", got)
-				}
-			} else {
-				waitPostLoginStatus(t, m, `Logged in to Custom OAuth, but no default model is configured for provider "custom-oauth". Use /model to select a model.`)
-			}
-		})
 	}
 }
 

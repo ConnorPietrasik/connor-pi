@@ -4,7 +4,6 @@ package coding
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -81,63 +80,4 @@ func slowAuthSession(t *testing.T) (session *Session, refreshing <-chan struct{}
 	world.advance(services, shape.credentialProvider, 31*time.Minute)
 	slow.armed.Store(true)
 	return session, slow.started, completer
-}
-
-// agent-session.ts:605-646 (_getSummarizationRequestAuth) hands the signal of the summary to modelRuntime.getAuth(model, { signal })
-// (:576, :631), and getAuth rejects with the signal's reason as soon as it aborts, while the credential is still being resolved
-// (resolve.ts:33-44). Each summary passes its own signal: compact() the compaction controller's (:2886), navigateTree the branch
-// summary controller's (:4224), summarizeForBugReport its caller's (:4495). The operation ends with that reason and sends no request.
-func TestSummaryAbortEndsARequestAuthStillBeingResolved(t *testing.T) {
-	for _, operation := range []struct {
-		name  string
-		run   func(ctx context.Context, session *Session) error
-		abort func(session *Session, cancel context.CancelFunc)
-	}{
-		{"compaction", func(ctx context.Context, session *Session) error {
-			_, err := session.Compact(ctx, "")
-			return err
-		}, func(session *Session, _ context.CancelFunc) { session.AbortCompaction() }},
-		{"branch-summary", func(ctx context.Context, session *Session) error {
-			var target string
-			for _, entry := range session.inner.Load().GetEntries() {
-				if entry.Base().Type == "message" {
-					target = entry.Base().ID
-					break
-				}
-			}
-			_, err := session.NavigateTree(ctx, target, NavigateTreeOptions{Summarize: true})
-			return err
-		}, func(session *Session, _ context.CancelFunc) { session.AbortBranchSummary() }},
-		{"bug-report", func(ctx context.Context, session *Session) error {
-			_, err := session.SummarizeForBugReport(ctx, "it broke")
-			return err
-		}, func(_ *Session, cancel context.CancelFunc) { cancel() }},
-	} {
-		t.Run(operation.name, func(t *testing.T) {
-			session, refreshing, completer := slowAuthSession(t)
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			done := make(chan error, 1)
-			go func() { done <- operation.run(ctx, session) }()
-			select {
-			case <-refreshing:
-			case err := <-done:
-				t.Fatalf("the summary ended with %v before it resolved its request auth", err)
-			case <-time.After(5 * time.Second):
-				t.Fatal("the summary did not resolve its request auth")
-			}
-			operation.abort(session, cancel)
-			select {
-			case err := <-done:
-				if !errors.Is(err, errOperationAborted) {
-					t.Fatalf("error = %v, want %v", err, errOperationAborted)
-				}
-			case <-time.After(5 * time.Second):
-				t.Fatal("the summary did not end when it was aborted while its request auth was being resolved: the auth resolution does not carry the summary's signal")
-			}
-			if completer.called.Load() {
-				t.Fatal("the summary request was sent after the abort")
-			}
-		})
-	}
 }

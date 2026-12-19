@@ -2,70 +2,18 @@ package coding
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
-
-func TestBuildModelUsesGeneratedProviderAPI(t *testing.T) {
-	svcs, err := CreateAgentSessionServices(CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Every row names a provider this fork builds and the provider type BuildModel must hand back. The
-	// anthropic, google, mistral and codex rows went with those APIs; the two the fork serves stay.
-	cases := []struct {
-		spec       string
-		providerTy string
-		strip      string
-	}{
-		{"openai/gpt-4.1", "*ai.openAIResponsesProvider", ""},
-		{"groq/openai/gpt-oss-120b", "*ai.openAIProvider", ""},
-		{"xai/grok-4.3", "*ai.openAIResponsesProvider", ""},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.spec, func(t *testing.T) {
-			model, err := BuildModel(tc.spec, svcs)
-			providerID, _, _ := strings.Cut(tc.spec, "/")
-			if tc.strip != "" && pigstrip.Has(pigstrip.ListAPIs, tc.strip) {
-				want := "Provider " + providerID + ": API " + tc.strip + " is stripped from this Piglet (strip.apis: " + tc.strip + ")"
-				if err == nil || err.Error() != want {
-					t.Fatalf("BuildModel with %s stripped: model %v, error %v, want the error %q", tc.strip, model, err, want)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("BuildModel: %v", err)
-			}
-			attributed, ok := model.Provider.(*requestOptionsProvider)
-			if !ok {
-				t.Fatalf("provider type = %T, want *coding.requestOptionsProvider", model.Provider)
-			}
-			if got := fmt.Sprintf("%T", attributed.Provider); got != tc.providerTy {
-				t.Fatalf("underlying provider type = %s, want %s", got, tc.providerTy)
-			}
-			if got := model.Provider.ID(); got != providerID {
-				t.Fatalf("provider ID = %q, want %q", got, providerID)
-			}
-			if model.ProviderMeta.BaseURL == "" && providerID != "azure" {
-				t.Fatalf("ProviderMeta.BaseURL empty for generated model %s", tc.spec)
-			}
-		})
-	}
-}
 
 // A models.json provider with "api": "pi-messages" streams through the
 // Services-owned ModelRuntime to <baseUrl>/messages (pi-messages.ts header
@@ -106,51 +54,6 @@ func TestPiMessagesModelsJSONProviderStreamsThroughModelRuntime(t *testing.T) {
 	}
 	if path != "/v1/messages" || authorization != "Bearer gw-key" {
 		t.Fatalf("request path=%q authorization=%q", path, authorization)
-	}
-}
-
-func TestPublishedRadiusMetadataReachesModelRuntime(t *testing.T) {
-	t.Setenv("RADIUS_API_KEY", "fixture-key")
-	services, err := CreateAgentSessionServices(CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	model := services.ModelRuntime().GetModel("radius", "gpt-5.6-luna")
-	if model == nil {
-		t.Fatal("published Radius model missing")
-	}
-	if len(model.Capabilities.CostTiers) != 1 || model.Capabilities.CostTiers[0].InputTokensAbove != 272000 {
-		t.Fatalf("published Radius cost tiers = %#v", model.Capabilities.CostTiers)
-	}
-	if model.InputLimits == nil || model.InputLimits.Images == nil || model.InputLimits.Images.Resize == nil || model.InputLimits.Images.Resize.MaxWidth != 2000 {
-		t.Fatalf("published Radius input limits = %#v", model.InputLimits)
-	}
-}
-
-func TestBuildModelDoesNotAliasGeneratedFallbackMetadata(t *testing.T) {
-	generated, ok := ai.LookupModelExact("anthropic/claude-fable-5")
-	if !ok || generated.Compat == nil || len(generated.Compat.AllowedFallbackModels) == 0 {
-		t.Fatal("anthropic/claude-fable-5 fallback metadata missing")
-	}
-	originalTiers := generated.Compat.AllowedFallbackModels[0].Cost.Tiers
-	generated.Compat.AllowedFallbackModels[0].Cost.Tiers = []ai.CostTier{{InputTokensAbove: 1, InputCostPer1M: 2}}
-	defer func() { generated.Compat.AllowedFallbackModels[0].Cost.Tiers = originalTiers }()
-
-	svcs, err := CreateAgentSessionServices(CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	model, err := BuildModel("anthropic/claude-fable-5", svcs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	model.ProviderMeta.Compat.AllowedFallbackModels[0].Model = "mutated"
-	model.ProviderMeta.Compat.AllowedFallbackModels[0].Cost.Tiers[0].InputCostPer1M = 99
-	if generated.Compat.AllowedFallbackModels[0].Model != "claude-opus-4-8" {
-		t.Fatal("BuildModel aliased the generated fallback-model slice")
-	}
-	if generated.Compat.AllowedFallbackModels[0].Cost.Tiers[0].InputCostPer1M != 2 {
-		t.Fatal("BuildModel aliased the generated fallback cost tiers")
 	}
 }
 

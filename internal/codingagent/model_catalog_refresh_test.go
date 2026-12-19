@@ -259,58 +259,6 @@ func storedPickerModel(id, name string) json.RawMessage {
 	return json.RawMessage(fmt.Sprintf(`{"id":%q,"name":%q,"provider":"radius","api":"pi-messages","baseUrl":"https://local.invalid/v1","input":["text"],"contextWindow":1000,"maxTokens":50}`, id, name))
 }
 
-func TestModelPickerRefreshUpdatesSnapshotAndPreservesScope(t *testing.T) {
-	t.Setenv("PI_OFFLINE", "1")
-	for _, query := range []string{"", "new"} {
-		t.Run("query="+query, func(t *testing.T) {
-			registry, _, store := radiusTestRegistry(t, "", map[string]ai.Credential{"radius": {Type: ai.CredentialAPIKey, Key: "fake"}})
-			if err := store.Write(t.Context(), "radius", ai.ModelsStoreEntry{Models: mustStoredModels([]json.RawMessage{storedPickerModel("old", "Old snapshot")})}); err != nil {
-				t.Fatal(err)
-			}
-			registry.RefreshCatalogs(t.Context(), CatalogRefreshOptions{})
-			settleModelTasks(registry)
-			synctest.Test(t, func(t *testing.T) {
-				blocked := &interactiveCatalogStore{InMemoryModelsStore: store, release: make(chan struct{}), started: make(chan context.Context, 4)}
-				registry.SetModelsStore(blocked)
-				m, output := newExtensionDialogProbeSized(t, 100, 40)
-				m.opts = InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry, Model: &ai.Model{ID: "old", ProviderMeta: ai.ProviderMetadata{ProviderID: "radius"}}}
-				m.scopedModelIDs = []string{"radius/old"}
-				m.statusLine = NewFooterComponent(m.opts.Model, "", nil)
-				done := make(chan string, 1)
-				go func() { fq, _ := m.buildSlashContext(t.Context()).PickModel(""); done <- fq }()
-				<-blocked.started
-				synctest.Wait()
-				input, _ := m.modalRoute()
-				if query != "" {
-					input <- []byte("\t") // switch to all before the refresh arrives
-					input <- []byte(query)
-				}
-				if err := store.Write(t.Context(), "radius", ai.ModelsStoreEntry{Models: mustStoredModels([]json.RawMessage{storedPickerModel("old", "Refreshed current"), storedPickerModel("new", "New arrival")})}); err != nil {
-					t.Fatal(err)
-				}
-				close(blocked.release)
-				synctest.Wait()
-				wantName, wantFQ := "Refreshed current", "radius/old"
-				if query != "" {
-					wantName, wantFQ = "New arrival", "radius/new"
-				}
-				if !strings.Contains(output.String(), wantName) || !strings.Contains(output.String(), "Model catalogs refreshed.") {
-					t.Errorf("refreshed selector missing %q: %q", wantName, output.String())
-					input <- []byte("\x1b")
-				} else {
-					input <- []byte("\r")
-				}
-				if got := <-done; got != wantFQ {
-					t.Errorf("selection = %q, want %q", got, wantFQ)
-				}
-				if m.opts.Model.ID != "old" {
-					t.Error("refresh switched the session model")
-				}
-			})
-		})
-	}
-}
-
 func TestModelPickerRefreshTimeoutAndErrors(t *testing.T) {
 	t.Setenv("PI_OFFLINE", "1")
 	for _, timeout := range []bool{false, true} {

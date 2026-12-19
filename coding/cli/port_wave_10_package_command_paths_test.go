@@ -93,8 +93,11 @@ func TestPortWave10ModelRuntimeCreation(t *testing.T) {
 			modelRuntime, err := coding.CreateModelRuntime(ctx, coding.CreateModelRuntimeOptions{ModelsStore: store})
 			result <- created{modelRuntime, err}
 		}()
+		// refreshRemoteCatalogs iterates ai.ListProviders and returns without reading when that is empty, so with no built-in catalog only radius reads and
+		// waiting for a second announcement would block on the unbuffered send above forever.
+		wantRemote := hasRemoteCatalogProvider()
 		var radius, remote bool
-		for !radius || !remote {
+		for !radius || (wantRemote && !remote) {
 			select {
 			case provider := <-announced:
 				released.Add(1)
@@ -104,7 +107,7 @@ func TestPortWave10ModelRuntimeCreation(t *testing.T) {
 					remote = true
 				}
 			case outcome := <-result:
-				t.Fatalf("constructor returned before the radius and remote catalog reads started: radius=%v remote=%v err=%v", radius, remote, outcome.err)
+				t.Fatalf("constructor returned before the radius and remote catalog reads started: radius=%v remote=%v wantRemote=%v err=%v", radius, remote, wantRemote, outcome.err)
 			}
 		}
 		cancel(callerCause)
@@ -119,6 +122,9 @@ func TestPortWave10ModelRuntimeCreation(t *testing.T) {
 	})
 
 	t.Run("Close joins the remote catalog reads of a cancelled initial refresh", func(t *testing.T) {
+		if !hasRemoteCatalogProvider() {
+			t.Skip("no built-in provider besides radius: refreshRemoteCatalogs reads nothing, so Close has no remote read to join")
+		}
 		newPackageCommandPathsFixture(t)
 		synctest.Test(t, func(t *testing.T) {
 			// Pi's create returns once the caller aborts while the raced reads finish on their own (models.ts:586,605). The Go runtime owns that remaining work, so Close must not return while a remote catalog read it started is still running: work that outlives Close can recreate auth.json in a directory its owner is removing.
@@ -242,4 +248,16 @@ func TestPortWave10ModelRuntimeCreation(t *testing.T) {
 			assert.ErrorIs(t, cause, context.DeadlineExceeded)
 		})
 	})
+}
+
+// hasRemoteCatalogProvider reports whether refreshRemoteCatalogs has a built-in provider to read. It returns false once the built-in
+// catalog is empty: remoteCatalogProviderIDs then yields nothing, the refresh returns without touching the catalog store, and no test can
+// observe a remote read running.
+func hasRemoteCatalogProvider() bool {
+	for _, id := range ai.ListProviders() {
+		if id != codingagent.RadiusProviderID {
+			return true
+		}
+	}
+	return false
 }

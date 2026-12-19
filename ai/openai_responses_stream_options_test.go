@@ -2,45 +2,10 @@ package ai
 
 import (
 	"context"
-	"fmt"
-	"math"
 	"reflect"
 	"strings"
 	"testing"
 )
-
-// openai-responses-shared.ts:578-583 processResponsesStream: with applyServiceTierPricing set, the tier that prices a response is
-// `response.service_tier ?? options.serviceTier` (or the resolveServiceTier result), and openai-responses.ts:194-198 passes the request's
-// serviceTier. A response that omits service_tier is therefore priced at the requested tier on OpenAI Responses too, not only on Codex.
-func TestResponsesPricesAResponseWithoutServiceTierAtTheRequestedTier(t *testing.T) {
-	request := Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}
-	for _, tc := range []struct {
-		id, requested, returned string
-		multiplier              float64
-	}{
-		{"gpt-5.4", "priority", "", 2},
-		{"gpt-5.5", "priority", "", 2.5},
-		{"gpt-5.5", "flex", "", 0.5},
-		{"gpt-5.5", "flex", "priority", 2.5}, // a returned tier wins over the requested one
-		{"gpt-5.5", "", "", 1},
-	} {
-		t.Run(fmt.Sprintf("%s requested %q returned %q", tc.id, tc.requested, tc.returned), func(t *testing.T) {
-			model, _ := LookupModelExact("openai/" + tc.id)
-			options := StreamOptions{ModelCost: (&Model{Capabilities: model.ToCapabilities()}).CostRates(), ServiceTier: tc.requested}
-			tier := ""
-			if tc.returned != "" {
-				tier = fmt.Sprintf(`"service_tier":%q,`, tc.returned)
-			}
-			reply := `data: {"type":"response.completed","response":{"status":"completed",` + tier + `"usage":{"input_tokens":100000,"output_tokens":100000,"total_tokens":200000,"input_tokens_details":{"cached_tokens":0}}}}` + "\n\n"
-			_, _, result := captureResponsesCompat(t, responsesCompatConfig(t, "openai", tc.id), request, options, reply)
-			scale := float64(100000) / 1000000
-			want := (model.InputCostPerMTokens + model.OutputCostPerMTokens) * tc.multiplier * scale
-			if math.Abs(result.Usage.Cost.Total-want) >= 5e-13 {
-				t.Errorf("total cost = %v, want %v (multiplier %v)", result.Usage.Cost.Total, want, tc.multiplier)
-			}
-		})
-	}
-}
 
 // openai-responses-shared.ts:110-122,578-583,600 OpenAIResponsesStreamOptions: processResponsesStream calls onProviderStreamEvent for each
 // event, and with applyServiceTierPricing set it passes the resolveServiceTier result (or `response ?? request`) to it; without

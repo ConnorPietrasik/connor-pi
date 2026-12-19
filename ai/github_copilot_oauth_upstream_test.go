@@ -4,8 +4,6 @@ package ai
 // pi: packages/ai/src/auth/oauth/device-code.ts
 
 import (
-	"context"
-	"errors"
 	"io"
 	"net/http"
 	"reflect"
@@ -159,92 +157,6 @@ func TestCopilotReportsDeviceCodeDetailsUpstream(t *testing.T) {
 		})
 		if err != nil || !reflect.DeepEqual(events, []OAuthDeviceCodeInfo{{UserCode: "ABCD-EFGH", VerificationURI: "https://github.com/login/device", IntervalSeconds: 1, ExpiresInSeconds: 900}}) {
 			t.Fatalf("events=%#v error=%v", events, err)
-		}
-	})
-}
-
-// .upstream/v0.87.1/packages/ai/test/github-copilot-oauth.test.ts:322
-func TestCopilotUpdatesOnlyKnownToolCapableUnconfiguredPoliciesUpstream(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ids := copilotTestModelIDs(t)
-		var policies []string
-		f := &copilotUpstreamFixture{models: []any{copilotAccountRow(ids[0], true, "enabled", new(true)), copilotAccountRow(ids[1], true, "unconfigured", new(true)), copilotAccountRow("remote-only-model", true, "unconfigured", new(true)), copilotAccountRow(ids[2], true, "unconfigured", new(false))}, policy: func(id string) (*http.Response, error) {
-			policies = append(policies, id)
-			return cannedResp(200, ""), nil
-		}}
-		withCopilotUpstreamFixture(t, f)
-		_, err := loginCopilotUpstream(t, func(OAuthDeviceCodeInfo) {})
-		if err != nil || f.catalogCalls != 1 || !reflect.DeepEqual(policies, []string{ids[1]}) {
-			t.Fatalf("policies=%v catalog=%d error=%v", policies, f.catalogCalls, err)
-		}
-	})
-}
-
-// .upstream/v0.87.1/packages/ai/test/github-copilot-oauth.test.ts:380
-func TestCopilotRetriesThrottledPolicyAfterRetryAfterUpstream(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		id := copilotTestModelIDs(t)[0]
-		var times []time.Duration
-		start := time.Now()
-		f := &copilotUpstreamFixture{models: []any{copilotAccountRow(id, true, "unconfigured", nil)}, policy: func(string) (*http.Response, error) {
-			times = append(times, time.Since(start))
-			if len(times) == 1 {
-				response := metaJSONResponse(429, map[string]any{"error": "too many requests"})
-				response.Header.Set("Retry-After", "1")
-				return response, nil
-			}
-			return cannedResp(200, ""), nil
-		}}
-		withCopilotUpstreamFixture(t, f)
-		_, err := loginCopilotUpstream(t, func(OAuthDeviceCodeInfo) {})
-		if err != nil || !reflect.DeepEqual(times, []time.Duration{time.Second, 2 * time.Second}) {
-			t.Fatalf("policy times=%v error=%v", times, err)
-		}
-	})
-}
-
-// .upstream/v0.87.1/packages/ai/test/github-copilot-oauth.test.ts:412
-func TestCopilotContinuesPolicyUpdatesAfterTransportFailureUpstream(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ids := copilotTestModelIDs(t)[:2]
-		var policies []string
-		f := &copilotUpstreamFixture{models: []any{copilotAccountRow(ids[0], true, "unconfigured", nil), copilotAccountRow(ids[1], true, "unconfigured", nil)}, policy: func(id string) (*http.Response, error) {
-			policies = append(policies, id)
-			if len(policies) == 1 {
-				return nil, errors.New("fetch failed")
-			}
-			return cannedResp(200, ""), nil
-		}}
-		withCopilotUpstreamFixture(t, f)
-		_, err := loginCopilotUpstream(t, func(OAuthDeviceCodeInfo) {})
-		if err != nil || !reflect.DeepEqual(policies, ids) {
-			t.Fatalf("policies=%v error=%v", policies, err)
-		}
-	})
-}
-
-// .upstream/v0.87.1/packages/ai/test/github-copilot-oauth.test.ts:440
-func TestCopilotStopsPoliciesWhenDelayExceedsBudgetUpstream(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ids := copilotTestModelIDs(t)
-		var policies []string
-		f := &copilotUpstreamFixture{models: []any{copilotAccountRow(ids[0], true, "unconfigured", nil), copilotAccountRow(ids[1], true, "unconfigured", nil)}, policy: func(id string) (*http.Response, error) {
-			policies = append(policies, id)
-			response := metaJSONResponse(429, map[string]any{"error": "too many requests"})
-			response.Header.Set("Retry-After", "5")
-			return response, nil
-		}}
-		withCopilotUpstreamFixture(t, f)
-		store := NewInMemoryCredentialStore()
-		models := CreateModels(CreateModelsOptions{Credentials: store})
-		models.SetProvider(oauthAuthCatalogProvider(t, "github-copilot"))
-		got, err := models.Login(t.Context(), "github-copilot", CredentialOAuth, AuthInteraction{Prompt: func(context.Context, AuthPrompt) (string, error) { return "", nil }, Notify: func(AuthEvent) {}})
-		if err != nil || got.Type != CredentialOAuth || got.Access != copilotUpstreamAccess || !reflect.DeepEqual(policies, []string{ids[0]}) {
-			t.Fatalf("credential=%#v policies=%v error=%v", got, policies, err)
-		}
-		stored, err := store.Read(t.Context(), "github-copilot")
-		if err != nil || !reflect.DeepEqual(stored, &got) {
-			t.Fatalf("stored=%#v error=%v", stored, err)
 		}
 	})
 }

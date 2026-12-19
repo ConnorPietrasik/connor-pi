@@ -2,7 +2,6 @@ package codingagent
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -75,51 +74,6 @@ func TestMaskSecretInputSettingsMenuAppliesToNextDialog(t *testing.T) {
 	d.HandleInput("plain-after-toggle")
 	if !strings.Contains(plainRender(d), "plain-after-toggle") {
 		t.Fatal("new login ignored /settings change")
-	}
-}
-
-func TestMaskedLoginErrorDoesNotEnterFramesOrSession(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	inner, err := m.newSessionManager().Create("secret-diagnostic", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.opts.SessionHandle = &recordingCompactHandle{agent: m.agent, inner: inner}
-	const secret = "synthetic-private-key-abcd"
-	m.opts.ModelBuilder = func(string) (*ai.Model, error) { return nil, errors.New("server echoed " + secret) }
-	if err := setPostLoginAPIKey(m, "openai", secret); err != nil {
-		t.Fatal(err)
-	}
-	waitPostLoginStatus(t, m, "selecting its default model failed")
-	frame := plainRender(m.chatContainer)
-	if strings.Contains(frame, secret) || !strings.Contains(frame, "••••••••abcd") {
-		t.Fatal("authentication error was not redacted")
-	}
-	data, err := json.Marshal(inner.GetEntries())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), secret) {
-		t.Fatal("login secret entered Session entries")
-	}
-	// Credentials intentionally belong in auth.json, not in diagnostic/session output.
-	if err := filepath.WalkDir(m.opts.AgentDir, func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() || entry.Name() == "auth.json" {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if strings.Contains(string(data), secret) {
-			t.Errorf("secret leaked outside credential storage: %s", path)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
 	}
 }
 

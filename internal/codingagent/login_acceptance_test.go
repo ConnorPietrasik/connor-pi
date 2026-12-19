@@ -11,31 +11,6 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// Pi oauth-selector.ts:103-108 searches provider method names as well as names,
-// IDs and auth types. "open" matches Anthropic through "Anthropic API key".
-func TestLoginSearchIncludesProviderMethod(t *testing.T) {
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir()})
-	providers := m.oauthProviderList("login-api-key")
-	selector := tui.NewOAuthSelectorComponent("login", providers, nil, nil)
-	selector.HandleInput("open")
-	var ids []string
-	for range len(providers) {
-		id := selector.SelectedID()
-		if !slices.Contains(ids, id) {
-			ids = append(ids, id)
-		}
-		selector.HandleInput("\x1b[B")
-	}
-	for _, id := range []string{"anthropic", "google", "openrouter"} {
-		if ai.ProviderStripped(id) {
-			continue // every model of the provider is on an API this build compiles out, so it is no login provider
-		}
-		if !slices.Contains(ids, id) {
-			t.Errorf("missing %s from %v", id, ids)
-		}
-	}
-}
-
 func TestLoginOAuthListReportsEnvironmentKey(t *testing.T) {
 	t.Setenv("OPENROUTER_API_KEY", "fake-env")
 	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir()})

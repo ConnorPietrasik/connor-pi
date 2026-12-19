@@ -2,82 +2,13 @@ package codingagent
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
-
-// model-registry.ts getAvailable: only models of providers with configured auth are listed, and a Copilot OAuth credential's model picker list further restricts that provider's models; getAll lists every model of every provider in provider order.
-// Pi: packages/coding-agent/src/core/model-registry.ts getAll, getAvailable.
-func TestGetAvailableModelDataFiltersByConfiguredAuthAndCopilotAllowlist(t *testing.T) {
-	t.Setenv("MISTRAL_API_KEY", "")
-	dir := t.TempDir()
-	store, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	copilot := ai.ListModels("github-copilot")
-	if len(copilot) < 2 {
-		t.Fatalf("the catalog lists %d github-copilot models; the allowlist case needs two", len(copilot))
-	}
-	allowed := copilot[1].ID
-	ids, _ := json.Marshal([]string{allowed})
-	if err := store.Set("github-copilot", ai.Credential{Type: ai.CredentialOAuth, Access: "fixture", AvailableModelIDs: ids}); err != nil {
-		t.Fatal(err)
-	}
-	modelsJSON := `{"providers":{"custom-authed":{"baseUrl":"http://127.0.0.1:9","api":"openai-completions","apiKey":"x","models":[{"id":"one"},{"id":"two"}]}}}`
-	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(modelsJSON), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	registry := NewModelRegistry(dir)
-	t.Cleanup(registry.CloseModelTasks)
-	registry.SetAuthStorage(store)
-
-	byProvider := map[string][]string{}
-	for _, model := range registry.GetAvailableModelData() {
-		byProvider[model.ProviderMeta.ProviderID] = append(byProvider[model.ProviderMeta.ProviderID], model.ID)
-	}
-	if got := byProvider["github-copilot"]; !slices.Equal(got, []string{allowed}) {
-		t.Errorf("Copilot models = %v, want only the credential's allowlist [%s]", got, allowed)
-	}
-	if got := byProvider["custom-authed"]; !slices.Equal(got, []string{"one", "two"}) {
-		t.Errorf("custom provider with an API key = %v", got)
-	}
-	if got := byProvider["mistral"]; len(got) != 0 {
-		t.Errorf("a provider without auth listed %v", got)
-	}
-
-	all := map[string]int{}
-	var order []string
-	for _, model := range registry.GetAllModelData() {
-		if all[model.ProviderMeta.ProviderID] == 0 {
-			order = append(order, model.ProviderMeta.ProviderID)
-		}
-		all[model.ProviderMeta.ProviderID]++
-	}
-	// A Piglet that strips the Mistral API lists no model of the mistral provider.
-	mistralStripped := pigstrip.Has(pigstrip.ListAPIs, "mistral-conversations")
-	if all["github-copilot"] != len(copilot) || (all["mistral"] == 0) != mistralStripped || all["custom-authed"] != 2 {
-		t.Errorf("GetAllModelData counts = %v, want every model (copilot %d)", all, len(copilot))
-	}
-	ref := registry.modelProviderIDs()
-	var wantOrder []string
-	for _, id := range ref {
-		if all[id] > 0 {
-			wantOrder = append(wantOrder, id)
-		}
-	}
-	if !slices.Equal(order, wantOrder) {
-		t.Errorf("GetAllModelData provider order = %v, want %v", order, wantOrder)
-	}
-}
 
 type refreshCall struct {
 	allowNetwork bool

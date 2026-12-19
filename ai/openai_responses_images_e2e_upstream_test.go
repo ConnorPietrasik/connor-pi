@@ -4,13 +4,11 @@ package ai
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -39,26 +37,6 @@ func responsesImageCases() []responsesImageTestCase {
 		{"github-copilot", "gpt-6-luna", "PIG_LIVE_COPILOT_TOKEN"},
 		// .upstream/v0.87.1/packages/ai/test/openai-responses-tool-result-images.test.ts:183
 		{"openai-codex", "gpt-6.1-sol", "PIG_LIVE_CODEX_TOKEN"},
-	}
-}
-
-func TestOpenAIResponsesToolResultImagesUpstream(t *testing.T) {
-	for _, tc := range responsesImageCases() {
-		t.Run(tc.provider+"/should send tool result images in function_call_output", func(t *testing.T) {
-			t.Run("hermetic", func(t *testing.T) {
-				image, err := os.ReadFile("testdata/upstream-red-circle.png")
-				if err != nil {
-					t.Fatal(err)
-				}
-				encoded := base64.StdEncoding.EncodeToString(image)
-				url := responsesImageFauxEndpoint(t, tc.provider == "openai-codex", encoded, tc.model)
-				key := "test"
-				if tc.provider == "openai-codex" {
-					key = codexTestToken(t, "acct_image")
-				}
-				runResponsesImageCase(t, t.Context(), tc.provider, tc.model, key, url, encoded, true)
-			})
-		})
 	}
 }
 

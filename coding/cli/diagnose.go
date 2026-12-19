@@ -140,7 +140,8 @@ func runDiagnose(w io.Writer, binaryPath string) {
 		_, _ = fmt.Fprintf(w, "  %s: %d models\n", p, provs[p])
 	}
 	if len(provNames) == 0 {
-		_, _ = fmt.Fprintf(w, "  (registry empty: likely a build-time gen-models miss)\n")
+		// This fork ships no built-in catalog, so an empty registry is the normal state, not a bad build.
+		_, _ = fmt.Fprintf(w, "  (no built-in catalog: models come from the agent directory's models.json, an extension, or a models store)\n")
 	}
 
 	// ─── Default model ────────────────────────────────────

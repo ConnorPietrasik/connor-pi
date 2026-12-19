@@ -1,17 +1,12 @@
 package codingagent
 
 import (
-	"context"
 	"errors"
-	"os"
+	"github.com/Pi-in-Go/PiG/tui"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync/atomic"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/configvalue"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // H2 regression: userBashResultOverride must preserve fullOutputError so interactive
@@ -58,45 +53,5 @@ func TestOpenExternalEditorReportsMissingTempDirUpstream(t *testing.T) {
 	pattern := regexp.MustCompile(`^External editor failed: ENOENT.*; prompt unchanged$`)
 	if !pattern.MatchString(failure.Message) {
 		t.Fatalf("failure.Message = %q, want match %s", failure.Message, pattern)
-	}
-}
-
-// M4 regression (Pi 713563870): /login selector shows "stored key did not resolve" for a failing
-// !command stored credential and does NOT spawn uncached !commands synchronously on the selector path.
-func TestLoginProviderOptionsShowsUnresolvedStoredKeyWithoutRunningUncachedCommand(t *testing.T) {
-	agentDir := t.TempDir()
-	authPath := filepath.Join(agentDir, "auth.json")
-	if err := os.WriteFile(authPath, []byte(`{"deepseek":{"type":"api_key","key":"!test-never-run-on-login-selector"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	var commandCalls atomic.Int32
-	restore := configvalue.SetExecutorForTest(func(_ context.Context, payload string) (string, bool) {
-		if payload == "test-never-run-on-login-selector" {
-			commandCalls.Add(1)
-		}
-		return "", false
-	})
-	t.Cleanup(restore)
-	configvalue.ClearCacheEntry("!test-never-run-on-login-selector")
-	t.Cleanup(func() { configvalue.ClearCacheEntry("!test-never-run-on-login-selector") })
-
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: agentDir})
-	options := m.getLoginProviderOptions()
-	if got := commandCalls.Load(); got != 0 {
-		t.Fatalf("getLoginProviderOptions spawned !command %d times, want 0", got)
-	}
-	var deepseek *tui.OAuthProvider
-	for i := range options {
-		if options[i].ID == "deepseek" && options[i].AuthType == "api_key" {
-			deepseek = &options[i]
-			break
-		}
-	}
-	if deepseek == nil {
-		t.Fatal("deepseek api_key option missing from getLoginProviderOptions")
-	}
-	rendered := strings.Join(tui.NewOAuthSelectorComponent("login", []tui.OAuthProvider{*deepseek}, nil, nil).Render(120), "\n")
-	if !strings.Contains(rendered, "stored key did not resolve") {
-		t.Fatalf("selector render = %q, want 'stored key did not resolve'", rendered)
 	}
 }

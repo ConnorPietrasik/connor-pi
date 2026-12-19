@@ -154,28 +154,6 @@ func TestModelRegistry_HasConfiguredAuth_EnvKey(t *testing.T) {
 	}
 }
 
-func TestModelRegistry_TogetherProviderEnvAndDisplayName(t *testing.T) {
-	t.Setenv("TOGETHER_API_KEY", "sk-together")
-	r := NewModelRegistry(t.TempDir())
-	entry, ok := r.Resolve("together", "moonshotai/Kimi-K2.6")
-	if !ok {
-		t.Fatal("Resolve returned ok=false for together")
-	}
-	if entry.APIKey != "sk-together" {
-		t.Fatalf("APIKey = %q, want sk-together", entry.APIKey)
-	}
-	if len(ai.ListModels("together")) == 0 {
-		t.Fatal("together should be treated as a built-in provider")
-	}
-	// Pi 0.99.2 model-registry.ts:176 getProviderDisplayName returns the runtime provider's `name` (providers/together.ts: "Together").
-	if got := r.GetProviderDisplayName("together"); got != "Together" {
-		t.Fatalf("display name = %q, want Together", got)
-	}
-	if count := r.AvailableProviderCount(); count < 1 {
-		t.Fatalf("expected together to count as available, got %d", count)
-	}
-}
-
 func TestModelRegistry_ResolveAPIKeyFromEnv_AdditionalProviders(t *testing.T) {
 	t.Setenv("DEEPSEEK_API_KEY", "sk-deepseek")
 	t.Setenv("MOONSHOT_API_KEY", "sk-moonshot")
@@ -480,57 +458,6 @@ func TestModelRegistry_GetAvailable(t *testing.T) {
 	}
 	if available[0].ModelID != "m1" {
 		t.Fatalf("expected m1, got %s", available[0].ModelID)
-	}
-}
-
-func TestModelRegistry_AvailableProviderCount(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("OPENAI_API_KEY", "sk-test")
-	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test")
-
-	r := NewModelRegistry(dir)
-	count := r.AvailableProviderCount()
-	if count < 2 {
-		t.Fatalf("expected at least 2 providers with env keys, got %d", count)
-	}
-}
-
-func TestModelRegistry_GetProviderDisplayName(t *testing.T) {
-	r := NewModelRegistry(t.TempDir())
-	if got := r.GetProviderDisplayName("deepseek"); got != "DeepSeek" {
-		t.Fatalf("display name = %q, want DeepSeek", got)
-	}
-	if err := r.RegisterExtensionProvider("corp-ai", extension.ProviderConfig{Name: "Corp AI"}); err != nil {
-		t.Error(err)
-	}
-	if got := r.GetProviderDisplayName("corp-ai"); got != "Corp AI" {
-		t.Fatalf("display name = %q, want Corp AI", got)
-	}
-}
-
-// Pi 0.99.2 model-registry.ts:176 getProviderDisplayName is `runtime.getProvider(provider)?.name ?? provider`, and every
-// catalog provider's name is the `name` of its providers/<id>.ts (provider names and labels that ship selectable models
-// in the generated catalog). The 0.80.x provider-display-names table no longer exists upstream.
-func TestModelRegistry_GetProviderDisplayName_CatalogProviderNames(t *testing.T) {
-	r := NewModelRegistry(t.TempDir())
-	for _, id := range ai.GeneratedProviders {
-		if got, want := r.GetProviderDisplayName(id), ai.ProviderDisplayName(id); got != want {
-			t.Errorf("GetProviderDisplayName(%q) = %q, want the catalog provider name %q", id, got, want)
-		}
-	}
-	want := map[string]string{
-		"zai":                   "Z.AI",
-		"zai-coding-cn":         "Z.AI Coding CN",
-		"ant-ling":              "Ant Ling",
-		"google":                "Google",
-		"xiaomi-token-plan-cn":  "Xiaomi Token Plan CN",
-		"xiaomi-token-plan-ams": "Xiaomi Token Plan AMS",
-		"xiaomi-token-plan-sgp": "Xiaomi Token Plan SGP",
-	}
-	for id, label := range want {
-		if got := r.GetProviderDisplayName(id); got != label {
-			t.Errorf("GetProviderDisplayName(%q) = %q, want %q", id, got, label)
-		}
 	}
 }
 
@@ -947,52 +874,6 @@ func TestModelRegistry_ExtensionRegistrationKeepsModelsJSONAuth(t *testing.T) {
 	}
 }
 
-// Pi's applyModelsJson (provider-composer.ts modelFromJson) takes a custom model's base URL from the model, the provider, then the defaults
-// findModelDefaults picks from the provider's built-in models, and rejects the provider configuration when none has one. The azure provider's
-// built-in models ship without a base URL, so a custom azure model needs its own: Pi 1.0.3 prints `Warning: errors loading models.json:` with
-// this message for `{"providers":{"azure":{"models":[{"id":"my-foundry","api":"openai-completions"}]}}}` and keeps the built-in models.
-// A built-in provider whose defaults have a base URL accepts the same definition.
-func TestModelsJSONCustomModelUnderABuiltInProviderNeedsABaseURL(t *testing.T) {
-	has := func(registry *ModelRegistry, providerID, modelID string) bool {
-		return slices.ContainsFunc(registry.GetProviderModelData(providerID), func(model *ai.Model) bool { return model.ID == modelID })
-	}
-	write := func(t *testing.T, content string) *ModelRegistry {
-		t.Helper()
-		path := filepath.Join(t.TempDir(), "models.json")
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return NewModelRegistryWithModelsPath(path)
-	}
-
-	registry := write(t, `{"providers":{"azure":{"models":[{"id":"my-foundry","api":"openai-completions"}]}}}`)
-	if want := `Provider "azure": Provider azure: "baseUrl" is required when defining custom models.`; !strings.Contains(registry.LoadError(), want) {
-		t.Fatalf("load error = %q, want %q", registry.LoadError(), want)
-	}
-	if has(registry, "azure", "my-foundry") {
-		t.Fatal("the custom azure model without a base URL was added")
-	}
-
-	registry = write(t, `{"providers":{"azure":{"baseUrl":"https://r.openai.azure.com/openai/v1","models":[{"id":"my-foundry","api":"openai-completions"}]}}}`)
-	if registry.LoadError() != "" {
-		t.Fatalf("load error with a provider base URL = %q", registry.LoadError())
-	}
-	if !has(registry, "azure", "my-foundry") {
-		t.Fatal("the custom azure model with a provider base URL is missing")
-	}
-
-	registry = write(t, `{"providers":{"openai":{"models":[{"id":"x","api":"openai-completions"}]}}}`)
-	if registry.LoadError() != "" {
-		t.Fatalf("load error for a provider whose defaults have a base URL = %q", registry.LoadError())
-	}
-	if !has(registry, "openai", "x") {
-		t.Fatal("the custom openai model inherits the built-in base URL")
-	}
-	if !has(registry, "openai", "gpt-5.4") {
-		t.Fatal("the built-in openai models were dropped with the configuration")
-	}
-}
-
 // 42a3497d model-config.ts: contextWindow and maxTokens are Type.Number({exclusiveMinimum: 0}), so a models.json model with a zero or negative
 // value fails the schema ("Invalid models.json schema", reported per field, all fields of the model) before provider composition; the
 // runtime keeps no provider from the file (here none: the provider is dropped).
@@ -1031,44 +912,6 @@ func TestModelsJSONModelWithANonPositiveContextWindowOrMaxTokensIsRejected(t *te
 	}
 }
 
-// provider-composer.ts:216-221 modelFromJson: a models.json model with no api (its own, the provider's, or the one of the built-in model
-// findModelDefaults picks) throws `Provider <id>, model <id>: no "api" specified. Set at provider or model level.`, which is checked before
-// the base URL. An "oauth" provider's base models are not known when the file is read, so it is not judged here.
-func TestModelsJSONModelWithoutAnAPIIsRejected(t *testing.T) {
-	load := func(t *testing.T, providers string) *ModelRegistry {
-		t.Helper()
-		path := filepath.Join(t.TempDir(), "models.json")
-		if err := os.WriteFile(path, []byte(`{"providers":`+providers+`}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return NewModelRegistryWithModelsPath(path)
-	}
-	has := func(registry *ModelRegistry, providerID, modelID string) bool {
-		return slices.ContainsFunc(registry.GetProviderModelData(providerID), func(model *ai.Model) bool { return model.ID == modelID })
-	}
-	registry := load(t, `{"custom":{"apiKey":"k","models":[{"id":"m"}]}}`)
-	if want := `Provider "custom": Provider custom, model m: no "api" specified. Set at provider or model level.`; !strings.Contains(registry.LoadError(), want) {
-		t.Fatalf("load error = %q, want %q (the api check comes before the base URL check)", registry.LoadError(), want)
-	}
-	if has(registry, "custom", "m") {
-		t.Fatal("a model without an api was composed")
-	}
-	for name, providers := range map[string]string{
-		"provider api":   `{"custom":{"baseUrl":"https://c.test/v1","api":"openai-completions","apiKey":"k","models":[{"id":"m"}]}}`,
-		"model api":      `{"custom":{"baseUrl":"https://c.test/v1","apiKey":"k","models":[{"id":"m","api":"openai-completions"}]}}`,
-		"built-in model": `{"openai":{"models":[{"id":"my-gpt"}]}}`,
-	} {
-		registry := load(t, providers)
-		providerID := "custom"
-		if name == "built-in model" {
-			providerID = "openai"
-		}
-		if registry.LoadError() != "" || !has(registry, providerID, map[bool]string{true: "my-gpt", false: "m"}[name == "built-in model"]) {
-			t.Errorf("%s: load error %q", name, registry.LoadError())
-		}
-	}
-}
-
 // packages/coding-agent/test/model-registry.test.ts "custom models inherit and override prompt cache key mode independently of long retention".
 func TestModelRegistryCustomModelsInheritAndOverridePromptCacheKeyMode(t *testing.T) {
 	dir := t.TempDir()
@@ -1084,22 +927,6 @@ func TestModelRegistryCustomModelsInheritAndOverridePromptCacheKeyMode(t *testin
 		}
 		if entry.Compat.PromptCacheKeyMode != want || entry.Compat.SupportsLongCacheRetention == nil || *entry.Compat.SupportsLongCacheRetention {
 			t.Fatalf("demo/%s compat = mode %q, long %v; want %q, false", id, entry.Compat.PromptCacheKeyMode, entry.Compat.SupportsLongCacheRetention, want)
-		}
-	}
-}
-
-// model-registry.test.ts "built-in models inherit prompt cache key support unless overridden".
-func TestModelRegistryBuiltInModelsInheritPromptCacheKeyMode(t *testing.T) {
-	dir := t.TempDir()
-	config := `{"providers":{"openai":{"baseUrl":"https://proxy.example.com/v1","compat":{"promptCacheKeyMode":"enabled"},"modelOverrides":{"gpt-4o-mini":{"compat":{"promptCacheKeyMode":"disabled"}}}}}}`
-	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(config), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	registry := NewModelRegistry(dir)
-	for id, want := range map[string]ai.PromptCacheKeyMode{"gpt-4o": ai.PromptCacheKeyEnabled, "gpt-4o-mini": ai.PromptCacheKeyDisabled} {
-		entry, ok := registry.Resolve("openai", id)
-		if !ok || entry.Compat == nil || entry.Compat.PromptCacheKeyMode != want {
-			t.Fatalf("openai/%s resolved = %v, compat %+v; want mode %q", id, ok, entry.Compat, want)
 		}
 	}
 }

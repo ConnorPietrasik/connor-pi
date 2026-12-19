@@ -83,15 +83,3 @@ func TestPickerBenchmarkRegistryIsTheFixtureAlone(t *testing.T) {
 		t.Fatalf("fixture registry shapes: %d providers, image %d, text only %d, reasoning %d, plain %d", len(providers), image, text, reasoning, plain)
 	}
 }
-
-// The divisors of the built-in picker benchmarks are the counts the benchmarks handle, taken from the registry and the scope, not constants.
-func TestPickerBenchmarkDivisorsAreTheHandledCounts(t *testing.T) {
-	registry := builtinPickerRegistry(t)
-	s := newPickerScenario(t, registry, true)
-	if listed := len(registry.GetAvailable()); s.available != listed || s.available == 0 {
-		t.Fatalf("divisor %d available models, the registry lists %d", s.available, listed)
-	}
-	if items := len(s.m.availableModelItems()); s.scoped != items || s.scoped != s.available {
-		t.Fatalf("divisor %d scoped models, the picker lists %d and %d are available", s.scoped, items, s.available)
-	}
-}

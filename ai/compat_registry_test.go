@@ -225,25 +225,6 @@ func TestAPIStreamsSendPlainAndSimpleOptions(t *testing.T) {
 	}
 }
 
-func TestGetBuiltinModelReadsOneCatalogModel(t *testing.T) {
-	// A provider whose catalog this fork still offers: the cloud providers whose
-	// APIs are stripped hold no models, so GetBuiltinModels would be empty for them.
-	const provider = "openai"
-	models := GetBuiltinModels(provider)
-	if len(models) == 0 {
-		t.Fatalf("%s offers no catalog model", provider)
-	}
-	first := models[0]
-	if got := GetBuiltinModel(provider, first.ID); got == nil || got.ID != first.ID || got.ProviderMeta.ProviderID != provider {
-		t.Fatalf("GetBuiltinModel = %+v", got)
-	}
-	for _, missing := range [][2]string{{provider, "no-such-model"}, {"no-such-provider", first.ID}, {"", first.ID}} {
-		if got := GetBuiltinModel(missing[0], missing[1]); got != nil {
-			t.Fatalf("GetBuiltinModel(%q, %q) = %+v", missing[0], missing[1], got)
-		}
-	}
-}
-
 // legacy-api-aliases.ts: streamAnthropic and its siblings are the stream and simple stream of one fixed API each. The alias has no
 // model.api check (api/lazy.ts lazyApi): it builds its own API's request from the model's fields, so a model that names another api
 // still gets that API's wire request.

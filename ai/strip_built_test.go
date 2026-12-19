@@ -3,9 +3,6 @@ package ai
 import (
 	"fmt"
 	"slices"
-	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
 // strippedAPIProviders names the catalog provider each stripped API serves. A
@@ -62,24 +59,4 @@ func panics(call func()) (panicked bool) {
 	defer func() { panicked = recover() != nil }()
 	call()
 	return false
-}
-
-// The tagged twins agree with the strip state the build recorded: an API is in
-// BuiltStrippedAPIs exactly when it is stripped at start, and its provider is
-// then stripped. google-interactions has no catalog provider of its own, so it
-// is checked for the API only.
-func TestBuiltStrippedProvidersMatchTheStripState(t *testing.T) {
-	for _, api := range pigstrip.Known(pigstrip.ListAPIs) {
-		stripped, listed := pigstrip.Has(pigstrip.ListAPIs, api), slices.Contains(BuiltStrippedAPIs(), api)
-		if stripped != listed {
-			t.Errorf("API %s stripped = %v, in BuiltStrippedAPIs = %v", api, stripped, listed)
-		}
-		provider := strippedAPIProviders[api]
-		if provider == "" {
-			continue
-		}
-		if got, want := ProviderStripped(provider), pigstrip.Has(pigstrip.ListAPIs, api); got != want {
-			t.Errorf("ProviderStripped(%s) = %v, want %v", provider, got, want)
-		}
-	}
 }

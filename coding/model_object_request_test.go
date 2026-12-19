@@ -6,17 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strings"
-	"sync"
-	"testing"
-	"time"
-
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
 )
 
 // decodeModelObject is the model a setModel call's object decodes to (subprocess.handleSetModel): no backend, every member the object carries.
@@ -99,175 +94,6 @@ func requestShapeOf(api ai.API) (pathSuffix, maxTokensMember string) {
 		return "/responses", "max_output_tokens"
 	default:
 		return "/messages", "max_tokens"
-	}
-}
-
-// Pi's request uses the model object the Session holds: prepareRequest requires only that the object's provider exists, resolves that provider's auth,
-// and sends the object on (model-runtime.ts:667-689); setModel made the object the Session's model (agent-session.ts:2644-2652). So a registry model an
-// extension edited and a model it built by hand reach their own endpoint, with their own id, API, output limit and compat, and with the provider's
-// credentials, whatever the shape of the provider. PiG replaced the model with the registry's by provider and id at each request, and rebuilt it from
-// the registry entry when the registry resolved no auth.
-func TestRequestUsesTheModelObjectOfTheSession(t *testing.T) {
-	type shape struct {
-		name     string
-		provider string
-		listed   string   // the model the registry lists for the provider; "" when it lists none
-		apis     []ai.API // the API kinds the provider is registered under, each a run
-		prepare  func(t *testing.T, dir, registryURL string, api ai.API)
-		register func(t *testing.T, services *AgentSessionServices, registryURL string, api ai.API)
-		// credential is the header and value every request of the provider carries.
-		credentialHeader, credential string
-		// refused marks a provider without configured auth: setModel answers false and no request is sent.
-		refused bool
-	}
-	extensionProvider := func(id string, models []extension.ProviderModelConfig) func(*testing.T, *AgentSessionServices, string, ai.API) {
-		return func(t *testing.T, services *AgentSessionServices, registryURL string, api ai.API) {
-			if err := services.Registry().RegisterExtensionProvider(id, extension.ProviderConfig{BaseURL: registryURL, API: api, APIKey: "registry-key", Models: models}); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	openAIKinds := []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses}
-	shapes := []shape{
-		{name: "api-key", provider: "groq", listed: "openai/gpt-oss-120b", apis: []ai.API{ai.APIOpenAICompletions},
-			prepare:          func(t *testing.T, _, _ string, _ ai.API) { t.Setenv("GROQ_API_KEY", "env-key") },
-			credentialHeader: "Authorization", credential: "Bearer env-key"},
-		{name: "oauth", provider: "openrouter", listed: "moonshotai/kimi-k2.7-code", apis: []ai.API{ai.APIOpenAICompletions},
-			prepare: func(t *testing.T, _, _ string, _ ai.API) { t.Setenv("OPENROUTER_API_KEY", "") },
-			register: func(t *testing.T, services *AgentSessionServices, _ string, _ ai.API) {
-				if err := services.Auth().Set("openrouter", ai.Credential{Type: ai.CredentialOAuth, Access: "or-access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
-					t.Fatal(err)
-				}
-			},
-			credentialHeader: "Authorization", credential: "Bearer or-access"},
-		{name: "custom-base-url-extension", provider: "acme", listed: "chat-1", apis: openAIKinds,
-			register:         extensionProvider("acme", []extension.ProviderModelConfig{{ID: "chat-1", Name: "Chat 1", Input: []string{"text"}, ContextWindow: 5555, MaxTokens: 100}}),
-			credentialHeader: "Authorization", credential: "Bearer registry-key"},
-		{name: "custom-base-url-models-json", provider: "filed", listed: "chat-1", apis: openAIKinds,
-			prepare: func(t *testing.T, dir, registryURL string, api ai.API) {
-				config, err := json.Marshal(map[string]any{"providers": map[string]any{"filed": map[string]any{
-					"baseUrl": registryURL, "api": api, "apiKey": "registry-key", "models": []map[string]any{{"id": "chat-1", "contextWindow": 5555, "maxTokens": 100}},
-				}}})
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(dir, "models.json"), config, 0o600); err != nil {
-					t.Fatal(err)
-				}
-			},
-			credentialHeader: "Authorization", credential: "Bearer registry-key"},
-		{name: "provider-without-models", provider: "acme-empty", apis: openAIKinds,
-			register:         extensionProvider("acme-empty", nil),
-			credentialHeader: "Authorization", credential: "Bearer registry-key"},
-		// A provider without configured auth gets no request, whatever its name: the setModel action answers false (agent-session.ts:3584) and a prompt is refused with `No API key found for ollama.` (agent-session.ts:2247-2259, auth-guidance.ts:22-25). OLLAMA_HOST configures nothing in Pi.
-		{name: "no-auth-provider", provider: "ollama", apis: openAIKinds, refused: true,
-			prepare: func(t *testing.T, _, registryURL string, _ ai.API) { t.Setenv("OLLAMA_HOST", registryURL) }},
-	}
-	for _, shape := range shapes {
-		for _, api := range shape.apis {
-			for _, object := range []string{"registry-model-edited", "hand-built"} {
-				if object == "registry-model-edited" && shape.listed == "" {
-					continue
-				}
-				t.Run(shape.name+"/"+string(api)+"/"+object, func(t *testing.T) {
-					registryServer, registryRequests := modelRequestServer(t)
-					objectServer, objectRequests := modelRequestServer(t)
-					dir := t.TempDir()
-					t.Setenv("PIG_HOME", t.TempDir())
-					if shape.prepare != nil {
-						shape.prepare(t, dir, registryServer.URL, api)
-					}
-					services, err := CreateAgentSessionServices(CreateAgentSessionServicesOptions{CWD: dir, AgentDir: dir})
-					if err != nil {
-						t.Fatal(err)
-					}
-					t.Cleanup(services.Close)
-					if shape.register != nil {
-						shape.register(t, services, registryServer.URL, api)
-					}
-					extensionProvider("start", []extension.ProviderModelConfig{{ID: "m", Input: []string{"text"}}})(t, services, registryServer.URL, ai.APIOpenAICompletions)
-					runtime := services.ModelRuntime()
-					if refreshed := runtime.Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(false)}); refreshed.Aborted {
-						t.Fatalf("refresh=%v", refreshed)
-					}
-					session, err := NewSession(services, SessionOptions{Model: runtime.GetModel("start", "m"), NoSession: true, SkipBuiltinTools: true})
-					if err != nil {
-						t.Fatal(err)
-					}
-					t.Cleanup(func() { _ = session.Close() })
-
-					var model *ai.Model
-					wantID, wantAPI := shape.listed, api
-					if object == "hand-built" {
-						wantID = "handmade-9"
-						model = handBuiltModelObject(t, shape.provider, wantID, api, objectServer.URL)
-					} else {
-						listed := runtime.GetModel(shape.provider, shape.listed)
-						if listed == nil {
-							t.Fatalf("the registry lists no %s/%s", shape.provider, shape.listed)
-						}
-						model = editedModelObject(t, listed, func(object map[string]any) {
-							object["baseUrl"], object["contextWindow"], object["maxTokens"] = objectServer.URL, 54321, 321
-							if api == ai.APIOpenAICompletions {
-								object["compat"] = map[string]any{"maxTokensField": "max_tokens"}
-							}
-						})
-					}
-					if shape.refused {
-						if switched, err := session.ExtensionSetModel(t.Context(), runtime.BindModelObject(model)); err != nil || switched {
-							t.Fatalf("setModel = %t, %v, want false for a provider without configured auth", switched, err)
-						}
-						if got := session.Model(); got.ProviderMeta.ProviderID != "start" {
-							t.Errorf("the refused setModel left the Session on %s/%s", got.ProviderMeta.ProviderID, got.ID)
-						}
-						if sent := len(registryRequests()) + len(objectRequests()); sent != 0 {
-							t.Errorf("%d request(s) were sent for a provider without configured auth", sent)
-						}
-						return
-					}
-					if switched, err := session.ExtensionSetModel(t.Context(), runtime.BindModelObject(model)); err != nil || !switched {
-						t.Fatalf("setModel = %t, %v", switched, err)
-					}
-					if got := session.Model(); got.ID != wantID || got.Capabilities.ContextWindow != 54321 || got.ProviderMeta.BaseURL != objectServer.URL {
-						t.Fatalf("the Session's model is %s window=%d base=%s, want the object %s window=54321 base=%s", got.ID, got.Capabilities.ContextWindow, got.ProviderMeta.BaseURL, wantID, objectServer.URL)
-					}
-					message := session.ModelRuntime().CompleteSimple(t.Context(), session.Model(), ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("hello")}}}, ai.StreamOptions{})
-					if message.StopReason != ai.StopReasonError || !strings.Contains(message.ErrorMessage, "fixture request captured") {
-						t.Fatalf("the request did not reach the fixture: %+v", message)
-					}
-					if seen := registryRequests(); len(seen) != 0 {
-						t.Errorf("the provider's registered endpoint received %d request(s), want none: the object names its own endpoint (%s)", len(seen), seen[0].path)
-					}
-					seen := objectRequests()
-					if len(seen) != 1 {
-						t.Fatalf("the object's endpoint received %d requests, want 1", len(seen))
-					}
-					request := seen[0]
-					pathSuffix, maxTokensMember := requestShapeOf(wantAPI)
-					if !strings.HasSuffix(request.path, pathSuffix) {
-						t.Errorf("request path %s, want the %s API's %s", request.path, wantAPI, pathSuffix)
-					}
-					if request.body["model"] != wantID {
-						t.Errorf("request model %v, want %s", request.body["model"], wantID)
-					}
-					if request.body[maxTokensMember] != float64(321) {
-						t.Errorf("request %s = %v, want the object's maxTokens 321 (body %v)", maxTokensMember, request.body[maxTokensMember], request.body)
-					}
-					if wantAPI == ai.APIOpenAICompletions {
-						if _, sent := request.body["max_completion_tokens"]; sent {
-							t.Errorf("request carries max_completion_tokens, but the object's compat names max_tokens (body %v)", request.body)
-						}
-					}
-					header := request.authorization
-					if shape.credentialHeader == "X-Api-Key" {
-						header = request.apiKey
-					}
-					if header != shape.credential {
-						t.Errorf("request %s = %q, want the provider's credential %q", shape.credentialHeader, header, shape.credential)
-					}
-				})
-			}
-		}
 	}
 }
 
