@@ -32,11 +32,3 @@ func TestEnvAndModelsJSONAuthFollowPisCheckProviderAuth(t *testing.T) {
 		}
 	}
 }
-
-func fmtEnv(env map[string]string) string {
-	out := ""
-	for name, value := range env {
-		out += " " + name + "=" + value
-	}
-	return out
-}

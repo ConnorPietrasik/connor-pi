@@ -3,12 +3,7 @@ package weburl
 // pi: packages/coding-agent/src/utils/web-url.ts (Pi has no test file for it; login-dialog and auth-login use it)
 
 import (
-	"bytes"
-	"encoding/json"
-	"os/exec"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 type webURLCase struct {
@@ -78,45 +73,5 @@ func TestDisplayURL(t *testing.T) {
 				t.Fatalf("DisplayURL(%q) = %q; want %q", tt.value, got, want)
 			}
 		})
-	}
-}
-
-func checkAgainstNode(t *testing.T, nodeArgs ...string) {
-	t.Helper()
-	cases := webURLCases()
-	values := make([]string, len(cases))
-	for i, tt := range cases {
-		values[i] = tt.value
-	}
-	payload, err := json.Marshal(values)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), testenv.RequireQualifiedNode(t), nodeArgs...)
-	cmd.Stdin = bytes.NewReader(payload)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("node: %v\n%s", err, &stderr)
-	}
-	var answers []struct {
-		WebURL     *string `json:"webUrl"`
-		DisplayURL string  `json:"displayUrl"`
-	}
-	if err := json.Unmarshal(output, &answers); err != nil {
-		t.Fatal(err)
-	}
-	if len(answers) != len(cases) {
-		t.Fatalf("node answered %d of %d values", len(answers), len(cases))
-	}
-	for i, tt := range cases {
-		href, ok := WebURL(tt.value)
-		if (answers[i].WebURL != nil) != ok || (ok && *answers[i].WebURL != href) {
-			t.Errorf("WebURL(%q) = %q, %v; Node answered %v", tt.value, href, ok, answers[i].WebURL)
-		}
-		if got := DisplayURL(tt.value); got != answers[i].DisplayURL {
-			t.Errorf("DisplayURL(%q) = %q; Node answered %q", tt.value, got, answers[i].DisplayURL)
-		}
 	}
 }

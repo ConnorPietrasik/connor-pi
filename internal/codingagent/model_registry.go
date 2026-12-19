@@ -1581,8 +1581,8 @@ func (r *ModelRegistry) providerAvailable(ctx context.Context, configured map[st
 	return available
 }
 
-// accountModelFilter retains native availability snapshots and Copilot's optional OAuth picker allowlist.
-func (r *ModelRegistry) accountModelFilter(ctx context.Context, providerID string) func(string) bool {
+// accountModelFilter retains native availability snapshots.
+func (r *ModelRegistry) accountModelFilter(_ context.Context, providerID string) func(string) bool {
 	r.mu.RLock()
 	native, registered := r.native[providerID]
 	available := slices.Clone(native.available)
@@ -1590,35 +1590,7 @@ func (r *ModelRegistry) accountModelFilter(ctx context.Context, providerID strin
 	if registered {
 		return func(id string) bool { return slices.Contains(available, id) }
 	}
-	all := func(string) bool { return true }
-	if providerID != "github-copilot" {
-		return all
-	}
-	r.mu.RLock()
-	store := r.credentialStore
-	runtime := r.runtimeCredentials.Load()
-	r.mu.RUnlock()
-	if runtime != nil {
-		if key, ok := runtime.RuntimeAPIKey(providerID); ok && key != "" {
-			return all
-		}
-	}
-	if store == nil {
-		return all
-	}
-	credential, found, err := ai.ReadRawCredential(ctx, store, providerID)
-	if err != nil || !found || credential.Type != ai.CredentialOAuth || len(credential.AvailableModelIDs) == 0 {
-		return all
-	}
-	var ids []string
-	if json.Unmarshal(credential.AvailableModelIDs, &ids) != nil || ids == nil {
-		return all
-	}
-	allowed := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		allowed[id] = true
-	}
-	return func(id string) bool { return allowed[id] }
+	return func(string) bool { return true }
 }
 
 // HasConfiguredAuth reports whether the provider has either an API key

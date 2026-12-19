@@ -2,7 +2,6 @@ package codingagent
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -34,30 +33,6 @@ func runLoginCommand(t *testing.T, m *InteractiveMode, line string) <-chan struc
 		m.dispatchSlashContext(m.buildSlashContext(t.Context()), line)
 	}()
 	return done
-}
-
-func awaitLoginCommand(t *testing.T, done <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the login dialog stayed open after the login failed")
-	}
-}
-
-// Pi's showLoginDialog restores the editor when the login rejects (interactive-mode.ts:6564) and reports every message but "Login cancelled" with showError as "Error: Failed to login to <provider name>: <message>" in the transcript (:6573, :4809-4813). The failure is not shown inside the dialog, which is gone, so the next keypress belongs to the editor.
-func assertLoginFailureShownAsPi(t *testing.T, m *InteractiveMode, want string) {
-	t.Helper()
-	chat := plainRender(m.chatContainer)
-	if !strings.Contains(chat, want) {
-		t.Fatalf("transcript lacks %q:\n%s", want, chat)
-	}
-	if got, editor := plainRender(m.editorContainer), plainRender(m.editor); got != editor {
-		t.Fatalf("the editor slot is not the editor again:\n%s", got)
-	}
-	if strings.Contains(chat, "Login failed") {
-		t.Fatalf("transcript keeps the old dialog wording:\n%s", chat)
-	}
 }
 
 func TestRegisteredOAuthLoginRejectedReturnsPiFailure(t *testing.T) {

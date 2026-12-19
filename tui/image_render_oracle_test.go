@@ -130,11 +130,6 @@ func normalizeKittyImageIDs(lines []string) {
 	}
 }
 
-func imageResultString(r imageRenderResult) string {
-	b, _ := json.Marshal(r)
-	return string(b)
-}
-
 // TestImageRenderProbeDump prints the corpus for the Pi side of the image-render parity scenario.
 func TestImageRenderProbeDump(t *testing.T) {
 	line, err := json.Marshal(imageRenderProbes())

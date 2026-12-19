@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/Pi-in-Go/PiG/internal/jsonparse"
@@ -206,25 +205,4 @@ func anthropicRecord(text string) map[string]any {
 		return nil
 	}
 	return record
-}
-
-func normalizeToolCallIdentifier(id string) string {
-	var normalized [64]byte
-	length := 0
-	for _, r := range id {
-		if length == len(normalized) {
-			break
-		}
-		value := byte('_')
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
-			value = byte(r)
-		}
-		normalized[length] = value
-		length++
-		if utf16.RuneLen(r) == 2 && length < len(normalized) {
-			normalized[length] = '_'
-			length++
-		}
-	}
-	return string(normalized[:length])
 }

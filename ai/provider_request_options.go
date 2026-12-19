@@ -28,7 +28,7 @@ func withProviderRequestOptions(ctx context.Context, options StreamOptions) cont
 	return context.WithValue(ctx, providerRequestOptionsKey{}, options)
 }
 
-// providerRequestTransport owns the SDK timeout for one header-establishment attempt. Like OpenAI/Anthropic fetchWithTimeout, receipt of response headers stops that timer; body lifetime remains owned by the request and body reader.
+// providerRequestTransport owns the SDK timeout for one header-establishment attempt. Receipt of response headers stops that timer; body lifetime remains owned by the request and body reader.
 type providerRequestTransport struct{ base http.RoundTripper }
 
 func (t *providerRequestTransport) RoundTrip(request *http.Request) (*http.Response, error) {

@@ -103,7 +103,7 @@ type Credential struct {
 	Scope string `json:"scope,omitempty"`
 	// AvailableModelIDs retains the account's optional picker filter, including an explicit empty list or malformed external value.
 	AvailableModelIDs json.RawMessage `json:"availableModelIds,omitempty"`
-	// AvailableClassifierModelIDs retains the account's optional classifier filter from the Copilot /models catalog.
+	// AvailableClassifierModelIDs retains the account's optional classifier filter from the provider's /models catalog.
 	AvailableClassifierModelIDs json.RawMessage `json:"availableClassifierModelIds,omitempty"`
 	// GatewayConfig is the Radius gateway catalog that pre-ModelsStore Radius
 	// builds cached on the credential. It is read once to import that catalog.

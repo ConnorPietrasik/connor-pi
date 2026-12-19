@@ -173,7 +173,6 @@ func textOf(result *AssistantMessage) string {
 	}
 	return out.String()
 }
-func pigstripHasAPI(id string) bool { return pigstrip.Has(pigstrip.ListAPIs, id) }
 
 func isRemovedModelAPI(api API) bool {
 	return slices.Contains(removedAPIs, api)

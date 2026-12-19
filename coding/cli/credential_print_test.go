@@ -8,21 +8,13 @@ package cli
 
 import (
 	"bytes"
-	"context"
-	"encoding/json"
-	"errors"
-	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-)
 
-func resolvePrint(t *testing.T, runtime *codingagent.RequestAuthRuntime, kind AuthCommandKind, args ...string) (string, error) {
-	t.Helper()
-	return ResolveCredentialForPrint(context.Background(), parseArgs(args), args, runtime, kind, nil)
-}
+	"github.com/Pi-in-Go/PiG/ai"
+)
 
 // misspelledCredentialsFlag is the upstream test's deliberately misspelled option.
 const misspelledCredentialsFlag = "credentails"
@@ -39,11 +31,6 @@ func TestCredentialPrintReportsUnknownAuthOptionsLikePackageCommands(t *testing.
 	if code != 1 || stdout.Len() != 0 {
 		t.Fatalf("code = %d, stdout = %q", code, stdout.String())
 	}
-}
-
-func isAuthCommandError(err error) bool {
-	_, ok := errors.AsType[*AuthCommandError](err)
-	return ok
 }
 
 func TestParseAuthCommandMinExpiryUnits(t *testing.T) {
@@ -90,17 +77,6 @@ func TestGetAuthCredentialExtractsOnlyBearerTokens(t *testing.T) {
 		if got := GetAuthCredential(tc.auth); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
-	}
-}
-
-func writeAuthJSON(t *testing.T, agentDir string, content map[string]ai.Credential) {
-	t.Helper()
-	data, err := json.Marshal(content)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(agentDir, "auth.json"), data, 0o600); err != nil {
-		t.Fatal(err)
 	}
 }
 

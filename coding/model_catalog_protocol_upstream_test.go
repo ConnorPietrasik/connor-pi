@@ -51,14 +51,6 @@ type modelCatalogRequest struct {
 	err            string
 }
 
-func getModelCatalogProviderKey(revision, provider, representation string) string {
-	suffix := ".json"
-	if representation == "typed" {
-		suffix = ".all.json"
-	}
-	return modelCatalogPrefix + "/revisions/" + revision + "/providers/" + provider + suffix
-}
-
 type parsedPiVersion struct {
 	numbers    [3]int
 	prerelease string
@@ -212,21 +204,6 @@ var (
 )
 
 const catalogModelID = "openai/gpt-5-codex"
-
-func catalogProtocolModels() (legacy, mixedAPI map[string]any) {
-	common := func() map[string]any {
-		return map[string]any{
-			"id": catalogModelID, "name": "GPT-5 Codex", "provider": "openrouter", "reasoning": true, "input": []string{"text"},
-			"cost":          map[string]any{"input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75},
-			"contextWindow": 200_000, "maxTokens": 64_000,
-		}
-	}
-	legacy = common()
-	legacy["api"], legacy["baseUrl"] = "openai-completions", "https://openrouter.ai/api/v1"
-	mixedAPI = common()
-	mixedAPI["api"], mixedAPI["baseUrl"] = "openai-responses", "https://openrouter.ai/api"
-	return legacy, mixedAPI
-}
 
 type catalogRoundTripper func(*http.Request) (*http.Response, error)
 

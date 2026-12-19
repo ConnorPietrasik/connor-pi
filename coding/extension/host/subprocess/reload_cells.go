@@ -357,18 +357,6 @@ func isGoFactoryConfig(cfg ExtConfig) bool {
 	return cfg.RuntimeKind == "subprocess" && cfg.RuntimeLanguage == "go" && cfg.EntrypointKind == "factory" && cfg.Source != "" && cfg.Package != "" && cfg.Factory == "Extension"
 }
 
-func isRustFactoryConfig(cfg ExtConfig) bool {
-	return cfg.RuntimeKind == "subprocess" && cfg.RuntimeLanguage == "rust" && cfg.EntrypointKind == "factory" && cfg.Source != "" && cfg.Package != "" && cfg.Factory == "new_extension"
-}
-
-func isPythonFactoryConfig(cfg ExtConfig) bool {
-	return cfg.RuntimeKind == "subprocess" && cfg.RuntimeLanguage == "python" && cfg.EntrypointKind == "factory" && cfg.Source != "" && cfg.Package != "" && cfg.Factory == "new_extension"
-}
-
-func isLispFactoryConfig(cfg ExtConfig) bool {
-	return cfg.RuntimeKind == "subprocess" && cfg.RuntimeLanguage == "lisp" && cfg.EntrypointKind == "factory" && cfg.Source != "" && cfg.Package != "" && cfg.Factory == "new-extension"
-}
-
 func goExtensionFromConfig(cfg ExtConfig) (runtimecell.GoExtension, error) {
 	if !isGoFactoryConfig(cfg) {
 		return runtimecell.GoExtension{}, fmt.Errorf("extension %q is not a Go factory extension", cfg.Name)

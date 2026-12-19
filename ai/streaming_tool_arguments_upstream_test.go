@@ -85,21 +85,6 @@ var streamingArgumentsPaths = []streamingArgumentsPath{
 	},
 }
 
-func anthropicStreamingBody(deltas []string, stop bool) string {
-	var body strings.Builder
-	body.WriteString(streamingSSE("message_start", map[string]any{"type": "message_start", "message": map[string]any{"id": "msg_1", "model": "claude-test", "usage": map[string]any{"input_tokens": 1, "output_tokens": 1}}}))
-	body.WriteString(streamingSSE("content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "id": "toolu_1", "name": "write", "input": map[string]any{}}}))
-	for _, delta := range deltas {
-		body.WriteString(streamingSSE("content_block_delta", map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "input_json_delta", "partial_json": delta}}))
-	}
-	if stop {
-		body.WriteString(streamingSSE("content_block_stop", map[string]any{"type": "content_block_stop", "index": 0}))
-		body.WriteString(streamingSSE("message_delta", map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": "tool_use"}, "usage": map[string]any{"output_tokens": 10}}))
-		body.WriteString(streamingSSE("message_stop", map[string]any{"type": "message_stop"}))
-	}
-	return body.String()
-}
-
 func chatStreamingBody(deltas []string, idEveryChunk bool) string {
 	var body strings.Builder
 	base := func(choices any) map[string]any {

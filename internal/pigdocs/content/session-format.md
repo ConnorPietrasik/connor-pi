@@ -106,7 +106,7 @@ Optional Bash fields are `fullOutputPath` (the file that holds output too long t
 A `usage` entry records model usage that is not an assistant message, such as a cache-warming refresh (`"kind": "cache_warm"`). It counts toward the Session's token and cost totals. It is not model context, and the tree does not show it.
 
 ```json
-{"type":"usage","id":"f6a7b8c0","parentId":"c3d4e5f6","timestamp":"2026-01-15T14:08:00Z","kind":"cache_warm","provider":"anthropic","model":"claude-sonnet-4-5","usage":{"input":0,"output":0,"cacheRead":50000,"cacheWrite":0,"totalTokens":50000,"cost":{"input":0,"output":0,"cacheRead":0.015,"cacheWrite":0,"total":0.015}}}
+{"type":"usage","id":"f6a7b8c0","parentId":"c3d4e5f6","timestamp":"2026-01-15T14:08:00Z","kind":"cache_warm","provider":"local-server","model":"qwen2.5-coder:7b","usage":{"input":0,"output":0,"cacheRead":50000,"cacheWrite":0,"totalTokens":50000,"cost":{"input":0,"output":0,"cacheRead":0.015,"cacheWrite":0,"total":0.015}}}
 ```
 
 Treat an unknown `kind` as ordinary usage.

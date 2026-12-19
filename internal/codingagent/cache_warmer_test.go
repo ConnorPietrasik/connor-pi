@@ -4,7 +4,6 @@ package codingagent
 
 import (
 	"context"
-	"math"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -147,72 +146,6 @@ func (f *fakeWarmRuntime) snapshot() fakeWarmRecord {
 
 type fakeWarmOption func(*fakeWarmRuntime)
 
-func withMode(mode CacheWarmingMode) fakeWarmOption {
-	return func(f *fakeWarmRuntime) { f.mode = mode }
-}
-
-func withBranch(branch []SessionEntry) fakeWarmOption {
-	return func(f *fakeWarmRuntime) { f.branch = branch }
-}
-
-func withDecide(decide func(CacheWarmingDecisionEvent) CacheWarmingAction) fakeWarmOption {
-	return func(f *fakeWarmRuntime) { f.decide = decide }
-}
-
-func withAppendGate(gate func()) fakeWarmOption {
-	return func(f *fakeWarmRuntime) { f.appendGate = gate }
-}
-
-func withResult(result func(*ai.Model) *ai.AssistantMessageEventStream) fakeWarmOption {
-	return func(f *fakeWarmRuntime) { f.result = result }
-}
-
-func newFakeWarmRuntime(t *testing.T, options ...fakeWarmOption) *fakeWarmRuntime {
-	f := &fakeWarmRuntime{t: t, mode: "idle", session: NewSession("usage", "/tmp")}
-	for _, option := range options {
-		option(f)
-	}
-	if f.branch == nil {
-		f.branch = branchWithPrompt(t, 100_000)
-	}
-	stream := func(ctx context.Context, model *ai.Model, _ ai.TranscriptContext, options ai.StreamOptions) (*ai.AssistantMessageEventStream, error) {
-		f.mu.Lock()
-		f.calls = append(f.calls, warmCall{ctx, model, options})
-		result := f.result
-		f.mu.Unlock()
-		if result != nil {
-			return result(model), nil
-		}
-		return finishedStream(warmResponse(model, ai.StopReasonLength)), nil
-	}
-	getMode := func() CacheWarmingMode {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		return f.mode
-	}
-	decide := func(_ context.Context, event CacheWarmingDecisionEvent) (CacheWarmingAction, error) {
-		f.mu.Lock()
-		f.events = append(f.events, event)
-		decideFn := f.decide
-		f.mu.Unlock()
-		if decideFn != nil {
-			return decideFn(event), nil
-		}
-		return event.Action, nil
-	}
-	f.warmer = NewCacheWarmer(stream, f, getMode, decide)
-	f.warmer.SetOnWarmed(func(_ context.Context, entry UsageEntry) {
-		f.mu.Lock()
-		f.warmed = append(f.warmed, entry)
-		f.mu.Unlock()
-	})
-	t.Cleanup(func() {
-		f.warmer.Close()
-		f.warmer.Wait()
-	})
-	return f
-}
-
 func warmRequest(model *ai.Model, options ai.StreamOptions) CacheWarmRequest {
 	return CacheWarmRequest{Model: model, Context: ai.NormalizeContext(ai.Context{}), Options: options}
 }
@@ -234,20 +167,6 @@ func stopTimerForTest(w *CacheWarmer) *cacheWarmingRun {
 		w.tasks.Done()
 	}
 	return w.run
-}
-
-func closeTo(got, want float64) bool { return math.Abs(got-want) < 0.5e-2 }
-
-func equalBools(a, b []bool) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // .upstream/v0.87.1/packages/coding-agent/test/cache-warmer.test.ts:310

@@ -1,14 +1,9 @@
 package coding
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"reflect"
-	"strconv"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension"
 )
 
@@ -88,63 +83,5 @@ func TestSessionSetSystemPromptResourcesUpdatesBaseOptions(t *testing.T) {
 	h.session.SetSystemPromptResources(SystemPromptResources{CustomPrompt: "custom", Skills: []extension.SystemPromptSkill{{Name: "s", FilePath: "/s"}}})
 	if got := h.session.GetSystemPromptOptions().Skills; len(got) != 1 || got[0].Name != "s" {
 		t.Fatalf("skills = %+v", got)
-	}
-}
-
-func testSessionBeforeAgentStartOptionContent(t *testing.T, forced string) {
-	t.Helper()
-	out := filepath.Join(t.TempDir(), "options.json")
-	source := `import {writeFileSync} from "node:fs";
-export default function(pi){
-  pi.on("before_agent_start", event => ({systemPrompt: ` + strconv.Quote(forced) + `}));
-  pi.on("before_agent_start", (event, ctx) => { writeFileSync(` + strconv.Quote(out) + `, JSON.stringify({event: event.systemPromptOptions})); });
-}`
-	ext := context9789Node(t, source)
-	resources := &SystemPromptResources{
-		AppendSystemPrompt: "APPENDED",
-		ContextFiles:       []extension.SystemPromptContextFile{{Path: "/work/AGENTS.md", Content: "project rules here\n"}},
-		Skills:             []extension.SystemPromptSkill{{Name: "review", Description: "Review code", FilePath: "/s/review/SKILL.md", BaseDir: "/s/review", SourceInfo: extension.SourceInfo{Scope: "project"}}},
-	}
-	h := newRecoveryHarness(t, harnessOptions{defaultTools: true, extension: ext, resources: resources}, fauxReply("ok", ai.StopReasonStop, 0))
-	context9789Prompt(t, h, "hello")
-	data, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got struct{ Event map[string]json.RawMessage }
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatal(err)
-	}
-	str := func(key string) string {
-		var v string
-		_ = json.Unmarshal(got.Event[key], &v)
-		return v
-	}
-	if str("appendSystemPrompt") != "APPENDED" || str("forceSystemPrompt") != forced || got.Event["forceSystemPrompt"] == nil {
-		t.Errorf("append=%q force=%q", str("appendSystemPrompt"), str("forceSystemPrompt"))
-	}
-	var files []extension.SystemPromptContextFile
-	_ = json.Unmarshal(got.Event["contextFiles"], &files)
-	if !reflect.DeepEqual(files, resources.ContextFiles) {
-		t.Errorf("contextFiles = %s", got.Event["contextFiles"])
-	}
-	var skills []map[string]any
-	_ = json.Unmarshal(got.Event["skills"], &skills)
-	if len(skills) != 1 || skills[0]["baseDir"] != "/s/review" || skills[0]["disableModelInvocation"] != false || skills[0]["sourceInfo"] == nil {
-		t.Errorf("skills = %s", got.Event["skills"])
-	}
-	var snippets map[string]string
-	_ = json.Unmarshal(got.Event["toolSnippets"], &snippets)
-	if snippets["read"] != "Read file contents" || len(snippets) < 7 {
-		t.Errorf("toolSnippets = %s", got.Event["toolSnippets"])
-	}
-	var guidelines map[string][]string
-	_ = json.Unmarshal(got.Event["toolGuidelines"], &guidelines)
-	// Pi's editToolSystemPromptContribution (core/tools/edit.ts) has two guidelines since 705d047c.
-	if len(guidelines["edit"]) != 2 {
-		t.Errorf("toolGuidelines = %s", got.Event["toolGuidelines"])
-	}
-	if _, present := got.Event["customPrompt"]; present {
-		t.Errorf("customPrompt present: %s", got.Event["customPrompt"])
 	}
 }

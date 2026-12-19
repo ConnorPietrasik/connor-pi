@@ -65,7 +65,7 @@ func main() {
     }
     defer runtime.Close()
 
-    model, err := coding.BuildModel("github-copilot/gpt-4o-mini", services)
+    model, err := coding.BuildModel("ollama/qwen2.5-coder:7b", services)
     if err != nil {
         log.Fatal(err)
     }
@@ -129,16 +129,10 @@ Subscribe to Session events before sending when your application needs streaming
 Verify a model from the command line:
 
 ```bash
-pig --print --model github-copilot/gpt-4o-mini "hello"
+pig --print --model ollama/qwen2.5-coder:7b "hello"
 ```
 
 Do not copy credentials into source code.
-
-### Send Anthropic requests through your own client
-
-`ai.StreamOptions.AnthropicClient` replaces the Anthropic Messages provider's client construction, as Pi's `AnthropicOptions.client` does (`anthropic-messages.ts:286-290`, `607-609`). The provider sends its request through it and skips federation, OAuth and API-key header assembly. Other providers ignore it. Use it for an alternative client that shares the Messages API, such as Anthropic on Vertex.
-
-An `ai.AnthropicClient` has one method, `CreateMessage(ctx, ai.AnthropicCreateParams, ai.AnthropicRequestOptions) (*http.Response, error)`. `ctx` carries the request's abort. The provider reads the streamed events from the response body and handles a non-success status itself. A retryable failure that implements `ProviderRequestError` is retried within `StreamOptions.MaxRetries`. `AnthropicCreateParams.Body` is the JSON request body without the betas list, and `Betas` is the comma-joined `anthropic-beta` header value (nil sends no header). `AnthropicRequestOptions.TimeoutMs` is `StreamOptions.TimeoutMs`.
 
 ## Tools
 

@@ -591,15 +591,6 @@ func nodeEntrypoints(root string) ([]string, error) {
 	return entries, nil
 }
 
-func executableScript(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || !executableMode(info) {
-		return false
-	}
-	data, err := os.ReadFile(path)
-	return err == nil && strings.HasPrefix(string(data), "#!")
-}
-
 // executableMode reports whether info grants execute permission.
 func executableMode(info os.FileInfo) bool { return info.Mode()&0o111 != 0 }
 

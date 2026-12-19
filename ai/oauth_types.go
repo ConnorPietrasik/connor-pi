@@ -31,10 +31,8 @@ type OAuthCredentials struct {
 // The member order of the credential literals Pi's providers build (pi-ai auth/oauth/*.ts), which auth.json keeps: anthropic and meta write refresh before access, the others access before refresh, and each adds the members of its own after expires.
 var (
 	refreshFirstCredentialMembers = []string{"type", "refresh", "access", "expires"}
-	copilotCredentialMembers      = append(slices.Clone(refreshFirstCredentialMembers), "enterpriseUrl", "availableModelIds")
 	accessFirstCredentialMembers  = []string{"type", "access", "refresh", "expires"}
 	codexCredentialMembers        = append(slices.Clone(accessFirstCredentialMembers), "accountId")
-	chatgptCredentialMembers      = append(slices.Clone(accessFirstCredentialMembers), "clientId", "scopes")
 	radiusCredentialMembers       = append(slices.Clone(accessFirstCredentialMembers), "scope")
 )
 

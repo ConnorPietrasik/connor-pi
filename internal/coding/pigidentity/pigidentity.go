@@ -10,9 +10,8 @@
 package pigidentity
 
 // pig divergence (D26): every value below replaces a Pi-branded literal in
-// upstream. Values a provider requires from a specific client (GitHub Copilot's
-// editor headers, Anthropic OAuth's claude-cli) are not here; PiG keeps them as
-// Pi does.
+// upstream. Values a provider requires from a specific client are not here;
+// PiG keeps them as Pi does.
 const (
 	// AttributionName replaces PI_ATTRIBUTION.name (`pi`): the OpenRouter app title, the NVIDIA invoke origin (first letter upper-cased) and the OpenCode client.
 	AttributionName = "PiG"

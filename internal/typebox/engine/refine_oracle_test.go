@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/chord/chordjson"
@@ -138,44 +137,6 @@ var refineCases = []refineCase{
 type recordedCall struct {
 	name, kind string
 	value      string
-}
-
-func toCalls(raw [][3]any) []recordedCall {
-	calls := make([]recordedCall, len(raw))
-	for i, entry := range raw {
-		text, _ := json.Marshal(entry[2])
-		calls[i] = recordedCall{entry[0].(string), entry[1].(string), string(text)}
-	}
-	return calls
-}
-
-func callsText(calls []recordedCall) string {
-	rows := make([]string, len(calls))
-	for i, call := range calls {
-		rows[i] = call.name + "." + call.kind + "(" + call.value + ")"
-	}
-	return strings.Join(rows, " ")
-}
-
-func compactJSON(t *testing.T, value any) string {
-	t.Helper()
-	var text []byte
-	switch typed := value.(type) {
-	case json.RawMessage:
-		text = typed
-	case []json.RawMessage:
-		text, _ = json.Marshal(typed)
-	default:
-		var err error
-		if text, err = json.Marshal(value); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var out bytes.Buffer
-	if err := json.Compact(&out, text); err != nil {
-		t.Fatalf("%v: %s", err, text)
-	}
-	return out.String()
 }
 
 // valueReply is one reply of Serve to a Value request.

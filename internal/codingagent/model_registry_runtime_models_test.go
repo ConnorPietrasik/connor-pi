@@ -4,18 +4,7 @@ import (
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/benchalloc"
-
-	"github.com/Pi-in-Go/PiG/ai"
 )
-
-func referenceRuntimeModels(registry *ModelRegistry) []RuntimeModel {
-	models := registry.GetAllModelData()
-	result := make([]RuntimeModel, 0, len(models))
-	for _, model := range models {
-		result = append(result, RuntimeModel{Provider: model.ProviderMeta.ProviderID, ID: model.ID, Name: model.DisplayName, Reasoning: model.ProviderMeta.Reasoning || model.Capabilities.MaxThinking != "", Headers: ai.ProviderHeadersFromStrings(model.ProviderMeta.Headers)})
-	}
-	return result
-}
 
 // BenchmarkRuntimeModelsSelection projects runtime selection metadata across the
 // catalog. Non-Radius built-in providers share zero-clone listings, so per-call

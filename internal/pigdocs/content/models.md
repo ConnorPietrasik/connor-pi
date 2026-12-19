@@ -1,6 +1,6 @@
 # Models
 
-For a built-in provider, run `/login`, then choose a model with `/model`. Use `models.json` only when PiG does not already include the provider or endpoint you need.
+For a provider you have declared, run `/login`, then choose a model with `/model`. PiG registers no built-in provider, so a provider and its models come from `models.json`, an extension, or the models store. See [Providers](providers.md).
 
 ## Choose a connection
 
@@ -9,7 +9,7 @@ For a built-in provider, run `/login`, then choose a model with `/model`. Use `m
 | A supported subscription | Sign in with `/login`. See [Providers](providers.md). |
 | A provider API key | Store it with `/login` or set the provider's environment variable. See [Providers](providers.md). |
 | A local GGUF model | Connect PiG to the llama.cpp router. See [Connect local models](#connect-local-models). |
-| An OpenAI-, Anthropic-, or Google-compatible endpoint | Add it to `models.json`. See [Configure models.json](#configure-modelsjson). |
+| An OpenAI-compatible endpoint | Add it to `models.json`. See [Configure models.json](#configure-modelsjson). |
 | A provider with a custom protocol or sign-in flow | Build or install a provider extension. See [Add a custom provider](#add-a-custom-provider). |
 
 ## Selecting a model
@@ -25,7 +25,7 @@ A model in pig is identified by a **provider-qualified spec**: `provider/modelID
 | `--models a,b,c` | Set scope for this run only (does not persist). |
 | `setModel(spec)` (extension API) | Programmatic switch. Returns `(applied, error)`. |
 
-The selector lists models from providers with configured authentication. It uses `GEMINI_API_KEY` for Google Gemini, not `GOOGLE_API_KEY`. Providers without configured authentication are omitted.
+The selector lists models from providers with configured authentication. Providers without configured authentication are omitted.
 
 ### OpenRouter routing variants
 
@@ -37,7 +37,7 @@ Scoped models are the list `Ctrl+P` cycles through. They are stored in settings 
 
 Cycling preserves both `provider` and `id`. The `generatedModelSpec` helper produces specs like:
 
-- `github-copilot/gpt-5.5`
+- `ollama/qwen2.5-coder:7b`
 - `openai/gpt-5.5-mini`
 - `openrouter/openai/gpt-5.5` - trailing slash inside `id` is preserved.
 
@@ -60,7 +60,7 @@ A model exposes only the levels it supports; `thinkingLevelMap` can remove a lev
 - The current label is rendered in the status line; extensions can override the hidden label with `ui.setHiddenThinkingLabel`.
 - Models that do not support reasoning silently ignore changes; the host does not emit an error.
 
-A model is reasoning-capable when its generated entry sets `Reasoning: true`; `ThinkingLevelMap` controls how each level is wired into the request. See `ai/models_generated.go` in source for the table.
+A model is reasoning-capable when its entry sets `Reasoning: true`; `ThinkingLevelMap` controls how each level is wired into the request. This build's generated catalog holds no rows, so a model's reasoning support comes from its `models.json` entry or its extension registration.
 
 ## Model metadata
 
@@ -219,8 +219,8 @@ New built-in models go into `ai/models_generated.go` and are committed in source
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `defaultModel` contains `github-copilot/gpt-6-sol`, but a new session starts on another model | The saved default expects separate provider and model fields. | Set `"defaultProvider": "github-copilot"` and `"defaultModel": "gpt-6-sol"`. |
-| `model gpt-5.5 routed to openai but I selected copilot` | Bare ID passed to `BuildModel()` | Always pass `provider/id`. |
+| `defaultModel` contains `ollama/qwen2.5-coder:7b`, but a new session starts on another model | The saved default expects separate provider and model fields. | Set `"defaultProvider": "ollama"` and `"defaultModel": "qwen2.5-coder:7b"`. |
+| `model gpt-5.5 routed to openai but I selected ollama` | Bare ID passed to `BuildModel()` | Always pass `provider/id`. |
 | `GPT-5.5 does not support thinking` after a binary swap | Stale `pig` on `PATH` | Reinstall or rebuild PiG, run `hash -r`, and restart the TUI. |
 | Thinking cycle has no effect | Active model has `Reasoning: false` | Switch to a reasoning model. |
 | Model selector empty after `pig login` | Credentials wrote to wrong root | Check `PIG_HOME` vs `~/.pig`. |

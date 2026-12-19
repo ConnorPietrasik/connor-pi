@@ -32,12 +32,6 @@ func requireNotContains(t *testing.T, what, text, substring string) {
 	}
 }
 
-func mcpLastLine(t *testing.T, result agent.ToolResultMessage) string {
-	t.Helper()
-	lines := strings.Split(mcpText(result), "\n")
-	return lines[len(lines)-1]
-}
-
 func TestAgentSessionMCPKeepsCodemodeOnlyMCPToolsCallableAcrossTreeNavigation(t *testing.T) {
 	h := setupMCP(t, extension.McpExposureDeferred, nil, mcpSessionOptions{})
 	searchName := mcp.CreateMcpToolName("docs", "search", nil)

@@ -1,77 +1,53 @@
 # Providers
 
-PiG speaks to inference providers through the provider registry shared with its Pi compatibility model. Each built-in provider has a Go implementation under `ai/` that handles authentication, request shaping, and stream parsing. Extensions can register additional providers through the public extension API. See [Extensions](extensions.md).
+This page describes how PiG resolves providers and credentials. PiG talks to inference providers via a provider registry it shares with the Pi compatibility model.
 
-Most hosted providers accept an API key, and some also accept a browser or device sign-in through OAuth. Run `/login` or `pig login --list` to see the sign-in methods for each provider.
+PiG supports the `openai-completions`, `openai-responses` and `pi-messages` wire APIs. `anthropic-messages`, `google-generative-ai`, `google-interactions`, `mistral-conversations` and `openai-codex-responses` are stripped, so their models are offered nowhere (`--list-models`, `/model`, the `--models` scope, the startup default, RPC and the extension model registry), their provider is not a login provider and building one reports the strip instead of reaching a network. Note: `openai-codex` is still offered as a login target, but the OpenAI Codex Responses API is stripped. This means that this build does not support Anthropic, Google Gemini or Mistral models.
 
-## Built-in providers
+## Where providers come from
 
-PiG ships the same built-in chat providers and classifier models as Pi 1.9.0. `typesafe` has only classifier models, and `openai`, `opencode`, `openrouter` and `vercel-ai-gateway` list them beside their chat models. The provider key is the first part of a `provider/model` spec. The wire column lists the APIs that the provider's built-in chat models use.
+PiG registers no built-in providers and no built-in models in this build. You must declare models in `~/.pig/agent/models.json`, or register them with a provider extension, or with the Radius gateway flow which writes to `~/.pig/agent/models-store.json`. Any OpenAI-compatible endpoint works — a local Ollama, LM Studio or vLLM server, or one you run yourself. See [Custom providers](custom-provider.md). Extensions can register more providers with the public extension API, see [Extensions](extensions.md).
 
-| Provider key | Name | Wire | Credential |
-|---|---|---|---|
-| `ant-ling` | Ant Ling | `openai-completions` | `ANT_LING_API_KEY` |
-| `anthropic` | Anthropic | `anthropic-messages` | `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`, `ANTHROPIC_AUTH_TOKEN`, or OAuth |
-| `baseten` | Baseten | `openai-completions` | `BASETEN_API_KEY` |
-| `cerebras` | Cerebras | `openai-completions` | `CEREBRAS_API_KEY` |
-| `deepseek` | DeepSeek | `openai-completions` | `DEEPSEEK_API_KEY` |
-| `fireworks` | Fireworks | `anthropic-messages`, `openai-completions` | `FIREWORKS_API_KEY` |
-| `github-copilot` | GitHub Copilot | `anthropic-messages`, `openai-completions`, `openai-responses` | OAuth via `pig login github-copilot`, or `COPILOT_GITHUB_TOKEN` |
-| `google` | Google Gemini | `google-generative-ai` | `GEMINI_API_KEY` |
-| `groq` | Groq | `openai-completions` | `GROQ_API_KEY` |
-| `huggingface` | Hugging Face | `openai-completions` | `HF_TOKEN` |
-| `kimi-coding` | Kimi For Coding | `anthropic-messages` | `KIMI_API_KEY` or OAuth |
-| `meta` | Meta | `openai-responses` | `META_API_KEY` or OAuth |
-| `minimax` | MiniMax | `anthropic-messages` | `MINIMAX_API_KEY` |
-| `minimax-cn` | MiniMax (China) | `anthropic-messages` | `MINIMAX_CN_API_KEY` |
-| `mistral` | Mistral | `mistral-conversations` | `MISTRAL_API_KEY` |
-| `moonshotai` | Moonshot AI | `openai-completions` | `MOONSHOT_API_KEY` |
-| `moonshotai-cn` | Moonshot AI (China) | `openai-completions` | `MOONSHOT_API_KEY` |
-| `nvidia` | NVIDIA NIM | `openai-completions` | `NVIDIA_API_KEY` |
-| `openai` | OpenAI | `openai-responses` | `OPENAI_API_KEY` |
-| `openai-codex` | OpenAI Codex (ChatGPT subscription) | `openai-codex-responses` | OAuth via `pig login openai-codex` |
-| `opencode` | OpenCode Zen | `anthropic-messages`, `google-generative-ai`, `openai-completions`, `openai-responses` | `OPENCODE_API_KEY` |
-| `opencode-go` | OpenCode Go | `anthropic-messages`, `openai-completions`, `openai-responses` | `OPENCODE_API_KEY` |
-| `openrouter` | OpenRouter | `anthropic-messages`, `openai-completions` | `OPENROUTER_API_KEY` or OAuth. Every model also lists its `:nitro` and `:floor` routing variants (D199, see [Models](models.md)). |
-| `qwen-token-plan` | Qwen Token Plan (Team) | `openai-completions` | `QWEN_TOKEN_PLAN_TEAM_API_KEY` |
-| `qwen-token-plan-cn` | Qwen Token Plan (Team, China) | `openai-completions` | `QWEN_TOKEN_PLAN_TEAM_CN_API_KEY` |
-| `qwen-token-plan-individual` | Qwen Token Plan (Individual) | `openai-completions` | `QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY` |
-| `qwen-token-plan-individual-cn` | Qwen Token Plan (Individual, China) | `openai-completions` | `QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY` |
-| `radius` | Radius | `pi-messages` | `RADIUS_API_KEY` or OAuth. See [Radius](#radius). |
-| `together` | Together AI | `openai-completions` | `TOGETHER_API_KEY` |
-| `vercel-ai-gateway` | Vercel AI Gateway | `anthropic-messages` | `AI_GATEWAY_API_KEY` |
-| `xai` | xAI | `openai-responses` | `XAI_API_KEY` or OAuth |
-| `xiaomi` | Xiaomi MiMo | `openai-completions` | `XIAOMI_API_KEY` |
-| `xiaomi-token-plan-ams` | Xiaomi MiMo Token Plan (Amsterdam) | `openai-completions` | `XIAOMI_TOKEN_PLAN_AMS_API_KEY` |
-| `xiaomi-token-plan-cn` | Xiaomi MiMo Token Plan (China) | `openai-completions` | `XIAOMI_TOKEN_PLAN_CN_API_KEY` |
-| `xiaomi-token-plan-sgp` | Xiaomi MiMo Token Plan (Singapore) | `openai-completions` | `XIAOMI_TOKEN_PLAN_SGP_API_KEY` |
-| `zai` | ZAI Coding Plan (Global) | `openai-completions` | `ZAI_API_KEY` |
-| `zai-coding-cn` | ZAI Coding Plan (China) | `openai-completions` | `ZAI_CODING_CN_API_KEY` |
+The `pig --list-models` command only shows providers for which you have a credential. `pig --list-models <search>` lets you filter the list.
 
-`pig --list-models` shows only the providers that have a credential. `pig --list-models <search>` filters that list.
+A provider object accepts the following optional fields: `name`, `baseUrl`, `apiKey`, `api`, `oauth`, `headers`, `compat`, `authHeader`, `models` and `modelOverrides`.
 
-To add an endpoint that is not in this table, such as a local Ollama, LM Studio or vLLM server, declare it in `~/.pig/agent/models.json`. See [Custom providers](custom-provider.md).
+The `apiKey` field and the values of `headers` accept either a `$NAME` or `${NAME}` environment variable reference, a literal value, or a leading `!command` where standard out is used as the value.
 
-## Use an API key from the environment
+All entries in `models[]` require an `id` field. A custom model must also specify an `api` field on itself or on the provider object it is in. If you do not, PiG reports the following error and ignores the entry:
 
-Set the provider's variable before you start PiG:
-
-```bash
-export GEMINI_API_KEY=...
-pig --model google/gemini-2.5-flash
+```
+no "api" specified. Set at provider or model level.
 ```
 
-Each provider in the table above reads the variable in its credential column. Use `GEMINI_API_KEY` for `google`. PiG does not treat `GOOGLE_API_KEY` as a `google` credential: `pig auth check`, `/login` and `--list-models` ignore it, as Pi does.
+## Supply a credential
 
-`anthropic` reads three variables. `ANTHROPIC_AUTH_TOKEN` is sent as an `Authorization: Bearer` token and takes precedence over the other two. `ANTHROPIC_OAUTH_TOKEN` is used as an API key and takes precedence over `ANTHROPIC_API_KEY`. Subscription tokens (`sk-ant-oat`) are sent with the Claude Code identity, and subscription auth shows a warning at session start.
+Setting an environment variable like `GROQ_API_KEY` or `NVIDIA_API_KEY` doesn't grant you access to those providers on its own — with no `models.json` they will still show "No models available." You have to declare the provider first.
 
-`github-copilot` reads only `COPILOT_GITHUB_TOKEN`. A general `GITHUB_TOKEN` is not a Copilot credential.
+Once it is declared, PiG reads a key for it two ways. Set `apiKey` to a `$NAME` or `${NAME}` reference and that variable is used:
 
-`PI_CACHE_RETENTION` sets the prompt cache retention that PiG passes to the provider.
+```json
+{
+  "providers": {
+    "local-server": {
+      "name": "Local server",
+      "baseUrl": "https://pi.local.server/v1",
+      "apiKey": "$LOCAL_SERVER_API_KEY",
+      "models": [
+        {
+          "id": "local-server-model-1"
+        }
+      ]
+    }
+  }
+}
+```
 
-Mistral requests include `prompt_cache_key` and an automatic `x-affinity` header when the request has a session ID and cache retention is not `none`. Explicit affinity headers remain unchanged, including an empty header. Replayed assistant messages use `prefix: false`; they are completed turns, not completion prefixes.
+Or leave `apiKey` out entirely: a provider whose id PiG knows reads its documented variable automatically, so declaring a provider as `groq` picks up `GROQ_API_KEY` with no `apiKey` field at all. A provider id PiG does not know reads nothing from the environment and needs an explicit `apiKey`.
 
-Google Gemini requests encode the system instruction as user-role content, matching Pi's Google SDK. They omit the tool-calling mode when no explicit choice or strict tool schema requires it. Explicit `none` and `any` choices take precedence over strict `VALIDATED` mode.
+A provider declared without an `apiKey` and without a recognised variable can still be signed in to with `/login` or `pig login`, which stores the credential in `auth.json`.
+
+`PI_CACHE_RETENTION` sets prompt cache retention passed on to providers.
 
 ## Authentication
 
@@ -93,9 +69,9 @@ To use a secret manager without writing the key to disk, set a stored key to a c
 
 ```json
 {
-  "anthropic": {
+  "local-server": {
     "type": "api_key",
-    "key": "!security find-generic-password -ws 'anthropic'"
+    "key": "!security find-generic-password -ws 'local-server'"
   }
 }
 ```
@@ -108,11 +84,11 @@ A stored API-key credential can include an `env` object. Its values take precede
 
 ```json
 {
-  "anthropic": {
+  "local-server": {
     "type": "api_key",
     "key": "...",
     "env": {
-      "ANTHROPIC_WORKSPACE_ID": "workspace-id"
+      "LOCAL_SERVER_ORG_ID": "org-id"
     }
   }
 }
@@ -124,13 +100,7 @@ On Windows, PiG passes browser login URLs directly to the Windows URL handler wi
 
 Device-code login shows the verification URL, user code, and waiting status without opening a browser. Open the displayed link yourself. Browser authorization URL events still open the default browser.
 
-Built-in OAuth targets are `anthropic`, `github-copilot`, `kimi-coding`, `meta`, `openai-codex`, `openrouter`, `radius`, and `xai`. Each provider owns its flow. For example, GitHub Copilot uses device authorization, while callback-based providers can open a localhost callback server. Tokens are persisted to `auth.json` unless the provider owns another store, and supported providers refresh them when required.
-
-A failed Copilot refresh reports an explicit reauthentication instruction:
-
-```
-github-copilot: refresh failed - run 'pig login' to re-authenticate
-```
+Built-in OAuth targets are `openai-codex`, `openrouter`, and `radius`. Each provider owns its flow: `openai-codex` uses device authorization, while callback-based providers can open a localhost callback server. Tokens are persisted to `auth.json` unless the provider owns another store, and supported providers refresh them when required.
 
 ### `pig login` shapes
 
@@ -183,8 +153,6 @@ When you select a model through `--model`, `/model`, `Ctrl+P`, or `setModel()`,
 PiG parses `provider/model`. Always use provider-qualified model specs from
 extensions and helpers; bare IDs default to `openai` and can route incorrectly.
 
-For Copilot models the model ID itself may contain a slash (e.g. `github-copilot/openai/gpt-5.5`); pig's `generatedModelSpec` helper preserves trailing slashes when rebuilding specs from generated model objects.
-
 ## Provider extensions
 
 Extensions can add inference providers at register time. The host treats the `config` payload as opaque. The host owns lifecycle: providers registered by an extension are unregistered automatically on shutdown, reload failure, or quarantine fission. When a reload replaces an extension whose new register declares the same provider name, the registration is preserved across the swap so streaming completions are not interrupted.
@@ -194,7 +162,5 @@ Extensions can add inference providers at register time. The host treats the `co
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `Missing bearer or basic authentication` | No API key in env, no token in `auth.json` | `pig login <provider>` or export the env var. |
-| `pig auth check --provider google` prints `not_ready` | Only `GOOGLE_API_KEY` is set | Set `GEMINI_API_KEY`. |
-| `Bad credentials` (Copilot 401) | OAuth token expired or revoked | `pig login github-copilot`. |
-| Model selector shows nothing | No providers have valid auth | Login or set an env var; check `/login`. |
+| `Model selector shows nothing` | No provider is declared in `models.json`, or none has a credential | Declare the provider, then log in or set its key; check `/login`. |
 | Cycling lands on the wrong model | Bare ID in a custom helper | Always pass `provider/model`; see [Models](models.md). |

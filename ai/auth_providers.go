@@ -51,35 +51,6 @@ func authEnv(ctx context.Context, env func(string) (string, bool), name string) 
 	return value, ok, nil
 }
 
-// Empty and null JSON keys live in Extra because the string field alone cannot distinguish them from omission.
-func credentialHasKey(credential *Credential) bool {
-	if credential == nil {
-		return false
-	}
-	_, present := credential.Extra["key"]
-	return credential.Key != "" || present
-}
-
-func credentialEnvValue(credential *Credential, name string) (string, bool) {
-	if credential == nil {
-		return "", false
-	}
-	value, ok := credential.Env[name]
-	return value, ok
-}
-
-func credentialEnv(credential *Credential) map[string]string {
-	if credential == nil {
-		return nil
-	}
-	return credential.Env
-}
-
-func envSet(env func(string) (string, bool), name string) bool {
-	_, ok := env(name)
-	return ok
-}
-
 // oauthToAuth mirrors each built-in upstream OAuth toAuth. Providers without a
 // built-in mapping use their registered API-key extraction, as upstream's
 // extension OAuth adapter does.
@@ -88,9 +59,6 @@ func oauthToAuth(providerID string, provider OAuthProviderInterface) func(Creden
 		switch providerID {
 		case "kimi-coding":
 			return ModelAuth{Headers: ProviderHeaders{"Authorization": new("Bearer " + credential.Access)}}, nil
-		case "github-copilot":
-			domain, _ := normalizeDomain(credential.EnterpriseDomain)
-			return ModelAuth{APIKey: credential.Access, BaseURL: getCopilotBaseURL(credential.Access, domain)}, nil
 		case "anthropic", "openai-codex", "openrouter", "xai":
 			return ModelAuth{APIKey: credential.Access}, nil
 		}
@@ -164,11 +132,10 @@ var builtinOAuthNames = map[string]struct {
 	name         string
 	subscription bool
 }{
-	"anthropic":      {"Anthropic (Claude Pro/Max)", true},
-	"github-copilot": {"GitHub Copilot", true},
-	"openai-codex":   {"OpenAI (ChatGPT Plus/Pro)", true},
-	"openrouter":     {"OpenRouter OAuth", false},
-	"radius":         {"Radius", false},
+	"anthropic":    {"Anthropic (Claude Pro/Max)", true},
+	"openai-codex": {"OpenAI (ChatGPT Plus/Pro)", true},
+	"openrouter":   {"OpenRouter OAuth", false},
+	"radius":       {"Radius", false},
 }
 
 // Provider-owned labels from the matching packages/ai/src/providers/*.ts lazyOAuth metadata.
@@ -263,7 +230,6 @@ var builtinAPIKeyNames = sync.OnceValue(func() map[string]string {
 		"cerebras":                      "Cerebras API key",
 		"deepseek":                      "DeepSeek API key",
 		"fireworks":                     "Fireworks API key",
-		"github-copilot":                "GitHub Copilot token",
 		"groq":                          "Groq API key",
 		"huggingface":                   "Hugging Face token",
 		"kimi-coding":                   "Kimi API key",

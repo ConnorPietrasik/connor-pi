@@ -115,20 +115,34 @@ Do not recursively remove quarantine attributes from a broad directory.
 
 ## 2. Authenticate a model provider
 
-```bash
-pig login github-copilot
+For an OpenAI-compatible endpoint PiG does not ship — a local server such as
+Ollama, LM Studio or vLLM, or one you run yourself — declare it in
+`~/.pig/agent/models.json`:
+
+```json
+{
+  "providers": {
+    "ollama": {
+      "baseUrl": "http://localhost:11434/v1",
+      "api": "openai-completions",
+      "apiKey": "ollama",
+      "models": [{ "id": "qwen2.5-coder:7b" }]
+    }
+  }
+}
 ```
 
-API-key providers may use their documented environment variable:
+Most hosted providers accept their documented environment variable instead:
 
 ```bash
 export OPENAI_API_KEY=...
 pig --model openai/gpt-4.1
 ```
 
-See [Providers](providers.md). Product extensions may contribute additional
-login targets, such as a platform host, through the same `pig login` surface.
-Use `pig login --help`/`pig --help` for the targets available in your binary.
+OAuth providers sign in through `pig login`. See [Providers](providers.md)
+and [Custom providers](custom-provider.md). Product extensions may contribute
+additional login targets, such as a platform host, through the same `pig login`
+surface. Use `pig login --list` for the targets available in your binary.
 
 ## 3. Install packages
 
@@ -149,7 +163,7 @@ features, not assumptions in raw PiG.
 ```bash
 pig                              # interactive TUI
 pig -p "summarize this repo"     # one-shot prompt
-pig --model github-copilot/gpt-5-mini
+pig --model ollama/qwen2.5-coder:7b
 ```
 
 ## 5. Install and run a piglet

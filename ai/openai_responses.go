@@ -78,8 +78,6 @@ type OpenAIResponsesConfig struct {
 	GetAPIKey func(ctx context.Context) (string, error)
 	// GetBaseURL dynamically resolves the base URL. Takes precedence over BaseURL.
 	GetBaseURL func(ctx context.Context) (string, error)
-	// DynamicHeaders returns per-request headers.
-	DynamicHeaders func(transcript TranscriptContext, opts StreamOptions) map[string]string
 	// Env holds provider-scoped environment overrides that take precedence over
 	// the process environment for provider configuration (PI_CACHE_RETENTION). Mirrors upstream StreamOptions.env.
 	Env ProviderEnv
@@ -1701,7 +1699,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 				Summary: opts.ReasoningSummary,
 			}
 			req.Include = []string{"reasoning.encrypted_content"}
-		case p.cfg.ProviderID != "github-copilot":
+		default:
 			if mapped, ok := model.ThinkingLevelMap[ModelThinkingLevel(ThinkingOff)]; !ok || mapped != nil {
 				effort := "none"
 				if mapped != nil {
@@ -1853,15 +1851,6 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 			httpReq.Host = v
 		} else {
 			httpReq.Header.Set(k, v)
-		}
-	}
-	if p.cfg.DynamicHeaders != nil {
-		for k, v := range p.cfg.DynamicHeaders(transcript, opts) {
-			if strings.EqualFold(k, "Host") {
-				httpReq.Host = v
-			} else {
-				httpReq.Header.Set(k, v)
-			}
 		}
 	}
 	if opts.SessionID != "" && cacheRetention != "none" {

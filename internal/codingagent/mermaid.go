@@ -12,10 +12,6 @@ import (
 
 func init() { pigstrip.Strip(pigstrip.ListFeatures, pigstrip.Mermaid) }
 
-func createMermaidMarkdownTransformer(func() string, *tui.Theme) extension.MarkdownTransformer {
-	return rawMermaidMarkdown
-}
-
 func createCountedMermaidMarkdownTransformer(func() string, *tui.Theme, *atomic.Int64) extension.MarkdownTransformer {
 	return rawMermaidMarkdown
 }

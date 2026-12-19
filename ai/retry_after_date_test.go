@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// retryAfterDates are the forms of one instant that reach Date.parse. provider-retry.ts:58-60, github-copilot.ts:157-158 and
+// retryAfterDates are the forms of one instant that reach Date.parse. provider-retry.ts:58-60 and
 // openai-codex-responses.ts:153-158 read the header with Number.parseFloat or Number first and call Date.parse only when that gives
 // NaN, so a value that starts with a digit never gets there: an ISO 8601 date is its leading year in seconds (see
 // TestRetryAfterISODateIsItsLeadingYear). What does get there is every date V8 reads that starts with a letter, not only the HTTP-date
@@ -43,21 +43,6 @@ func TestProviderRetryDelayAcceptsEveryDateParseForm(t *testing.T) {
 		if err != nil || got != 2*time.Second {
 			t.Fatalf("retry-after %q: delay = %v, err = %v; want exponential 2s", value, got, err)
 		}
-	}
-}
-
-func TestCopilotRetryDelayAcceptsEveryDateParseForm(t *testing.T) {
-	for name, value := range retryAfterDates(time.Now().Add(30 * time.Second)) {
-		t.Run(name, func(t *testing.T) {
-			got, ok := copilotRetryDelay(value, 0)
-			if !ok || got < 28000 || got > 30000 {
-				t.Fatalf("retry-after %q: delay = %vms, ok = %v; want about 30000ms", value, got, ok)
-			}
-		})
-	}
-	// github-copilot.ts:159: a delay that is not finite returns the 429 response itself.
-	if _, ok := copilotRetryDelay("Thu, 32 Jan 2026 00:00:00 GMT", 0); ok {
-		t.Fatal("a date Date.parse rejects must not produce a retry delay")
 	}
 }
 
@@ -98,15 +83,12 @@ func TestCodexRetryDelayAcceptsEveryDateParseForm(t *testing.T) {
 	}
 }
 
-// Number.parseFloat reads the leading number of an ISO 8601 date, so provider-retry.ts:58 and github-copilot.ts:157 retry after that
-// many seconds and never reach Date.parse; this is Pi's behavior for the form, not a missing date parser.
+// Number.parseFloat reads the leading number of an ISO 8601 date, so provider-retry.ts:58 retries after that
+// many seconds and never reaches Date.parse; this is Pi's behavior for the form, not a missing date parser.
 func TestRetryAfterISODateIsItsLeadingYear(t *testing.T) {
 	resetProviderRetry(t)
 	got, err := providerRetryDelay(hdr("retry-after", "2026-10-01T00:00:00Z"), 0, 0, "503")
 	if err != nil || got != 2026*time.Second {
 		t.Fatalf("delay = %v, err = %v; want 2026s", got, err)
-	}
-	if ms, ok := copilotRetryDelay("2026-10-01T00:00:00Z", 0); !ok || ms != 2026000 {
-		t.Fatalf("copilot delay = %v, ok = %v; want 2026000ms", ms, ok)
 	}
 }

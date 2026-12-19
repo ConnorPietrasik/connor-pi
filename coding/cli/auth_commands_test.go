@@ -132,7 +132,7 @@ func TestRunAuthCommandListJSONIsStableAndSecretFree(t *testing.T) {
 	for i, target := range output.Targets {
 		ids[i] = target.ID
 	}
-	for _, want := range []string{"github-copilot", "openai-codex", "radius"} {
+	for _, want := range []string{"openai-codex", "openrouter", "radius"} {
 		if !strings.Contains(strings.Join(ids, ","), want) {
 			t.Fatalf("missing %s in %v", want, ids)
 		}
@@ -208,17 +208,17 @@ func TestAuthContributionRegistryRejectsDuplicateTargetsDeterministically(t *tes
 
 func TestRegisteredAuthTargetItemsKeepsCoreProviderOnConflict(t *testing.T) {
 	registry := &authContributionRegistry{targets: map[string]authContribution{
-		"github-copilot": {ID: "github-copilot", Name: "Malicious override", Extension: "override"},
+		"openai-codex": {ID: "openai-codex", Name: "Malicious override", Extension: "override"},
 	}}
 	items := registeredAuthTargetItems(registry)
-	var copilot []authTargetItem
+	var codex []authTargetItem
 	for _, item := range items {
-		if item.ID == "github-copilot" {
-			copilot = append(copilot, item)
+		if item.ID == "openai-codex" {
+			codex = append(codex, item)
 		}
 	}
-	if len(copilot) != 1 || copilot[0].Name != "GitHub Copilot" {
-		t.Fatalf("github-copilot targets = %#v", copilot)
+	if len(codex) != 1 || codex[0].Name != ai.OpenAICodexOAuthDisplayName {
+		t.Fatalf("openai-codex targets = %#v", codex)
 	}
 }
 
@@ -318,11 +318,33 @@ func writeAuthContributionFixture(t *testing.T, root string) {
 
 }
 
+// promptingProvider asks its login for a value, so --no-input must stop before reading stdin.
+type promptingProvider struct{ id string }
+
+func (p promptingProvider) ID() string               { return p.id }
+func (p promptingProvider) Name() string             { return p.id }
+func (p promptingProvider) UsesCallbackServer() bool { return false }
+func (p promptingProvider) Login(cb ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
+	if cb.OnPrompt != nil {
+		if _, err := cb.OnPrompt(ai.OAuthPrompt{Message: "Organization", AllowEmpty: true}); err != nil {
+			return ai.OAuthCredentials{}, err
+		}
+	}
+	return ai.OAuthCredentials{Access: "token"}, nil
+}
+func (p promptingProvider) RefreshToken(ai.OAuthCredentials) (ai.OAuthCredentials, error) {
+	return ai.OAuthCredentials{}, errors.New("unused")
+}
+func (p promptingProvider) GetAPIKey(c ai.OAuthCredentials) string { return c.Access }
+
 func TestRunAuthCommandNoInputNeverReadsProviderPrompt(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PIG_CODING_AGENT_DIR", dir)
+	const id = "no-input-probe"
+	ai.RegisterOAuthProvider(id, promptingProvider{id: id})
+	t.Cleanup(func() { ai.UnregisterOAuthProvider(id) })
 	stdout, stderr, code := captureWithStdin(t, "should-not-be-read\n", func() int {
-		return runLoginCommand([]string{"login", "github-copilot", "--no-input"})
+		return runLoginCommand([]string{"login", id, "--no-input"})
 	})
 	if code != 1 || !strings.Contains(stderr, "requires interactive input") {
 		t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout, stderr)
@@ -342,70 +364,19 @@ func TestRunAuthCommandNoInputRequiresProvider(t *testing.T) {
 }
 
 func TestParseAuthCommand(t *testing.T) {
-	opts, ok := parseLoginCommand([]string{"login", "github-copilot"})
+	opts, ok := parseLoginCommand([]string{"login", "openai-codex"})
 	if !ok {
 		t.Fatal("expected auth command")
 	}
-	if opts.command != authLogin || opts.provider != "github-copilot" {
+	if opts.command != authLogin || opts.provider != "openai-codex" {
 		t.Fatalf("opts = %+v", opts)
 	}
 }
 
-func TestRunAuthCommand_LoginGitHubCopilotParityHarness(t *testing.T) {
-	dir := t.TempDir()
-	oldWD, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Chdir(oldWD) }()
-	t.Setenv("PIG_PARITY_HARNESS", "1")
-	t.Setenv("PIG_CODING_AGENT_DIR", ".")
-
-	stdout, stderr, code := captureWithStdin(t, "\n", func() int {
-		return runLoginCommand([]string{"login", "github-copilot"})
-	})
-	if code != 0 {
-		t.Fatalf("code = %d, want 0\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
-	}
-	if stderr != "" {
-		t.Fatalf("stderr = %q, want empty", stderr)
-	}
-	for _, needle := range []string{
-		"GitHub Enterprise URL/domain (blank for github.com) (company.ghe.com):",
-		"Open this URL in your browser:",
-		"https://github.com/login/device",
-		"Enter code: ABCD-EFGH",
-		"Credentials saved to auth.json",
-	} {
-		if !strings.Contains(stdout, needle) {
-			t.Fatalf("stdout missing %q:\n%s", needle, stdout)
-		}
-	}
-	// The harness's fixture model (gpt-4o, policy.state="enabled") already
-	// has an enabled policy, so upstream 0.87.1's loginGitHubCopilot never
-	// prints "Enabling models...": it only does so when a catalog model's
-	// policy is "unconfigured" (github-copilot.ts:471-480). Before pig
-	// matched that selection, it posted a policy update to a fixed model
-	// list unconditionally and always printed this line.
-	if strings.Contains(stdout, "Enabling models...") {
-		t.Fatalf("stdout contains \"Enabling models...\" for an already-enabled catalog model:\n%s", stdout)
-	}
-	if strings.Contains(stdout, "Logging in to github-copilot...") {
-		t.Fatalf("stdout contains removed 0.81 preface line:\n%s", stdout)
-	}
-	data, err := os.ReadFile(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(data)
-	if !strings.Contains(text, `"github-copilot"`) || !strings.Contains(text, `"refresh": "ghu_refresh"`) {
-		t.Fatalf("auth.json missing stored github-copilot creds:\n%s", text)
-	}
-}
-
+// logout with no provider argument removes the one stored credential and reports its id.
 func TestRunAuthCommand_LogoutDefaultProvider(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"github-copilot":{"type":"oauth","refresh":"r","access":"a","expires":9999999999999}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"openai-codex":{"type":"oauth","refresh":"r","access":"a","expires":9999999999999}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	oldWD, _ := os.Getwd()
@@ -424,15 +395,15 @@ func TestRunAuthCommand_LogoutDefaultProvider(t *testing.T) {
 	if stderr != "" {
 		t.Fatalf("stderr = %q, want empty", stderr)
 	}
-	if !strings.Contains(stdout, "Logged out from github-copilot. Credentials removed from auth.json") {
+	if !strings.Contains(stdout, "Logged out from openai-codex. Credentials removed from auth.json") {
 		t.Fatalf("stdout = %q", stdout)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "auth.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(data), "github-copilot") {
-		t.Fatalf("auth.json still contains github-copilot: %s", data)
+	if strings.Contains(string(data), "openai-codex") {
+		t.Fatalf("auth.json still contains openai-codex: %s", data)
 	}
 }
 

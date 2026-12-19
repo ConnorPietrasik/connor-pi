@@ -14,7 +14,6 @@ const (
 	KnownProviderTypesafe                  KnownProvider = "typesafe"
 	KnownProviderNvidia                    KnownProvider = "nvidia"
 	KnownProviderDeepseek                  KnownProvider = "deepseek"
-	KnownProviderGithubCopilot             KnownProvider = "github-copilot"
 	KnownProviderXai                       KnownProvider = "xai"
 	KnownProviderGroq                      KnownProvider = "groq"
 	KnownProviderCerebras                  KnownProvider = "cerebras"

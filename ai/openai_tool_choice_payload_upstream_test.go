@@ -9,22 +9,6 @@ import (
 	"testing"
 )
 
-func toolChoiceModel(t *testing.T, provider, id string, strip bool) *Model {
-	t.Helper()
-	generated, ok := LookupModelExact(provider + "/" + id)
-	if !ok {
-		t.Fatalf("missing catalog model %s/%s", provider, id)
-	}
-	model := generated.ToModel()
-	model.Capabilities = generated.ToCapabilities()
-	model.Capabilities.MaxThinking = thinkingMaxLevel(generated.Reasoning, generated.ThinkingLevelMap)
-	model.ProviderMeta.API = APIOpenAICompletions
-	if strip {
-		model.ProviderMeta.Compat = nil
-	}
-	return model
-}
-
 func localToolChoiceModel(id, name string) *Model {
 	return &Model{ID: id, DisplayName: name, ProviderMeta: ProviderMetadata{API: APIOpenAICompletions, ProviderID: "local-vllm", BaseURL: "http://localhost:8000/v1", Reasoning: true}, Input: []string{"text"}, Capabilities: ModelCapabilities{MaxThinking: ThinkingLevelHigh, ContextWindow: 128000, MaxOutputTokens: 8192}}
 }
@@ -61,21 +45,6 @@ func captureToolChoiceRequest(t *testing.T, model *Model, request Context, optio
 	return payload, stream.Result(), events
 }
 
-func toolChoicePing() ToolSchema {
-	return ToolSchema{Name: "ping", Description: "Ping tool", Parameters: JsonObject{"type": "object", "properties": JsonObject{"ok": JsonObject{"type": "boolean"}}, "required": []string{"ok"}}}
-}
 func toolChoiceHi() Context {
 	return Context{Messages: []Message{UserMessage{Content: UserText("Hi")}}}
-}
-func requireToolChoiceField(t *testing.T, payload map[string]json.RawMessage, field, want string) {
-	t.Helper()
-	assertShapeJSON(t, payload[field], want)
-}
-func forbidToolChoiceFields(t *testing.T, payload map[string]json.RawMessage, fields ...string) {
-	t.Helper()
-	for _, field := range fields {
-		if value, ok := payload[field]; ok {
-			t.Errorf("unexpected %s=%s", field, value)
-		}
-	}
 }

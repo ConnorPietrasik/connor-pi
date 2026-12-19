@@ -144,10 +144,6 @@ func usesNodeRuntime(binPath, runtimeLanguage string) bool {
 	return ok
 }
 
-func minimumNodeRuntimeDisplay() string {
-	return strings.TrimSuffix(strings.TrimPrefix(minimumNodeRuntimeVersion, "v"), ".0")
-}
-
 // nodeLauncherCommand runs the node command of a published launcher directly,
 // with the arguments the launcher script would exec. Spawning the launcher
 // costs a shell and a dirname process before node starts. It reports false for

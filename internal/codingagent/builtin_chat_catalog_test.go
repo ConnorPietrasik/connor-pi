@@ -70,15 +70,6 @@ func providerOfAPI(t *testing.T, api ai.API) string {
 	return ""
 }
 
-func catalogHasAPI(models []ai.GeneratedModel, api ai.API) bool {
-	for i := range models {
-		if models[i].API == api {
-			return true
-		}
-	}
-	return false
-}
-
 // A Piglet that strips an API (a build tag, or its strip list applied at startup) pays no allocation for a catalog lookup: the catalog compares the strip generation and does not copy the stripped IDs on every call.
 func TestBuiltinChatCatalogDoesNotAllocateWhileAnAPIIsStripped(t *testing.T) {
 	undo := pigstrip.Strip(pigstrip.ListAPIs, string(ai.APIOpenAICompletions))

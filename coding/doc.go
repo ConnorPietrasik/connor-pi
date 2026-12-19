@@ -19,7 +19,7 @@
 //	if err != nil { return err }
 //	defer rt.Close()
 //
-//	model, err := coding.BuildModel("github-copilot/gpt-4o-mini", svcs)
+//	model, err := coding.BuildModel("ollama/qwen2.5-coder:7b", svcs)
 //	if err != nil { return err }
 //
 //	sess, err := rt.New(coding.SessionStartOptions{

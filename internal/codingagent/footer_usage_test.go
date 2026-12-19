@@ -100,14 +100,14 @@ func TestResumedPricedSessionFooterShowsStoredCost(t *testing.T) {
 func TestResumedSubscriptionSessionFooterShowsZeroStoredCost(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	session := writePricedSession(t, 0, 0)
-	active := footerTestModel("github-copilot", "gpt-5-codex", 60, 300)
+	active := footerTestModel("openai-codex", "gpt-5-codex", 60, 300)
 	// The (sub) marker follows a stored OAuth credential of a subscription provider.
 	agentDir := t.TempDir()
 	auth, err := ai.NewAuthStorage(filepath.Join(agentDir, "auth.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := auth.Set("github-copilot", ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
+	if err := auth.Set("openai-codex", ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 		t.Fatal(err)
 	}
 	line := resumedFooterLine(t, session, active, agentDir)
@@ -122,23 +122,20 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, provider := range []string{"github-copilot", "openrouter"} {
+	for _, provider := range []string{"openai-codex", "openrouter"} {
 		if err := auth.Set(provider, ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := auth.Set("openai-codex", ai.Credential{Type: ai.CredentialAPIKey, Key: "key"}); err != nil {
-		t.Fatal(err)
 	}
 	m := &InteractiveMode{opts: InteractiveModeOptions{AgentDir: agentDir}}
 	for _, tc := range []struct {
 		provider string
 		want     bool
 	}{
-		{"github-copilot", true}, // subscription OAuth login
-		{"openrouter", false},    // OAuth, but not a subscription login
-		{"openai-codex", false},  // subscription provider, API-key auth
-		{"anthropic", false},     // subscription provider, no credential stored
+		{"openai-codex", true}, // subscription OAuth login
+		{"openrouter", false},  // OAuth, but not a subscription login
+		{"anthropic", false},   // no OAuth flow of its own
+		{"openai", false},      // no credential stored
 	} {
 		if got := m.footerUsingSubscription(footerTestModel(tc.provider, "model", 1, 1)); got != tc.want {
 			t.Errorf("%s: usingSubscription = %v, want %v", tc.provider, got, tc.want)
@@ -147,13 +144,21 @@ func TestFooterUsingSubscriptionFollowsPiRules(t *testing.T) {
 
 	// The marker follows the active model when it changes.
 	footer := m.newFooter()
-	footer.SetModel(footerTestModel("github-copilot", "gpt-5-codex", 1, 1))
+	footer.SetModel(footerTestModel("openai-codex", "gpt-5-codex", 1, 1))
 	if !footer.usingSubscription {
 		t.Fatal("switching to a subscription model did not set (sub)")
 	}
 	footer.SetModel(footerTestModel("openrouter", "model", 1, 1))
 	if footer.usingSubscription {
 		t.Fatal("switching to a non-subscription model kept (sub)")
+	}
+
+	// openai-codex stays a subscription provider, but a stored API key is not a subscription session.
+	if err := auth.Set("openai-codex", ai.Credential{Type: ai.CredentialAPIKey, Key: "key"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.footerUsingSubscription(footerTestModel("openai-codex", "model", 1, 1)); got {
+		t.Fatal("openai-codex with an API-key credential reported (sub)")
 	}
 }
 

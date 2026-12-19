@@ -57,17 +57,6 @@ func FireworksImageModels() ImageModelCatalog { return imageModelCatalog("firewo
 // FireworksClassifierModels is FIREWORKS_CLASSIFIER_MODELS.
 func FireworksClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("fireworks") }
 
-// GitHubCopilotModels is GITHUB_COPILOT_MODELS.
-func GitHubCopilotModels() ChatModelCatalog { return chatModelCatalog("github-copilot") }
-
-// GitHubCopilotImageModels is GITHUB_COPILOT_IMAGE_MODELS.
-func GitHubCopilotImageModels() ImageModelCatalog { return imageModelCatalog("github-copilot") }
-
-// GitHubCopilotClassifierModels is GITHUB_COPILOT_CLASSIFIER_MODELS.
-func GitHubCopilotClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog("github-copilot")
-}
-
 // GroqModels is GROQ_MODELS.
 func GroqModels() ChatModelCatalog { return chatModelCatalog("groq") }
 

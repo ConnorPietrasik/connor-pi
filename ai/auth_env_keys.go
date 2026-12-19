@@ -24,7 +24,7 @@ const (
 )
 
 // envAPIKeyVars mirrors the envMap of upstream getApiKeyEnvVars: each provider's
-// variables in lookup order. github-copilot and anthropic are in getAPIKeyEnvVars, as upstream.
+// variables in lookup order.
 var envAPIKeyVars = sync.OnceValue(func() map[string][]string {
 	return map[string][]string{
 		"ant-ling": {"ANT_LING_API_KEY"},
@@ -66,9 +66,6 @@ var envAPIKeyVars = sync.OnceValue(func() map[string][]string {
 
 func getAPIKeyEnvVars(provider string) []string {
 	switch provider {
-	case "github-copilot":
-		// Generic GitHub tokens are not Copilot credentials.
-		return []string{"COPILOT_GITHUB_TOKEN"}
 	case "anthropic":
 		// ANTHROPIC_AUTH_TOKEN participates in discovery and status, but
 		// GetEnvAPIKey skips it: requests send it as Authorization: Bearer.

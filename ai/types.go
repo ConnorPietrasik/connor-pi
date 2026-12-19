@@ -1137,8 +1137,6 @@ func cloneThinkingLevelMap(in ThinkingLevelMap) ThinkingLevelMap {
 	return out
 }
 
-func ptrString(v string) *string { return new(v) }
-
 func cloneCompat(in *ModelCompat) *ModelCompat {
 	if in == nil {
 		return nil

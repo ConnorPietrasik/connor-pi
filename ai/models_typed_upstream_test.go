@@ -101,15 +101,6 @@ func typedNoAuth() ProviderAuth {
 	return ProviderAuth{APIKey: &APIKeyAuth{Name: "Test", Resolve: func(context.Context, APIKeyAuthInput) (*AuthResult, error) { return &AuthResult{}, nil }}}
 }
 
-func storedModelIDs(t *testing.T, models []AnyModel) []string {
-	t.Helper()
-	ids := []string{}
-	for _, model := range models {
-		ids = append(ids, model.ModelID())
-	}
-	return ids
-}
-
 func imageModelOf(t testing.TB, models *Models, provider, id string) *ImageModel {
 	t.Helper()
 	model, ok := models.GetModelOfType(ModelTypeImage, provider, id).(*ImageModel)

@@ -65,13 +65,9 @@ type OpenAIConfig struct {
 	// token (e.g. refreshing an OAuth access token). When set, takes precedence
 	// over APIKey. Called once per Stream() invocation.
 	GetAPIKey func(ctx context.Context) (string, error)
-	// GetBaseURL is an optional callback for dynamically resolving the base URL
-	// (e.g. extracting proxy-ep from a refreshed Copilot token). When set,
-	// takes precedence over BaseURL. Called once per Stream() invocation.
+	// GetBaseURL is an optional callback for dynamically resolving the base URL.
+	// When set, takes precedence over BaseURL. Called once per Stream() invocation.
 	GetBaseURL func(ctx context.Context) (string, error)
-	// DynamicHeaders, when set, is called per-request with the StreamOptions
-	// and returns headers to add to that request (e.g. Copilot's X-Initiator).
-	DynamicHeaders func(transcript TranscriptContext, opts StreamOptions) map[string]string
 	// pig additive (D36): opt in to TLS without certificate verification.
 	Insecure bool
 }
@@ -1893,15 +1889,6 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 			httpReq.Host = v
 		} else {
 			httpReq.Header.Set(k, v)
-		}
-	}
-	if p.cfg.DynamicHeaders != nil {
-		for k, v := range p.cfg.DynamicHeaders(transcript, opts) {
-			if strings.EqualFold(k, "Host") {
-				httpReq.Host = v
-			} else {
-				httpReq.Header.Set(k, v)
-			}
 		}
 	}
 	if opts.SessionID != "" && cacheRetention != CacheRetentionNone && *p.compat().SendSessionAffinityHeaders {

@@ -4,11 +4,9 @@ package ai
 // (D65, owner decision delivery/OWNER-DECISIONS.md Q4): the exact default
 // value, upstream-specific configured-header precedence, and format. Ordinary
 // providers allow a configured override; Codex forces the product identity.
-// Anthropic's own default/override/OAuth-exception cases (Q3: OAuth requests
-// keep claude-cli/2.1.322 regardless of a configured header) are
-// TestAnthropicClientUserAgent in anthropic_oauth_test.go. This file covers
-// openai-completions, openai-responses (and its azure/codex delegates),
-// google-generative-ai (and its vertex delegate), and mistral-conversations.
+// This file covers openai-completions, openai-responses (and its azure/codex
+// delegates), google-generative-ai (and its vertex delegate), and
+// mistral-conversations.
 
 import (
 	"context"

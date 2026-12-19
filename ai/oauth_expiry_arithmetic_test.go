@@ -9,48 +9,6 @@ import (
 	stdjson "encoding/json"
 )
 
-// github-copilot.ts:330-346 rejects a falsy or non-object body with "Invalid Copilot token response", rejects a non-string token or non-number expires_at (including an array body) with "Invalid Copilot token response fields", and otherwise stores expires_at * 1000 - 5 * 60 * 1000 as a JavaScript number: a fraction survives, an empty token is a string, and an overflowing literal parses to Infinity, which JSON.stringify writes as null.
-func TestCopilotTokenResponseMatchesPi(t *testing.T) {
-	for _, tc := range []struct {
-		body    string
-		err     string
-		expires string
-	}{
-		{body: `null`, err: "Invalid Copilot token response"},
-		{body: `0`, err: "Invalid Copilot token response"},
-		{body: `""`, err: "Invalid Copilot token response"},
-		{body: `"token"`, err: "Invalid Copilot token response"},
-		{body: `true`, err: "Invalid Copilot token response"},
-		{body: `[]`, err: "Invalid Copilot token response fields"},
-		{body: `{"token":1,"expires_at":1}`, err: "Invalid Copilot token response fields"},
-		{body: `{"token":"t","expires_at":"1"}`, err: "Invalid Copilot token response fields"},
-		{body: `{"token":"t","expires_at":1700000000.0005}`, expires: "1699999700000.5"},
-		{body: `{"token":"","expires_at":1700000000}`, expires: "1699999700000"},
-		{body: `{"token":"t","expires_at":1e400}`, expires: "null"},
-	} {
-		withMockCodexClient(t, func(*http.Request) (*http.Response, error) {
-			return codexJSONResp(200, tc.body), nil
-		})
-		credential, err := refreshCopilotAccessToken(t.Context(), "github-token", "")
-		if tc.err != "" {
-			if err == nil || err.Error() != tc.err {
-				t.Errorf("%s: error %v, want %q", tc.body, err, tc.err)
-			}
-			continue
-		}
-		if err != nil {
-			t.Errorf("%s: %v", tc.body, err)
-			continue
-		}
-		encoded, _ := stdjson.Marshal(credential)
-		var object map[string]stdjson.RawMessage
-		_ = stdjson.Unmarshal(encoded, &object)
-		if got := string(object["expires"]); got != tc.expires {
-			t.Errorf("%s: expires %s, want %s", tc.body, got, tc.expires)
-		}
-	}
-}
-
 // openai-codex.ts:127-146 rejects a token response unless access_token and refresh_token are truthy and expires_in has typeof "number", and reports JSON.stringify(json) of the parsed body: a string expires_in, null, an array and a scalar are "missing fields", the message is the compact re-serialization, and an overflowing literal parses to Infinity, which passes the type check and is stored as null.
 func TestCodexTokenResponseMatchesPi(t *testing.T) {
 	for _, tc := range []struct {

@@ -3,7 +3,6 @@
 package testenv
 
 import (
-	"go/ast"
 	"io"
 	"os"
 	"path/filepath"
@@ -125,18 +124,4 @@ func TestTimingGateReportOnlyFailsWhenTheSummaryCannotBeWritten(t *testing.T) {
 	if len(r.errors) != 1 || !strings.HasPrefix(r.errors[0], "timing gate: write step summary: ") {
 		t.Errorf("unwritable step summary recorded %q, want one write-step-summary error", r.errors)
 	}
-}
-
-func isTestenv(expr ast.Expr) bool {
-	ident, ok := expr.(*ast.Ident)
-	return ok && ident.Name == "testenv"
-}
-
-func mustRel(t *testing.T, root, path string) string {
-	t.Helper()
-	rel, err := filepath.Rel(root, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rel
 }

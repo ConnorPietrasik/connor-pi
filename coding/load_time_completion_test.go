@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -37,15 +36,4 @@ export default async function (pi) {
 		t.Fatal(err)
 	}
 	return module, answers
-}
-
-func requireLoadTimeAnswers(t *testing.T, answers string) {
-	t.Helper()
-	data, err := os.ReadFile(answers)
-	if err != nil {
-		t.Fatalf("the module recorded no answers: %v", err)
-	}
-	if got := strings.TrimSpace(string(data)); got != "top=stop:pong factory=stop:pong" {
-		t.Fatalf("load-time completions answered %q, want both answered by the model", got)
-	}
 }

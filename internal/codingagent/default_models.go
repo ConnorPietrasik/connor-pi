@@ -12,7 +12,6 @@ var DefaultModelPerProviderOrder = []struct{ Provider, ModelID string }{
 	{"deepseek", "deepseek-v4-pro"},
 	{"google", "gemini-4-argon"},
 	{"google-ai-ultra", "gemini-4-hydrogen"},
-	{"github-copilot", "gpt-6.1-sol"},
 	{"openrouter", "moonshotai/kimi-k2.7-code"},
 	{"xai", "grok-4.7"},
 	{"groq", "openai/gpt-oss-120b"},

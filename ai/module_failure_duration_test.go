@@ -10,8 +10,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
 // moduleFailureProvider is a provider whose Stream returns an error before any stream exists, so that apiModuleFailure builds the failed message of its API module.
@@ -53,17 +51,6 @@ func moduleFailureDuration(message *AssistantMessage) string {
 
 func moduleFailureRejectedTranscript() TranscriptContext {
 	return TranscriptContext{err: errors.New("transcript rejected")}
-}
-
-func moduleFailureBuilt(t *testing.T, api API, provider Provider, err error) Provider {
-	t.Helper()
-	if err != nil {
-		if pigstrip.Has(pigstrip.ListAPIs, string(api)) {
-			t.Skipf("this build strips %s: %v", api, err)
-		}
-		t.Fatal(err)
-	}
-	return provider
 }
 
 // moduleFailureProviders is every built-in provider of package ai whose Stream returns an error before it has a stream: its request starts after the stream exists, but it rejects a payload hook or a transcript before that.

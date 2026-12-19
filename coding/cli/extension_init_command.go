@@ -410,95 +410,7 @@ func goStringMap(values map[string]string) string {
 
 // ── Python templates ─────────────────────────────────────────────────────────
 
-func pythonModuleTemplate(name, module string) string {
-	return fmt.Sprintf(`#!/usr/bin/env python3
-"""%[1]s: a pig subprocess extension scaffolded by `+"`pig extension init`"+`.
-
-PiG imports `+"`new_extension`"+` into a generated runner. PiG supplies the staged
-SDK on PYTHONPATH.
-"""
-import pig_sdk
-
-
-def new_extension() -> pig_sdk.Extension:
-    ext = pig_sdk.Extension(%[1]q)
-
-    ext.tool(
-        "%[2]s_ping",
-        "Return a short pong so you can confirm the extension is wired up.",
-        {"type": "object", "properties": {}},
-        lambda ctx, args: {"content": "pong from %[1]s"},
-    )
-
-    def _hello(ctx, args):
-        ctx.notify("hello from %[1]s", "info")
-
-    ext.command("%[1]s", "Say hello from the %[1]s extension.", _hello)
-
-    ext.on_event("session_start", lambda ctx, data: ctx.set_status(%[1]q, "%[1]s loaded"))
-
-    return ext
-
-`, name, module)
-}
-
-func pythonStandaloneTemplate(name string) string {
-	return fmt.Sprintf(`#!/usr/bin/env python3
-import pig_sdk
-
-ext = pig_sdk.Extension(%[1]q)
-ext.tool("%[1]s_ping", "Return a short pong.", {"type": "object"}, lambda ctx, args: {"content": "pong from %[1]s"})
-ext.run()
-`, name)
-}
-
 // ── Lisp templates ───────────────────────────────────────────────────────────
-
-func lispSystemTemplate(name string) string {
-	return fmt.Sprintf(`;;;; %[1]s: a pig subprocess extension scaffolded by `+"`pig extension init`"+`.
-;;;; Pig builds this system into a cached SBCL image. The pig-sdk system is the staged SDK.
-
-(asdf:defsystem %[1]q
-  :depends-on ("pig-sdk")
-  :serial t
-  :components ((:file %[1]q)))
-`, name)
-}
-
-func lispFactoryTemplate(name string) string {
-	tool := strings.ReplaceAll(name, "-", "_") + "_ping"
-	return fmt.Sprintf(`;;;; PiG calls NEW-EXTENSION, which DEFINE-EXTENSION defines, to build this extension.
-
-(defpackage %[1]q (:use "COMMON-LISP"))
-(in-package %[1]q)
-
-(pig:define-extension %[1]q
-  (:tool %[2]q "Return a short pong so you can confirm the extension is wired up."
-         (pig:obj "type" "object")
-         (lambda (ctx params)
-           (declare (ignore ctx params))
-           "pong from %[1]s"))
-  (:command %[1]q "Say hello from the %[1]s extension."
-            (lambda (ctx args)
-              (declare (ignore args))
-              (pig:ctx-notify ctx "hello from %[1]s" "info")))
-  (:on :session-start
-       (lambda (ctx data)
-         (declare (ignore data))
-         (pig:ctx-set-status ctx %[1]q "%[1]s loaded"))))
-`, name, tool)
-}
-
-func lispStandaloneTemplate(name string) string {
-	return fmt.Sprintf(`#!/usr/bin/env -S sbcl --script
-;;;; Pig runs this script in its cached SBCL image, with the pig package loaded.
-
-(let ((ext (pig:make-extension %[1]q)))
-  (pig:tool ext "%[2]s_ping" "Return a short pong." (pig:obj "type" "object")
-            (lambda (ctx params) (declare (ignore ctx params)) "pong from %[1]s"))
-  (pig:run-extension ext))
-`, name, strings.ReplaceAll(name, "-", "_"))
-}
 
 // ── Node templates ───────────────────────────────────────────────────────────
 
@@ -541,44 +453,6 @@ export default function (pi: ExtensionAPI) {
 }
 
 // ── Rust templates ───────────────────────────────────────────────────────────
-
-func rustCargoTemplate(crate string) string {
-	return fmt.Sprintf(`[package]
-name = %[1]q
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-# Pig resolves this dependency to the version-matched staged SDK at build time.
-pig-sdk = "0.1.0"
-serde_json = "1"
-`, crate)
-}
-
-func rustFactoryTemplate(name string) string {
-	return fmt.Sprintf(`use pig_sdk::{CommandResult, Extension, ToolResult};
-use serde_json::{Value, json};
-
-pub fn new_extension() -> Extension {
-    let mut ext = Extension::new(%[1]q);
-    ext.tool("%[1]s_ping", "Return a short pong.", json!({"type": "object"}), |_ctx, _params: Value| ToolResult::Json(json!({"content": "pong"})));
-    ext.command(%[1]q, "Say hello.", |ctx, _args: &str| { ctx.notify("hello", "info"); CommandResult::Ok });
-    ext
-}
-`, name)
-}
-
-func rustStandaloneTemplate(name string) string {
-	return fmt.Sprintf(`use pig_sdk::{Extension, ToolResult};
-use serde_json::{Value, json};
-
-fn main() {
-    let mut ext = Extension::new(%[1]q);
-    ext.tool("%[1]s_ping", "Return a short pong.", json!({"type": "object"}), |_ctx, _params: Value| ToolResult::Json(json!({"content": "pong"})));
-    ext.run().unwrap();
-}
-`, name)
-}
 
 func printExtensionInitReport(report extensionInitReport, jsonOut bool) int {
 	if jsonOut {

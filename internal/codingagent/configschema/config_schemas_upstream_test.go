@@ -100,15 +100,6 @@ func check(t *testing.T, cases ...validationCase) [][]bool {
 	return results
 }
 
-func parse(t *testing.T, document string) any {
-	t.Helper()
-	var value any
-	if err := json.Unmarshal([]byte(document), &value); err != nil {
-		t.Fatal(err)
-	}
-	return value
-}
-
 // "matches the four committed artifacts"
 func TestCommittedSchemasMatchTheRenderedArtifacts(t *testing.T) {
 	want := []string{"schemas/models.schema.json", "schemas/settings.schema.json", "schemas/keybindings.schema.json", "schemas/theme.schema.json", "schemas/mcp.schema.json"}

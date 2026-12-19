@@ -8,10 +8,9 @@ package ai
 // (ProviderStripped, api_key_providers.go), and building one reports the strip
 // instead of reaching a network.
 //
-// The catalog rows for these providers stay in models_generated.go: that file is
-// a positional artifact (compat, header and record references are row indices)
-// and cmd/gen-models cannot regenerate it without the upstream catalog source,
-// which this tree no longer carries. Stripping is what hides them.
+// The catalog lists no provider at all, so there is no model row here to hide:
+// the strip is what refuses these APIs when a request names one directly, and
+// what keeps them out of a registry an extension populates.
 //
 // The OpenAI-family APIs a local server needs (openai-completions,
 // openai-responses) and pi-messages are deliberately not stripped.

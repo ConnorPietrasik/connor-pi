@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -264,9 +263,9 @@ func listAuthTargets(jsonMode bool, registry *authContributionRegistry) int {
 func printLoginCommandHelp(cmd loginCommand) {
 	switch cmd {
 	case authLogin:
-		fmt.Print("Usage:\n  pig login [provider] [--no-input]\n  pig login --list [--json]\n\nLogin to an OAuth provider or list registered auth targets.\n\nExamples:\n  pig login\n  pig login github-copilot\n  pig login --list --json\n")
+		fmt.Print("Usage:\n  pig login [provider] [--no-input]\n  pig login --list [--json]\n\nLogin to an OAuth provider or list registered auth targets.\n\nExamples:\n  pig login --list --json\n  pig login\n")
 	case authLogout:
-		fmt.Print("Usage:\n  pig logout [provider] [--no-input]\n\nRemove stored OAuth credentials from auth.json.\n\nExamples:\n  pig logout\n  pig logout github-copilot\n")
+		fmt.Print("Usage:\n  pig logout [provider] [--no-input]\n\nRemove stored OAuth credentials from auth.json.\n\nExamples:\n  pig logout\n")
 	}
 }
 
@@ -368,9 +367,6 @@ func runOAuthProviderLogin(ctx context.Context, provider ai.OAuthProviderInterfa
 				return "", fmt.Errorf("provider %s requires interactive input; rerun without --no-input", provider.ID())
 			}
 			question := prompt.Message
-			if prompt.AllowEmpty && provider.ID() == "github-copilot" {
-				question += " (blank for github.com)"
-			}
 			if prompt.Placeholder != "" {
 				question += fmt.Sprintf(" (%s)", prompt.Placeholder)
 			}
@@ -413,17 +409,13 @@ func runOAuthProviderLogin(ctx context.Context, provider ai.OAuthProviderInterfa
 			return prompt.Options[n-1].ID, nil
 		},
 	}
-	if parityHarnessEnabled() {
-		return runParityHarnessOAuthLogin(ctx, provider, callbacks)
-	}
 	return loginWithContext(ctx, provider, callbacks)
 }
 
 func sortedOAuthProviders() []ai.OAuthProviderInterface {
 	providers := ai.GetOAuthProviders()
 	order := map[string]int{
-		"github-copilot": 0,
-		"openai-codex":   1,
+		"openai-codex": 0,
 	}
 	sortx.Func(providers, func(a, b ai.OAuthProviderInterface) int {
 		aiOrder, aok := order[a.ID()]
@@ -503,59 +495,4 @@ func loginWithContext(ctx context.Context, provider ai.OAuthProviderInterface, c
 	case <-ctx.Done():
 		return ai.OAuthCredentials{}, context.Cause(ctx)
 	}
-}
-
-func runParityHarnessOAuthLogin(ctx context.Context, provider ai.OAuthProviderInterface, callbacks ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
-	switch provider.ID() {
-	case "github-copilot":
-		var polls int
-		return withAuthMockClient(func(req *http.Request) (*http.Response, error) {
-			switch {
-			case req.URL.Host == "github.com" && req.URL.Path == "/login/device/code":
-				return authJSONResponse(200, `{"device_code":"device-123","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","interval":0,"expires_in":60}`), nil
-			case req.URL.Host == "github.com" && req.URL.Path == "/login/oauth/access_token":
-				polls++
-				if polls == 1 {
-					return authJSONResponse(200, `{"error":"authorization_pending"}`), nil
-				}
-				return authJSONResponse(200, `{"access_token":"ghu_refresh"}`), nil
-			case req.URL.Host == "api.github.com" && req.URL.Path == "/copilot_internal/v2/token":
-				return authJSONResponse(200, `{"token":"tid=x;proxy-ep=proxy.individual.githubcopilot.com;other=y","expires_at":4102444800}`), nil
-			case req.URL.Host == "api.individual.githubcopilot.com" && req.URL.Path == "/models":
-				return authJSONResponse(200, `{"data":[{"id":"gpt-4o","model_picker_enabled":true,"policy":{"state":"enabled"},"capabilities":{"supports":{"tool_calls":true}}}]}`), nil
-			case req.URL.Host == "api.individual.githubcopilot.com" && strings.HasPrefix(req.URL.Path, "/models/") && strings.HasSuffix(req.URL.Path, "/policy"):
-				return authJSONResponse(200, `{"ok":true}`), nil
-			default:
-				return nil, fmt.Errorf("unexpected oauth request: %s %s", req.Method, req.URL.String())
-			}
-		}, func() (ai.OAuthCredentials, error) {
-			return loginWithContext(ctx, provider, callbacks)
-		})
-	default:
-		return loginWithContext(ctx, provider, callbacks)
-	}
-}
-
-type authRoundTripperFunc func(*http.Request) (*http.Response, error)
-
-func (f authRoundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
-
-func withAuthMockClient(handler func(*http.Request) (*http.Response, error), fn func() (ai.OAuthCredentials, error)) (ai.OAuthCredentials, error) {
-	oldClient := http.DefaultClient
-	http.DefaultClient = &http.Client{Transport: authRoundTripperFunc(handler)}
-	defer func() { http.DefaultClient = oldClient }()
-	return fn()
-}
-
-func authJSONResponse(status int, body string) *http.Response {
-	return &http.Response{
-		StatusCode: status,
-		Status:     fmt.Sprintf("%d %s", status, http.StatusText(status)),
-		Header:     http.Header{"Content-Type": []string{"application/json"}},
-		Body:       io.NopCloser(strings.NewReader(body)),
-	}
-}
-
-func parityHarnessEnabled() bool {
-	return os.Getenv("PIG_PARITY_HARNESS") == "1"
 }

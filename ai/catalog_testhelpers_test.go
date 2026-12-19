@@ -10,19 +10,6 @@ import (
 	"testing"
 )
 
-// Test helpers over a catalog record. They lived beside the built-in provider tests; the catalog is empty in this
-// fork, but they take a provider and a model id as arguments, so they still describe the records a models.json or
-// extension provider declares.
-func generatedModelIDs(provider string) []string {
-	var ids []string
-	for _, model := range GeneratedModels {
-		if model.Provider == provider {
-			ids = append(ids, model.ID)
-		}
-	}
-	return ids
-}
-
 func mustGeneratedModel(t *testing.T, provider, modelID string) *GeneratedModel {
 	t.Helper()
 	model, ok := LookupModelExact(provider + "/" + modelID)
@@ -58,24 +45,6 @@ func captureCatalogCompletionsPayload(t *testing.T, provider, modelID string, le
 		t.Fatalf("result = %#v", result)
 	}
 	return payload
-}
-
-func assertThinkingLevelMap(t *testing.T, model *GeneratedModel, want map[ModelThinkingLevel]string) {
-	t.Helper()
-	for level, value := range want {
-		mapped, ok := model.ThinkingLevelMap[level]
-		if !ok {
-			t.Errorf("%s/%s thinkingLevelMap lacks %s", model.Provider, model.ID, level)
-			continue
-		}
-		got := ""
-		if mapped != nil {
-			got = *mapped
-		}
-		if got != value {
-			t.Errorf("%s/%s thinkingLevelMap[%s] = %q, want %q (empty means null)", model.Provider, model.ID, level, got, value)
-		}
-	}
 }
 
 // assertCatalogJSON compares a marshalled value against want as JSON, so member order does not matter.

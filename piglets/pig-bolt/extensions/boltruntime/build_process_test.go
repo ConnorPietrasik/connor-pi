@@ -37,12 +37,12 @@ func TestTrainRunTimeoutEndsTheProcessesTheRunStarted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 	deadline := time.Now().Add(5 * time.Second)
-	for syscall.Kill(pid, 0) == nil {
-		if time.Now().After(deadline) {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
-			t.Fatalf("process %d that the training run started outlived the run", pid)
-		}
+	for pidRunning(pid) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
+	}
+	if pidRunning(pid) {
+		t.Errorf("process %d that the training run started outlived the run", pid)
 	}
 }

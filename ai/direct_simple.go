@@ -84,20 +84,11 @@ func directAPIProvider(model *Model, key string, env ProviderEnv) (Provider, err
 // directAPIProviderFor builds the provider of api for the model's fields (base URL, headers, compat), whatever the model's own api says.
 func directAPIProviderFor(api API, model *Model, key string, env ProviderEnv) (Provider, error) {
 	meta := model.ProviderMeta
-	// The API modules add the Copilot per-request headers (and the Anthropic module its bearer auth) for any model whose provider is github-copilot.
-	// upstream: packages/ai/src/api/anthropic-messages.ts:createClient, openai-completions.ts:createClient and openai-responses.ts:createClient test model.provider === "github-copilot".
-	var copilotHeaders func(TranscriptContext, StreamOptions) map[string]string
-	if meta.ProviderID == "github-copilot" { //portlint:allow providerliteral Pi's API modules test model.provider === "github-copilot" (anthropic-messages.ts:1025, openai-completions.ts:767, openai-responses.ts:268)
-		copilotHeaders = func(transcript TranscriptContext, _ StreamOptions) map[string]string {
-			messages := transcript.borrowed()
-			return BuildCopilotDynamicHeaders(messages, HasCopilotVisionInput(messages))
-		}
-	}
 	switch api {
 	case APIOpenAICompletions:
-		return NewOpenAIProvider(OpenAIConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder, DynamicHeaders: copilotHeaders}), nil
+		return NewOpenAIProvider(OpenAIConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder}), nil
 	case APIOpenAIResponses:
-		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder, IsReasoning: meta.Reasoning, DynamicHeaders: copilotHeaders}), nil
+		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{ModelMetadata: model, APIKey: key, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers, Compat: meta.Compat, Env: env, ThinkingLevelMap: model.ThinkingLevelMap, SamplingParams: model.SamplingParams, SamplingParamsByThinkingLevel: model.SamplingParamsByThinkingLevel, SamplingParamsOrder: model.SamplingParamsOrder, SamplingParamsByThinkingLevelOrder: model.SamplingParamsByThinkingLevelOrder, IsReasoning: meta.Reasoning}), nil
 	default:
 		// A stripped API has no case above: report the strip, which names the API, rather than an unregistered API.
 		if err := strippedDirectAPIError(api, model); err != nil {

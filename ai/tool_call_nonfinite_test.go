@@ -189,15 +189,6 @@ func FuzzToolArgumentNumberLiterals(f *testing.F) {
 	})
 }
 
-func mustArgumentsJSON(t testing.TB, call ToolCall) []byte {
-	t.Helper()
-	encoded, err := call.ArgumentsJSON()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return encoded
-}
-
 // A non-finite number does not make a faulty tree valid: a cycle or a value with no JSON form is still rejected, and the check for a non-finite number does not follow a cycle.
 func TestNonFiniteArgumentsDoNotExcuseOtherFaults(t *testing.T) {
 	cycle := map[string]any{"n": math.Inf(1)}

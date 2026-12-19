@@ -19,16 +19,6 @@ func openRouterRefreshedModel(id string) *ai.Model {
 	}
 }
 
-func openRouterModelIDs(models []*ai.Model) []string {
-	var ids []string
-	for _, model := range models {
-		if model.ProviderMeta.ProviderID == "openrouter" {
-			ids = append(ids, model.ID)
-		}
-	}
-	return ids
-}
-
 var refreshedOpenRouterIDs = []string{"vendor/refreshed", "vendor/refreshed:nitro", "vendor/refreshed:floor"}
 
 // The refresh path: the provider fetches the catalog from the catalog server, personalizes it, saves it, and lists it in place of the bundled models.

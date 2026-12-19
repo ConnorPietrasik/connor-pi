@@ -16,7 +16,6 @@ func providerCatalogCases() []providerCatalogCase {
 		{"cerebras", CerebrasModels, CerebrasImageModels, CerebrasClassifierModels},
 		{"deepseek", DeepSeekModels, DeepSeekImageModels, DeepSeekClassifierModels},
 		{"fireworks", FireworksModels, FireworksImageModels, FireworksClassifierModels},
-		{"github-copilot", GitHubCopilotModels, GitHubCopilotImageModels, GitHubCopilotClassifierModels},
 		{"groq", GroqModels, GroqImageModels, GroqClassifierModels},
 		{"huggingface", HuggingFaceModels, HuggingFaceImageModels, HuggingFaceClassifierModels},
 		{"kimi-coding", KimiCodingModels, KimiCodingImageModels, KimiCodingClassifierModels},

@@ -50,7 +50,6 @@ func (s *scriptedRequest) call() (string, error) {
 }
 
 //go:fix inline
-func intPointer(v int) *int { return new(v) }
 
 // provider-retry.test.ts "retries retryable provider errors": the retry-after-ms delay is waited before the second attempt.
 func TestRetryProviderRequestRetriesRetryableProviderErrors(t *testing.T) {

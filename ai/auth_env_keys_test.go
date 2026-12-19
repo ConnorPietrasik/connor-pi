@@ -12,7 +12,7 @@ import (
 // from an empty environment.
 func clearEnvKeyVars(t *testing.T) {
 	t.Helper()
-	names := []string{"COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", AnthropicAuthTokenEnv, AnthropicOAuthTokenEnv, AnthropicAPIKeyEnv,
+	names := []string{AnthropicAuthTokenEnv, AnthropicOAuthTokenEnv, AnthropicAPIKeyEnv,
 		"GOOGLE_API_KEY"}
 	for provider := range envAPIKeyVars() {
 		names = append(names, getAPIKeyEnvVars(provider)...)
@@ -21,31 +21,6 @@ func clearEnvKeyVars(t *testing.T) {
 		t.Setenv(name, "")
 	}
 	t.Setenv("HOME", t.TempDir())
-}
-
-func TestEnvAPIKeysDoNotTreatGenericGitHubTokensAsCopilotCredentials(t *testing.T) {
-	clearEnvKeyVars(t)
-	t.Setenv("GH_TOKEN", "gh-token")
-	t.Setenv("GITHUB_TOKEN", "github-token")
-	if got := FindEnvKeys("github-copilot", nil); got != nil {
-		t.Fatalf("FindEnvKeys = %v", got)
-	}
-	if got := GetEnvAPIKey("github-copilot", nil); got != "" {
-		t.Fatalf("GetEnvAPIKey = %q", got)
-	}
-}
-
-func TestEnvAPIKeysResolveCopilotFromCopilotGitHubToken(t *testing.T) {
-	clearEnvKeyVars(t)
-	t.Setenv("COPILOT_GITHUB_TOKEN", "copilot-token")
-	t.Setenv("GH_TOKEN", "gh-token")
-	t.Setenv("GITHUB_TOKEN", "github-token")
-	if got := FindEnvKeys("github-copilot", nil); !slices.Equal(got, []string{"COPILOT_GITHUB_TOKEN"}) {
-		t.Fatalf("FindEnvKeys = %v", got)
-	}
-	if got := GetEnvAPIKey("github-copilot", nil); got != "copilot-token" {
-		t.Fatalf("GetEnvAPIKey = %q", got)
-	}
 }
 
 func TestEnvAPIKeysResolveZAIChinaCodingPlan(t *testing.T) {
@@ -119,7 +94,6 @@ func TestEnvAPIKeysQwenIndividualCnUsesChinaTokenPlanVariable(t *testing.T) {
 // (meta, qwen-token-plan*, ant-ling, baseten, nvidia, zai-coding-cn).
 func TestEnvAPIKeysTableMatchesUpstream(t *testing.T) {
 	want := map[string][]string{
-		"github-copilot":                {"COPILOT_GITHUB_TOKEN"},
 		"anthropic":                     {"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY"},
 		"ant-ling":                      {"ANT_LING_API_KEY"},
 		"qwen-token-plan":               {"QWEN_TOKEN_PLAN_TEAM_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"},
@@ -156,8 +130,9 @@ func TestEnvAPIKeysTableMatchesUpstream(t *testing.T) {
 		"xiaomi-token-plan-ams": {"XIAOMI_TOKEN_PLAN_AMS_API_KEY"},
 		"xiaomi-token-plan-sgp": {"XIAOMI_TOKEN_PLAN_SGP_API_KEY"},
 	}
-	if len(envAPIKeyVars()) != len(want)-2 {
-		t.Fatalf("env table has %d entries, want %d", len(envAPIKeyVars()), len(want)-2)
+	// anthropic is the one provider getAPIKeyEnvVars special-cases instead of reading the table.
+	if len(envAPIKeyVars()) != len(want)-1 {
+		t.Fatalf("env table has %d entries, want %d", len(envAPIKeyVars()), len(want)-1)
 	}
 	for provider, vars := range want {
 		if got := getAPIKeyEnvVars(provider); !slices.Equal(got, vars) {

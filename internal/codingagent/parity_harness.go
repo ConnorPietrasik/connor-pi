@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -146,127 +145,6 @@ func (m *InteractiveMode) probeOAuthCallbackPage() (string, error) {
 		strings.Contains(errorPage, "line1") && strings.Contains(errorPage, "line2")), nil
 }
 
-func (m *InteractiveMode) probeCopilotHeaders() (string, error) {
-	messages := []ai.Message{
-		ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: "done"}}},
-		ai.UserMessage{Content: ai.UserContentBlocks{ai.TextContent{Text: "caption"}, ai.ImageContent{MimeType: "image/png", Data: parityHarnessSamplePngBase64}}},
-	}
-	initiator := inferCopilotInitiatorProbe(messages)
-	vision := hasCopilotVisionProbe(messages)
-	headers := map[string]string{"X-Initiator": initiator, "Openai-Intent": "conversation-edits"}
-	if vision {
-		headers["Copilot-Vision-Request"] = "true"
-	}
-	keys := make([]string, 0, len(headers))
-	for k := range headers {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	lowerKeys := make([]string, 0, len(keys))
-	for _, k := range keys {
-		lowerKeys = append(lowerKeys, strings.ToLower(k))
-	}
-	return fmt.Sprintf("copilot-headers:init=%s:intent=%s:vision=%s:keys=%s",
-		strings.ToLower(headers["X-Initiator"]), strings.ToLower(headers["Openai-Intent"]), strings.ToLower(headers["Copilot-Vision-Request"]), strings.Join(lowerKeys, ",")), nil
-}
-
-func (m *InteractiveMode) probeOAuthCopilot() (string, error) {
-	var (
-		mu          sync.Mutex
-		polls       int
-		policyCalls int
-	)
-	cred, err := withMockDefaultClient(func(req *http.Request) (*http.Response, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		switch {
-		case req.URL.Host == "github.com" && req.URL.Path == "/login/device/code":
-			return jsonResponse(200, `{"device_code":"device-123","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","interval":0,"expires_in":60}`), nil
-		case req.URL.Host == "github.com" && req.URL.Path == "/login/oauth/access_token":
-			polls++
-			if polls == 1 {
-				return jsonResponse(200, `{"error":"authorization_pending"}`), nil
-			}
-			return jsonResponse(200, `{"access_token":"ghu_refresh"}`), nil
-		case req.URL.Host == "api.github.com" && req.URL.Path == "/copilot_internal/v2/token":
-			return jsonResponse(200, `{"token":"tid=x;proxy-ep=proxy.individual.githubcopilot.com;other=y","expires_at":4102444800}`), nil
-		case req.URL.Host == "api.individual.githubcopilot.com" && req.URL.Path == "/models":
-			return jsonResponse(200, `{"data":[{"id":"gpt-4o","model_picker_enabled":true,"policy":{"state":"enabled"},"capabilities":{"supports":{"tool_calls":true}}}]}`), nil
-		case req.URL.Host == "api.individual.githubcopilot.com" && strings.HasPrefix(req.URL.Path, "/models/") && strings.HasSuffix(req.URL.Path, "/policy"):
-			policyCalls++
-			return jsonResponse(200, `{"ok":true}`), nil
-		default:
-			return nil, fmt.Errorf("unexpected copilot request: %s %s", req.Method, req.URL.String())
-		}
-	}, func() (ai.Credential, error) {
-		return ai.LoginGitHubCopilot(context.Background(), ai.CopilotLoginCallbacks{
-			OnPrompt:   func(context.Context) (string, error) { return "", nil },
-			OnAuth:     func(string, string) {},
-			OnProgress: func(string) {},
-		})
-	})
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("copilot-oauth:refresh=%s:base=%s:polls=%d:policy=%t:exp=%t",
-		cred.Refresh, copilotBaseURLProbe(cred.Access, cred.EnterpriseDomain), polls, policyCalls > 0, cred.Expires > time.Now().UnixMilli()), nil
-}
-
-func loginGitHubCopilotForParity(ctx context.Context, cb ai.CopilotLoginCallbacks) (ai.Credential, error) {
-	mode := os.Getenv("PIG_PARITY_LOGIN_DIALOG")
-	if mode != "1" && mode != "complete" && mode != "unauthorized" {
-		return ai.LoginGitHubCopilot(ctx, cb)
-	}
-	return withMockDefaultClient(func(req *http.Request) (*http.Response, error) {
-		switch {
-		case req.URL.Host == "github.com" && req.URL.Path == "/login/device/code":
-			if mode == "unauthorized" {
-				return jsonResponse(401, `{"message":"Bad credentials"}`), nil
-			}
-			if mode == "complete" {
-				return jsonResponse(200, `{"device_code":"dialog-device","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","interval":0,"expires_in":60}`), nil
-			}
-			return jsonResponse(200, `{"device_code":"dialog-device","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","interval":30,"expires_in":60}`), nil
-		case req.URL.Host == "github.com" && req.URL.Path == "/login/oauth/access_token":
-			if mode == "complete" {
-				return jsonResponse(200, `{"access_token":"ghu_parity"}`), nil
-			}
-			return jsonResponse(200, `{"error":"authorization_pending"}`), nil
-		case mode == "complete" && req.URL.Host == "api.github.com" && req.URL.Path == "/copilot_internal/v2/token":
-			return jsonResponse(200, `{"token":"tid=parity;proxy-ep=proxy.individual.githubcopilot.com","expires_at":4102444800}`), nil
-		case mode == "complete" && req.URL.Host == "api.individual.githubcopilot.com" && req.URL.Path == "/models":
-			return jsonResponse(200, `{"data":[{"id":"gpt-6.1-sol","name":"GPT-6.1 Sol","model_picker_enabled":true,"policy":{"state":"enabled"},"capabilities":{"type":"chat","family":"gpt-6.1-sol","supports":{"tool_calls":true},"limits":{"max_context_window_tokens":1000000,"max_output_tokens":32768}}}]}`), nil
-		default:
-			return nil, fmt.Errorf("unexpected login-dialog request: %s %s", req.Method, req.URL.String())
-		}
-	}, func() (ai.Credential, error) {
-		return ai.LoginGitHubCopilot(ctx, cb)
-	})
-}
-
-// probeOAuthCopilotEnv exercises the github-copilot env-fallback path: an auth
-// store with no stored credential plus an env API key. Mirrors upstream
-// auth-storage.getApiKey step 4 (env token used directly as the bearer) and
-// getGitHubCopilotBaseUrl (base URL from the token's proxy-ep). Before the env
-// fallback existed, this returned "not logged in".
-func (m *InteractiveMode) probeOAuthCopilotEnv() (string, error) {
-	dir, err := os.MkdirTemp("", "copilot-env-probe")
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		return "", err
-	}
-	const envToken = "tid=parity;proxy-ep=proxy.individual.githubcopilot.com;exp=4102444800"
-	bearer, base, err := ai.ResolveCopilotEnvFallback(auth, envToken)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("copilot-env:match=%t:base=%s", bearer == envToken, base), nil
-}
-
 func (m *InteractiveMode) probeOAuthCodex() (string, error) {
 	var gotForm string
 	creds, err := withMockDefaultClient(func(req *http.Request) (*http.Response, error) {
@@ -398,8 +276,6 @@ func providerID(provider ai.OAuthProviderInterface, ok bool) string {
 
 func oauthProviderAlias(id string) string {
 	switch id {
-	case "github-copilot":
-		return "copilot"
 	case "openai-codex":
 		return "codex"
 	default:
@@ -415,54 +291,6 @@ func oauthURLSafe(s string) bool {
 		return false
 	}
 	return s != ""
-}
-
-func inferCopilotInitiatorProbe(msgs []ai.Message) string {
-	if len(msgs) == 0 {
-		return "user"
-	}
-	if _, ok := msgs[len(msgs)-1].(ai.UserMessage); !ok {
-		return "agent"
-	}
-	return "user"
-}
-
-func hasCopilotVisionProbe(msgs []ai.Message) bool {
-	for _, message := range msgs {
-		var blocks []ai.ContentBlock
-		switch value := message.(type) {
-		case ai.UserMessage:
-			if content, ok := value.Content.(ai.UserContentBlocks); ok {
-				blocks = make([]ai.ContentBlock, len(content))
-				for i, block := range content {
-					blocks[i] = block
-				}
-			}
-		case ai.ToolResultMessage:
-			blocks = make([]ai.ContentBlock, len(value.Content))
-			for i, block := range value.Content {
-				blocks[i] = block
-			}
-		}
-		for _, block := range blocks {
-			if _, ok := block.(ai.ImageContent); ok {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func copilotBaseURLProbe(accessToken, enterpriseDomain string) string {
-	for part := range strings.SplitSeq(accessToken, ";") {
-		if v, ok := strings.CutPrefix(part, "proxy-ep="); ok && strings.TrimSpace(v) != "" {
-			return "https://api." + strings.TrimPrefix(strings.TrimSpace(v), "proxy.")
-		}
-	}
-	if enterpriseDomain != "" {
-		return "https://copilot-api." + enterpriseDomain
-	}
-	return "https://api.individual.githubcopilot.com"
 }
 
 type roundTripperFunc func(*http.Request) (*http.Response, error)

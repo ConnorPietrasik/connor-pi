@@ -76,11 +76,6 @@ func builtinClassifiers(provider string) ProviderClassifierMap {
 	switch provider {
 	case "typesafe", "opencode", "opencode-go", "baseten", "openrouter", "vercel-ai-gateway": //portlint:allow providerliteral upstream packages/ai/src/providers/all.ts registers built-in classifier providers
 		return ProviderClassifierMap{ClassifierAPITypesafeSystemOne: TypesafeSystemOneAPI()}
-	case "github-copilot": //portlint:allow providerliteral the built-in registry entry for providers/github-copilot.ts:70 `classifiers: { "openai-decisions": copilotV1(...), "typesafe-system-one": copilotV1(...) }`
-		return ProviderClassifierMap{
-			ClassifierAPIOpenAIDecisions:   githubCopilotV1(OpenAIDecisionsAPI()),
-			ClassifierAPITypesafeSystemOne: githubCopilotV1(TypesafeSystemOneAPI()),
-		}
 	case "openai": //portlint:allow providerliteral the built-in registry entry for providers/openai.ts:31 `classifiers: { "openai-decisions": ... }`
 		return ProviderClassifierMap{ClassifierAPIOpenAIDecisions: OpenAIDecisionsAPI()}
 	}
@@ -90,7 +85,6 @@ func builtinClassifiers(provider string) ProviderClassifierMap {
 // builtinFilterAllModels are the availability policies of the providers that hide models for some credentials
 // (providers/openai.ts filterAllModels).
 var builtinFilterAllModels = map[string]func([]AnyModel, *Credential) []AnyModel{
-	"github-copilot": filterGitHubCopilotAllModels,
 	// Sign in with ChatGPT tokens only reach the Responses API; the Decisions API rejects them.
 	"openai": func(models []AnyModel, credential *Credential) []AnyModel {
 		if credential == nil || credential.Type != CredentialOAuth {

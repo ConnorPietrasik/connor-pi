@@ -22,12 +22,8 @@ func TestOAuthCredentialMembersFollowPiFlowLiterals(t *testing.T) {
 			`{"type":"oauth","access":"a","refresh":"r","expires":7}`},
 		{"openai-codex.ts:323-329", OAuthCredentials{Refresh: "r", Access: "a", Expires: 7, AccountID: "acct", order: credentialKeyOrder{keys: codexCredentialMembers}},
 			`{"type":"oauth","access":"a","refresh":"r","expires":7,"accountId":"acct"}`},
-		{"openai-chatgpt.ts:173-180", OAuthCredentials{Refresh: "r", Access: "a", Expires: 7, Extra: map[string]json.RawMessage{"clientId": json.RawMessage(`"c"`), "scopes": json.RawMessage(`["s"]`)}, order: credentialKeyOrder{keys: chatgptCredentialMembers}},
-			`{"type":"oauth","access":"a","refresh":"r","expires":7,"clientId":"c","scopes":["s"]}`},
 		{"radius.ts:127-133", OAuthCredentials{Refresh: "r", Access: "a", Expires: 7, Scope: "sc", order: credentialKeyOrder{keys: radiusCredentialMembers}},
 			`{"type":"oauth","access":"a","refresh":"r","expires":7,"scope":"sc"}`},
-		{"github-copilot.ts:335-341", OAuthCredentials{Refresh: "r", Access: "a", Expires: 7, Extra: map[string]json.RawMessage{"enterpriseUrl": json.RawMessage(`"e.example"`)}, order: credentialKeyOrder{keys: copilotCredentialMembers}},
-			`{"type":"oauth","refresh":"r","access":"a","expires":7,"enterpriseUrl":"e.example"}`},
 	}
 	for _, tc := range tests {
 		credential, err := credentialFromOAuth(tc.creds)

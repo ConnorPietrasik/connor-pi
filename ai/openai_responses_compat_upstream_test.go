@@ -8,16 +8,6 @@ import (
 	"testing"
 )
 
-// .upstream/v0.99.1/packages/ai/test/openai-responses-compat.test.ts:60 keeps the key an OpenAI API key ("sk-" prefix): any other credential sent to api.openai.com is a Sign in with ChatGPT token.
-func responsesCompatConfig(t *testing.T, provider, id string) OpenAIResponsesConfig {
-	t.Helper()
-	model, ok := LookupModelExact(provider + "/" + id)
-	if !ok {
-		t.Fatalf("missing model %s/%s", provider, id)
-	}
-	return OpenAIResponsesConfig{Model: id, ProviderID: provider, BaseURL: model.BaseURL, APIKey: "sk-test-key", IsReasoning: model.Reasoning, Compat: model.Compat}
-}
-
 func captureResponsesCompat(t *testing.T, cfg OpenAIResponsesConfig, request Context, options StreamOptions, reply string) (map[string]json.RawMessage, http.Header, *AssistantMessage) {
 	t.Helper()
 	var payload map[string]json.RawMessage

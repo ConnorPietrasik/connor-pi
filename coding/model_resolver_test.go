@@ -14,11 +14,3 @@ func resolverRuntimeFixture(t *testing.T, providers ...string) *ModelRuntime {
 	}
 	return services.ModelRuntime()
 }
-
-func scopedModelIDs(result ResolveModelScopeResult) []string {
-	ids := make([]string, 0, len(result.ScopedModels))
-	for _, scoped := range result.ScopedModels {
-		ids = append(ids, scoped.Model.ID)
-	}
-	return ids
-}

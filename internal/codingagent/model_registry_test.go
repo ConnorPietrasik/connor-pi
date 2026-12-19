@@ -180,7 +180,7 @@ func TestModelRegistry_ResolveAPIKeyFromEnv_AdditionalProviders(t *testing.T) {
 func TestModelRegistry_HasConfiguredAuth_OAuth(t *testing.T) {
 	dir := t.TempDir()
 	authPath := filepath.Join(dir, "auth.json")
-	_ = os.WriteFile(authPath, []byte(`{"github-copilot":{"type":"oauth","access":"tok"}}`), 0o644)
+	_ = os.WriteFile(authPath, []byte(`{"openai-codex":{"type":"oauth","access":"tok"}}`), 0o644)
 	auth, err := ai.NewAuthStorage(authPath)
 	if err != nil {
 		t.Fatal(err)
@@ -188,8 +188,8 @@ func TestModelRegistry_HasConfiguredAuth_OAuth(t *testing.T) {
 	r := NewModelRegistry(dir)
 	r.SetAuthStorage(auth)
 
-	if !r.HasConfiguredAuth("github-copilot") {
-		t.Fatal("expected HasConfiguredAuth=true for github-copilot with stored oauth")
+	if !r.HasConfiguredAuth("openai-codex") {
+		t.Fatal("expected HasConfiguredAuth=true for openai-codex with stored oauth")
 	}
 }
 

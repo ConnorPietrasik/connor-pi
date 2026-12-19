@@ -21,18 +21,6 @@ type completionsRuntimeCapture struct {
 	Path    string
 }
 
-func captureCompletionsRuntime(t *testing.T, providerID, modelID string, request ai.Context, options ai.StreamOptions, window, capTokens int) completionsRuntimeCapture {
-	t.Helper()
-	override := map[string]any{}
-	if window != 0 {
-		override["contextWindow"] = window
-	}
-	if capTokens != 0 {
-		override["maxTokens"] = capTokens
-	}
-	return captureCompletionsRuntimeWithOverride(t, providerID, modelID, request, options, override)
-}
-
 // captureCompletionsRuntimeWithOverride runs one request through the model runtime with the model's models.json modelOverrides entry and returns what the server received.
 func captureCompletionsRuntimeWithOverride(t *testing.T, providerID, modelID string, request ai.Context, options ai.StreamOptions, override map[string]any) completionsRuntimeCapture {
 	t.Helper()

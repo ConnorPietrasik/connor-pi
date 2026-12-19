@@ -524,8 +524,4 @@ func mcpToolCalls(calls ...mcpToolCall) scriptedResponse {
 	}
 }
 
-func mcpCodemode(code string) scriptedResponse {
-	return mcpToolCalls(mcpToolCall{"codemode", ai.JsonObject{"code": code}})
-}
-
 func mcpDone() scriptedResponse { return boundaryReply("done", ai.StopReasonStop, 0) }

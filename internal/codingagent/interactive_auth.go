@@ -193,9 +193,6 @@ func (m *InteractiveMode) reportLoginBlocked(providerName string) func() {
 func (m *InteractiveMode) runOAuthLogin(loginCtx context.Context, loginProvider tui.OAuthProvider) error {
 	provider := loginProvider.ID
 	switch provider {
-	case "github-copilot":
-		defer m.reportLoginBlocked(loginProvider.Name)()
-		return m.runLoginGitHubCopilotDialog(loginCtx)
 	case "openai-codex":
 		defer m.reportLoginBlocked(loginProvider.Name)()
 		return m.runLoginOpenAICodex(loginCtx)
@@ -674,89 +671,6 @@ func (m *InteractiveMode) runLoginOpenAICodex(loginCtx context.Context) error {
 		return nil
 	}
 	m.completeProviderAuthentication("openai-codex", buildAuthProviderName("openai-codex"), ai.CredentialOAuth, previousModel, auth.Path(), dlg.Redact)
-	return nil
-}
-
-// runLoginGitHubCopilotDialog runs the GitHub Copilot login flow in the editor slot.
-func (m *InteractiveMode) runLoginGitHubCopilotDialog(loginCtx context.Context) error {
-	previousModel := m.opts.Model
-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
-	if err != nil {
-		return fmt.Errorf("auth storage: %w", err)
-	}
-
-	loginCtx, loginCancel := context.WithCancel(loginCtx)
-	dlg := m.newLoginDialog(buildAuthProviderName("github-copilot"), loginCancel)
-	renderNotify := make(chan struct{}, 16)
-	notify := func() {
-		select {
-		case renderNotify <- struct{}{}:
-		default:
-		}
-	}
-
-	cb := ai.CopilotLoginCallbacks{
-		OnPrompt: func(promptCtx context.Context) (string, error) {
-			ch := dlg.ShowPrompt("GitHub Enterprise URL/domain (blank for github.com)", "company.ghe.com")
-			notify()
-			select {
-			case v, ok := <-ch:
-				if !ok {
-					return "", fmt.Errorf("Login cancelled")
-				}
-				return v, nil
-			case <-promptCtx.Done():
-				return "", promptCtx.Err()
-			case <-loginCtx.Done():
-				return "", loginCtx.Err()
-			}
-		},
-		OnAuth: func(verificationURL, userCode string) {
-			showDeviceCode(dlg, tui.OAuthDeviceCodeInfo{UserCode: userCode, VerificationURI: verificationURL})
-			notify()
-		},
-		OnProgress: func(msg string) {
-			dlg.ShowProgress(msg)
-			notify()
-		},
-	}
-
-	var rejection loginRejection
-	go func() {
-		defer loginCancel()
-
-		cred, err := loginGitHubCopilotForParity(loginCtx, cb)
-		if err != nil {
-			if loginCtx.Err() == nil {
-				rejection.reject(dlg, err)
-				notify()
-			}
-			return
-		}
-
-		if err := saveLoginCredential(loginCtx, auth, "github-copilot", cred); err != nil {
-			rejection.reject(dlg, err)
-			notify()
-			return
-		}
-		if m.opts.ModelRegistry != nil {
-			m.opts.ModelRegistry.Refresh()
-		}
-		dlg.Success()
-		notify()
-	}()
-
-	ok := m.runEditorSlotLoginDialog(dlg, renderNotify)
-	if err := rejection.outcome(dlg, buildAuthProviderName("github-copilot")); err != nil {
-		return err
-	}
-	if !ok {
-		return nil
-	}
-	if m.synchronizeLoginCredential(m.loginContext(), "github-copilot", buildAuthProviderName("github-copilot"), ai.CredentialOAuth, dlg.Redact) {
-		return nil
-	}
-	m.completeProviderAuthentication("github-copilot", buildAuthProviderName("github-copilot"), ai.CredentialOAuth, previousModel, auth.Path(), dlg.Redact)
 	return nil
 }
 

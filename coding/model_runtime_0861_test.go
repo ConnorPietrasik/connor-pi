@@ -644,53 +644,6 @@ func (probe *modelOperationBridgeProbe) SetHostAction(key string, action any) {
 
 func (*modelOperationBridgeProbe) PublishModelCatalog() {}
 
-func mustGeneratedModel(t *testing.T, id string) *ai.GeneratedModel {
-	t.Helper()
-	model, ok := ai.LookupModelExact(id)
-	if !ok {
-		t.Fatalf("generated model %q is absent", id)
-	}
-	return model
-}
-
-func assertOneHeader(t *testing.T, iteration int, headers map[string]string, wantName, wantValue string) {
-	t.Helper()
-	matches := 0
-	for name, value := range headers {
-		if !strings.EqualFold(name, wantName) {
-			continue
-		}
-		matches++
-		if name != wantName || value != wantValue {
-			t.Fatalf("iteration %d header = %q:%q, want %s:%s", iteration, name, value, wantName, wantValue)
-		}
-	}
-	if matches != 1 {
-		t.Fatalf("iteration %d header matches = %d, want 1: %#v", iteration, matches, headers)
-	}
-}
-
-func assertHeadersEqualFold(t *testing.T, got, want map[string]string) {
-	t.Helper()
-	if len(got) != len(want) {
-		t.Errorf("headers count = %d, want %d: %#v", len(got), len(want), got)
-	}
-	for wantName, wantValue := range want {
-		matches := 0
-		for gotName, gotValue := range got {
-			if strings.EqualFold(gotName, wantName) {
-				matches++
-				if gotValue != wantValue {
-					t.Errorf("header %s = %q, want %q", gotName, gotValue, wantValue)
-				}
-			}
-		}
-		if matches != 1 {
-			t.Errorf("header %s case-insensitive matches = %d, want 1: %#v", wantName, matches, got)
-		}
-	}
-}
-
 func TestExtensionModelsReplaceBuiltinProviderCatalog(t *testing.T) {
 	services, err := CreateAgentSessionServices(CreateAgentSessionServicesOptions{CWD: t.TempDir(), AgentDir: t.TempDir()})
 	if err != nil {

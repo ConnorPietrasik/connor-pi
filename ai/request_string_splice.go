@@ -44,7 +44,7 @@ var (
 	rawMessageType = reflect.TypeFor[json.RawMessage]()
 )
 
-// requestStringReadTag marks a field whose strings the provider reads when it marshals, which a token would change: the anthropic-beta header is built from the request's betas.
+// requestStringReadTag marks a field whose strings the provider reads when it marshals, which a token splice would change.
 const requestStringReadTag = "requestsplice"
 
 // requestStringCarrier marks a type with its own MarshalJSON that writes each string field as the JSON string of that field, unread and unchanged, so a token stands in for the string. A marshaler without the mark is left alone: its strings are encoded by it each time.

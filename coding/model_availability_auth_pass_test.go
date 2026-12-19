@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -227,25 +226,6 @@ type authPassChange struct {
 	name, provider, model string
 	before, after         string
 	want                  string
-}
-
-func authPassChanges() []authPassChange {
-	refreshed := strings.TrimSuffix(codexTestAccessToken, "sig") + "refreshed-elsewhere"
-	oauth := func(access, refresh string, expires time.Time) string {
-		return fmt.Sprintf(`{"openrouter":{"type":"oauth","refresh":%q,"access":%q,"expires":%d}}`, refresh, access, expires.UnixMilli())
-	}
-	return []authPassChange{
-		{name: "API key replaced", provider: "openai", model: "gpt-4o-mini",
-			before: `{"openai":{"type":"api_key","key":"old-key"}}`, after: `{"openai":{"type":"api_key","key":"rotated-key"}}`, want: "Bearer rotated-key"},
-		{name: "OAuth token refreshed by another process", provider: "openrouter", model: "moonshotai/kimi-k2.7-code",
-			before: oauth(codexTestAccessToken, "refresh", time.Now().Add(time.Hour)), after: oauth(refreshed, "refresh-rotated", time.Now().Add(2*time.Hour)), want: "Bearer " + refreshed},
-		{name: "OpenAI-compatible provider with a custom base URL", provider: "groq", model: "openai/gpt-oss-120b",
-			before: `{"groq":{"type":"api_key","key":"old-groq"}}`, after: `{"groq":{"type":"api_key","key":"rotated-groq-key"}}`, want: "Bearer rotated-groq-key"},
-		{name: "credential removed by a logout elsewhere", provider: "openai", model: "gpt-4o-mini",
-			before: `{"openai":{"type":"api_key","key":"old-key"}}`, after: `{}`},
-		{name: "credential added by a login elsewhere", provider: "openai", model: "gpt-4o-mini",
-			before: `{}`, after: `{"openai":{"type":"api_key","key":"added-key"}}`, want: "Bearer added-key"},
-	}
 }
 
 func authPassEnvironment(t *testing.T) {

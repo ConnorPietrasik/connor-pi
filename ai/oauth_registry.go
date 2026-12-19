@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 )
 
@@ -12,64 +11,10 @@ import (
 // actually ported in Go. A provider whose OAuth flow this fork cut has no row: openai (ChatGPT), kimi-coding, meta and
 // xai are gone, so an OAuth provider reaches the registry only through these or an extension's own registration.
 var builtInOAuthProviders = map[string]OAuthProviderInterface{
-	"github-copilot": copilotOAuthRegistryProvider{},
-	"openai-codex":   CodexOAuthProvider{},
-	"openrouter":     OpenRouterOAuthProvider{},
-	"radius":         CreateRadiusOAuth(RadiusOAuthOptions{ID: "radius", Name: "Radius", Gateway: DefaultRadiusGateway}),
+	"openai-codex": CodexOAuthProvider{},
+	"openrouter":   OpenRouterOAuthProvider{},
+	"radius":       CreateRadiusOAuth(RadiusOAuthOptions{ID: "radius", Name: "Radius", Gateway: DefaultRadiusGateway}),
 }
-
-// copilotOAuthRegistryProvider adapts the GitHub Copilot device-flow helper to
-// the shared OAuth provider registry used by model resolution and parity probes.
-// Upstream includes github-copilot in the built-in OAuth provider list.
-type copilotOAuthRegistryProvider struct{}
-
-func (copilotOAuthRegistryProvider) ID() string               { return "github-copilot" }
-func (copilotOAuthRegistryProvider) IsSubscription() bool     { return true }
-func (copilotOAuthRegistryProvider) Name() string             { return "GitHub Copilot" }
-func (copilotOAuthRegistryProvider) UsesCallbackServer() bool { return false }
-func (copilotOAuthRegistryProvider) Login(callbacks OAuthLoginCallbacks) (OAuthCredentials, error) {
-	return copilotOAuthRegistryProvider{}.LoginContext(context.Background(), callbacks)
-}
-func (copilotOAuthRegistryProvider) LoginContext(ctx context.Context, callbacks OAuthLoginCallbacks) (OAuthCredentials, error) {
-	cred, err := LoginGitHubCopilot(ctx, CopilotLoginCallbacks{
-		OnPrompt: func(ctx context.Context) (string, error) {
-			if callbacks.OnPrompt == nil {
-				return "", nil
-			}
-			return callbacks.OnPrompt(OAuthPrompt{Message: "GitHub Enterprise URL/domain", Placeholder: "company.ghe.com", AllowEmpty: true})
-		},
-		OnDeviceCode: callbacks.OnDeviceCode,
-		OnAuth: func(url, userCode string) {
-			if callbacks.OnAuth != nil {
-				instructions := userCode
-				if strings.TrimSpace(userCode) != "" {
-					instructions = "Enter code: " + userCode
-				}
-				callbacks.OnAuth(OAuthAuthInfo{URL: url, Instructions: instructions})
-			}
-		},
-		OnProgress: callbacks.OnProgress,
-	})
-	if err != nil {
-		return OAuthCredentials{}, err
-	}
-	return credentialToOAuth(cred), nil
-}
-func (copilotOAuthRegistryProvider) RefreshToken(creds OAuthCredentials) (OAuthCredentials, error) {
-	return copilotOAuthRegistryProvider{}.RefreshTokenContext(context.Background(), creds)
-}
-func (copilotOAuthRegistryProvider) RefreshTokenContext(ctx context.Context, creds OAuthCredentials) (OAuthCredentials, error) {
-	credential, err := credentialFromOAuth(creds)
-	if err != nil {
-		return OAuthCredentials{}, err
-	}
-	fresh, err := refreshCopilotToken(ctx, creds.Refresh, credential.EnterpriseDomain)
-	if err != nil {
-		return OAuthCredentials{}, err
-	}
-	return credentialToOAuth(fresh), nil
-}
-func (copilotOAuthRegistryProvider) GetAPIKey(creds OAuthCredentials) string { return creds.Access }
 
 // customOAuthProviders holds dynamically registered OAuth providers.
 // Mirrors upstream registerOAuthProvider (oauth/index.ts:64).
