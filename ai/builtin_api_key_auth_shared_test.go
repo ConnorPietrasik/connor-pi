@@ -64,8 +64,8 @@ func TestBuiltinAPIKeyAuthIsOneSharedMethodPerProvider(t *testing.T) {
 	if auth, ok := builtinAPIKeyAuth("no-such-provider"); ok || auth != nil {
 		t.Fatalf("unknown provider: auth %v ok %v", auth, ok)
 	}
-	if auth, ok := builtinAPIKeyAuth("openai-codex"); !ok || auth != nil {
-		t.Fatalf("openai-codex is OAuth-only: auth %v ok %v", auth, ok)
+	if auth, ok := builtinAPIKeyAuth("openrouter"); !ok || auth == nil {
+		t.Fatalf("openrouter API-key auth: auth %v ok %v", auth, ok)
 	}
 	if allocs := testing.AllocsPerRun(100, func() { builtinAPIKeyAuthSink, _ = builtinAPIKeyAuth("openai") }); allocs != 0 {
 		t.Fatalf("builtinAPIKeyAuth allocates %v times per call, want 0", allocs)

@@ -22,8 +22,6 @@ var removedAPIs = []API{
 	APIAnthropicMessages,
 	APIGoogleGenerativeAI,
 	APIGoogleInteractions,
-	APIMistralConversations,
-	APIOpenAICodexResponses,
 }
 
 func init() {

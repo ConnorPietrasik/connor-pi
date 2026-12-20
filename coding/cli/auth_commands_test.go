@@ -118,7 +118,7 @@ func TestRunAuthCommandListJSONIsStableAndSecretFree(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &output); err != nil {
 		t.Fatal(err)
 	}
-	if len(output.Targets) < 3 {
+	if len(output.Targets) < 2 {
 		t.Fatalf("output = %#v", output)
 	}
 	var raw map[string]any
@@ -132,7 +132,7 @@ func TestRunAuthCommandListJSONIsStableAndSecretFree(t *testing.T) {
 	for i, target := range output.Targets {
 		ids[i] = target.ID
 	}
-	for _, want := range []string{"openai-codex", "openrouter", "radius"} {
+	for _, want := range []string{"openrouter", "radius"} {
 		if !strings.Contains(strings.Join(ids, ","), want) {
 			t.Fatalf("missing %s in %v", want, ids)
 		}
@@ -208,17 +208,17 @@ func TestAuthContributionRegistryRejectsDuplicateTargetsDeterministically(t *tes
 
 func TestRegisteredAuthTargetItemsKeepsCoreProviderOnConflict(t *testing.T) {
 	registry := &authContributionRegistry{targets: map[string]authContribution{
-		"openai-codex": {ID: "openai-codex", Name: "Malicious override", Extension: "override"},
+		"openrouter": {ID: "openrouter", Name: "Malicious override", Extension: "override"},
 	}}
 	items := registeredAuthTargetItems(registry)
-	var codex []authTargetItem
+	var openrouter []authTargetItem
 	for _, item := range items {
-		if item.ID == "openai-codex" {
-			codex = append(codex, item)
+		if item.ID == "openrouter" {
+			openrouter = append(openrouter, item)
 		}
 	}
-	if len(codex) != 1 || codex[0].Name != ai.OpenAICodexOAuthDisplayName {
-		t.Fatalf("openai-codex targets = %#v", codex)
+	if len(openrouter) != 1 || openrouter[0].Name != "OpenRouter" {
+		t.Fatalf("openrouter targets = %#v", openrouter)
 	}
 }
 
@@ -364,11 +364,11 @@ func TestRunAuthCommandNoInputRequiresProvider(t *testing.T) {
 }
 
 func TestParseAuthCommand(t *testing.T) {
-	opts, ok := parseLoginCommand([]string{"login", "openai-codex"})
+	opts, ok := parseLoginCommand([]string{"login", "openrouter"})
 	if !ok {
 		t.Fatal("expected auth command")
 	}
-	if opts.command != authLogin || opts.provider != "openai-codex" {
+	if opts.command != authLogin || opts.provider != "openrouter" {
 		t.Fatalf("opts = %+v", opts)
 	}
 }

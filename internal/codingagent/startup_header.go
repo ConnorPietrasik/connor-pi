@@ -202,11 +202,7 @@ func drawBuiltInHeader(in builtInHeaderKey, bindings *tui.TUIKeybindingsManager,
 		instructions = withLogo(instructions) + "\n" + themeFg(theme.Dim, "Press "+key("app.tools.expand")+" to show full startup help"+resources+".")
 	}
 	// pig divergence (D2): self-help names PiG rather than the separate Pi executable.
-	// pig additive (D92): without the docs bundle there are no docs to look up.
-	onboarding := themeFg(theme.Dim, "PiG can explain its own features and look up its docs. Ask it how to use or extend PiG.")
-	if pigstrip.Has(pigstrip.ListFeatures, pigstrip.Docs) {
-		onboarding = themeFg(theme.Dim, "PiG can explain its own features. Ask it how to use or extend PiG.")
-	}
+	onboarding := themeFg(theme.Dim, "PiG can explain its own features. Ask it how to use or extend PiG.")
 	text := instructions + "\n\n" + onboarding
 	if !drawHead {
 		// Pi's logo is clickable wherever Pi draws it, which is everywhere but Apple Terminal (supportsPiLogo); the text mark

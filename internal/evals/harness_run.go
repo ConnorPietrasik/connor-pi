@@ -25,7 +25,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding"
 	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/evals/bridge"
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 )
 
 // PiCodingAgentStepType selects what a step of an input does.
@@ -940,7 +939,7 @@ func visibleExtensions(ctx context.Context, process *agentProcess, bridgePath st
 
 // removePigDocumentation is the without_docs variant's removal of the coding-agent documentation from disk (entrypoint.ts:48-52 asserts README.md, CHANGELOG.md, docs and examples are gone). pig materializes only docs/ under its config root, holding one bundle directory per build, so the whole docs directory is removed; its prompt points at GitHub for examples (D22), so the other names are removed only if present.
 func removePigDocumentation(configRoot string) error {
-	for _, path := range []string{filepath.Join(configRoot, pigdocs.SubDir), filepath.Join(configRoot, "README.md"), filepath.Join(configRoot, "CHANGELOG.md"), filepath.Join(configRoot, "examples")} {
+	for _, path := range []string{filepath.Join(configRoot, "docs"), filepath.Join(configRoot, "README.md"), filepath.Join(configRoot, "CHANGELOG.md"), filepath.Join(configRoot, "examples")} {
 		if err := os.RemoveAll(path); err != nil {
 			return err
 		}

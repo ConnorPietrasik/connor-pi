@@ -4,10 +4,8 @@ package codingagent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -76,37 +74,5 @@ func TestBrowserCallbackCompletesLoginWhileTheManualCodePromptIsOpen(t *testing.
 	}
 	if got := plainRender(m.chatContainer); !strings.Contains(got, "Logged in to Callback Probe") {
 		t.Fatalf("chat = %s, want the login confirmation", got)
-	}
-}
-
-// Pi's showAuthPrompt shows a manual_code prompt's own message (interactive-mode.ts:6207-6208). OpenAI Codex browser
-// login asks "Complete login in your browser, or paste the authorization code / redirect URL here:"
-// (.upstream/v1.0.0/packages/ai/src/auth/oauth/openai-codex.ts:379-382).
-func TestOpenAICodexLoginDialogShowsTheFlowsManualCodeMessage(t *testing.T) {
-	original := openBrowser
-	t.Cleanup(func() { openBrowser = original })
-	openBrowser = func(string) error { return nil }
-	// Keep the fixed Codex callback port free for other test processes; a host that cannot bind leaves the manual
-	// prompt as the only path, which shows the same message.
-	pid := os.Getpid()
-	t.Setenv("PI_OAUTH_CALLBACK_HOST", fmt.Sprintf("127.%d.%d.%d", (pid>>16)&255, (pid>>8)&255, pid&255|1))
-	m := newPostLoginTestMode(t)
-	m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-	done := make(chan error, 1)
-	go func() { done <- m.runLoginOpenAICodex(t.Context()) }()
-	waitForRender(t, m.editorContainer, "Select OpenAI Codex login method:")
-	deliverModalInput(t, m, []byte("\r"))
-	waitForRender(t, m.editorContainer, "Complete login in your browser, or paste the authorization code / redirect URL here:")
-	if got := plainRender(m.editorContainer); strings.Contains(got, "Paste redirect URL below") {
-		t.Fatalf("dialog shows the generic manual code message:\n%s", got)
-	}
-	deliverModalInput(t, m, []byte("\x1b"))
-	select {
-	case err := <-done:
-		if err == nil || !errors.Is(err, errLoginAborted) {
-			t.Fatalf("err = %v, want the aborted login", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Codex login did not return after Escape")
 	}
 }

@@ -22,7 +22,7 @@ func TestPostLoginModelSelectionRules(t *testing.T) {
 		ids               []string
 		selected, problem string
 	}{
-		{"oauth default", "openai-codex", []string{"other", providerDefault("openai-codex")}, providerDefault("openai-codex"), ""},
+		{"oauth default", "openrouter", []string{"other", providerDefault("openrouter")}, providerDefault("openrouter"), ""},
 		{"api key default", "openai", []string{"other", providerDefault("openai")}, providerDefault("openai"), ""},
 		{"no default", "custom", []string{"first"}, "", `, but no default model is configured for provider "custom". Use /model to select a model.`},
 		{"empty no default", "custom", nil, "", `, but no default model is configured for provider "custom". Use /model to select a model.`},

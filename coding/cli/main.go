@@ -251,7 +251,6 @@ func runPigPreSessionCommand(args []string) int {
 		return code
 	}
 	for _, run := range []func([]string, io.Writer, io.Writer) int{
-		runDocsCommand,
 		pigsdk.RunCommand,
 		piglet.RunCommand,
 	} {
@@ -708,9 +707,7 @@ func Main(cliArgs []string, options *MainOptions) {
 	commandRuntime := packageCommandRuntimeOptions{extensionFactories: slices.Concat(builtInExtensions, programExtensions)}
 	// PIG_PROFILE (internal/profiling) is read once here. Unset, it costs one lookup.
 	stopMetrics := profiling.Start()
-	// pig additive (D22): the session's documentation lease lives until exit; give it back before the exit record counts the process's descriptors.
 	stopProfiles = func() {
-		releaseDocsLeases()
 		stopMetrics()
 	}
 	// Pi's process 'exit' handler also runs when Node exits on an uncaught exception or the event loop drains (tui.ts exitRestoreHandler, 9df819de, #11170).
@@ -1251,12 +1248,6 @@ func Main(cliArgs []string, options *MainOptions) {
 	stopStartupExtensions = startupExtensions.close
 	defer startupExtensions.close()
 	defer stopAutomaticExtensionCacheGC()
-	// pig additive (D92): the docs bundle is a shim a Piglet Binary can compile out.
-	prepareDocsBundle()
-	if mode := processAppMode(flags); mode == appModeInteractive || mode == appModeRPC {
-		// A user's `!` command and an RPC client's bash command read files with no tool call before them.
-		writeDocsBundle()
-	}
 	buildInput := cliBuildInput{CWD: cwd, Startup: true, StartupExtensions: startupExtensions}
 	build, err := builder.buildResources(ctx, buildInput)
 	if err != nil {

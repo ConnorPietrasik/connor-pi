@@ -152,41 +152,6 @@ func TestCompareChangelogEntries(t *testing.T) {
 	}
 }
 
-func TestFormatChangelogForChat_EmptyFallback(t *testing.T) {
-	got := FormatChangelogForChat(nil)
-	if got != "No changelog entries found." {
-		t.Errorf("got=%q want upstream-verbatim fallback", got)
-	}
-}
-
-func TestFormatChangelogForChat_ReversesOrder(t *testing.T) {
-	// Input order: newest-first (matches CHANGELOG convention).
-	// Output order within the inline block: oldest-first (matches
-	// upstream `.reverse().map(...)` so newest appears last).
-	in := []ChangelogEntry{
-		{Major: 0, Minor: 2, Patch: 0, Content: "## [0.2.0]\nNEWEST"},
-		{Major: 0, Minor: 1, Patch: 0, Content: "## [0.1.0]\nMIDDLE"},
-		{Major: 0, Minor: 0, Patch: 1, Content: "## [0.0.1]\nOLDEST"},
-	}
-	got := FormatChangelogForChat(in)
-	oldestPos := strings.Index(got, "OLDEST")
-	middlePos := strings.Index(got, "MIDDLE")
-	newestPos := strings.Index(got, "NEWEST")
-	if oldestPos < 0 || middlePos < 0 || newestPos < 0 {
-		t.Fatalf("missing entries in output: %q", got)
-	}
-	if oldestPos >= middlePos || middlePos >= newestPos {
-		t.Errorf("expected oldest-first ordering, got positions: oldest=%d middle=%d newest=%d",
-			oldestPos, middlePos, newestPos)
-	}
-	if !strings.Contains(got, "**What's New**") {
-		t.Errorf("missing What's New header: %q", got)
-	}
-	if !strings.HasPrefix(got, "---\n\n") || !strings.HasSuffix(got, "\n\n---") {
-		t.Errorf("missing horizontal-rule borders: %q", got[:minClampInt(40, len(got))])
-	}
-}
-
 func minClampInt(a, b int) int {
 	if a < b {
 		return a
@@ -249,18 +214,5 @@ func TestGetNewEntriesIgnoresPrereleaseAndBuildSuffixes(t *testing.T) {
 		if got, ok := GetNewEntries(entries, last); ok || got != nil {
 			t.Errorf("since %q: want unreadable, got %v %v", last, got, ok)
 		}
-	}
-}
-
-// pi: interactive-mode-extension-changelog.test.ts / getChangelogForDisplay (Pi 9a1953961).
-func TestRecordChangelogVersionRecordsCurrentVersionForUnreadableLastSeen(t *testing.T) {
-	t.Setenv("PI_OFFLINE", "1")
-	sm := NewInMemorySettingsManager(Settings{LastChangelogVersion: "latest"})
-	entries := []ChangelogEntry{{Major: 0, Minor: 2, Patch: 0, Content: "## [0.2.0]\nnew"}}
-	if got := recordChangelogVersion(sm, "0.2.0", entries); got != nil {
-		t.Errorf("unreadable last seen must show nothing, got %v", got)
-	}
-	if v := sm.GetLastChangelogVersion(); v != "0.2.0" {
-		t.Errorf("recorded %q, want 0.2.0", v)
 	}
 }

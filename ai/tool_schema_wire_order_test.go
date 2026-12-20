@@ -96,8 +96,6 @@ var providerToolsWire = []struct {
 		`[{"type":"function","name":"enum_probe","description":"probe","parameters":{"type":"object","properties":{"zeta":{"type":"string","description":"z"},"mode":{"type":"string","enum":["fast","slow"],"description":"how","default":"fast"},"alpha":{"type":"number"}},"required":["zeta","mode"],"additionalProperties":false},"strict":false}]`},
 	{"openai-completions", "groq", "openai/gpt-oss-120b", "tools",
 		`[{"type":"function","function":{"name":"enum_probe","description":"probe","parameters":{"type":"object","properties":{"zeta":{"type":"string","description":"z"},"mode":{"type":"string","enum":["fast","slow"],"description":"how","default":"fast"},"alpha":{"type":"number"}},"required":["zeta","mode"],"additionalProperties":false}}}]`},
-	{"mistral-conversations", "mistral", "mistral-medium-latest", "tools",
-		`[{"type":"function","function":{"name":"enum_probe","description":"probe","parameters":{"type":"object","properties":{"zeta":{"type":"string","description":"z"},"mode":{"type":"string","enum":["fast","slow"],"description":"how","default":"fast"},"alpha":{"type":"number"}},"required":["zeta","mode"],"additionalProperties":false},"strict":false}}]`},
 	{"google-generative-ai", "google", "gemini-2.5-flash", "tools",
 		`[{"functionDeclarations":[{"name":"enum_probe","description":"probe","parametersJsonSchema":{"type":"object","properties":{"zeta":{"type":"string","description":"z"},"mode":{"type":"string","enum":["fast","slow"],"description":"how","default":"fast"},"alpha":{"type":"number"}},"required":["zeta","mode"],"additionalProperties":false}}]}]`},
 }

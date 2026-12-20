@@ -13,25 +13,16 @@ import (
 
 const upstreamCacheAffinitySessionID = "0195d6e4-4cf9-7f44-a2d8-f8f7f49ee9d3"
 
-func runCacheAffinityCase(t *testing.T, codex bool, key, baseURL string) {
+func runCacheAffinityCase(t *testing.T, key, baseURL string) {
 	t.Helper()
 	expected := "openai cache affinity e2e success"
-	var provider Provider
-	if codex {
-		expected = "cache affinity e2e success"
-		provider = NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{Model: "gpt-6.1-sol", APIKey: key, BaseURL: baseURL})
-	} else {
-		provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{Model: "gpt-5.4", ModelMetadata: &Model{ID: "gpt-5.4", ProviderMeta: ProviderMetadata{Reasoning: true, API: APIOpenAIResponses}, Input: []string{"text"}}, IsReasoning: true, APIKey: key, BaseURL: baseURL})
-	}
+	provider := NewOpenAIResponsesProvider(OpenAIResponsesConfig{Model: "gpt-5.4", ModelMetadata: &Model{ID: "gpt-5.4", ProviderMeta: ProviderMetadata{Reasoning: true, API: APIOpenAIResponses}, Input: []string{"text"}}, IsReasoning: true, APIKey: key, BaseURL: baseURL})
 	t.Cleanup(func() {
 		if err := provider.Close(); err != nil {
 			t.Error(err)
 		}
 	})
 	options := StreamOptions{SessionID: upstreamCacheAffinitySessionID}
-	if codex {
-		options.Transport = TransportSSE
-	}
 	stream, err := provider.Stream(t.Context(), NormalizeContext(Context{SystemPrompt: "You are a helpful assistant. Reply exactly as requested.", Messages: []Message{UserMessage{Content: UserText("Reply with exactly: " + expected)}}}), options)
 	if err != nil {
 		t.Fatal(err)
@@ -51,26 +42,15 @@ func runCacheAffinityCase(t *testing.T, codex bool, key, baseURL string) {
 	}
 }
 
-func cacheAffinityFauxEndpoint(t *testing.T, codex bool) string {
+func cacheAffinityFauxEndpoint(t *testing.T) string {
 	t.Helper()
 	expected := "openai cache affinity e2e success"
-	if codex {
-		expected = "cache affinity e2e success"
-	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Error(err)
 			w.WriteHeader(400)
 			return
-		}
-		if codex {
-			body, err = decodeZstdFrameForTest(body)
-			if err != nil {
-				t.Error(err)
-				w.WriteHeader(400)
-				return
-			}
 		}
 		var payload map[string]any
 		if err = json.Unmarshal(body, &payload); err != nil {
@@ -86,10 +66,6 @@ func cacheAffinityFauxEndpoint(t *testing.T, codex bool) string {
 		}
 		// Pi 0.87.1 complete(model, context, options) for the original cache-affinity cases: capture before transport with onPayload.
 		wantJSON := `{"model":"gpt-5.4","input":[{"role":"developer","content":"You are a helpful assistant. Reply exactly as requested."},{"role":"user","content":[{"type":"input_text","text":"Reply with exactly: openai cache affinity e2e success"}]}],"stream":true,"prompt_cache_key":"0195d6e4-4cf9-7f44-a2d8-f8f7f49ee9d3","store":false,"reasoning":{"effort":"none"}}` // gitleaks:allow (test fixture, not a credential)
-		if codex {
-			// packages/ai/src/api/openai-codex-responses.ts:555 (Pi edfe6b2ef): leading developer item, no top-level instructions.
-			wantJSON = `{"model":"gpt-6.1-sol","store":false,"stream":true,"input":[{"role":"developer","content":"You are a helpful assistant. Reply exactly as requested."},{"role":"user","content":[{"type":"input_text","text":"Reply with exactly: cache affinity e2e success"}]}],"text":{"verbosity":"low"},"include":["reasoning.encrypted_content"],"prompt_cache_key":"0195d6e4-4cf9-7f44-a2d8-f8f7f49ee9d3","tool_choice":"auto","parallel_tool_calls":true}` // gitleaks:allow (test fixture, not a credential)
-		}
 		var want map[string]any
 		if err := json.Unmarshal([]byte(wantJSON), &want); err != nil {
 			t.Error(err)
@@ -110,5 +86,5 @@ func cacheAffinityFauxEndpoint(t *testing.T, codex bool) string {
 
 // .upstream/v0.87.1/packages/ai/test/openai-responses-cache-affinity-e2e.test.ts:6
 func TestOpenAIResponsesCacheAffinityE2EUpstream(t *testing.T) {
-	t.Run("handles direct OpenAI Responses requests with aligned cache-affinity identifiers/hermetic", func(t *testing.T) { runCacheAffinityCase(t, false, "test", cacheAffinityFauxEndpoint(t, false)) })
+	t.Run("handles direct OpenAI Responses requests with aligned cache-affinity identifiers/hermetic", func(t *testing.T) { runCacheAffinityCase(t, "test", cacheAffinityFauxEndpoint(t)) })
 }

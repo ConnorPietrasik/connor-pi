@@ -51,7 +51,7 @@ func piMessagesStringBufferEvents(chunks [][]byte) (events []string, err error) 
 	for _, c := range chunks {
 		full = append(full, c...)
 	}
-	for _, data := range referenceCodexSSE(full) {
+	for _, data := range referenceSSE(full) {
 		event, ok, parseErr := parsePiMessagesData(data)
 		if parseErr != nil {
 			return events, parseErr

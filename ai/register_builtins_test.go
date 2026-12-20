@@ -6,12 +6,10 @@ func TestLookupBuiltInProvider(t *testing.T) {
 	// Verify every registered built-in API can construct a provider.
 	for _, api := range []API{
 		APIOpenAICompletions,
-		APIMistralConversations,
 		APIOpenAIResponses,
 		APIAnthropicMessages,
 		APIGoogleGenerativeAI,
 		// providers:
-		APIOpenAICodexResponses,
 		// Bedrock stub (returns error on Stream but constructs successfully):
 	} {
 		f, ok := LookupBuiltInProvider(api)
@@ -43,8 +41,8 @@ func TestLookupBuiltInProvider_NotRegistered(t *testing.T) {
 
 func TestRegisteredAPIs(t *testing.T) {
 	apis := RegisteredAPIs()
-	// 7 built-in APIs are registered, less the APIs this build strips.
-	if want := 7 - len(BuiltStrippedAPIs()); len(apis) < want {
+	// 4 built-in APIs are registered, less the APIs this build strips.
+	if want := 4 - len(BuiltStrippedAPIs()); len(apis) < want {
 		t.Errorf("expected at least %d registered APIs, got %d", want, len(apis))
 	}
 	for _, api := range apis {

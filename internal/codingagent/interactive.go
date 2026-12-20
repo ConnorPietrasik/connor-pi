@@ -480,7 +480,6 @@ type InteractiveMode struct {
 	headerBox            *tui.Container
 	startupHeaderPending bool
 	// changelogEntries and extensionChangelogUpdates are the startup notices init() prepares before the UI starts (interactive-mode.ts changelogMarkdown and extensionChangelogUpdates); the bind shows them.
-	changelogEntries          []ChangelogEntry
 	extensionChangelogUpdates []extensionChangelogUpdate
 	// spriteOwners names the extensions whose sprites the bound build registered in piglogin's catalogue (D2). Binding
 	// another build's bridge removes them first, since the outgoing bridge no longer reaches the UI when its host shuts
@@ -1871,7 +1870,6 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 	})
 	// Pi's init() prepares the changelog data right after registering the signal handlers, so a first start or an update records the version before the
 	// model scope notice, the UI and the extensions (interactive-mode.ts:976-981).
-	m.changelogEntries = m.getChangelogForDisplay()
 	m.extensionChangelogUpdates = m.getExtensionChangelogUpdates()
 	mark := m.startupMark()
 	m.initStartupTheme()
@@ -2146,7 +2144,7 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 	// placement after the next one.
 	// Upstream's rebindCurrentSession shows the startup changelog notice after the loaded resources (showStartupNoticesIfNeeded, interactive-mode.ts
 	// bindCurrentSessionExtensions), before init() renders the initial messages.
-	m.showStartupChangelog(m.changelogEntries, m.extensionChangelogUpdates)
+	m.showStartupChangelog(m.extensionChangelogUpdates)
 
 	m.renderInitialMessages()
 	// Pi's init() ends with `this.ui.renderNow()` (interactive-mode.ts:1162) after renderInitialMessages and the provider count: the one frame of the
@@ -2162,24 +2160,6 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 	}
 
 	return nil
-}
-
-// startupChangelog records the changelog version and returns the What's New entries of a fresh session (recordChangelogVersionAndMaybeReportInstall).
-// Only a recorded version other than appVersion reads the entries, and then only as far as the entries newer than it extend (parseChangelogNewerThan):
-// the first start and a start of the recorded version read nothing, and a recorded version ahead of this build's decodes a few kilobytes.
-// pig additive (D92): a Piglet that strips the changelog reads an empty bundle; see changelog_bundle.go.
-func startupChangelog(sm *SettingsManager, appVersion string) []ChangelogEntry {
-	var newer []ChangelogEntry
-	if lastSeen := sm.GetLastChangelogVersion(); lastSeen != "" && lastSeen != appVersion {
-		// An unreadable recorded version has nothing to compare with: recordChangelogVersionAndMaybeReportInstall records the current one and shows nothing.
-		if last, ok := parseLastSeenVersion(lastSeen); ok {
-			var err error
-			if newer, err = parseChangelogNewerThan(bundledChangelogReader(), last); err != nil {
-				panic("pig: embedded CHANGELOG.md.gz: " + err.Error())
-			}
-		}
-	}
-	return recordChangelogVersion(sm, appVersion, newer)
 }
 
 // startInitialMessages is run()'s processing of the initial message and initialMessages once the TUI is up: the message is fed through the same handleSubmit

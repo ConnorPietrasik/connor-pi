@@ -1,5 +1,3 @@
-//go:build !pig_strip_changelog
-
 package codingagent
 
 import (
@@ -227,14 +225,13 @@ func TestStartupExtensionChangelogBlock(t *testing.T) {
 		{Name: "demo", Version: "1.2.0", Markdown: "## demo [1.2.0]\n\nAdded B"},
 		{Name: "other", Version: "2.0.0", Markdown: "## other [2.0.0]\n\nAdded C"},
 	}
-	own, _ := GetNewEntries(ParseChangelog("## [0.3.0]\nNewest\n\n## [0.2.0]\nMiddle"), "0.2.0")
-	render := func(collapse bool, entries []ChangelogEntry, updates []extensionChangelogUpdate) []string {
+	render := func(collapse bool, updates []extensionChangelogUpdate) []string {
 		mode := &InteractiveMode{
 			chatContainer: tui.NewContainer(),
 			tuiInst:       tui.NewWithOutput(io.Discard, 80, 24),
 			opts:          InteractiveModeOptions{SettingsManager: &SettingsManager{merged: Settings{CollapseChangelog: collapse}}, AppVersion: "9.9.9"},
 		}
-		mode.showStartupChangelog(entries, updates)
+		mode.showStartupChangelog(updates)
 		var got []string
 		for _, line := range mode.chatContainer.Render(80) {
 			got = append(got, strings.TrimRight(stripANSI(line), " "))
@@ -242,19 +239,11 @@ func TestStartupExtensionChangelogBlock(t *testing.T) {
 		return got
 	}
 	border := strings.Repeat("─", 80)
-	if got, want := render(false, nil, updates[:1]), []string{border, " Extension Updates", "", " demo [1.2.0]", "", " Added B", "", border}; !slices.Equal(got, want) {
+	if got, want := render(false, updates[:1]), []string{border, " Extension Updates", "", " demo [1.2.0]", "", " Added B", "", border}; !slices.Equal(got, want) {
 		t.Fatalf("expanded extension block\ngot:  %q\nwant: %q", got, want)
 	}
-	if got, want := render(true, nil, updates), []string{border, " Updated demo to v1.2.0.", " Updated other to v2.0.0.", border}; !slices.Equal(got, want) {
+	if got, want := render(true, updates), []string{border, " Updated demo to v1.2.0.", " Updated other to v2.0.0.", border}; !slices.Equal(got, want) {
 		t.Fatalf("collapsed extension block\ngot:  %q\nwant: %q", got, want)
-	}
-	want := []string{border, " Updated to v0.3.0. Use /changelog to view full changelog.", "", " Updated demo to v1.2.0.", border}
-	if got := render(true, own, updates[:1]); !slices.Equal(got, want) {
-		t.Fatalf("collapsed own and extension blocks\ngot:  %q\nwant: %q", got, want)
-	}
-	want = []string{border, " What's New", "", " [0.3.0]", "", " Newest", "", "", " Extension Updates", "", " demo [1.2.0]", "", " Added B", "", border}
-	if got := render(false, own, updates[:1]); !slices.Equal(got, want) {
-		t.Fatalf("expanded own and extension blocks\ngot:  %q\nwant: %q", got, want)
 	}
 }
 
@@ -281,11 +270,10 @@ func TestStartupChangelogRunsTheChangelogMarkdownTransformers(t *testing.T) {
 				opts:          InteractiveModeOptions{SettingsManager: &SettingsManager{merged: Settings{}}, AppVersion: "9.9.9"},
 			}
 			mode.newRunner = inproc.NewRunner(tc.extensions, t.TempDir())
-			own, _ := GetNewEntries(ParseChangelog("## [0.3.0]\n- :warning: Pi change\n\n## [0.2.0]\nMiddle"), "0.2.0")
-			mode.showStartupChangelog(own, []extensionChangelogUpdate{{Name: "demo", Version: "1.2.0", Markdown: "## demo [1.2.0]\n\n- :warning: Demo change"}})
+			mode.showStartupChangelog([]extensionChangelogUpdate{{Name: "demo", Version: "1.2.0", Markdown: "## demo [1.2.0]\n\n- :warning: Demo change"}})
 			rendered := stripANSI(strings.Join(mode.chatContainer.Render(80), "\n"))
-			if got := strings.Count(rendered, tc.want); got != 2 {
-				t.Fatalf("%q appears %d times, want 2 (What's New and Extension Updates):\n%s", tc.want, got, rendered)
+			if got := strings.Count(rendered, tc.want); got != 1 {
+				t.Fatalf("%q appears %d times, want 1 (Extension Updates):\n%s", tc.want, got, rendered)
 			}
 		})
 	}

@@ -1,5 +1,3 @@
-//go:build !pig_strip_docs
-
 package prompts
 
 import (
@@ -36,7 +34,7 @@ func TestBuildSystemPromptSectionsRetainsSourceOrderAndEmptyContent(t *testing.T
 	for _, section := range sections {
 		names = append(names, section.Name)
 	}
-	if want := []string{"preamble", "tools", "rules", "docs", "cwd"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"preamble", "tools", "rules", "cwd"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("keys %v want%v", names, want)
 	}
 	custom := BuildSystemPromptSections(Options{Cwd: "/tmp", AppendMode: "replace", CustomPrompt: "You are A.", AppendSystemPrompt: "Extra."})

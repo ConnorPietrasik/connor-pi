@@ -16,7 +16,6 @@ import (
 // committedFrames are the zstd frames the repository embeds, relative to the module root. A frame that is not listed fails TestEveryCommittedFrameIsListed, so it cannot escape TestCommittedFramesAreWhatEncodeWrites.
 var committedFrames = []string{
 	"internal/gosdkbundle/sdk.zst",
-	"internal/pigdocs/pages.zst",
 	"tui/internal/hljs/grammars_all.json.zst",
 }
 

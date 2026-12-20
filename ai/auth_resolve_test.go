@@ -227,9 +227,9 @@ func TestBuiltinProviderAuthCoversEveryCatalogProvider(t *testing.T) {
 			t.Errorf("%s has no auth method", providerID)
 		}
 	}
-	codex, _ := BuiltinProviderAuth("openai-codex")
-	if codex.APIKey != nil || codex.OAuth == nil {
-		t.Fatalf("openai-codex auth = %+v; want OAuth only", codex)
+	openrouter, _ := BuiltinProviderAuth("openrouter")
+	if openrouter.OAuth == nil {
+		t.Fatalf("openrouter auth = %+v; want OAuth", openrouter)
 	}
 }
 
@@ -263,13 +263,13 @@ func TestBuiltinAPIKeyAuthResolution(t *testing.T) {
 }
 
 func TestOAuthToAuthMirrorsBuiltinProviders(t *testing.T) {
-	codex, _ := OAuthProviderAuth("openai-codex")
-	auth, err := codex.ToAuth(Credential{Type: CredentialOAuth, Access: "tok"})
+	openrouter, _ := OAuthProviderAuth("openrouter")
+	auth, err := openrouter.ToAuth(Credential{Type: CredentialOAuth, Access: "tok"})
 	if err != nil || auth.APIKey != "tok" || auth.Headers != nil {
-		t.Fatalf("codex toAuth = %+v, %v", auth, err)
+		t.Fatalf("openrouter toAuth = %+v, %v", auth, err)
 	}
-	if codex.Name != "OpenAI (ChatGPT Plus/Pro)" || !codex.IsSubscription {
-		t.Fatalf("codex OAuth metadata = %q %v", codex.Name, codex.IsSubscription)
+	if openrouter.Name != "OpenRouter OAuth" || openrouter.IsSubscription {
+		t.Fatalf("openrouter OAuth metadata = %q %v", openrouter.Name, openrouter.IsSubscription)
 	}
 }
 

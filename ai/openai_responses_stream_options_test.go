@@ -68,22 +68,3 @@ func TestProcessResponsesStreamCallsTheInjectedOptions(t *testing.T) {
 		t.Errorf("no ApplyServiceTierPricing must leave the default rate: %+v", result.Usage.Cost)
 	}
 }
-
-// openai-codex-responses.ts:631-639 resolveCodexServiceTier: a response that reports "default" for a flex or priority request is priced at the
-// requested tier; otherwise the response's tier, then the request's.
-func TestResolveCodexServiceTier(t *testing.T) {
-	for _, tc := range []struct{ response, request, want string }{
-		{"default", "flex", "flex"},
-		{"default", "priority", "priority"},
-		{"default", "", "default"},
-		{"default", "fast", "default"},
-		{"flex", "priority", "flex"},
-		{"", "priority", "priority"},
-		{"", "", ""},
-		{"fast", "", "fast"},
-	} {
-		if got := resolveCodexServiceTier(tc.response, tc.request); got != tc.want {
-			t.Errorf("resolveCodexServiceTier(%q, %q) = %q, want %q", tc.response, tc.request, got, tc.want)
-		}
-	}
-}

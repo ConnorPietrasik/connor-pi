@@ -19,8 +19,6 @@ const (
 	AttributionURL = "https://github.com/Pi-in-Go/PiG"
 	// AttributionCategory is PI_ATTRIBUTION.categories' one entry, unchanged from Pi.
 	AttributionCategory = "cli-agent"
-	// CodexOriginator replaces the OpenAI Codex `originator: pi`, sent on requests and in the login URL.
-	CodexOriginator = "pig"
 	// ChatGPTAgentName replaces the `agent_name_hint=Pi` of the Sign in with ChatGPT authorization URL.
 	ChatGPTAgentName = "PiG"
 	// XAIReferrer replaces the xAI device-code `referrer: pi`.

@@ -49,11 +49,9 @@ func referenceParseChangelog(content string) []ChangelogEntry {
 
 var parseChangelogSink []ChangelogEntry
 
-// ParseChangelog takes each entry's content as a substring of the changelog and returns what joining its lines returns, for the bundled changelog and for edge layouts.
+// ParseChangelog takes each entry's content as a substring of the changelog and returns what joining its lines returns, for edge layouts.
 func TestParseChangelogTakesEntriesAsSubstrings(t *testing.T) {
-	bundled := bundledChangelog()
 	cases := []string{
-		bundled,
 		"## [1.2.3]",
 		"## [1.2.3]\n",
 		"## [1.2.3]\n\n",
@@ -69,21 +67,6 @@ func TestParseChangelogTakesEntriesAsSubstrings(t *testing.T) {
 		want, got := referenceParseChangelog(content), ParseChangelog(content)
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("ParseChangelog(%.60q) = %#v, want %#v", content, got, want)
-		}
-	}
-	if len(bundled) > 0 {
-		if len(ParseChangelog(bundled)) == 0 {
-			t.Fatal("the bundled changelog has no entries")
-		}
-		want := testing.AllocsPerRun(5, func() { parseChangelogSink = referenceParseChangelog(bundled) })
-		got := testing.AllocsPerRun(5, func() { parseChangelogSink = ParseChangelog(bundled) })
-		if got >= want {
-			t.Fatalf("ParseChangelog(bundled) = %v allocations, the line-joining parser %v", got, want)
-		}
-		for _, entry := range ParseChangelog(bundled) {
-			if !strings.Contains(bundled, entry.Content) {
-				t.Fatalf("an entry's content is not a substring of the changelog: %.60q", entry.Content)
-			}
 		}
 	}
 }

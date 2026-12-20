@@ -405,13 +405,11 @@ func TestToolExecutionCompactReadsUpstream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readme := GetReadmePath() // tool-execution-component.test.ts:669 path: getReadmePath()
 	for _, tc := range []struct{ title, path, content, compact, hidden, absent string }{
 		{"SKILL.md", filepath.Join(cwd, "attio", "SKILL.md"), "---\nname: attio\ndescription: CRM helper\n---\n\n# Hidden skill instructions", "[skill] attio", "Hidden skill instructions", "read skill attio"},
 		{"AGENTS.md", filepath.Join(cwd, ".pi", "AGENTS.md"), "Hidden resource instructions", "read resource .pi/AGENTS.md", "Hidden resource instructions", ""},
 		{"AGENTS.override.md", filepath.Join(cwd, ".pi", "AGENTS.override.md"), "Hidden override instructions", "read resource .pi/AGENTS.override.md", "Hidden override instructions", ""},
 		{"outside AGENTS.md", filepath.Join(cwd, "..", "AGENTS.md"), "Hidden outside resource instructions", "read resource " + filepath.ToSlash(filepath.Join(cwd, "..", "AGENTS.md")), "Hidden outside resource instructions", ""},
-		{"Pi documentation", readme, "Hidden docs content", "read docs README.md", "Hidden docs content", ""},
 	} {
 		// .upstream/v0.99.1/packages/coding-agent/test/tool-execution-component.test.ts:666 (all five rows at 624-664).
 		t.Run("renders "+tc.title+" read results compactly until expanded", func(t *testing.T) {
@@ -429,7 +427,7 @@ func TestToolExecutionCompactReadsUpstream(t *testing.T) {
 			assertToolContains(t, f.plain(120), tc.hidden)
 		})
 	}
-	for _, tc := range []struct{ title, path, compact string }{{"SKILL.md", filepath.Join(cwd, "attio", "SKILL.md"), "[skill] attio:120-329"}, {"Pi documentation", readme, "read docs README.md:120-329"}} {
+	for _, tc := range []struct{ title, path, compact string }{{"SKILL.md", filepath.Join(cwd, "attio", "SKILL.md"), "[skill] attio:120-329"}} {
 		// .upstream/v0.99.1/packages/coding-agent/test/tool-execution-component.test.ts:698 (both rows at 694-697).
 		t.Run("shows the read line range in compact "+tc.title+" reads before the expand hint", func(t *testing.T) {
 			def := withBuiltInRenderers("read", baseToolDefinition("read"))

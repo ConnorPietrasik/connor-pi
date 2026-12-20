@@ -20,7 +20,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/bodyreadhook/readbarrier"
-	"github.com/Pi-in-Go/PiG/internal/coding/pigidentity"
 	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/internal/requestvalidity"
 )
@@ -371,7 +370,7 @@ func comparableRequest(request map[string]any, keepUserAgent bool) map[string]an
 	}
 	// pig divergence (D26): PiG names itself as the Codex originator where Pi sends `pi`.
 	if keepUserAgent && kept["originator"] == "pi" {
-		kept["originator"] = pigidentity.CodexOriginator
+		kept["originator"] = "pig"
 	}
 	return map[string]any{"path": request["path"], "method": request["method"], "headers": kept}
 }

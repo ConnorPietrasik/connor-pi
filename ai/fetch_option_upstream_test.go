@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -43,9 +42,6 @@ func fetchOptionProvider(api API, baseURL string) Provider {
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIPiMessages:
 		return NewPiMessagesProvider(PiMessagesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
-	case APIOpenAICodexResponses:
-		token := "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"https://api.openai.com/auth":{"chatgpt_account_id":"account"}}`)) + ".signature"
-		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: token, Model: "test-model", BaseURL: baseURL})
 	default:
 		panic("unexpected test API")
 	}
@@ -86,7 +82,7 @@ func TestFetchOptionUpstream(t *testing.T) {
 		{"passes fetch through streamSimple to the Anthropic SDK", []API{APIAnthropicMessages}, false},
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:73
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:103
-		{"uses fetch for Mistral, Codex SSE, and pi-messages HTTP requests", []API{APIMistralConversations, APIOpenAICodexResponses, APIPiMessages}, false},
+		{"uses fetch for pi-messages HTTP requests", []API{APIPiMessages}, false},
 		// packages/ai/test/fetch-option.test.ts:124 (Pi f72f799a4: the Google adapters take a custom fetch; maxRetries 0 there, a 401 here is not retried)
 	} {
 		t.Run(tc.name, func(t *testing.T) {

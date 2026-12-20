@@ -441,27 +441,11 @@ func TestProviderIdentityUserAgents(t *testing.T) {
 			var header http.Header
 			provider := tc.build(sseClient(&header, tc.sse))
 			opts := StreamOptions{Identity: custom}
-			if provider.ID() == string(APIOpenAICodexResponses) {
-				opts.Transport = TransportSSE
-			}
 			drainProviderStream(t, provider, opts)
 			if got := header.Get("User-Agent"); got != "acme/1.0" {
 				t.Errorf("User-Agent = %q, want the identity's", got)
 			}
-			if tc.name == "openai-codex-responses" {
-				if got := header.Get("originator"); got != pigidentity.CodexOriginator {
-					t.Errorf("originator = %q, want %q: the identity does not change it", got, pigidentity.CodexOriginator)
-				}
-			}
 		})
-	}
-}
-
-func TestCodexWebSocketHandshakeCarriesTheIdentity(t *testing.T) {
-	target := identityTarget("openai-codex", "https://chatgpt.com/backend-api")
-	headers := codexWebSocketHeaders(target, &ClientIdentity{UserAgent: new(UserAgentShort)}, nil, nil, "token", "acct", "request")
-	if headers.Get("User-Agent") != pigidentity.UserAgentProduct || headers.Get("originator") != pigidentity.CodexOriginator {
-		t.Fatalf("handshake identity = %q / %q", headers.Get("originator"), headers.Get("User-Agent"))
 	}
 }
 

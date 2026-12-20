@@ -25,12 +25,7 @@ func TestHeadlessNoModelOutputMatchesPi(t *testing.T) {
 					args = append(args, prompt)
 				}
 				run := runStartupDiagnosticProcess(t, binary, root, agentDir, args...)
-				// Each PiG build stages its docs in its own bundle directory under docs (D22): the messages name that directory. A session also leaves the lease file beside it (bundle-<hash>.lease), which is no bundle.
-				bundles, globErr := filepath.Glob(filepath.Join(root, "pig", "docs", "bundle-????????????????"))
-				if globErr != nil || len(bundles) != 1 {
-					t.Fatalf("docs bundle directories = %v (%v), want exactly one", bundles, globErr)
-				}
-				guidance := "Use /login to log into a provider via OAuth or API key. See:\n  " + filepath.Join(bundles[0], "providers.md") + "\n  " + filepath.Join(bundles[0], "models.md") + "\n"
+				guidance := "Use /login to log into a provider via OAuth or API key.\n"
 				// Pi c8c456c85c6e (#12234): with no model main.ts:917-918 adds the "No models available" guidance to the runtime diagnostics as a warning (the agent keeps its placeholder model, agent.ts:57-97, so session.model is set), so every mode writes it to stderr once (measured on the oracle carrying the commit); a prompt then fails the key check as before.
 				wantError := "Warning: No models available. " + guidance
 				if prompt != "" {

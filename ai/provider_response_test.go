@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"sync/atomic"
 	"testing"
@@ -49,33 +48,6 @@ func TestProviderResponseAwaitCancellationAndCleanup(t *testing.T) {
 	}
 	if body.reads.Load() != 0 || body.closes.Load() != 1 {
 		t.Fatalf("body reads/closes = %d/%d", body.reads.Load(), body.closes.Load())
-	}
-}
-
-func TestCodexResponseObservesEachRetry(t *testing.T) {
-	var attempts atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Retry-After", "0")
-		if attempts.Add(1) == 1 {
-			w.WriteHeader(429)
-			return
-		}
-		w.WriteHeader(200)
-	}))
-	defer server.Close()
-	provider := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestToken(t, "acct"), Model: "probe", BaseURL: server.URL})
-	defer func() { _ = provider.Close() }()
-	var statuses []int
-	stream, err := provider.Stream(WithProviderMaxRetries(t.Context(), 1), piMessagesTestContext(), StreamOptions{Transport: TransportSSE, OnResponse: func(_ context.Context, r ProviderResponse, _ *Model) error {
-		statuses = append(statuses, r.Status)
-		return nil
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = stream.Result()
-	if !reflect.DeepEqual(statuses, []int{429, 200}) {
-		t.Fatalf("responses = %v", statuses)
 	}
 }
 

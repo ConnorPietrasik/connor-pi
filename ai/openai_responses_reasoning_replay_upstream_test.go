@@ -216,7 +216,7 @@ func reasoningReplayEndpoint(t *testing.T, aborted bool) string {
 			text = "Hello"
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		for _, frame := range codexWSHello("resp_replay", text) {
+		for _, frame := range []string{`{"type":"response.created","response":{"id":"resp_replay"}}`, `{"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_1","role":"assistant","status":"in_progress","content":[]}}`, fmt.Sprintf(`{"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":%q}]}}`, text), `{"type":"response.completed","response":{"id":"resp_replay","status":"completed","usage":{"input_tokens":5,"output_tokens":3,"total_tokens":8}}}`} {
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", frame)
 		}
 	}))

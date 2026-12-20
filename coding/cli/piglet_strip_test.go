@@ -146,7 +146,7 @@ func TestApplyPigletStripRecordsEveryList(t *testing.T) {
 			t.Skipf("this build compiles %s out", name)
 		}
 	}
-	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  commands: [/share]\n  extensions: [mcp, llama.cpp]\n  apis: [mistral-conversations]\n  features: [themes]\n"))
+	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  commands: [/share]\n  extensions: [mcp, llama.cpp]\n  apis: [anthropic-messages]\n  features: [themes]\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestApplyPigletStripRecordsEveryList(t *testing.T) {
 	t.Cleanup(applyPigletStrip(p, &flags))
 	for _, want := range []struct{ list, id string }{
 		{pigstrip.ListTools, "grep"}, {pigstrip.ListCommands, "/share"}, {pigstrip.ListExtensions, "mcp"},
-		{pigstrip.ListExtensions, llamaBuiltinName}, {pigstrip.ListAPIs, "mistral-conversations"},
+		{pigstrip.ListExtensions, llamaBuiltinName}, {pigstrip.ListAPIs, "anthropic-messages"},
 		{pigstrip.ListFeatures, pigstrip.Themes},
 	} {
 		if !pigstrip.Has(want.list, want.id) {

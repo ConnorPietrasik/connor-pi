@@ -1,16 +1,9 @@
 package ai
 
 import (
-	"context"
 	"encoding/json"
-	"io"
-	"net/http"
 	"path/filepath"
-	"reflect"
-	"strings"
 	"testing"
-	"testing/synctest"
-	"time"
 )
 
 // The integration's open credential union and this lane's typed account field must survive the same refresh/store conversion.
@@ -44,44 +37,4 @@ func TestIntakeOAuthAccountAndProviderFieldsShareCredentialRoundTrip(t *testing.
 	}
 	assertShapeJSON(t, stored.AvailableModelIDs, `["model-one"]`)
 	assertShapeJSON(t, stored.Extra["providerOwned"], `{"tenant":"tenant-one"}`)
-}
-
-func TestIntakeCodexSourceOptionsOwnTimeoutRetryAndResponseObservation(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		retries, limit := ConfiguredProviderRetry()
-		if err := ConfigureProviderRetry(0, 1000); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = ConfigureProviderRetry(retries, limit) })
-		requests := 0
-		var statuses []int
-		raw := codexRoundTripper(func(r *http.Request) (*http.Response, error) {
-			requests++
-			select {
-			case <-r.Context().Done():
-				return nil, r.Context().Err()
-			case <-time.After(2 * time.Millisecond):
-			}
-			if requests == 1 {
-				return &http.Response{StatusCode: 429, Header: http.Header{"Retry-After": []string{"2"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"rate limited"}}`))}, nil
-			}
-			return codexUpstreamHTTP(codexUpstreamSSE("completed", nil)), nil
-		})
-		provider := codexUpstreamProvider(t, "gpt-5.1-codex", &retryTransport{base: &providerRequestTransport{base: raw}})
-		start := time.Now()
-		stream, err := provider.Stream(t.Context(), codexUpstreamContext(), StreamOptions{Transport: TransportSSE, TimeoutMs: new(0), MaxRetries: new(1), MaxRetryDelayMs: new(4000), OnResponse: func(_ context.Context, response ProviderResponse, model *Model) error {
-			statuses = append(statuses, response.Status)
-			if model.ProviderMeta.API != APIOpenAICodexResponses {
-				t.Error(model.ProviderMeta.API)
-			}
-			return nil
-		}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		result := stream.Result()
-		if result.StopReason != StopReasonStop || requests != 2 || !reflect.DeepEqual(statuses, []int{429, 200}) || time.Since(start) != 2*time.Second+4*time.Millisecond {
-			t.Fatalf("result=%#v requests=%d statuses=%v elapsed=%s", result, requests, statuses, time.Since(start))
-		}
-	})
 }

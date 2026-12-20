@@ -28,9 +28,6 @@ var vendoredIdentityPatches = map[string][][2]string{
 	"pi-coding-agent/utils/pi-user-agent.js": {
 		{`    return formatUserAgent({ userAgent: "detailed", version });`, "// pig divergence (D26, D65): PiG's product identity replaces Pi's; see automation/gen/pi-identity-patches.mjs.\n    return formatUserAgent({ userAgent: \"detailed\" });"},
 	},
-	"pi-ai/auth/oauth/openai-codex.js": {
-		{`async function createAuthorizationFlow(originator = "pi") {`, `async function createAuthorizationFlow(originator = "` + pigidentity.CodexOriginator + `") {`},
-	},
 	"pi-ai/auth/oauth/openai-chatgpt.js": {
 		{`const AGENT_NAME_HINT = "Pi";`, `const AGENT_NAME_HINT = "` + pigidentity.ChatGPTAgentName + `";`},
 	},

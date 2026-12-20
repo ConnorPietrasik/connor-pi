@@ -1,4 +1,5 @@
-//go:build !race && !pig_strip_mistral_conversations
+//go:build !race
+
 
 package ai
 
@@ -20,7 +21,6 @@ var streamFrameAllocCeilings = map[string]float64{
 	"anthropic-text":              10,
 	"anthropic-toolcall":          20,
 	"google-text":                 27,
-	"mistral-text":                22,
 }
 
 // streamFrameMallocs is the heap allocations of one whole streamed response of frames records.

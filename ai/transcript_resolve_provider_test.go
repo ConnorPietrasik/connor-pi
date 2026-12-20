@@ -20,7 +20,6 @@ func TestProviderRequestsLeaveAFrozenTranscriptUnchanged(t *testing.T) {
 		{APIOpenAIResponses, "http://127.0.0.1:9"},
 		{APIAnthropicMessages, "http://127.0.0.1:9"},
 		{APIGoogleGenerativeAI, "http://127.0.0.1:9"},
-		{APIMistralConversations, "http://127.0.0.1:9"},
 	}
 	for _, target := range apis {
 		if !BuiltAPI(target.api) {

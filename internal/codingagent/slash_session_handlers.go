@@ -524,17 +524,6 @@ func showWarningOrAppend(sc *SlashContext, msg string) {
 	sc.Append("Warning: " + msg)
 }
 
-// changelogHandler shows the full inline changelog, independently of the startup collapse setting.
-func changelogHandler(sc *SlashContext) error {
-	if sc.ShowChangelog != nil {
-		sc.ShowChangelog()
-		return nil
-	}
-	entries := ParseChangelog(bundledChangelog())
-	sc.Append(FormatChangelogForChat(entries))
-	return nil
-}
-
 // compactHandler delegates every /compact request to the Session, including empty or small Sessions. Completion and errors arrive through compaction events.
 func compactHandler(sc *SlashContext) error {
 	if sc.CompactSession == nil {
@@ -566,8 +555,6 @@ func settingStripped(id string) bool {
 		return pigstrip.Has(pigstrip.ListFeatures, pigstrip.Skills)
 	case "mermaid-rendering":
 		return pigstrip.Has(pigstrip.ListFeatures, pigstrip.Mermaid)
-	case "collapse-changelog":
-		return pigstrip.Has(pigstrip.ListFeatures, pigstrip.Changelog)
 	case "double-escape-action":
 		return len(doubleEscapeActions()) <= 1
 	case "tree-filter-mode":

@@ -2,10 +2,8 @@ package ai
 
 // Ports packages/ai/src/api/openai-responses.ts.
 // Ports packages/ai/src/api/openai-responses-shared.ts.
-// Ports packages/ai/src/api/openai-codex-responses.ts (buildRequestBody: the Codex request member order and reasoning).
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -25,7 +23,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/jsonparse"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 
-	"github.com/Pi-in-Go/PiG/internal/coding/pigidentity"
 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
 	"github.com/Pi-in-Go/PiG/internal/jsonwire"
 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
@@ -39,7 +36,6 @@ const openAIResponsesMinOutputTokens = 16
 
 // OpenAIResponsesConfig configures the OpenAI Responses API provider.
 type OpenAIResponsesConfig struct {
-	api API
 	// requestModel selects a deployment on the wire without changing logical model identity or replay capabilities.
 	requestModel string
 	// BaseURL is the API base (default: https://api.openai.com/v1).
@@ -84,23 +80,12 @@ type OpenAIResponsesConfig struct {
 	// Compat controls Responses-API-specific compat behavior.
 	Compat *OpenAIResponsesCompat
 	// StrictModeDefault is the provider-level default for supportsStrictMode when
-	// the model compat does not set it. Upstream defaults false for the generic
-	// openai-responses path and true for codex.
+	// the model compat does not set it.
 	StrictModeDefault bool
-	// StrictToolNull makes a strict-mode function tool default its strict field to
-	// JSON null instead of false. Codex passes strict:null; other providers false.
-	StrictToolNull bool
 	// SkipServiceTierPricing leaves the response's service tier out of the
 	// cost. Upstream passes processResponsesStream no
-	// applyServiceTierPricing; OpenAI and Codex apply it.
+	// applyServiceTierPricing; OpenAI applies it.
 	SkipServiceTierPricing bool
-
-	// ignoreSSEErrorObjects selects Codex's own SSE parser semantics. Unlike
-	// openai-node, Codex does not special-case a top-level error object.
-	ignoreSSEErrorObjects bool
-	// Codex selects the ChatGPT Codex request and transport protocol rather
-	// than the generic Responses protocol.
-	Codex bool
 }
 
 type openAIResponsesProvider struct {
@@ -153,35 +138,21 @@ func (p *openAIResponsesProvider) configurationUpdateEffort(compat responsesComp
 	if !compat.SupportsMidConvoEffort {
 		return ""
 	}
-	switch p.api() {
-	case APIOpenAIResponses:
-		if p.isChatGPTSignIn(apiKey) {
-			return ""
-		}
-		model := p.resolvedModel()
-		level := ModelThinkingLevel(opts.ReasoningEffort)
-		if level == "" && opts.Thinking != "" {
-			level = ClampThinkingLevel(model, ModelThinkingLevel(opts.Thinking))
-		}
-		if level == "" || level == ThinkingOff {
-			return ""
-		}
-		if mapped, ok := model.ThinkingLevelMap[level]; ok && mapped != nil {
-			return *mapped
-		}
-		return string(level)
-	case APIOpenAICodexResponses:
-		requested := cmp.Or(opts.ReasoningEffort, strings.TrimPrefix(string(opts.Thinking), string(ThinkingOff)))
-		if requested == "" {
-			return ""
-		}
-		if effort := resolveCodexReasoningEffort(p.resolvedModel(), requested); effort != nil {
-			return *effort
-		}
-		return ""
-	default:
+	if p.isChatGPTSignIn(apiKey) {
 		return ""
 	}
+	model := p.resolvedModel()
+	level := ModelThinkingLevel(opts.ReasoningEffort)
+	if level == "" && opts.Thinking != "" {
+		level = ClampThinkingLevel(model, ModelThinkingLevel(opts.Thinking))
+	}
+	if level == "" || level == ThinkingOff {
+		return ""
+	}
+	if mapped, ok := model.ThinkingLevelMap[level]; ok && mapped != nil {
+		return *mapped
+	}
+	return string(level)
 }
 
 // isChatGPTSignIn reports whether apiKey is a Sign in with ChatGPT access token: OpenAI API keys start with `sk-`, so a different credential sent directly to OpenAI is one.
@@ -193,15 +164,7 @@ func (p *openAIResponsesProvider) isChatGPTSignIn(apiKey string) bool {
 func (p *openAIResponsesProvider) ID() string   { return p.cfg.ProviderID }
 func (p *openAIResponsesProvider) Close() error { return nil }
 
-func (p *openAIResponsesProvider) api() API {
-	if p.cfg.api != "" {
-		return p.cfg.api
-	}
-	if p.cfg.Codex {
-		return APIOpenAICodexResponses
-	}
-	return APIOpenAIResponses
-}
+func (p *openAIResponsesProvider) api() API { return APIOpenAIResponses }
 
 // responsesCompat holds the resolved request flags. Long cache retention defaults to true; strict mode uses the provider default.
 type responsesCompat struct {
@@ -440,9 +403,8 @@ type respReasoning struct {
 	EncryptedContent []string `json:"encrypted_content,omitempty"`
 }
 
-// respRequest is the openai-responses and openai-codex-responses request body. JSON.stringify writes each body in the order its builder
-// creates the keys: the fields follow openai-responses.ts buildParams (:330-381), and MarshalJSON writes a Codex body in
-// openai-codex-responses.ts buildRequestBody's order (:553-596).
+// respRequest is the openai-responses request body. JSON.stringify writes it in the order
+// openai-responses.ts buildParams (:330-381) creates the keys.
 type respRequest struct {
 	Model                string            `json:"model"`
 	Input                json.RawMessage   `json:"input"`
@@ -458,12 +420,6 @@ type respRequest struct {
 	ToolChoice           any               `json:"tool_choice,omitempty"`
 	Reasoning            *respReasoning    `json:"reasoning,omitempty"`
 	Include              []string          `json:"include,omitempty"`
-	// Text and ParallelToolCalls are Codex members.
-	Text              map[string]string `json:"text,omitempty"`
-	ParallelToolCalls *bool             `json:"parallel_tool_calls,omitempty"`
-
-	// codex selects buildRequestBody's member order.
-	codex bool
 }
 
 // MarshalJSON writes the body in the member order of the builder that made it.
@@ -473,29 +429,8 @@ func (req respRequest) MarshalJSON() ([]byte, error) {
 
 // wire is the value MarshalJSON writes.
 func (req respRequest) wire() any {
-	if !req.codex {
-		type fields respRequest
-		return fields(req)
-	}
-	return struct {
-		Model                string            `json:"model"`
-		Store                *bool             `json:"store,omitempty"`
-		Stream               bool              `json:"stream"`
-		Input                json.RawMessage   `json:"input"`
-		Text                 map[string]string `json:"text,omitempty"`    //portlint:allow emptydrop always the one-member {verbosity} object (openai-codex-responses.ts:560, openai_responses.go:1295)
-		Include              []string          `json:"include,omitempty"` //portlint:allow emptydrop always ["reasoning.encrypted_content"] (openai-codex-responses.ts:561)
-		PromptCacheKey       string            `json:"prompt_cache_key,omitempty"`
-		ToolChoice           any               `json:"tool_choice,omitempty"`
-		ParallelToolCalls    *bool             `json:"parallel_tool_calls,omitempty"`
-		MaxOutputTokens      int               `json:"max_output_tokens,omitempty"`
-		Temperature          *float64          `json:"temperature,omitempty"`
-		ServiceTier          string            `json:"service_tier,omitempty"`
-		Tools                []ResponsesTool   `json:"tools,omitempty"` //portlint:allow emptydrop Pi sets tools only when requestTools is non-empty (openai-codex-responses.ts:575-581)
-		Reasoning            *respReasoning    `json:"reasoning,omitempty"`
-		PromptCacheRetention string            `json:"prompt_cache_retention,omitempty"`
-		PromptCacheOptions   map[string]string `json:"prompt_cache_options,omitempty"` //portlint:allow emptydrop getPromptCacheOptions returns a non-empty object or undefined (openai-responses.ts:106-112)
-	}{req.Model, req.Store, req.Stream, req.Input, req.Text, req.Include, req.PromptCacheKey, req.ToolChoice, req.ParallelToolCalls,
-		req.MaxOutputTokens, req.Temperature, req.ServiceTier, req.Tools, req.Reasoning, req.PromptCacheRetention, req.PromptCacheOptions}
+	type fields respRequest
+	return fields(req)
 }
 
 // ─── SSE event types ─────────────────────────────────────────────────────────
@@ -536,7 +471,6 @@ type respResponseObj struct {
 	Model             string           `json:"model,omitempty"`
 	Output            []respOutputItem `json:"output,omitempty"`
 	Status            string           `json:"status,omitempty"`
-	EndTurn           *bool            `json:"end_turn,omitempty"`
 	Usage             *respUsage       `json:"usage,omitempty"`
 	ServiceTier       string           `json:"service_tier,omitempty"`
 	Error             *respError       `json:"error,omitempty"`
@@ -601,15 +535,9 @@ type respOutputContent struct {
 // carries a single resolved `model` object and reads both image support and the
 // reasoning/thinking limits off it; pig reconstructs that entry from the
 // provider config here so image gating (ToCapabilities) and thinking clamping
-// (ToModel) never resolve two different entries. Codex models are cataloged
-// under the `openai-codex/` prefix, so a codex-responses provider tries that
-// first; every provider then falls back to ProviderID/Model and bare Model.
+// (ToModel) never resolve two different entries. Providers fall back from
+// ProviderID/Model to bare Model.
 func (p *openAIResponsesProvider) resolveResponsesModel() (*GeneratedModel, bool) {
-	if p.cfg.ProviderID == string(APIOpenAICodexResponses) {
-		if generated, ok := LookupModel("openai-codex/" + p.cfg.Model); ok {
-			return generated, true
-		}
-	}
 	if generated, ok := LookupModel(p.cfg.ProviderID + "/" + p.cfg.Model); ok {
 		return generated, true
 	}
@@ -661,55 +589,10 @@ func (p *openAIResponsesProvider) resolvedModel() *Model {
 	return model
 }
 
-// resolveCodexReasoningEffort is openai-codex-responses.ts resolveReasoningEffort:
-// provider-native effort for a requested level, or nil when the model takes no reasoning field for it.
-func resolveCodexReasoningEffort(model *Model, requested string) *string {
-	levels := model.ThinkingLevelMap
-	if requested == "none" {
-		if off, ok := levels[ThinkingOff]; ok {
-			return off
-		}
-		return new("none")
-	}
-	if mapped := levels[ModelThinkingLevel(requested)]; mapped != nil {
-		return mapped
-	}
-	return new(requested)
-}
-
-// applyCodexReasoning is openai-codex-responses.ts buildRequestBody's reasoning: a given effort is mapped through the model's levels ("none" through
-// its off entry) and sent unless that maps to null, with the summary defaulting to "auto"; with no effort a reasoning model whose off is not null sends
-// its off effort. A summary alone requests nothing.
-func (p *openAIResponsesProvider) applyCodexReasoning(req *respRequest, opts StreamOptions, requestEffortBaseline string) {
-	model := p.resolvedModel()
-	levels := model.ThinkingLevelMap
-	// streamSimple's reasoning level (already clamped to the model) is the effort unless it is off.
-	requested := cmp.Or(opts.ReasoningEffort, strings.TrimPrefix(string(opts.Thinking), string(ThinkingOff)))
-	if requested != "" {
-		var effort *string
-		if requestEffortBaseline != "" {
-			effort = new(requestEffortBaseline)
-		} else {
-			effort = resolveCodexReasoningEffort(model, requested)
-		}
-		if effort != nil {
-			req.Reasoning = &respReasoning{Effort: *effort, Summary: cmp.Or(opts.ReasoningSummary, "auto")}
-		}
-		return
-	}
-	if off, ok := levels[ThinkingOff]; model.ProviderMeta.Reasoning && (!ok || off != nil) {
-		effort := "none"
-		if off != nil {
-			effort = *off
-		}
-		req.Reasoning = &respReasoning{Effort: effort}
-	}
-}
-
 // modelSupportsImages reports whether the configured responses model accepts
 // image input, mirroring upstream's `model.input.includes("image")` gate. It
 // reads image support off the same entry resolveResponsesModel backs the
-// reasoning clamp with, so a codex or non-codex provider never gates images on a
+// reasoning clamp with, so a provider never gates images on a
 // different catalog entry than the one that drives thinking.
 func (p *openAIResponsesProvider) modelSupportsImages() bool {
 	if p.cfg.ModelMetadata != nil {
@@ -883,12 +766,7 @@ func (p *openAIResponsesProvider) instructionRole() string {
 	if p.cfg.Compat != nil {
 		supportsDeveloperRole = p.cfg.Compat.SupportsDeveloperRole
 	}
-	isReasoning := p.cfg.IsReasoning
-	if p.cfg.Codex {
-		// openai-codex-responses.ts passes the selected model: its reasoning flag, not an unconditional one, picks the role.
-		isReasoning = p.resolvedModel().ProviderMeta.Reasoning
-	}
-	return responsesInstructionRole(isReasoning, supportsDeveloperRole)
+	return responsesInstructionRole(p.cfg.IsReasoning, supportsDeveloperRole)
 }
 
 // messageConverter is the converter for this provider's configured model and compat flags.
@@ -921,8 +799,8 @@ type ResponsesToolSupportOptions struct {
 // GetResponsesToolSupport is how a Responses transport expresses tool changes.
 //
 // additional_tools items accumulate: a later item adds tools and replaces same-name definitions from earlier items, but it
-// cannot replace a top-level tool and cannot remove any tool (verified with strict schemas on the OpenAI, Codex, and Copilot
-// backends, October 2026). Like Codex, every tool is therefore declared in additional_tools items, starting with one at the
+// cannot replace a top-level tool and cannot remove any tool (verified with strict schemas on the OpenAI and Copilot
+// backends, October 2026). Every tool is therefore declared in additional_tools items, starting with one at the
 // head of the input, and removals are announced as text. Synthetic tool search can only add tools. Without mid-conversation
 // system messages there is nothing to anchor.
 // Ports packages/ai/src/api/openai-responses-shared.ts getResponsesToolSupport.
@@ -946,7 +824,7 @@ func (c responsesMessageConverter) toolSupport() TranscriptToolSupport {
 }
 
 // renderIncrementalToolsNotice precedes every additional_tools item after the first. Without it, models read the latest item as
-// the complete tool set once a removal was announced; Codex precedes its incremental tool batches with the same guidance.
+// the complete tool set once a removal was announced; incremental tool batches precede with the same guidance.
 // Restating the tools that are still unavailable keeps smaller models from calling them again after later loads.
 func renderIncrementalToolsNotice(unavailable []string) string {
 	const notice = "This is an incremental tools update. Previously declared tools remain available unless explicitly marked unavailable. A tool declared again here is available again, and its latest definition replaces the earlier one."
@@ -1372,18 +1250,6 @@ var responsesToolCallProviders = map[string]bool{
 	"opencode":     true,
 }
 
-// codexResponseStatuses is the closed status set mapCodexEvents preserves.
-// Unknown Codex statuses become omitted before the shared response parser maps
-// them, so they stop successfully instead of becoming protocol errors.
-var codexResponseStatuses = map[string]bool{
-	"completed":   true,
-	"incomplete":  true,
-	"failed":      true,
-	"cancelled":   true,
-	"queued":      true,
-	"in_progress": true,
-}
-
 // normalizeResponsesIDPart mirrors upstream openai-responses-shared.ts
 // normalizeIdPart: sanitize to [A-Za-z0-9_-], cap at 64, drop trailing '_'.
 func normalizeResponsesIDPart(part string) string {
@@ -1540,13 +1406,9 @@ func ConvertResponsesTools(tools []ToolSchema, options ConvertResponsesToolsOpti
 	return out, nil
 }
 
-// responsesToolOptions are the convertResponsesTools options this provider passes: its compat flags and, for Codex, strict: null.
+// responsesToolOptions are the convertResponsesTools options this provider passes: its compat flags.
 func (p *openAIResponsesProvider) responsesToolOptions(compat responsesCompat) ConvertResponsesToolsOptions {
-	options := ConvertResponsesToolsOptions{SupportsStrictMode: &compat.SupportsStrictMode, SupportsOpenAIGrammarTools: compat.SupportsOpenAIGrammarTools}
-	if p.cfg.StrictToolNull {
-		options.Strict = ResponsesStrictNull
-	}
-	return options
+	return ConvertResponsesToolsOptions{SupportsStrictMode: &compat.SupportsStrictMode, SupportsOpenAIGrammarTools: compat.SupportsOpenAIGrammarTools}
 }
 
 // ─── Stream ──────────────────────────────────────────────────────────────────
@@ -1580,10 +1442,6 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	if err != nil {
 		return nil, err
 	}
-	if p.cfg.Codex && opts.Thinking != "" {
-		opts.Thinking = ClampThinkingLevel(p.resolvedModel(), ModelThinkingLevel(opts.Thinking)).ReasoningOption()
-	}
-
 	// upstream resolves the API key before it builds the request: Sign in with ChatGPT changes the request fields.
 	apiKey := p.cfg.APIKey
 	if p.cfg.GetAPIKey != nil {
@@ -1596,11 +1454,8 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	configurationUpdateEffort := p.configurationUpdateEffort(compat, opts, apiKey)
 	converter := p.messageConverter(compat, grammarProps)
 	converter.options.ConfigurationUpdateEffort = configurationUpdateEffort
-	if p.cfg.Codex {
-		converter.options.EffortBaseline = "initial"
-	}
-	// The system prompt goes into a leading developer item, not top-level `instructions`, as in Codex (#12273).
-	msgs, requestEffortBaseline, err := converter.convertAnchoredWithBaseline(messages, transcriptTools)
+	// The system prompt goes into a leading developer item, not top-level `instructions`.
+	msgs, _, err := converter.convertAnchoredWithBaseline(messages, transcriptTools)
 	if err != nil {
 		return nil, err
 	}
@@ -1614,9 +1469,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	// The payload hook gets the real input. The body is built from the same input with a token where each cached string is, so the strings are not scanned again.
 	inputSplice := &stringSplice{cache: requestStrings, nonce: newSpliceNonce()}
 	var inputTokens json.RawMessage
-	if p.cfg.Codex {
-		inputSplice.cache = nil
-	} else if tokenized, changed := inputSplice.tokens(msgs); changed {
+	if tokenized, changed := inputSplice.tokens(msgs); changed {
 		if inputTokens, marshalErr = json.Marshal(tokenized); marshalErr != nil {
 			return nil, fmt.Errorf("openai-responses: marshal input: %w", marshalErr)
 		}
@@ -1626,19 +1479,10 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		Model:  cmp.Or(p.cfg.requestModel, p.cfg.Model),
 		Input:  inputJSON,
 		Stream: true,
-		codex:  p.cfg.Codex,
 	}
 	store := false
 	req.Store = &store
 	req.ServiceTier = opts.ServiceTier
-	if p.cfg.Codex {
-		req.Text = map[string]string{"verbosity": cmp.Or(opts.TextVerbosity, "low")}
-		req.ToolChoice = "auto"
-		parallel := true
-		req.ParallelToolCalls = &parallel
-		req.Include = []string{"reasoning.encrypted_content"}
-	}
-
 	// upstream: packages/ai/src/api/openai-responses.ts:buildParams
 	// Azure shares the same presence-based string/object tool-choice contract.
 	if opts.ToolChoice != nil {
@@ -1662,9 +1506,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 
 	// An omitted effort remains omitted; the model's off mapping controls the default request.
 	// upstream: packages/ai/src/api/openai-responses.ts:buildParams
-	if p.cfg.Codex {
-		p.applyCodexReasoning(&req, opts, requestEffortBaseline)
-	} else if p.cfg.IsReasoning || opts.IsReasoning {
+	if p.cfg.IsReasoning || opts.IsReasoning {
 		model := p.resolvedModel()
 		if model.Capabilities.MaxThinking == "" {
 			model = new(*model)
@@ -1716,15 +1558,12 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	}
 
 	// Prompt caching.
-	cacheRetention := string(opts.CacheRetention)
-	if !p.cfg.Codex {
-		cacheRetention = string(resolveCompletionsCacheRetention(opts.CacheRetention, mergeProviderEnv(p.cfg.Env, opts.Env)))
-	}
-	if opts.SessionID != "" && (cacheRetention != "none") && (p.cfg.Codex || compat.PromptCacheKeyMode != PromptCacheKeyDisabled) {
+	cacheRetention := string(resolveCompletionsCacheRetention(opts.CacheRetention, mergeProviderEnv(p.cfg.Env, opts.Env)))
+	if opts.SessionID != "" && (cacheRetention != "none") && compat.PromptCacheKeyMode != PromptCacheKeyDisabled {
 		req.PromptCacheKey = ClampOpenAIPromptCacheKey(opts.SessionID)
 	}
 	// Retention and write policy do not depend on a session-affinity key.
-	if !p.cfg.Codex && !omitUnsupportedFields {
+	if !omitUnsupportedFields {
 		if ret := getPromptCacheRetention(compat, cacheRetention); ret != nil {
 			req.PromptCacheRetention = *ret
 		}
@@ -1733,17 +1572,14 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 
 	payload := any(req)
 	// Last so model and request sampling parameters override named request fields (openai-responses.ts:383-385 buildParams).
-	// openai-codex-responses.ts buildRequestBody applies no sampling parameters.
-	if !p.cfg.Codex {
-		if keys, samplingParams := resolveSamplingParamsInOrder(p.samplingModel(opts), responsesSamplingLevel(opts), opts.SamplingParams, opts.SamplingParamsOrder); samplingParams != nil {
-			assigned, err := assignSamplingParams(req, respRequestLiteralKeys, keys, samplingParams)
-			if err != nil {
-				return nil, fmt.Errorf("openai-responses: %w", err)
-			}
-			payload = assigned
+	if keys, samplingParams := resolveSamplingParamsInOrder(p.samplingModel(opts), responsesSamplingLevel(opts), opts.SamplingParams, opts.SamplingParamsOrder); samplingParams != nil {
+		assigned, err := assignSamplingParams(req, respRequestLiteralKeys, keys, samplingParams)
+		if err != nil {
+			return nil, fmt.Errorf("openai-responses: %w", err)
 		}
+		payload = assigned
 	}
-	// Pi builds the client (Azure's base URL resolver) and Codex extracts the account id before it calls onPayload.
+	// Pi builds the client (Azure's base URL resolver) before it calls onPayload.
 	baseURL := p.cfg.BaseURL
 	if p.cfg.GetBaseURL != nil {
 		if u, err := p.cfg.GetBaseURL(ctx); err != nil {
@@ -1751,14 +1587,6 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 			return nil, err
 		} else if u != "" {
 			baseURL = u
-		}
-	}
-
-	accountID := ""
-	if p.cfg.Codex {
-		accountID = CodexAccountID(apiKey)
-		if accountID == "" {
-			return nil, errors.New("Failed to extract accountId from token")
 		}
 	}
 
@@ -1791,60 +1619,22 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	checkRequestSegments(ctx, APIOpenAIResponses, body)
 
 	endpointURL := strings.TrimRight(baseURL, "/")
-	if !p.cfg.BaseURLIsEndpoint && !p.cfg.Codex {
+	if !p.cfg.BaseURLIsEndpoint {
 		var err error
 		if endpointURL, err = openaiBuildURL(baseURL, "/responses"); err != nil {
 			return nil, err
 		}
-	} else if !p.cfg.BaseURLIsEndpoint {
-		endpointURL += "/responses"
 	}
-	// webSocketFallback is the transport failure diagnostic of a Codex WebSocket attempt that fell back to SSE; the SSE output carries it.
-	var webSocketFallback []AssistantMessageDiagnostic
-	if p.cfg.Codex && opts.Transport != TransportSSE {
-		cacheSessionID := ""
-		if cacheRetention != "none" {
-			cacheSessionID = opts.SessionID
-		}
-		webSocketStream, fallback, err := p.startCodexWebSocket(ctx, endpointURL, body.Bytes(), apiKey, accountID, cacheSessionID, grammarProps, configurationUpdateEffort, opts)
-		if err != nil {
-			return nil, err
-		}
-		if webSocketStream != nil {
-			return webSocketStream, nil
-		}
-		if fallback != nil {
-			webSocketFallback = []AssistantMessageDiagnostic{codexTransportFailureDiagnostic(fallback, opts.Transport, false, body.size)}
-		}
-	}
-	sseBody := body.reader()
-	if p.cfg.Codex {
-		sseBody = bytes.NewReader(compressCodexRequestBody(body.Bytes()))
-	}
-	// Codex calls fetch itself (openai-codex-responses.ts:400) and reports its TypeError; the openai SDK, Azure's included, reports a connection error.
-	newRequest := newSDKFetchRequest
-	if p.cfg.Codex {
-		newRequest = newFetchRequest
-	}
-	httpReq, err := newRequest(ctx, http.MethodPost, endpointURL, sseBody, opts.Fetch != nil)
+	httpReq, err := newSDKFetchRequest(ctx, http.MethodPost, endpointURL, body.reader(), opts.Fetch != nil)
 	if err != nil {
 		return nil, err
 	}
 	body.prepare(httpReq)
 	httpReq.Header.Set("Content-Type", "application/json")
 	applyIdentityHeaders(httpReq.Header, ClientIdentityTarget{Provider: p.cfg.ProviderID, BaseURL: p.cfg.BaseURL}, opts.Identity)
-	// The OpenAI SDK's default `accept` header; the Codex transport asks for an event stream.
 	httpReq.Header.Set("Accept", "application/json")
-	if p.cfg.Codex {
-		httpReq.Header.Set("Accept", "text/event-stream")
-		// pig divergence (D26): PiG names itself as the Codex originator. Like the User-Agent it is a default: model and caller headers override it (openai-codex-responses.ts buildBaseCodexHeaders, #10429).
-		httpReq.Header.Set("originator", pigidentity.CodexOriginator)
-	}
 	if apiKey != "" {
 		httpReq.Header.Set(p.cfg.APIKeyHeader, p.cfg.APIKeyPrefix+apiKey)
-	}
-	if p.cfg.Codex {
-		httpReq.Header.Set("chatgpt-account-id", accountID)
 	}
 	for k, v := range p.cfg.ExtraHeaders {
 		if strings.EqualFold(k, "Host") {
@@ -1854,50 +1644,24 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		}
 	}
 	if opts.SessionID != "" && cacheRetention != "none" {
-		if p.cfg.Codex {
-			sessionID := ClampOpenAIPromptCacheKey(opts.SessionID)
-			httpReq.Header.Set("session-id", sessionID)
-			httpReq.Header.Set("x-client-request-id", sessionID)
-		} else {
-			format := SessionAffinityOpenAI
-			if p.cfg.ProviderID == "openrouter" || strings.Contains(p.cfg.BaseURL, "openrouter.ai") {
-				format = SessionAffinityOpenRouter
-			}
-			if p.cfg.Compat != nil && p.cfg.Compat.SessionAffinityFormat != "" {
-				format = p.cfg.Compat.SessionAffinityFormat
-			}
-			applyOpenAISessionAffinityHeaders(httpReq.Header, opts.SessionID, format, false)
+		format := SessionAffinityOpenAI
+		if p.cfg.ProviderID == "openrouter" || strings.Contains(p.cfg.BaseURL, "openrouter.ai") {
+			format = SessionAffinityOpenRouter
 		}
+		if p.cfg.Compat != nil && p.cfg.Compat.SessionAffinityFormat != "" {
+			format = p.cfg.Compat.SessionAffinityFormat
+		}
+		applyOpenAISessionAffinityHeaders(httpReq.Header, opts.SessionID, format, false)
 	}
 	applyProviderHeaders(httpReq, opts.Headers)
-	if p.cfg.Codex {
-		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
-		httpReq.Header.Set("chatgpt-account-id", accountID)
-		httpReq.Header.Set("OpenAI-Beta", "responses=experimental")
-		httpReq.Header.Set("Accept", "text/event-stream")
-		httpReq.Header.Set("Content-Type", "application/json")
-		httpReq.Header.Set("Content-Encoding", "zstd")
-		if opts.SessionID != "" && cacheRetention != "none" {
-			sessionID := ClampOpenAIPromptCacheKey(opts.SessionID)
-			httpReq.Header.Set("session-id", sessionID)
-			httpReq.Header.Set("x-client-request-id", sessionID)
-		}
-	}
-	// Only the openai-responses module copies model.api (openai-responses.ts:140); the Azure and Codex modules write their own literal.
-	api := p.api()
-	if api == APIOpenAIResponses {
-		api = outputAPI(p.cfg.ModelMetadata, api)
-	}
+	api := outputAPI(p.cfg.ModelMetadata, p.api())
 	builder := newObservedProviderBuilder(ctx, api, p.cfg.ProviderID, p.cfg.Model)
 	builder.transportCauseDetail = true
 	builder.modelCost = opts.ModelCost
 	builder.requestServiceTier = requestServiceTierOf(opts)
 	builder.setResponseMetadata("", "", "", configurationUpdateEffort, nil)
 	builder.setProviderEventObserver(opts, providerEventModel(p.cfg.ModelMetadata, p.api(), p.cfg.ProviderID, p.cfg.Model))
-	builder.partial.Diagnostics = webSocketFallback
-	if p.api() == APIOpenAIResponses {
-		builder.errorMessage = withChatGPTUsageLink
-	}
+	builder.errorMessage = withChatGPTUsageLink
 	requestContext, abort := context.WithCancel(httpReq.Context())
 	builder.abort = abort
 	httpReq = httpReq.WithContext(requestContext)
@@ -1909,48 +1673,28 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 func (p *openAIResponsesProvider) streamResponse(ctx context.Context, httpReq *http.Request, opts StreamOptions, builder *assistantStreamBuilder, grammarProps map[string]string) error {
 	var resp *http.Response
 	var err error
-	var releaseRequest context.CancelFunc
 	var responseModel *Model
 	if onResp := opts.OnResponse; onResp != nil {
 		responseModel = &Model{ID: p.cfg.Model, ProviderMeta: ProviderMetadata{ProviderID: p.cfg.ProviderID, API: p.api()}}
 	}
-	if p.cfg.Codex {
-		resp, releaseRequest, err = p.doCodexSSERequest(httpReq, opts)
-	} else {
-		if onResp := opts.OnResponse; onResp != nil {
-			httpReq = httpReq.WithContext(withRetryErrorResponse(httpReq.Context(), func(r *http.Response) error {
-				return onResp(ctx, ProviderResponse{Status: r.StatusCode, Headers: headersToRecord(r.Header)}, responseModel)
-			}))
-		}
-		resp, err = providerHTTPClient(p.client, opts.Fetch).Do(httpReq)
+	if onResp := opts.OnResponse; onResp != nil {
+		httpReq = httpReq.WithContext(withRetryErrorResponse(httpReq.Context(), func(r *http.Response) error {
+			return onResp(ctx, ProviderResponse{Status: r.StatusCode, Headers: headersToRecord(r.Header)}, responseModel)
+		}))
 	}
+	resp, err = providerHTTPClient(p.client, opts.Fetch).Do(httpReq)
 	if err != nil {
-		if p.cfg.Codex {
-			return err
-		}
 		return openAIRequestError(ctx, err, "openai-responses: request")
 	}
-	closeBody := sync.OnceFunc(func() {
-		_ = resp.Body.Close()
-		if releaseRequest != nil {
-			releaseRequest()
-		}
-	})
+	closeBody := sync.OnceFunc(func() { _ = resp.Body.Close() })
 	defer closeBody()
 	_, builder.managed = resp.Body.(*observedResponseBody)
-	// Codex SSE always runs as an executor turn: a body without a readiness owner is treated as always pending.
-	builder.managed = builder.managed || p.cfg.Codex
 	return builder.responseTurn(func() error {
 		if resp.StatusCode != http.StatusOK {
-			if !p.cfg.Codex {
-				if obsErr := observeProviderResponse(ctx, opts, resp, responseModel); obsErr != nil {
-					return obsErr
-				}
+			if obsErr := observeProviderResponse(ctx, opts, resp, responseModel); obsErr != nil {
+				return obsErr
 			}
 			b, _ := readWebText(resp.Body)
-			if p.cfg.Codex {
-				return fmt.Errorf("openai-responses: HTTP %d: %s", resp.StatusCode, string(b))
-			}
 			name := p.cfg.ProviderID
 			// upstream: packages/ai/src/api/openai-responses.ts:stream
 			if name == "openai" {
@@ -1959,30 +1703,13 @@ func (p *openAIResponsesProvider) streamResponse(ctx context.Context, httpReq *h
 			noteFailureResponse(ctx, resp)
 			return openAIHTTPError(resp.StatusCode, b, name+" API error")
 		}
-		if !p.cfg.Codex {
-			err := observeProviderResponse(ctx, opts, resp, &Model{ID: p.cfg.Model, ProviderMeta: ProviderMetadata{ProviderID: p.cfg.ProviderID, API: p.api()}})
-			if builder.turn != nil {
-				// upstream: packages/ai/src/api/azure-openai-responses.ts:128, openai-responses.ts:177: `await options?.onResponse?.(...)` awaits the hook's result (one reaction even when no hook exists) before pushing start.
-				suspendContinuation(builder.turn)
-			}
-			if err != nil {
-				return err
-			}
+		err := observeProviderResponse(ctx, opts, resp, &Model{ID: p.cfg.Model, ProviderMeta: ProviderMetadata{ProviderID: p.cfg.ProviderID, API: p.api()}})
+		if builder.turn != nil {
+			// upstream: packages/ai/src/api/azure-openai-responses.ts:128, openai-responses.ts:177: `await options?.onResponse?.(...)` awaits the hook's result (one reaction even when no hook exists) before pushing start.
+			suspendContinuation(builder.turn)
 		}
-		if p.cfg.Codex {
-			if _, observed := resp.Body.(*observedResponseBody); !observed {
-				stopAbort := context.AfterFunc(ctx, closeBody)
-				defer stopAbort()
-			}
-			// fetch() resolves and `await options?.onResponse?.()` returns before start (openai-codex-responses.ts:400-414,471-473).
-			for range codexFetchResolutionTicks + 1 {
-				suspendContinuation(builder.turn)
-			}
-			reader := newCodexBodyReader(ctx, resp.Body, closeBody, builder.turn, builder.abort)
-			defer reader.close()
-			builder.start()
-			p.parseResponses(ctx, newCodexSSEDecoder(ctx, reader, builder), builder, grammarProps)
-			return nil
+		if err != nil {
+			return err
 		}
 		if !builder.managed {
 			stopAbort := context.AfterFunc(ctx, closeBody)
@@ -2005,16 +1732,13 @@ func (p *openAIResponsesProvider) streamResponse(ctx context.Context, httpReq *h
 	})
 }
 
-// getServiceTierCostMultiplier mirrors OpenAI and Codex service-tier pricing. Only OpenAI prices the "fast" tier, which GPT-6 models report for
-// Fast mode (openai-responses.ts getServiceTierCostMultiplier); Codex bills it at the default rate (openai-codex-responses.ts getServiceTierCostMultiplier).
-func getServiceTierCostMultiplier(modelID, serviceTier string, codex bool) float64 {
+// getServiceTierCostMultiplier mirrors OpenAI service-tier pricing. Only OpenAI prices the "fast" tier, which GPT-6 models report for
+// Fast mode (openai-responses.ts getServiceTierCostMultiplier).
+func getServiceTierCostMultiplier(modelID, serviceTier string) float64 {
 	switch serviceTier {
 	case "flex":
 		return 0.5
 	case "fast":
-		if codex {
-			return 1
-		}
 		fallthrough
 	case "priority":
 		if modelID == "gpt-5.5" {
@@ -2027,8 +1751,8 @@ func getServiceTierCostMultiplier(modelID, serviceTier string, codex bool) float
 }
 
 // applyServiceTierPricing scales an already priced usage by the tier multiplier.
-func applyServiceTierPricing(usage *Usage, serviceTier, modelID string, codex bool) {
-	multiplier := getServiceTierCostMultiplier(modelID, serviceTier, codex)
+func applyServiceTierPricing(usage *Usage, serviceTier, modelID string) {
+	multiplier := getServiceTierCostMultiplier(modelID, serviceTier)
 	if multiplier == 1 {
 		return
 	}
@@ -2044,19 +1768,11 @@ func applyServiceTierPricing(usage *Usage, serviceTier, modelID string, codex bo
 // Mirrors upstream processResponsesStream in openai-responses-shared.ts.
 
 func (p *openAIResponsesProvider) parseResponsesSSE(ctx context.Context, r io.Reader, builder *assistantStreamBuilder, grammarProps map[string]string) {
-	var decoder providerSSEDecoder
-	if p.cfg.Codex {
-		raw := newSSEDecoder(r)
-		raw.beforeNext = builder.publishPending
-		decoder = raw
-	} else {
-		var suspend func()
-		if builder.turn != nil {
-			suspend = func() { suspendContinuation(builder.turn) }
-		}
-		decoder = newOpenAIStreamDecoder(r, builder.publishPending, suspend)
+	var suspend func()
+	if builder.turn != nil {
+		suspend = func() { suspendContinuation(builder.turn) }
 	}
-	p.parseResponses(ctx, decoder, builder, grammarProps)
+	p.parseResponses(ctx, newOpenAIStreamDecoder(r, builder.publishPending, suspend), builder, grammarProps)
 }
 
 // OpenAIResponsesStreamOptions is openai-responses-shared.ts OpenAIResponsesStreamOptions: what a Responses adapter injects into
@@ -2075,19 +1791,10 @@ type OpenAIResponsesStreamOptions struct {
 	// ApplyServiceTierPricing scales the response's priced usage by its tier; nil leaves the usage at the default rate.
 	ApplyServiceTierPricing func(usage *Usage, serviceTier string)
 
-	// transport is how Go reads the stream: Codex frames and their termination are not part of the shared function upstream.
-	transport responsesStreamTransport
 	// model is processResponsesStream's model argument, the one OnProviderStreamEvent receives.
 	model *Model
 	// providerEventWanted is the request's ProviderStreamEventWanted for OnProviderStreamEvent, or nil.
 	providerEventWanted func() bool
-}
-
-// responsesStreamTransport holds the Codex-only stream handling that openai-codex-responses.ts keeps outside processResponsesStream.
-type responsesStreamTransport struct {
-	codex                 bool
-	ignoreSSEErrorObjects bool
-	finishCodexSSE        func(ctx context.Context, builder *assistantStreamBuilder, decoder providerSSEDecoder, sawTerminal bool)
 }
 
 // parseResponses is processResponsesStream over an already constructed record decoder.
@@ -2098,35 +1805,18 @@ func (p *openAIResponsesProvider) parseResponses(ctx context.Context, decoder pr
 		providerEventWanted:        builder.providerEventWanted,
 		ServiceTier:                builder.requestServiceTier,
 		GrammarToolInputProperties: grammarProps,
-		transport: responsesStreamTransport{
-			codex: p.cfg.Codex, ignoreSSEErrorObjects: p.cfg.ignoreSSEErrorObjects,
-			finishCodexSSE: p.finishCodexSSE,
-		},
-	}
-	if p.cfg.Codex {
-		options.ResolveServiceTier = resolveCodexServiceTier
 	}
 	if !p.cfg.SkipServiceTierPricing {
 		options.ApplyServiceTierPricing = func(usage *Usage, serviceTier string) {
-			applyServiceTierPricing(usage, serviceTier, p.cfg.Model, p.cfg.Codex)
+			applyServiceTierPricing(usage, serviceTier, p.cfg.Model)
 		}
 	}
 	processResponsesStream(ctx, decoder, builder, options)
 }
 
-// resolveCodexServiceTier is openai-codex-responses.ts resolveCodexServiceTier: a Codex response that reports "default" for a flex or
-// priority request is priced at the requested tier.
-func resolveCodexServiceTier(responseServiceTier, requestServiceTier string) string {
-	if responseServiceTier == "default" && (requestServiceTier == "flex" || requestServiceTier == "priority") {
-		return requestServiceTier
-	}
-	return cmp.Or(responseServiceTier, requestServiceTier)
-}
-
 // processResponsesStream maps an OpenAI Responses event stream onto builder (openai-responses-shared.ts processResponsesStream).
 func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, builder *assistantStreamBuilder, options *OpenAIResponsesStreamOptions) {
 	grammarProps := options.GrammarToolInputProperties
-	codex := options.transport.codex
 	builder.providerEvent, builder.providerEventWanted = nil, options.providerEventWanted
 	if options.OnProviderStreamEvent != nil {
 		builder.providerEvent = func(data any) error { return options.OnProviderStreamEvent(ctx, data, options.model) }
@@ -2185,16 +1875,11 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 	}
 
 	sawTerminal := false
-	_, codexSSE := decoder.(*codexSSEDecoder)
 	// The decoders publish the message before the next record only when it is marked changed. A record whose handler may change it outside a
 	// push marks it after the handler has run (the loop's post statement runs on `continue` too); the delta handlers change it only by pushing.
 	var eventType string
 	for ; decoder.Next(); markResponsesRecord(builder, eventType) {
 		eventType = ""
-		if codex && !codexSSE && ctx.Err() != nil {
-			builder.failUnfinished(StopReasonAborted, errors.New("Request was aborted"))
-			return
-		}
 		data := decoder.Event().Data
 		if data == "[DONE]" {
 			break
@@ -2202,7 +1887,7 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 
 		// processResponsesStream awaits the observer with any parsed value and then reads `event.type` (openai-responses-shared.ts:599-601): a null
 		// throws there, and a number, string, boolean or array matches no branch.
-		if top := strings.TrimLeft(data, " \t\r\n"); !codex && top != "" && top[0] != '{' && jsonwire.Valid(top) {
+		if top := strings.TrimLeft(data, " \t\r\n"); top != "" && top[0] != '{' && jsonwire.Valid(top) {
 			if err := builder.observeProviderEvent([]byte(data)); err != nil {
 				builder.failUnfinished(StopReasonError, err)
 				return
@@ -2222,8 +1907,6 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 			text := jsjson.NormalizeIntegers([]byte(data))
 			if err := jsstring.UnmarshalKeepingSurrogates(text, &event); err != nil {
 				normalized, normalizable := []byte(nil), false
-				// mapCodexEvents yields every event but its terminal and error ones unchanged into processResponsesStream (openai-codex-responses.ts:743-788),
-				// so a Codex event reads its members as openai-responses does.
 				if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 					normalized, read, normalizable = normalizeResponsesEventJS(text)
 				}
@@ -2237,19 +1920,14 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 				readResponsesEmptyMember(data, &event, &read)
 			}
 		}
-		// Codex observes the raw event before mapping it (mapCodexEvents). processResponsesStream still awaits its own, empty, observer for it.
-		if codex {
-			builder.awaitProviderEvent()
-		} else if err := builder.observeProviderEvent([]byte(data)); err != nil {
+		if err := builder.observeProviderEvent([]byte(data)); err != nil {
 			builder.failUnfinished(StopReasonError, err)
 			return
 		}
 
-		if !options.transport.ignoreSSEErrorObjects {
-			if errorMessage, ok := openAIStreamErrorMessage(event.StreamError); ok {
-				builder.failUnfinished(StopReasonError, errors.New(errorMessage))
-				return
-			}
+		if errorMessage, ok := openAIStreamErrorMessage(event.StreamError); ok {
+			builder.failUnfinished(StopReasonError, errors.New(errorMessage))
+			return
 		}
 
 		eventType = event.Type
@@ -2401,7 +2079,7 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 			delete(states, event.OutputIndex)
 
 		case "response.completed", "response.incomplete", "response.done":
-			if event.Type == "response.done" && !codex {
+			if event.Type == "response.done" {
 				continue
 			}
 			if event.Response == nil {
@@ -2487,10 +2165,6 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 				return
 			}
 			rawStopReason := event.Response.Status
-			if codex && !codexResponseStatuses[rawStopReason] {
-				rawStopReason = ""
-				event.Response.Status = ""
-			}
 			incompleteReason := ""
 			if event.Response.IncompleteDetails != nil {
 				incompleteReason = event.Response.IncompleteDetails.Reason
@@ -2505,26 +2179,10 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 			if event.Response.ID != "" {
 				builder.partial.ResponseID = event.Response.ID
 			}
-			// Only the Codex event mapper records end_turn (openai-codex-responses.ts:775-778); openai-responses ignores it.
-			var endTurn *bool
-			if codex {
-				endTurn = event.Response.EndTurn
-			}
-			builder.setResponseMetadata("", "", rawStopReason, "", endTurn)
+			builder.setResponseMetadata("", "", rawStopReason, "", nil)
 			builder.partial.StopReason = stopReason
 			builder.partial.ErrorMessage = errorMessage
 			sawTerminal = true
-			if codex && !codexSSE {
-				if unfinished := unfinishedToolCallError(builder); unfinished != nil {
-					builder.failUnfinished(StopReasonError, unfinished)
-				} else if stopReason == StopReasonError {
-					builder.failUnfinished(stopReason, errors.New(errorMessage))
-				} else {
-					builder.done(stopReason, nil, "")
-				}
-				return
-			}
-
 		case "response.failed":
 			msg := "Unknown error (no error details in response)"
 			if event.Response != nil {
@@ -2547,14 +2205,6 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 		}
 	}
 
-	if codexSSE {
-		options.transport.finishCodexSSE(ctx, builder, decoder, sawTerminal)
-		return
-	}
-	if codex && ctx.Err() != nil {
-		builder.failUnfinished(StopReasonAborted, errors.New("Request was aborted"))
-		return
-	}
 	if err := decoder.Err(); err != nil && !errors.Is(err, io.EOF) {
 		reason := StopReasonError
 		if ctx.Err() != nil {
@@ -2583,12 +2233,7 @@ func processResponsesStream(ctx context.Context, decoder providerSSEDecoder, bui
 		return
 	}
 	if err := ctx.Err(); err != nil {
-		if codex {
-			err = errors.New("Request was aborted")
-		} else {
-			err = errors.New("OpenAI Responses stream ended before a terminal response event")
-		}
-		builder.failUnfinished(StopReasonAborted, err)
+		builder.failUnfinished(StopReasonAborted, errors.New("OpenAI Responses stream ended before a terminal response event"))
 		return
 	}
 	builder.failUnfinished(StopReasonError, errors.New("OpenAI Responses stream ended before a terminal response event"))
@@ -2704,7 +2349,7 @@ func mapRespStatus(status, incompleteReason string) (StopReason, string) {
 }
 
 // requestServiceTierOf is the requested tier that prices a response without its own tier: the serviceTier option, not a
-// sampling parameter that overrode the request field (openai-responses.ts:196, openai-codex-responses.ts:674).
+// sampling parameter that overrode the request field (openai-responses.ts:196).
 func requestServiceTierOf(opts StreamOptions) string {
 	return opts.ServiceTier
 }

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
@@ -61,8 +60,7 @@ func runLazyBundlePig(t *testing.T, home, cwd string, args ...string) string {
 	return stdout.String()
 }
 
-// A print run that calls no tool and loads no extension has no reader for the documentation bundle or the extension SDKs, so it writes
-// neither: Pi writes no such files, and the run's output is the one the eager writes produced.
+// A print run that calls no tool and loads no extension has no reader for the extension SDKs, so it writes none: Pi writes no such files, and the run's output is the one the eager writes produced.
 func TestPrintRunWithoutAReaderWritesNeitherBundle(t *testing.T) {
 	t.Parallel()
 	home := lazyBundleHome(t)
@@ -70,7 +68,7 @@ func TestPrintRunWithoutAReaderWritesNeitherBundle(t *testing.T) {
 	if stdout == "" {
 		t.Fatal("the print run wrote no answer")
 	}
-	for _, dir := range []string{"docs", filepath.Join("state", "pigsdk")} {
+	for _, dir := range []string{filepath.Join("state", "pigsdk")} {
 		if _, err := os.Lstat(filepath.Join(home, dir)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("a print run with no tool call and no extension created %s (err %v); tree: %v", dir, err, fileTreeOf(t, home))
 		}
@@ -129,14 +127,4 @@ func lazyBundleExtension(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return path
-}
-
-// A `!` command and an RPC bash command read files with no tool call before them, so interactive and RPC start write the documentation bundle.
-func TestRPCStartWritesTheDocsBundle(t *testing.T) {
-	t.Parallel()
-	home := lazyBundleHome(t)
-	runLazyBundlePig(t, home, t.TempDir(), "--mode", "rpc")
-	if _, err := os.Stat(filepath.Join(pigdocs.DocsDir(home), "README.md")); err != nil {
-		t.Fatalf("RPC start did not write the docs bundle: %v; tree: %v", err, fileTreeOf(t, home))
-	}
 }

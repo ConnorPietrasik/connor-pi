@@ -32,7 +32,6 @@ type OAuthCredentials struct {
 var (
 	refreshFirstCredentialMembers = []string{"type", "refresh", "access", "expires"}
 	accessFirstCredentialMembers  = []string{"type", "access", "refresh", "expires"}
-	codexCredentialMembers        = append(slices.Clone(accessFirstCredentialMembers), "accountId")
 	radiusCredentialMembers       = append(slices.Clone(accessFirstCredentialMembers), "scope")
 )
 

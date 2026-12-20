@@ -345,16 +345,6 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 			Compat:                             cloneCompat(entry.Compat),
 			IsReasoning:                        entry.Reasoning,
 		}), nil
-	case ai.APIOpenAICodexResponses:
-		return ai.NewOpenAICodexResponsesProvider(ai.OpenAICodexResponsesConfig{
-			ModelMetadata: modelFromEntry(entry, nil),
-			Compat:        cloneCompat(entry.Compat),
-			BaseURL:       baseURL,
-			APIKey:        apiKey,
-			Model:         modelID,
-			ProviderID:    providerID,
-			ExtraHeaders:  extraHeaders,
-		}), nil
 	case ai.APIPiMessages:
 		config := ai.PiMessagesConfig{
 			ModelMetadata: modelFromEntry(entry, nil),
@@ -384,7 +374,7 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 // resolves its key through a per-request callback.
 func acceptsRequestAPIKey(apiKind ai.API) bool {
 	switch apiKind {
-	case ai.APIOpenAICodexResponses, ai.APIGoogleGenerativeAI:
+	case ai.APIGoogleGenerativeAI:
 		return false
 	default:
 		return true

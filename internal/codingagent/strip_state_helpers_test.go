@@ -24,9 +24,6 @@ func withoutStrippedSettingsRows(rows []string) []string {
 
 // piBuiltinCommandCount is the number of Pi's built-in slash commands this build offers.
 func piBuiltinCommandCount() int {
-	count := 24 // BUILTIN_SLASH_COMMANDS (core/slash-commands.ts:19-44)
-	if strippedFeatureCommand("changelog") {
-		count--
-	}
-	return count
+	// BUILTIN_SLASH_COMMANDS (core/slash-commands.ts:19-44) less /changelog, which this fork does not ship.
+	return 23
 }

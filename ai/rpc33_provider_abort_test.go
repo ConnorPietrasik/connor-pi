@@ -111,8 +111,7 @@ func TestOpenAIProviderAbortAfterAdmission(t *testing.T) {
 
 func TestOpenAIProviderAbortAtParserReadBoundaries(t *testing.T) {
 	// Both the post-read branch and the EOF branch are stream-body cancellation, not SDK request-setup errors.
-	// Azure uses the shared Responses parser; Codex's raw reader retains its explicit abort rejection.
-	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses} {
+	for _, api := range []API{APIOpenAICompletions, APIOpenAIResponses} {
 		for _, boundary := range []string{"next-event", "eof"} {
 			t.Run(string(api)+"/"+boundary, func(t *testing.T) {
 				t.Parallel()
@@ -134,7 +133,7 @@ func TestOpenAIProviderAbortAtParserReadBoundaries(t *testing.T) {
 				if api == APIOpenAICompletions {
 					(&openAIProvider{}).parseSSE(ctx, reader, builder, nil)
 				} else {
-					(&openAIResponsesProvider{cfg: OpenAIResponsesConfig{Codex: api == APIOpenAICodexResponses}}).parseResponsesSSE(ctx, reader, builder, nil)
+					(&openAIResponsesProvider{}).parseResponsesSSE(ctx, reader, builder, nil)
 				}
 				result := builder.stream.Result()
 				wantError := "Request was aborted"

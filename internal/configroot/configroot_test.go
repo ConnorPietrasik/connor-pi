@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/configroot"
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 )
 
 // matrixCase is one row of the env matrix every PiG config root getter must answer identically.
@@ -139,18 +138,5 @@ func TestDirPrefersPigHomeThenXDGThenTheHomeDirectory(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	if got, want := configroot.Dir(), filepath.Join(home, ".pig"); got != want {
 		t.Fatalf("the home directory last: %q, want %q", got, want)
-	}
-}
-
-// DocsDir is the directory pigdocs registered for this binary's bundle: one content-addressed directory per build under <config root>/docs (D22).
-// It spells the docs directory name itself so that a Binary that strips docs does not link pigdocs.
-func TestDocsDirIsThePigdocsBundleUnderTheConfigRoot(t *testing.T) {
-	t.Setenv("PIG_HOME", t.TempDir())
-	got, ok := configroot.DocsDir()
-	if want := pigdocs.DocsDir(configroot.Dir()); !ok || got != want {
-		t.Fatalf("DocsDir() = %q, %t, want %q, true", got, ok, want)
-	}
-	if parent := filepath.Dir(got); parent != filepath.Join(configroot.Dir(), "docs") {
-		t.Fatalf("the bundle directory %q is not under <config root>/docs", got)
 	}
 }

@@ -20,13 +20,7 @@ var (
 		API: "openai-completions", Cite: "https://platform.openai.com/docs/api-reference/chat/create (messages: assistant tool_calls, tool tool_call_id)",
 		Roles: []string{"system", "developer", "user", "assistant", "tool"},
 	}
-	// Mistral chat: tool messages answer the tool_calls of the previous assistant message; the API answers a request whose last role is assistant with "Expected last role User or Tool (or Assistant with prefix True) for serving but got assistant". A user message after tool messages is not a rule: Pi's own Mistral end-to-end tests send it; the tool call id is exactly 9 alphanumeric characters.
-	Mistral = Contract{
-		API: "mistral-conversations", Cite: "https://docs.mistral.ai/capabilities/function_calling/ and the API's 400 text",
-		Roles: []string{"system", "user", "assistant", "tool"}, LastRoles: []string{"user", "tool"},
-		IDPattern: lazyregexp.New(`^[a-zA-Z0-9]{9}$`),
-	}
-	// OpenAI Responses (also Codex): every function_call needs a function_call_output with the same call_id ("No tool output found for function call"), and every output needs an earlier call ("No tool call found for function call output with call_id"). That an output follows its call's assistant items with nothing between them is Pi's transformMessages invariant (transform-messages.ts closePendingToolCalls), not a documented API error.
+	// OpenAI Responses: every function_call needs a function_call_output with the same call_id ("No tool output found for function call"), and every output needs an earlier call ("No tool call found for function call output with call_id"). That an output follows its call's assistant items with nothing between them is Pi's transformMessages invariant (transform-messages.ts closePendingToolCalls), not a documented API error.
 	OpenAIResponses = Contract{
 		API: "openai-responses", Cite: "https://platform.openai.com/docs/api-reference/responses/create (input: function_call, function_call_output)",
 		Roles: []string{"system", "developer", "user", "assistant", "tool"},
@@ -50,9 +44,7 @@ func ForAPI(api string) (Contract, bool) {
 		return Anthropic, true
 	case "openai-completions":
 		return OpenAICompletions, true
-	case "mistral-conversations":
-		return Mistral, true
-	case "openai-responses", "openai-codex-responses":
+	case "openai-responses":
 		contract := OpenAIResponses
 		contract.API = api
 		return contract, true
@@ -75,9 +67,7 @@ func CheckBody(api string, body []byte) []Violation {
 		turns, err = anthropicTurns(body)
 	case "openai-completions":
 		turns, err = chatTurns(body)
-	case "mistral-conversations":
-		turns, err = chatTurns(body)
-	case "openai-responses", "openai-codex-responses":
+	case "openai-responses":
 		turns, err = responsesTurns(body)
 	case "google-generative-ai":
 		turns, err = googleTurns(body)

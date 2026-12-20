@@ -2,7 +2,6 @@ package codingagent
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -145,34 +144,6 @@ func (m *InteractiveMode) probeOAuthCallbackPage() (string, error) {
 		strings.Contains(errorPage, "line1") && strings.Contains(errorPage, "line2")), nil
 }
 
-func (m *InteractiveMode) probeOAuthCodex() (string, error) {
-	var gotForm string
-	creds, err := withMockDefaultClient(func(req *http.Request) (*http.Response, error) {
-		if req.URL.Host == "auth.openai.com" && req.URL.Path == "/oauth/token" {
-			body, _ := io.ReadAll(req.Body)
-			gotForm = string(body)
-			jwt := makeCodexJWT("acct_123")
-			return jsonResponse(200, fmt.Sprintf(`{"access_token":%q,"refresh_token":"codex-refresh","expires_in":3600}`, jwt)), nil
-		}
-		return nil, fmt.Errorf("unexpected codex request: %s %s", req.Method, req.URL.String())
-	}, func() (ai.OAuthCredentials, error) {
-		return ai.LoginOpenAICodex(context.Background(), ai.OAuthLoginCallbacks{
-			OnAuth:            func(ai.OAuthAuthInfo) {},
-			OnManualCodeInput: func() (string, error) { return "codex-code", nil },
-			OnProgress:        func(string) {},
-		})
-	})
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("codex-oauth:name=%s:refresh=%s:account=%s:grant=%t:pkce=%t:exp=%t",
-		ai.OpenAICodexOAuthDisplayName,
-		creds.Refresh, ai.CodexAccountID(creds.Access),
-		strings.Contains(gotForm, "grant_type=authorization_code"),
-		strings.Contains(gotForm, "code_verifier="),
-		creds.Expires > time.Now().UnixMilli()), nil
-}
-
 // probeOAuthOpenRouter drives the OpenRouter PKCE flow through its manual-code
 // path against a stubbed token endpoint, proving the key exchange carries the
 // PKCE verifier + S256 method and yields a permanent (non-expiring) key. Not a
@@ -275,12 +246,7 @@ func providerID(provider ai.OAuthProviderInterface, ok bool) string {
 }
 
 func oauthProviderAlias(id string) string {
-	switch id {
-	case "openai-codex":
-		return "codex"
-	default:
-		return id
-	}
+	return id
 }
 
 func oauthURLSafe(s string) bool {
@@ -321,10 +287,4 @@ func jsonResponse(status int, body string) *http.Response {
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       io.NopCloser(strings.NewReader(body)),
 	}
-}
-
-func makeCodexJWT(accountID string) string {
-	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
-	payload := base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, `{"https://api.openai.com/auth":{"chatgpt_account_id":%q}}`, accountID))
-	return header + "." + payload + ".sig"
 }

@@ -68,15 +68,15 @@ func TestSSEDecoderChunkBoundariesAndLargeEvents(t *testing.T) {
 		}
 	})
 
-	t.Run("codexSSEFrames decodes 16 MiB event in 4 KiB chunks in linear time", func(t *testing.T) {
+	t.Run("sseFrameDecoder decodes 16 MiB event in 4 KiB chunks in linear time", func(t *testing.T) {
 		payload := strings.Repeat("y", 16<<20)
 		stream := []byte("data: " + payload + "\n\n")
 		run := func(chunk int) time.Duration {
 			best := time.Duration(1 << 62)
 			for range 3 {
 				start := time.Now()
-				var frames codexSSEFrames
-				var dec codexTextDecoder
+				var frames sseFrameDecoder
+				var dec sseTextDecoder
 				for i := 0; i < len(stream); i += chunk {
 					frames.add(&dec, stream[i:min(i+chunk, len(stream))], false)
 				}

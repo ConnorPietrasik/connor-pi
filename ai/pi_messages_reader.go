@@ -40,7 +40,7 @@ var errPiMessagesEventsEnded = errors.New("stream ended without a terminal event
 func (loop *piMessagesEventLoop) events() *jsAsyncGenerator[json.RawMessage] {
 	return newJSAsyncGenerator(loop.turn.executor, func(body *jsGeneratorBody[json.RawMessage]) (json.RawMessage, error) {
 		var decoder piMessagesTextDecoder // pi-messages.ts:280 new TextDecoder()
-		var frames codexSSEFrames         // shared linear SseDecoder framing (Pi da7e26cc8)
+		var frames sseFrameDecoder             // shared linear SseDecoder framing (Pi da7e26cc8)
 		// pi-messages.ts:283 stream.getReader(); the finally at :309 only releases the lock, which needs no action.
 		for { // pi-messages.ts:285 while (true)
 			chunk, err := loop.reader.ReadChunk() // pi-messages.ts:286 await reader.read(); ReadChunk models its microtasks.

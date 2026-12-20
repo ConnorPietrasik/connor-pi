@@ -33,7 +33,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/chord/chordjson"
 	"github.com/Pi-in-Go/PiG/internal/evals/bridge"
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 )
 
 var (
@@ -251,36 +250,36 @@ func TestRunPiCodingAgentTransformsTheSystemPromptThroughTheBridge(t *testing.T)
 		t.Errorf("recorded prompt is not the transformed prompt the provider received: %v", run.Metadata)
 	}
 
-	// The with_docs variant expects the documentation section and sends the prompt unchanged.
-	withDocs := true
+	// The with_docs variant sends the prompt unchanged; this build emits no documentation section either way.
+	withDocs := false
 	options.Name, options.ExpectedPiDocumentation, options.TransformSystemPrompt = "with_docs", &withDocs, nil
 	if _, err := RunPiCodingAgent(t.Context(), PromptInput("hi"), options); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(model.systemPrompt(t, 1), "\n<docs>\n") {
-		t.Error("with_docs prompt lost its documentation section")
+	if strings.Contains(model.systemPrompt(t, 1), "\n<docs>\n") {
+		t.Error("with_docs prompt unexpectedly carries a documentation section")
 	}
 
-	// The without_docs variant leaves no documentation on disk for the agent to read; with_docs keeps it.
-	for variant, wantDocs := range map[string]bool{"without_docs": false, "with_docs": true} {
-		check := variant == "with_docs"
+	// Neither variant leaves a documentation bundle on disk: this build ships none.
+	for _, variant := range []string{"without_docs", "with_docs"} {
+		check := false
 		options.Name, options.ExpectedPiDocumentation, options.TransformSystemPrompt = variant, &check, nil
 		if !check {
 			options.TransformSystemPrompt = ExcludePiDocumentation
 		}
 		options.Output = func(_ context.Context, run AgentRun) (any, error) {
-			_, err := os.Stat(filepath.Join(pigdocs.DocsDir(filepath.Join(run.AgentDir, "..")), "README.md"))
+			_, err := os.Stat(filepath.Join(run.AgentDir, "..", "docs"))
 			return err == nil, nil
 		}
 		docsRun, err := RunPiCodingAgent(t.Context(), PromptInput("hi"), options)
-		if err != nil || docsRun.Output != wantDocs {
-			t.Errorf("%s: docs on disk = %v, %v; want %v", variant, docsRun, err, wantDocs)
+		if err != nil || docsRun.Output != false {
+			t.Errorf("%s: docs on disk = %v, %v; want none", variant, docsRun, err)
 		}
 	}
 	options.Output = nil
 
 	// A harness that expects documentation fails when the transform removed it, and keeps the measured run.
-	options.Name, options.ExpectedPiDocumentation, options.TransformSystemPrompt = "mismatch", &withDocs, ExcludePiDocumentation
+	options.Name, options.ExpectedPiDocumentation, options.TransformSystemPrompt = "mismatch", new(true), ExcludePiDocumentation
 	_, err = RunPiCodingAgent(t.Context(), PromptInput("hi"), options)
 	var failed *HarnessRunError
 	if !errors.As(err, &failed) || failed.Err.Error() != "Pi system prompt does not match the mismatch eval variant." || failed.Run == nil || failed.Run.Usage.TotalTokens != 10 {

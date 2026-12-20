@@ -16,8 +16,8 @@ func TestPrepareResponsesPromptAndConvertResponsesMessagesSeparation(t *testing.
 		ID:    "gpt-5.4",
 		Input: []string{"text"},
 	}
-	model.ProviderMeta.ProviderID = "openai-codex"
-	model.ProviderMeta.API = APIOpenAICodexResponses
+	model.ProviderMeta.ProviderID = "openai"
+	model.ProviderMeta.API = APIOpenAIResponses
 	model.ProviderMeta.Reasoning = true
 
 	validTool := ToolSchema{

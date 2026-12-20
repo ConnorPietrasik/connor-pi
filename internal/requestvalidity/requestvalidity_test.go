@@ -41,15 +41,13 @@ func TestCheckBodyContracts(t *testing.T) {
 		{"chat orphan tool", "openai-completions", `{"messages":[{"role":"user","content":"hi"},{"role":"tool","tool_call_id":"a"}]}`, "result-has-call"},
 		{"chat duplicate result", "openai-completions", `{"messages":[{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[{"id":"a"}]},{"role":"tool","tool_call_id":"a"},{"role":"tool","tool_call_id":"a"}]}`, "duplicate-result"},
 
-		{"mistral id format", "mistral-conversations", `{"messages":[{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[{"id":"short"}]},{"role":"tool","tool_call_id":"short"}]}`, "call-id-format"},
-		{"mistral ends assistant", "mistral-conversations", `{"messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"x"}]}`, "last-role"},
 
 		{"responses valid", "openai-responses", `{"input":[{"role":"user","content":"hi"},{"type":"reasoning"},{"type":"function_call","call_id":"a"},{"type":"function_call","call_id":"b"},{"type":"function_call_output","call_id":"a"},{"type":"function_call_output","call_id":"b"},{"role":"user","content":"next"}]}`, ""},
 		// One assistant message whose text and reasoning follow its call: Pi emits the items in block order and the API documents no error for it.
 		{"responses text after call", "openai-responses", `{"input":[{"role":"user","content":"hi"},{"type":"function_call","call_id":"a"},{"type":"message","role":"assistant","content":[]},{"type":"reasoning"},{"type":"function_call","call_id":"b"},{"type":"function_call_output","call_id":"a"},{"type":"function_call_output","call_id":"b"}]}`, ""},
 		{"responses user between", "openai-responses", `{"input":[{"role":"user","content":"hi"},{"type":"function_call","call_id":"a"},{"role":"user","content":"x"},{"type":"function_call_output","call_id":"a"}]}`, "between-call-and-result,result-has-call"},
 		{"responses missing output", "openai-responses", `{"input":[{"role":"user","content":"hi"},{"type":"function_call","call_id":"a"}]}`, "call-has-result"},
-		{"responses orphan output", "openai-codex-responses", `{"input":[{"role":"user","content":"hi"},{"type":"function_call_output","call_id":"a"}]}`, "result-has-call"},
+		{"responses orphan output", "openai-responses", `{"input":[{"role":"user","content":"hi"},{"type":"function_call_output","call_id":"a"}]}`, "result-has-call"},
 
 		{"google valid", "google-generative-ai", `{"contents":[{"role":"user","parts":[{"text":"hi"}]},{"role":"model","parts":[{"functionCall":{"name":"f"}},{"functionCall":{"name":"g"}}]},{"role":"user","parts":[{"functionResponse":{"name":"f"}},{"functionResponse":{"name":"g"}}]}]}`, ""},
 		{"google call after model", "google-generative-ai", `{"contents":[{"role":"user","parts":[{"text":"hi"}]},{"role":"model","parts":[{"text":"x"}]},{"role":"model","parts":[{"functionCall":{"name":"f"}}]},{"role":"user","parts":[{"functionResponse":{"name":"f"}}]}]}`, "call-turn-order"},

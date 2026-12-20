@@ -1,9 +1,6 @@
-//go:build !pig_strip_docs
-
 package codingagent
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,14 +11,9 @@ import (
 // indented by two spaces. The messages wrap it exactly as auth-guidance.ts:14-26 does.
 func TestAuthGuidanceMessagesMatchPi(t *testing.T) {
 	help := ProviderLoginHelp()
-	providers, _ := PigDocsFile("providers.md")
-	models, _ := PigDocsFile("models.md")
-	wantHelp := "Use /login to log into a provider via OAuth or API key. See:\n  " + providers + "\n  " + models
+	wantHelp := "Use /login to log into a provider via OAuth or API key."
 	if help != wantHelp {
 		t.Fatalf("ProviderLoginHelp() = %q, want %q", help, wantHelp)
-	}
-	if filepath.Base(providers) != "providers.md" || filepath.Base(models) != "models.md" {
-		t.Fatalf("docs paths %q %q", providers, models)
 	}
 	cases := []struct{ name, got, want string }{
 		{"no models", FormatNoModelsAvailableMessage(), "No models available. " + wantHelp},

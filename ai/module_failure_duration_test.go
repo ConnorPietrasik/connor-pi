@@ -64,11 +64,6 @@ var moduleFailureProviders = []moduleFailureProvider{
 		provider := NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: "http://provider.invalid/v1", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return provider, moduleFailureTranscript(), StreamOptions{OnPayload: moduleFailurePayload(d)}
 	}},
-	{name: "openai-codex-responses", api: APIOpenAICodexResponses, instant: true, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
-		// The key is not a token with an account id, which the module rejects before it calls the hook.
-		provider := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-		return provider, moduleFailureTranscript(), StreamOptions{}
-	}},
 	{name: "pi-messages", api: APIPiMessages, instant: true, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
 		provider := NewPiMessagesProvider(PiMessagesConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return provider, moduleFailureRejectedTranscript(), StreamOptions{}

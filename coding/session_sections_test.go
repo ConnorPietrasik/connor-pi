@@ -7,7 +7,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
 // agent-session.ts::_preparePromptAndToolLoadout persists section patches with
@@ -67,10 +66,7 @@ func TestSessionDefaultSectionsReachEventsProviderAndPersistenceOnce(t *testing.
 			t.Fatal(err)
 		}
 	}
-	want := []string{"preamble", "tools", "rules", "docs", "cwd"}
-	if pigstrip.Has(pigstrip.ListFeatures, pigstrip.Docs) {
-		want = []string{"preamble", "tools", "rules", "cwd"} // a Piglet that strips docs has no docs section
-	}
+	want := []string{"preamble", "tools", "rules", "cwd"}
 	check := func(messages []agent.AgentMessage) {
 		t.Helper()
 		systems := 0

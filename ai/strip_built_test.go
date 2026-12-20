@@ -9,15 +9,13 @@ import (
 // provider appears here when every catalog model of it sits on one of these
 // APIs, so stripping the API leaves the provider without a model.
 //
-// The five entries are the APIs this fork records as stripped at init
+// The three entries are the APIs this fork records as stripped at init
 // (removed_apis.go). vercel-ai-gateway and huggingface are absent on purpose:
 // they route through openai-completions, which stays offered.
 var strippedAPIProviders = map[string]string{
-	string(APIAnthropicMessages):    "anthropic",
-	string(APIGoogleGenerativeAI):   "google",
-	string(APIGoogleInteractions):   "google-ai-ultra",
-	string(APIMistralConversations): "mistral",
-	string(APIOpenAICodexResponses): "openai-codex",
+	string(APIAnthropicMessages):  "anthropic",
+	string(APIGoogleGenerativeAI): "google",
+	string(APIGoogleInteractions): "google-ai-ultra",
 }
 
 // BuiltStrippedAPIs lists the model APIs this test binary is built without: the

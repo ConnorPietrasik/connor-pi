@@ -1,5 +1,3 @@
-//go:build !pig_strip_mistral_conversations
-
 package ai
 
 import (
@@ -52,8 +50,8 @@ func TestOpenAICompletionsWireToolCallsPreserveStop(t *testing.T) {
 	}
 }
 
-// OpenAI Responses is shared by stock OpenAI, Copilot Responses, Azure, and
-// Codex. Each route must preserve the function-call-over-completed rule.
+// OpenAI Responses is shared by stock OpenAI, Copilot Responses, and Azure.
+// Each route must preserve the function-call-over-completed rule.
 func TestOpenAIResponsesWireToolCallsOverrideCompleted(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -62,7 +60,6 @@ func TestOpenAIResponsesWireToolCallsOverrideCompleted(t *testing.T) {
 	}{
 		{name: "openai", api: APIOpenAIResponses, providerID: "openai"},
 		{name: "github-copilot", api: APIOpenAIResponses, providerID: "github-copilot"},
-		{name: "codex", api: APIOpenAICodexResponses, providerID: "openai-codex"},
 	}
 	for _, test := range tests {
 		for _, status := range []string{"", "completed", "in_progress", "queued"} {

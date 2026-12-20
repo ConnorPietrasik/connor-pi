@@ -38,9 +38,9 @@ func apiStreams(api API) *ProviderStreams {
 	}
 }
 
-// apiStream is the API module's stream. Every module asserts request authentication inside the try block of its stream (for example openai-responses.ts:155-157, mistral-conversations.ts:137-138, pi-messages.ts:366-367), so a missing key ends the returned stream with the abort-aware stop reason (`options?.signal?.aborted ? "aborted" : "error"`) instead of failing the lazy setup.
+// apiStream is the API module's stream. Every module asserts request authentication inside the try block of its stream (for example openai-responses.ts:155-157, pi-messages.ts:366-367), so a missing key ends the returned stream with the abort-aware stop reason (`options?.signal?.aborted ? "aborted" : "error"`) instead of failing the lazy setup.
 func apiStream(ctx context.Context, api API, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	//portlint:allow clock each API module creates its stream and stamps its output with Date.now() and performance.now() when it starts (event-stream.ts:98-99; e.g. openai-responses.ts, mistral-conversations.ts output literals); ai's clock seams are per-struct (oauth, bedrock backoff), none covers module streams
+	//portlint:allow clock each API module creates its stream and stamps its output with Date.now() and performance.now() when it starts (event-stream.ts:98-99; e.g. openai-responses.ts output literals); ai's clock seams are per-struct (oauth, bedrock backoff), none covers module streams
 	started := time.Now()
 	outAPI := apiModuleOutputAPI(api, model)
 	provider, err := apiStreamProvider(api, model, options)
@@ -59,10 +59,9 @@ func apiStream(ctx context.Context, api API, model *Model, transcript Transcript
 	})
 }
 
-// apiModuleOutputAPI is the api an API module writes into its output message: its own API for google-generative-ai.ts:71 and openai-codex-responses.ts:249, and the model's for the others (outputAPI).
+// apiModuleOutputAPI is the api an API module writes into its output message: its own API for google-generative-ai.ts:71, and the model's for the others (outputAPI).
 func apiModuleOutputAPI(api API, model *Model) API {
-	switch api {
-	case APIGoogleGenerativeAI, APIOpenAICodexResponses:
+	if api == APIGoogleGenerativeAI {
 		return api
 	}
 	return outputAPI(model, api)
@@ -87,9 +86,6 @@ func apiStreamProvider(api API, model *Model, options StreamOptions) (Provider, 
 	return directAPIProviderFor(api, model, key, options.Env)
 }
 
-// OpenAICodexResponsesAPI is the openai-codex-responses API (openAICodexResponsesApi).
-func OpenAICodexResponsesAPI() *ProviderStreams { return apiStreams(APIOpenAICodexResponses) }
-
 // OpenAICompletionsAPI is the openai-completions API (openAICompletionsApi).
 func OpenAICompletionsAPI() *ProviderStreams { return apiStreams(APIOpenAICompletions) }
 
@@ -98,18 +94,6 @@ func OpenAIResponsesAPI() *ProviderStreams { return apiStreams(APIOpenAIResponse
 
 // PiMessagesAPI is the pi-messages API (piMessagesApi).
 func PiMessagesAPI() *ProviderStreams { return apiStreams(APIPiMessages) }
-
-// The deprecated per-API stream functions of legacy-api-aliases.ts: each is the stream or simple stream of the API's implementation. This fork keeps only the ones an implemented API has.
-
-// StreamOpenAICodexResponses is the openai-codex-responses stream (legacy-api-aliases.ts streamOpenAICodexResponses).
-func StreamOpenAICodexResponses(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return OpenAICodexResponsesAPI().Stream(ctx, model, transcript, options)
-}
-
-// StreamSimpleOpenAICodexResponses is the openai-codex-responses simple stream (legacy-api-aliases.ts streamSimpleOpenAICodexResponses).
-func StreamSimpleOpenAICodexResponses(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
-	return OpenAICodexResponsesAPI().StreamSimple(ctx, model, transcript, options)
-}
 
 // StreamOpenAICompletions is the openai-completions stream (legacy-api-aliases.ts streamOpenAICompletions).
 func StreamOpenAICompletions(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {

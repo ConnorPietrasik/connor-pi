@@ -26,7 +26,7 @@ func unsetEnv(t *testing.T, name string) {
 // documentationEvalPrompt is buildSystemPrompt({ cwd: "/workspace", selectedTools: [...DOCUMENTATION_EVAL_TOOLS] })
 // with PiG's documentation bundle at docsRoot.
 func documentationEvalPrompt(docsRoot string) string {
-	return prompts.BuildDefaultPrompt(prompts.Options{Cwd: "/workspace", Tools: DocumentationEvalTools[:], PigDocsPath: docsRoot})
+	return prompts.BuildDefaultPrompt(prompts.Options{Cwd: "/workspace", Tools: DocumentationEvalTools[:]})
 }
 
 // TestHarnessUpstream ports packages/evals/test/harness.test.ts. Each subtest names one upstream case.
@@ -118,7 +118,7 @@ func TestHarnessUpstream(t *testing.T) {
 		// upstream: packages/evals/test/harness.test.ts:72
 		const docsRoot = "/pig-docs-root"
 		prompt := documentationEvalPrompt(docsRoot)
-		for _, want := range []string{documentationSectionStart, "\n<rules>\n", "\n<cwd>\n/workspace\n</cwd>", "docs/models.md"} {
+		for _, want := range []string{"\n<rules>\n", "\n<cwd>\n/workspace\n</cwd>"} {
 			if !strings.Contains(prompt, want) {
 				t.Fatalf("default prompt lacks %q:\n%s", want, prompt)
 			}
@@ -133,8 +133,7 @@ func TestHarnessUpstream(t *testing.T) {
 				t.Fatalf("stripped prompt lacks %q:\n%s", want, stripped)
 			}
 		}
-		// pig additive (D22): the section introduces PiG documentation at the materialized bundle and PiG's examples.
-		for _, absent := range []string{"<docs>", "PiG documentation", "docs/models.md", docsRoot + "/README.md", docsRoot, "https://github.com/Pi-in-Go/PiG/tree/main/examples"} {
+		for _, absent := range []string{"<docs>", "PiG documentation", "docs/models.md"} {
 			if strings.Contains(stripped, absent) {
 				t.Fatalf("stripped prompt still contains %q:\n%s", absent, stripped)
 			}
@@ -155,14 +154,16 @@ func TestHarnessUpstream(t *testing.T) {
 		if verified, err := VerifySystemPrompt(stripped, withoutDocs); err != nil || verified != stripped {
 			t.Fatalf("verify stripped = %v", err)
 		}
-		_, err = VerifySystemPrompt(prompt, withoutDocs)
-		requireErrorContaining(t, err, "does not match")
+		// The default prompt carries no documentation section either, so it verifies against without_docs too.
+		if verified, err := VerifySystemPrompt(prompt, withoutDocs); err != nil || verified != prompt {
+			t.Fatalf("verify default = %v", err)
+		}
 	})
 
 	t.Run("documentation variant › fails closed when prompt markers are missing", func(t *testing.T) {
 		// upstream: packages/evals/test/harness.test.ts:106
 		_, err := ExcludePiDocumentation("Instructions")
-		requireErrorContaining(t, err, "no Pi documentation section")
+		requireErrorContaining(t, err, "no working-directory section")
 		_, err = ExcludePiDocumentation("\n<docs>\nPi documentation\n</docs>")
 		requireErrorContaining(t, err, "no working-directory section")
 	})
@@ -217,7 +218,8 @@ func TestCreatePiDocumentationEvalHarnessInSandbox(t *testing.T) {
 	if options.Name != "with_docs" || !reflect.DeepEqual(options.Tools, []string{"read"}) || options.ExpectedPiDocumentation == nil || !*options.ExpectedPiDocumentation || options.TransformSystemPrompt != nil {
 		t.Fatalf("with_docs options = %+v", options)
 	}
-	if _, err := VerifySystemPrompt(prompt, options); err != nil {
+	// The default prompt carries no documentation section, so it verifies against without_docs only.
+	if _, err := VerifySystemPrompt(prompt, PiCodingAgentHarnessOptions{Name: "without_docs", ExpectedPiDocumentation: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 

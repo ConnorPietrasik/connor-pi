@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 )
@@ -222,12 +221,4 @@ func (builder *assistantStreamBuilder) settleDeferred() {
 	if builder.turn != nil {
 		builder.turn.settleDeferred()
 	}
-}
-
-// observeCodexFrame observes one raw Codex frame before mapCodexEvents maps it. parseWebSocket (openai-codex-responses.ts:1331-1345) never queues a frame that JSON.parse rejects or a null value, whose `type` read throws, so neither reaches the observer; the mapper reports them.
-func (builder *assistantStreamBuilder) observeCodexFrame(frame []byte) error {
-	if builder.providerEvent == nil || !json.Valid(frame) || string(bytes.TrimSpace(frame)) == "null" {
-		return nil
-	}
-	return builder.observeProviderEvent(frame)
 }

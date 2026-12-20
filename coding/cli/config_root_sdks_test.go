@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
@@ -36,7 +35,7 @@ func TestFreshCLIInPiSharingModeUsesTheXDGConfigRoot(t *testing.T) {
 		"PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_OFFLINE=1", "PI_OFFLINE=1",
 	}
 	ctx := testbudget.Context(t)
-	// A run writes the documentation bundle before its first tool call, and `pig reload` stages the SDKs an extension load would stage.
+	// A run stages the SDKs an extension load would stage.
 	for _, args := range [][]string{
 		{"--model", "test-faux/faux-1", "--no-extensions", "--tools", "ls", "--print", "Run: ls here"},
 		{"reload"},
@@ -50,7 +49,6 @@ func TestFreshCLIInPiSharingModeUsesTheXDGConfigRoot(t *testing.T) {
 
 	pigRoot := filepath.Join(xdg, "pig")
 	for _, want := range []string{
-		filepath.Join(pigdocs.DocsDir(pigRoot), "README.md"),
 		filepath.Join(stagedSDKDir(t, pigRoot, "go"), "go.mod"),
 		filepath.Join(piAgent, "auth.json"),
 	} {

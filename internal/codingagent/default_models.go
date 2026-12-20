@@ -6,7 +6,6 @@ package codingagent
 var DefaultModelPerProviderOrder = []struct{ Provider, ModelID string }{
 	{"ant-ling", "Ling-3.1-flash"},
 	{"openai", "gpt-6.2-sol"},
-	{"openai-codex", "gpt-6.2-sol"},
 	{"radius", "balanced"},
 	{"nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"},
 	{"deepseek", "deepseek-v4-pro"},

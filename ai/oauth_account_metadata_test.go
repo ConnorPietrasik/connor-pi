@@ -2,12 +2,8 @@ package ai
 
 import (
 	"errors"
-	"fmt"
-	"net/http"
 	"path/filepath"
 	"testing"
-	"testing/synctest"
-	"time"
 )
 
 type accountMetadataOAuthProvider struct{ fakeOAuthProvider }
@@ -19,17 +15,6 @@ func (accountMetadataOAuthProvider) RefreshToken(credentials OAuthCredentials) (
 	}
 	credentials.AccountID = "account-new"
 	return credentials, nil
-}
-
-func BenchmarkCodexCredentialMetadata(b *testing.B) {
-	credentials := OAuthCredentials{Access: codexTestTokenForAccount("account-benchmark"), Refresh: "refresh", Expires: 1234}
-	b.ReportAllocs()
-	for b.Loop() {
-		result, err := codexCredentialsFromToken(credentials, nil)
-		if err != nil || result.AccountID != "account-benchmark" {
-			b.Fatalf("credentials=%#v err=%v", result, err)
-		}
-	}
 }
 
 func TestOAuthAccountMetadataPersistsAcrossRefresh(t *testing.T) {
@@ -56,25 +41,4 @@ func TestOAuthAccountMetadataPersistsAcrossRefresh(t *testing.T) {
 	if err != nil || refreshed.AccountID != "account-new" || refreshed.Scope != "scope-retained" {
 		t.Fatalf("auth refresh=%#v err=%v", refreshed, err)
 	}
-}
-
-func TestCodexOAuthRejectsTokenWithoutAccountID(t *testing.T) {
-	probe := mockCodexOAuthUpstream(t, "unused", "ABCD-1234", "5", []codexOAuthReply{codexApprovedReply()})
-	probe.access = "invalid-access-token"
-	_, err := codexLoginForTest(t.Context(), func(OAuthDeviceCodeInfo) {})
-	if err == nil || err.Error() != "Failed to extract accountId from token" {
-		t.Fatalf("error=%v", err)
-	}
-}
-
-func TestCodexOAuthAcceptsZeroTokenExpiry(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		withMockCodexClient(t, func(_ *http.Request) (*http.Response, error) {
-			return codexJSONResp(200, fmt.Sprintf(`{"access_token":%q,"refresh_token":"refresh-token","expires_in":0}`, codexTestToken(t, "account-zero"))), nil
-		})
-		credentials, err := (CodexOAuthProvider{}).RefreshTokenContext(t.Context(), OAuthCredentials{Refresh: "refresh-token"})
-		if err != nil || credentials.Expires != time.Now().UnixMilli() || credentials.AccountID != "account-zero" {
-			t.Fatalf("credentials=%#v err=%v", credentials, err)
-		}
-	})
 }

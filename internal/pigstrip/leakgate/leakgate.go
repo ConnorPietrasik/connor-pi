@@ -40,8 +40,6 @@ var FeatureNames = map[string][]string{
 	pigstrip.WordDictionaries:   {},
 	pigstrip.ExportHTML:         {`--export\b`},
 	pigstrip.SelfUpdate:         {`\bupdate self\b`, `\|self\]`},
-	pigstrip.Changelog:          {`(?i)\bchangelog\b`},
-	pigstrip.Docs:               {`\bpig docs\b`, `\bdocs[/\\]`, `\bits docs\b`, `PiG documentation`},
 	pigstrip.Mermaid:            {`(?i)\bmermaid\b`},
 	pigstrip.PigletBuilder:      {`\bpiglet build\b`, `\bpiglet publish\b`, `\bbuild Piglets\b`},
 }

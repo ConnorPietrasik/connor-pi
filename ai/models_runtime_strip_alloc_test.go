@@ -17,12 +17,12 @@ func newStripLookupTestModels(t *testing.T) *Models {
 	t.Helper()
 	kept := catalogMergeTestModel("custom", "kept-chat", "Kept Chat")
 	kept.ProviderMeta.API = APIOpenAICompletions
-	mistral := catalogMergeTestModel("custom", "mistral-chat", "Mistral Chat")
-	mistral.ProviderMeta.API = APIMistralConversations
+	stripped := catalogMergeTestModel("custom", "anthropic-chat", "Anthropic Chat")
+	stripped.ProviderMeta.API = APIAnthropicMessages
 	img := catalogMergeTestImage("custom", "kept-image", "Kept Image")
 
 	baseline := make([]AnyModel, 0, 24)
-	baseline = append(baseline, kept, mistral, img)
+	baseline = append(baseline, kept, stripped, img)
 	for i := range 20 {
 		m := catalogMergeTestModel("custom", fmt.Sprintf("extra-%02d", i), fmt.Sprintf("Extra %d", i))
 		m.ProviderMeta.API = APIOpenAICompletions
@@ -50,18 +50,18 @@ func newStripLookupTestModels(t *testing.T) *Models {
 func TestStrippedModelLookupAllocatesNothing(t *testing.T) {
 	models := newStripLookupTestModels(t)
 
-	// Confirm the mistral model is visible before stripping .
-	if !pigstrip.Has(pigstrip.ListAPIs, string(APIMistralConversations)) {
-		if got := models.GetModelOfType(ModelTypeChat, "custom", "mistral-chat"); got == nil {
+	// Confirm the anthropic model is visible before stripping .
+	if !pigstrip.Has(pigstrip.ListAPIs, string(APIAnthropicMessages)) {
+		if got := models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat"); got == nil {
 			t.Fatal("unstripped GetModelOfType(chat, custom-chat) = nil, want model")
 		}
 	}
 
 	// Strip after the provider published its catalog; the generation-keyed cache must observe the new strip immediately.
-	t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(APIMistralConversations)))
+	t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(APIAnthropicMessages)))
 
-	if got := models.GetModelOfType(ModelTypeChat, "custom", "mistral-chat"); got != nil {
-		t.Fatalf("GetModelOfType(chat, custom-chat) = %v, want nil while %s is stripped", got, APIMistralConversations)
+	if got := models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat"); got != nil {
+		t.Fatalf("GetModelOfType(chat, custom-chat) = %v, want nil while %s is stripped", got, APIAnthropicMessages)
 	}
 	if got := models.GetModel("custom", "kept-chat"); got == nil {
 		t.Fatal("GetModel(custom, kept-chat) = nil, want kept model")
@@ -90,9 +90,9 @@ func TestStrippedModelLookupAllocatesNothing(t *testing.T) {
 	}
 
 	if allocs := testing.AllocsPerRun(100, func() {
-		stripLookupChatSink = models.GetModel("custom", "mistral-chat")
+		stripLookupChatSink = models.GetModel("custom", "anthropic-chat")
 		if stripLookupChatSink != nil {
-			t.Fatal("stripped mistral-chat returned")
+			t.Fatal("stripped anthropic-chat returned")
 		}
 	}); allocs != 0 {
 		t.Fatalf("GetModel(stripped miss) allocated %.1f allocs/run while stripped, want 0", allocs)
@@ -117,9 +117,9 @@ func TestStrippedModelLookupAllocatesNothing(t *testing.T) {
 	}
 
 	if allocs := testing.AllocsPerRun(100, func() {
-		stripLookupAnySink = models.GetModelOfType(ModelTypeChat, "custom", "mistral-chat")
+		stripLookupAnySink = models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat")
 		if stripLookupAnySink != nil {
-			t.Fatal("stripped typed vertex-chat returned")
+			t.Fatal("stripped typed anthropic-chat returned")
 		}
 	}); allocs != 0 {
 		t.Fatalf("GetModelOfType(stripped miss) allocated %.1f allocs/run while stripped, want 0", allocs)
@@ -186,9 +186,9 @@ func TestStrippedModelLookupConcurrentWithStrip(t *testing.T) {
 					return
 				default:
 					_ = models.GetModel("custom", "kept-chat")
-					_ = models.GetModel("custom", "mistral-chat")
+					_ = models.GetModel("custom", "anthropic-chat")
 					_ = models.GetModelOfType(ModelTypeChat, "custom", "kept-chat")
-					_ = models.GetModelOfType(ModelTypeChat, "custom", "mistral-chat")
+					_ = models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat")
 				}
 			}
 		})
@@ -198,10 +198,10 @@ func TestStrippedModelLookupConcurrentWithStrip(t *testing.T) {
 		readers.Wait()
 	})
 
-	alreadyStripped := pigstrip.Has(pigstrip.ListAPIs, string(APIMistralConversations))
+	alreadyStripped := pigstrip.Has(pigstrip.ListAPIs, string(APIAnthropicMessages))
 	for range 50 {
-		lastUndo = pigstrip.Strip(pigstrip.ListAPIs, string(APIMistralConversations))
-		if got := models.GetModelOfType(ModelTypeChat, "custom", "mistral-chat"); got != nil {
+		lastUndo = pigstrip.Strip(pigstrip.ListAPIs, string(APIAnthropicMessages))
+		if got := models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat"); got != nil {
 			t.Error("GetModelOfType returned a model of a stripped API after Strip returned")
 		}
 		lastUndo()

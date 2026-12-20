@@ -216,7 +216,11 @@ func ExcludePiDocumentation(defaultPrompt string) (string, error) {
 	const documentationEndMarker = "\n</docs>"
 	documentationStart := strings.Index(defaultPrompt, documentationStartMarker)
 	if documentationStart == -1 {
-		return "", errors.New("Default Pi system prompt has no Pi documentation section.")
+		// This build emits no documentation section, so there is nothing to strip.
+		if !strings.Contains(defaultPrompt, "\n<cwd>\n") {
+			return "", errors.New("Default Pi system prompt has no working-directory section.")
+		}
+		return defaultPrompt, nil
 	}
 	documentationEnd := strings.Index(defaultPrompt[documentationStart:], documentationEndMarker)
 	if documentationEnd == -1 {

@@ -113,7 +113,7 @@ func TestCompatRegistryOrderReplacementAndReset(t *testing.T) {
 		return out
 	}
 	// The built-in APIs of compat.go builtinAPIs: the APIs this fork implements no provider for have no entry.
-	builtin := []API{APIOpenAICompletions, APIOpenAIResponses, APIOpenAICodexResponses, APIPiMessages}
+	builtin := []API{APIOpenAICompletions, APIOpenAIResponses, APIPiMessages}
 	resetCompatRegistry(t)
 	if got := apis(); !slices.Equal(got, builtin) {
 		t.Fatalf("built-in order = %v", got)
@@ -344,7 +344,6 @@ func TestEveryLegacyAPIAliasReturnsAStreamThatEndsWithTheRequestFailure(t *testi
 		stream       APIStreamFunction
 		streamSimple APIStreamSimpleFunction
 	}{
-		{"streamOpenAICodexResponses", APIOpenAICodexResponses, StreamOpenAICodexResponses, StreamSimpleOpenAICodexResponses},
 		{"streamOpenAICompletions", APIOpenAICompletions, StreamOpenAICompletions, StreamSimpleOpenAICompletions},
 		{"streamOpenAIResponses", APIOpenAIResponses, StreamOpenAIResponses, StreamSimpleOpenAIResponses},
 	} {
@@ -394,7 +393,7 @@ func TestStreamSimpleContextDispatchesTheSimpleFunctionWithTheNormalizedContext(
 
 // legacy-api-aliases.ts binds each alias to its API module, and the module stamps the reply: the model's api for anthropic-messages.ts:588,
 // mistral-conversations.ts:222, openai-completions.ts:316, openai-responses.ts:162 and pi-messages.ts:184,328; its own api for
-// azure-openai-responses.ts:50, google-generative-ai.ts:71, google-vertex.ts:80, bedrock-converse-stream.ts:140 and openai-codex-responses.ts:249.
+// azure-openai-responses.ts:50, google-generative-ai.ts:71, google-vertex.ts:80, bedrock-converse-stream.ts:140.
 func TestLegacyAPIAliasesStampTheReplyLikeTheirModule(t *testing.T) {
 	transcript := NormalizeContext(compatHello)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -410,7 +409,6 @@ func TestLegacyAPIAliasesStampTheReplyLikeTheirModule(t *testing.T) {
 	}{
 		{"streamOpenAICompletions", StreamOpenAICompletions, StreamSimpleOpenAICompletions, "other-api"},
 		{"streamOpenAIResponses", StreamOpenAIResponses, StreamSimpleOpenAIResponses, "other-api"},
-		{"streamOpenAICodexResponses", StreamOpenAICodexResponses, StreamSimpleOpenAICodexResponses, APIOpenAICodexResponses},
 	}
 	for _, c := range cases {
 		for form, stream := range map[string]StreamFunction{"stream": c.stream, "streamSimple": c.streamSimple} {

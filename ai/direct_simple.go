@@ -8,8 +8,6 @@ import (
 
 // Ports packages/ai/src/api/anthropic-messages.ts
 // Ports packages/ai/src/api/google-generative-ai.ts
-// Ports packages/ai/src/api/mistral-conversations.ts
-// Ports packages/ai/src/api/openai-codex-responses.ts
 // Ports packages/ai/src/api/openai-completions.ts
 // Ports packages/ai/src/api/openai-responses.ts
 
@@ -107,28 +105,12 @@ func directAPIKnown(api API) bool {
 	return false
 }
 
-// ApplyOmittedReasoning sets the native thinking options a simple stream sends for its API: Anthropic disables thinking when `reasoning` is omitted, Google sends `thinking: { enabled: false }` unless the caller supplied native thinking, and OpenAI Codex computes `reasoningEffort` from `Thinking` alone (sending `"none"` on reasoning models when omitted/off so `configuration_update` keeps the prompt cache).
+// ApplyOmittedReasoning sets the native thinking options a simple stream sends for its API: Anthropic disables thinking when `reasoning` is omitted, and Google sends `thinking: { enabled: false }` unless the caller supplied native thinking.
 func ApplyOmittedReasoning(model *Model, options *StreamOptions) {
 	applyOmittedReasoningFor(model.ProviderMeta.API, model, options)
 }
 
 func applyOmittedReasoningFor(api API, model *Model, options *StreamOptions) {
-	if api == APIOpenAICodexResponses {
-		// openai-codex-responses.ts streamSimple computes reasoningEffort from options.reasoning alone;
-		// a caller's raw ReasoningEffort must not leak through, and off/omitted is sent as effort "none"
-		// on reasoning models so with configuration_update items switching to off keeps the prompt cache (#12269).
-		options.ReasoningEffort = ""
-		clamped := ThinkingOff
-		if options.Thinking != "" {
-			clamped = ClampThinkingLevel(model, ModelThinkingLevel(options.Thinking))
-		}
-		if clamped != ThinkingOff {
-			options.ReasoningEffort = string(clamped)
-		} else if model != nil && model.ProviderMeta.Reasoning {
-			options.ReasoningEffort = "none"
-		}
-		return
-	}
 	if options.Thinking != "" {
 		return
 	}

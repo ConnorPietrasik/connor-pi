@@ -1,5 +1,3 @@
-//go:build !pig_strip_docs
-
 package prompts
 
 // pi: packages/coding-agent/src/core/system-prompt.ts
@@ -78,7 +76,6 @@ func TestUpstreamSystemPrompt(t *testing.T) {
 		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:97 — bash row.
 		{"uses shell-specific guidance for bash", Options{Cwd: cwd, Tools: []string{"bash"}}, []string{"Use bash for file operations"}, nil, ""},
 		// .upstream/v0.99.1/packages/coding-agent/test/system-prompt.test.ts:111-121 — D22 owns only the product/docs literals; 0.99.1 adds the MCP servers (docs/mcp.md) destination.
-		{"instructs models to resolve pi docs and examples under absolute base paths", Options{Cwd: cwd}, []string{"- When reading pig docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory", "environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)"}, nil, ""},
 		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:126
 		{"includes custom tools in available tools section when promptSnippet is provided", Options{Cwd: cwd, Tools: []string{"read", "dynamic_tool"}, ToolHints: map[string]string{"dynamic_tool": "Run dynamic test behavior"}}, []string{"- dynamic_tool: Run dynamic test behavior"}, nil, ""},
 		// .upstream/v0.87.1/packages/coding-agent/test/system-prompt.test.ts:140

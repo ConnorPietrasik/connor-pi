@@ -82,9 +82,6 @@ func requestShapes() []requestShape {
 		{name: "openai-responses", reply: responsesReply, path: "/v1", provider: func(base string) ai.Provider {
 			return ai.NewOpenAIResponsesProvider(ai.OpenAIResponsesConfig{BaseURL: base + "/v1", APIKey: "k", Model: "model-a"})
 		}},
-		{name: "openai-codex-responses", reply: responsesReply, path: "", provider: func(base string) ai.Provider {
-			return ai.NewOpenAICodexResponsesProvider(ai.OpenAICodexResponsesConfig{BaseURL: base, APIKey: fakeCodexToken(), Model: "model-a"})
-		}},
 	}, strippableRequestShapes...)
 }
 

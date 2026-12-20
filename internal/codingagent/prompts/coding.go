@@ -55,12 +55,6 @@ type Options struct {
 	AppendSystemPrompt string
 	// ContextFiles are the loaded AGENTS.md and CLAUDE.md files.
 	ContextFiles []struct{ Path, Content string }
-	// PigDocsPath is the local documentation bundle synced by pigdocs. Empty
-	// uses the standard config-root location.
-	PigDocsPath string
-	// PigReadmePath is the README of that bundle; empty is README.md inside PigDocsPath.
-	// upstream: system-prompt.ts:163 getReadmePath()
-	PigReadmePath string
 	// PigExamplesPath is where the examples live; empty is [PigExamplesLocation].
 	// upstream: system-prompt.ts:165 getExamplesPath()
 	PigExamplesPath string
@@ -119,8 +113,6 @@ func BuildSystemPromptSections(o Options) ai.OrderedSections {
 			section{"tools", list + "\n\nAdditional tools may be available."},
 			section{"rules", renderRules(declared, o.ToolGuidelines, o.PromptGuidelines)},
 		)
-		// pig additive (D92): the docs section is absent when docs are stripped; see docs_section.go.
-		sections = append(sections, docsSections(o.PigDocsPath, o.PigReadmePath, o.PigExamplesPath)...)
 		if addendum := strings.TrimSpace(o.CustomPrompt); addendum != "" {
 			sections = append(sections, section{"addendum", addendum})
 		}

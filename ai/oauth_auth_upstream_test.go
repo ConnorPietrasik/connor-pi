@@ -9,19 +9,19 @@ import (
 
 // Ports packages/ai/test/oauth-auth.test.ts:21,30,37,42,47,53,58,64,83,101,130,148.
 func TestOAuthAuthAdaptersUpstream(t *testing.T) {
-	// This fork ships an OAuth flow for openai-codex and openrouter; the rest of upstream's list is cut.
+	// This fork ships an OAuth flow for openrouter; the rest of upstream's list is cut.
 	t.Run("identifies only subscription-backed OAuth flows as subscriptions", func(t *testing.T) {
-		for _, id := range []string{"openai-codex", "openrouter"} {
+		for _, id := range []string{"openrouter"} {
 			method, ok := OAuthProviderAuth(id)
-			if !ok || method.IsSubscription != (id != "openrouter") {
+			if !ok || method.IsSubscription {
 				t.Errorf("%s method=%+v present=%v", id, method, ok)
 			}
-			if got := IsOAuthSubscriptionProvider(id); got != (id != "openrouter") {
+			if got := IsOAuthSubscriptionProvider(id); got {
 				t.Errorf("%s IsOAuthSubscriptionProvider=%v", id, got)
 			}
 		}
 	})
-	for _, id := range []string{"openai-codex", "openrouter"} {
+	for _, id := range []string{"openrouter"} {
 		t.Run(id+" toAuth derives the api key from the access token", func(t *testing.T) {
 			method, ok := OAuthProviderAuth(id)
 			if !ok {

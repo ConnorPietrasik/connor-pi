@@ -30,7 +30,7 @@ func TestRPCPromptRejectsAKeylessProviderOfAnyName(t *testing.T) {
 			f.response("k1")
 			f.finish()
 			r := assertPromptFailure(t, f.seen, "k1")
-			if !strings.HasPrefix(r["error"].(string), "No API key found for "+provider+".\n\nUse /login to log into a provider via OAuth or API key. See:") {
+			if !strings.HasPrefix(r["error"].(string), "No API key found for "+provider+".\n\nUse /login to log into a provider via OAuth or API key.") {
 				t.Fatal(r)
 			}
 			for _, record := range f.seen {

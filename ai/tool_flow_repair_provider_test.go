@@ -20,7 +20,7 @@ func TestRepairToolFlowReachesEveryProviderPayload(t *testing.T) {
 		ToolResultMessage{ToolCallID: "call_orphan_d48", ToolName: "t", Content: []ToolResultMessageContent{TextContent{Text: "stray result d48"}}, Timestamp: 3},
 		UserMessage{Content: UserText("go"), Timestamp: 4},
 	}})
-	for _, api := range []API{APIAnthropicMessages, APIGoogleGenerativeAI, APIMistralConversations, APIOpenAICodexResponses, APIOpenAICompletions, APIOpenAIResponses} {
+	for _, api := range []API{APIAnthropicMessages, APIGoogleGenerativeAI, APIOpenAICompletions, APIOpenAIResponses} {
 		if !BuiltAPI(api) {
 			// A build with this API's pig_strip tag has no provider for the row.
 			continue
@@ -31,11 +31,7 @@ func TestRepairToolFlowReachesEveryProviderPayload(t *testing.T) {
 				model := &Model{ID: "test-model", ProviderMeta: ProviderMetadata{API: api, ProviderID: "test-provider", BaseURL: "https://example.invalid"}, Capabilities: ModelCapabilities{ContextWindow: 10000, MaxOutputTokens: 1000}}
 				sentinel := errors.New("captured")
 				var payload []byte
-				// openai-codex-responses.ts extractAccountId throws before onPayload for a key that is not a ChatGPT token.
 				apiKey := "request-key"
-				if api == APIOpenAICodexResponses {
-					apiKey = codexToken()
-				}
 				options := StreamOptions{APIKey: apiKey, RepairToolFlow: repair, OnPayload: func(value any, _ *Model) (any, error) {
 					encoded, err := json.Marshal(value)
 					if err != nil {

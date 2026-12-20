@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,14 +20,10 @@ func TestResponseIDUpstream(t *testing.T) {
 		{"OpenAI Responses Provider/should expose responseId", "openai", "gpt-5-mini", APIOpenAIResponses},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:75
 		{"Anthropic Provider/should expose responseId", "anthropic", "claude-sonnet-4-5", APIAnthropicMessages},
-		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:93
-		{"Mistral Provider/should expose responseId", "mistral", "mistral-medium-latest", APIMistralConversations},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:99
 		{"GitHub Copilot Provider/OpenAI path should expose responseId", "github-copilot", "gpt-5.3-codex", APIOpenAIResponses},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:104
 		{"GitHub Copilot Provider/Anthropic path should expose responseId", "github-copilot", "claude-sonnet-4.6", APIAnthropicMessages},
-		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:115
-		{"OpenAI Codex Provider/should expose responseId", "openai-codex", "gpt-6.1-sol", APIOpenAICodexResponses},
 	} {
 		if !BuiltAPI(tc.api) {
 			// A build with this API's pig_strip tag has no provider for the row.
@@ -48,9 +43,6 @@ func TestResponseIDUpstream(t *testing.T) {
 				provider = NewOpenAIProvider(OpenAIConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
 			case APIOpenAIResponses:
 				provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", ProviderID: tc.provider, Model: tc.model, BaseURL: server.URL})
-			case APIOpenAICodexResponses:
-				token := "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"https://api.openai.com/auth":{"chatgpt_account_id":"account"}}`)) + ".signature"
-				provider = NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: token, Model: tc.model, BaseURL: server.URL})
 			default:
 				t.Fatal("unexpected API", tc.api)
 			}
@@ -96,7 +88,7 @@ func responseIDWireFixture(api API) string {
 	switch api {
 	case APIGoogleGenerativeAI:
 		return "data: {\"responseId\":\"response-id-fixture\",\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"response id test\"}]},\"finishReason\":\"STOP\"}]}\n\n"
-	case APIOpenAIResponses, APIOpenAICodexResponses:
+	case APIOpenAIResponses:
 		return "data: {\"type\":\"response.created\",\"response\":{\"id\":\"response-id-fixture\"}}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"response-id-fixture\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
 	default:
 		return "data: {\"id\":\"response-id-fixture\",\"choices\":[{\"delta\":{\"content\":\"response id test\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"

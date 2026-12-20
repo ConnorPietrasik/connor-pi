@@ -1,6 +1,6 @@
 package configschema
 
-// Mirrors packages/ai/src/providers/compat-schema.ts, built with pi-schema builders (second part: Anthropic, Mistral and the merged provider schema).
+// Mirrors packages/ai/src/providers/compat-schema.ts, built with pi-schema builders (second part: Anthropic and the merged provider schema).
 
 func AnthropicMessagesCompatSchema() *Schema {
 	return OpenObject([]Prop{
@@ -19,13 +19,6 @@ func AnthropicMessagesCompatSchema() *Schema {
 		optionalCompatBoolean("supportsMessageThreads", D("Whether the endpoint supports Anthropic message threads, which let a request with a session id send only the new messages and continue from the previous reply. Default: true for a baseUrl on api.anthropic.com, false otherwise. Set true for gateways that forward the thread request field.")),
 		Optional("allowedFallbackModels", Array(AnthropicAllowedFallbackModelSchema(), Opt{"maxItems", 3}, D("Models Anthropic accepts for server-side refusal fallback, with local pricing metadata for returned fallback responses. When absent or empty, callers must omit fallbacks; Anthropic rejects the field for models with no permitted fallback targets."))),
 	}, D("Compatibility settings for Anthropic Messages-compatible APIs."), Opt{"additionalProperties", true})
-}
-
-func MistralConversationsCompatSchema() *Schema {
-	return OpenObject([]Prop{
-		optionalCompatBoolean("supportsMidConvoSystemMessages", D("Whether the exact model accepts system messages after the conversation has started. When false, later system messages are folded into the leading system message."), Default(false)),
-		optionalCompatBoolean("supportsStrictMode", D("Whether the model supports strict (schema-constrained) function tools."), Default(false)),
-	}, D("Compatibility settings for the Mistral chat API."), Opt{"additionalProperties", true})
 }
 
 // GoogleCompatSchema is compat-schema.ts GoogleCompatSchema (Pi fe8a6f5dc, #12371).
@@ -50,7 +43,7 @@ func ProviderCompatSchema() *Schema {
 		optionalCompatBoolean("supportsMidConvoSystemMessages", D("Whether the exact model accepts system or developer messages after the conversation has started. When false, later system messages are folded into the leading system message."), Default(false)),
 		optionalSessionAffinityFormat(D("Session-affinity header format. Defaults are API-specific or auto-detected.")),
 		optionalPromptCacheKeyMode(D("Controls the prompt_cache_key request field for openai-completions and openai-responses: auto keeps each API's default, enabled sends it whenever caching is active, disabled never sends it. Default: auto.")),
-		optionalCompatBoolean("supportsMidConvoEffort", D("Whether thinking level changes are sent inside the conversation instead of changing the request's effort, so a change keeps the prompt cache. Used by the anthropic-messages, openai-responses, and openai-codex-responses APIs."), Default(false)),
+		optionalCompatBoolean("supportsMidConvoEffort", D("Whether thinking level changes are sent inside the conversation instead of changing the request's effort, so a change keeps the prompt cache. Used by the anthropic-messages and openai-responses APIs."), Default(false)),
 		optionalCompatBoolean("supportsLongCacheRetention", D("Whether the provider supports long prompt cache retention. Defaults are API-specific or auto-detected.")),
 		optionalCompatBoolean("supportsStrictMode", D("Whether the provider supports strict tool schemas. Defaults are API-specific.")),
 		optionalCompatBoolean("supportsOpenAIGrammarTools", D("Whether the provider supports OpenAI custom tools with Lark or regex grammar formats. When false, grammar-constrained tools fall back to normal function tools."), Default(false)),
@@ -126,9 +119,7 @@ func CompatSchemasByApi() []CompatSchemaEntry {
 	return []CompatSchemaEntry{
 		{"openai-completions", "OpenAICompletionsCompatSchema"},
 		{"openai-responses", "OpenAIResponsesCompatSchema"},
-		{"openai-codex-responses", "OpenAIResponsesCompatSchema"},
 		{"anthropic-messages", "AnthropicMessagesCompatSchema"},
-		{"mistral-conversations", "MistralConversationsCompatSchema"},
 		{"google-generative-ai", "GoogleCompatSchema"},
 		{"typesafe-system-one", "SystemOneCompatSchema"},
 	}
@@ -142,8 +133,6 @@ func compatSchemaNamed(name string) *Schema {
 		return OpenAIResponsesCompatSchema()
 	case "AnthropicMessagesCompatSchema":
 		return AnthropicMessagesCompatSchema()
-	case "MistralConversationsCompatSchema":
-		return MistralConversationsCompatSchema()
 	case "GoogleCompatSchema":
 		return GoogleCompatSchema()
 	case "SystemOneCompatSchema":

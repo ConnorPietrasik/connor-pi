@@ -26,41 +26,10 @@ func TestStripExportHTMLBuildOmitsExportPackage(t *testing.T) {
 	assertStripBuildOmits(t, pigstrip.ExportHTML, "github.com/Pi-in-Go/PiG/internal/codingagent/export")
 }
 
-// A pig_strip_docs build compiles coding/cli's docs_command.go out, so it does not link internal/pigdocs and its
-// content/*.md bundle.
-func TestStripDocsBuildOmitsPigdocs(t *testing.T) {
-	assertStripBuildOmits(t, pigstrip.Docs, "github.com/Pi-in-Go/PiG/internal/pigdocs")
-}
-
 // A pig_strip_piglet_builder build compiles coding/cli's piglet_builder_command.go out, so it does not link
 // coding/pigletbuild.
 func TestStripPigletBuilderBuildOmitsPigletbuild(t *testing.T) {
 	assertStripBuildOmits(t, pigstrip.PigletBuilder, "github.com/Pi-in-Go/PiG/coding/pigletbuild")
-}
-
-// A Piglet that strips docs, at runtime or by compiling them out of its Binary, answers `pig docs` with the stripped
-// message and exit 1 and writes no bundle. Stock prints the docs directory.
-func TestStripDocsCommandReportsStripped(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("PIG_HOME", home)
-	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.Docs) {
-		stdout, _, code := captureStdoutStderr(t, func() int { return runPigPreSessionCommand([]string{"docs", "path"}) })
-		if code != 0 || !strings.HasPrefix(stdout, home) {
-			t.Fatalf("stock `pig docs path`: exit %d, stdout %q", code, stdout)
-		}
-	}
-	// Stock `pig docs path` wrote its bundle; the stripped startup must leave home as it is.
-	before := fileTreeOf(t, home)
-	t.Cleanup(pigstrip.Strip(pigstrip.ListFeatures, pigstrip.Docs))
-	stdout, stderr, code := captureStdoutStderr(t, func() int { return runPigPreSessionCommand([]string{"docs", "path"}) })
-	if want := "pig: pig docs is stripped from this Piglet (strip.features: docs)\n"; code != 1 || stdout != "" || stderr != want {
-		t.Fatalf("stripped `pig docs path`: exit %d, stdout %q, stderr %q, want %q", code, stdout, stderr, want)
-	}
-	prepareDocsBundle()
-	writeDocsBundle()
-	if after := fileTreeOf(t, home); !slices.Equal(after, before) {
-		t.Fatalf("stripped startup wrote under PIG_HOME: before %v, after %v", before, after)
-	}
 }
 
 // A Piglet that strips the Piglet builder, at runtime or by compiling it out of its Binary, answers `pig piglet build`

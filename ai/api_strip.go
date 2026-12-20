@@ -15,7 +15,5 @@ func StrippableAPIs() []API {
 		APIAnthropicMessages,
 		APIGoogleGenerativeAI,
 		APIGoogleInteractions,
-		APIMistralConversations,
-		APIOpenAICodexResponses,
 	}
 }

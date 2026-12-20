@@ -2,8 +2,7 @@ package ai
 
 import "testing"
 
-// packages/ai/src/utils/retry.ts:3-4 builds both provider error patterns with new RegExp(..., "i"), and openai-codex-responses.ts:136 tests
-// /rate.?limit|overloaded|service.?unavailable|upstream.?connect|connection.?refused/i. Non-unicode JavaScript: "." stops at \r, U+2028 and
+// packages/ai/src/utils/retry.ts:3-4 builds both provider error patterns with new RegExp(..., "i"). Non-unicode JavaScript: "." stops at \r, U+2028 and
 // U+2029, and /i folds neither U+017F onto s nor U+212A onto k (Node 24: /rate.?limit/i.test("rate\rlimit") and
 // /too many requests/i.test("too many requeſts") are false). Go's "." and (?i) match all of these.
 func TestProviderRetryPatternsMatchLikeJavaScript(t *testing.T) {
@@ -37,21 +36,6 @@ func TestProviderRetryPatternsMatchLikeJavaScript(t *testing.T) {
 	if !retryable("Monthly uſage limit reached 429") || retryable("MONTHLY USAGE LIMIT REACHED 429") {
 		t.Error("the non-retryable limit pattern must fold ASCII letters only")
 	}
-	for text, want := range map[string]bool{
-		"Rate limit":              true,
-		"rate\rlimit":             false,
-		"Connection Refused":      true,
-		"connection\u2028refused": false,
-		"upſtream connect":        false,
-	} {
-		if got := codexRetryableMessage.MatchString(text); got != want {
-			t.Errorf("codexRetryableMessage(%q) = %v, want %v", text, got, want)
-		}
-	}
-	if codexTerminalRateLimit.MatchString("quota exceedeſ") == false && codexTerminalRateLimit.MatchString("Quota Exceeded") {
-		return
-	}
-	t.Error("codexTerminalRateLimit must fold ASCII letters only")
 }
 
 // packages/ai/src/utils/retry.ts:32-34 (Pi 1.1.0, #10543): server_busy and "servers are currently busy" provider errors are retried instead of ending the turn.

@@ -1,14 +1,9 @@
-//go:build !pig_strip_docs
-
 package prompts
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 )
 
 // Cases 8-14 of packages/coding-agent/test/system-prompt.test.ts (111-209). Keep their original inputs and strengthen substring/count checks to complete emitted-section equality. D22 owns only the PiG product and documentation-location literals.
@@ -19,14 +14,6 @@ func TestUpstreamSystemPromptSecondHalfExactSections(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("PIG_HOME", home)
-	docsRoot := pigdocs.DocsDir(home)
-	docs := "<docs>\nPiG documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):\n" +
-		"- Main documentation: " + filepath.Join(docsRoot, "README.md") + "\n" +
-		"- Additional docs: " + docsRoot + "\n" +
-		"- Examples: https://github.com/Pi-in-Go/PiG/tree/main/examples (extensions, custom tools, SDK)\n" +
-		"- When reading pig docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n" +
-		"- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)\n" +
-		"- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.\n</docs>"
 	const toolsTail = "\n\nAdditional tools may be available.\n</tools>"
 	const rulesTail = "\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>"
 	const skills = `<skills>
@@ -47,7 +34,6 @@ Resolve relative paths against the skill's directory (parent of SKILL.md). Use a
 		name, section, want string
 		opts                Options
 	}{
-		{"111 docs absolute bases", "docs", docs, Options{Cwd: cwd}},
 		{"126 custom tool snippet", "tools", "<tools>\n- dynamic_tool: Run dynamic test behavior" + toolsTail, Options{Cwd: cwd, Tools: []string{"read", "dynamic_tool"}, ToolHints: map[string]string{"dynamic_tool": "Run dynamic test behavior"}}},
 		{"140 omitted custom snippet", "tools", "<tools>\n(none)" + toolsTail, Options{Cwd: cwd, Tools: []string{"read", "dynamic_tool"}}},
 		{"153 appended guideline", "rules", "<rules>\n- Use dynamic_tool for project summaries." + rulesTail, Options{Cwd: cwd, Tools: []string{"read", "dynamic_tool"}, PromptGuidelines: []string{"Use dynamic_tool for project summaries."}}},

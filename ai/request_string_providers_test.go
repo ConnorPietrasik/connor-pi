@@ -1,5 +1,3 @@
-//go:build !pig_strip_mistral_conversations
-
 package ai
 
 import (
@@ -53,13 +51,6 @@ func testProviderEncodesEachLargeToolResultOnce(t *testing.T, shape streamFrameS
 	response := shape.body(1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		if r.Header.Get("Content-Encoding") == "zstd" {
-			// The Codex SSE body is compressed as Pi's compressRequestBodyZstd does; the encoding is a property of the JSON inside it.
-			var err error
-			if body, err = decodeZstdFrameForTest(body); err != nil {
-				t.Error(err)
-			}
-		}
 		bodies = append(bodies, body)
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = io.WriteString(w, response)
@@ -248,7 +239,7 @@ func TestProvidersSendTheSameBodyForEveryLargeStringOfARequest(t *testing.T) {
 	conversation := func(api API, provider, model string) []Message {
 		var messages []Message
 		for index := range 3 {
-			// Nine letters: Mistral's own tool call ids.
+			// Nine-letter tool call ids.
 			id := strings.Repeat(string(rune('a'+index)), 9)
 			messages = append(messages,
 				UserMessage{Content: UserContentBlocks{TextContent{Text: large()}, ImageContent{Data: image, MimeType: "image/png"}}},
@@ -262,12 +253,10 @@ func TestProvidersSendTheSameBodyForEveryLargeStringOfARequest(t *testing.T) {
 		return append(messages, UserMessage{Content: UserText(large())})
 	}
 	models := map[string][3]string{
-		"openai-completions":     {string(APIOpenAICompletions), "openai", "gpt-bench"},
-		"openai-responses":       {string(APIOpenAIResponses), "openai", "gpt-bench"},
-		"openai-codex-responses": {string(APIOpenAICodexResponses), "openai-codex", "gpt-bench"},
-		"anthropic":              {string(APIAnthropicMessages), "anthropic", "claude-bench"},
-		"google":                 {string(APIGoogleGenerativeAI), "google", "gemini-2.5-flash"},
-		"mistral":                {string(APIMistralConversations), "mistral", "mistral-bench"},
+		"openai-completions": {string(APIOpenAICompletions), "openai", "gpt-bench"},
+		"openai-responses":   {string(APIOpenAIResponses), "openai", "gpt-bench"},
+		"anthropic":          {string(APIAnthropicMessages), "anthropic", "claude-bench"},
+		"google":             {string(APIGoogleGenerativeAI), "google", "gemini-2.5-flash"},
 	}
 	tools := []ToolSchema{{Name: "write", Description: large(), Parameters: map[string]any{"type": "object", "properties": map[string]any{"path": map[string]any{"type": "string", "description": large()}}}}}
 	system := large()
@@ -284,8 +273,8 @@ func TestProvidersSendTheSameBodyForEveryLargeStringOfARequest(t *testing.T) {
 		}
 		messages := conversation(API(model[0]), model[1], model[2])
 		for _, hook := range []string{"none", "returns the payload", "returns a replacement object"} {
-			// Google and Mistral read the payload's fields, so a replacement object of another shape is an error there.
-			if hook == "returns a replacement object" && (strings.HasPrefix(shape.name, "google") || strings.HasPrefix(shape.name, "mistral")) {
+			// Google reads the payload's fields, so a replacement object of another shape is an error there.
+			if hook == "returns a replacement object" && strings.HasPrefix(shape.name, "google") {
 				continue
 			}
 			var body []byte

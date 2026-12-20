@@ -168,7 +168,6 @@ type SlashContext struct {
 	CopyClipboard func(text string) error
 	CostSummary   func() string
 	ShowHotkeys   func()
-	ShowChangelog func()
 
 	// All registered commands: set by Dispatch before calling Handler
 	// so /help can enumerate the live set.
@@ -350,7 +349,6 @@ type SlashContext struct {
 	ProbeSelectList        func() (string, error)
 	ProbeOAuthShared       func() (string, error)
 	ProbeOAuthCallbackPage func() (string, error)
-	ProbeOAuthCodex        func() (string, error)
 
 	// Provider metadata and modal callbacks for /login and /logout.
 	LoginProviders     func() []tui.OAuthProvider
@@ -638,7 +636,7 @@ func BuiltinSlashCommands() []BuiltinSlashCommand {
 }
 
 // featureCommands are the built-in commands that only show a strippable feature, by command name.
-var featureCommands = map[string]string{"changelog": pigstrip.Changelog}
+var featureCommands = map[string]string{}
 
 // upstreamBuiltinCommandNames is the set of names in Pi's BUILTIN_SLASH_COMMANDS (core/slash-commands.ts): the commands /help and
 // autocomplete list. The hidden /debug and the parity harness probes dispatch but are not in Pi's list, so an extension command may
@@ -669,7 +667,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 		{Name: "copy", Description: "Copy last agent message to clipboard", Handler: copyHandler},
 		{Name: "name", Description: "Set session display name", TakesArguments: true, Handler: nameHandler},
 		{Name: "session", Description: "Show session info and stats", Handler: sessionHandler},
-		{Name: "changelog", Description: "Show changelog entries", Handler: changelogHandler},
 		{Name: "hotkeys", Description: "Show all keyboard shortcuts", Handler: hotkeysHandler},
 		{Name: "fork", Description: "Create a new fork from a previous user message", AdditiveArguments: func(rest string, headless bool) bool { return headless && widthx.JSTrim(rest) != "" }, Handler: forkHandler},
 		{Name: "clone", Description: "Duplicate the current session at the current position", Handler: cloneHandler},
@@ -695,7 +692,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 			BuiltinSlashCommand{Name: "probe-select-list", Description: "Parity harness SelectList probe", Handler: probeSelectListHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-shared", Description: "Parity harness OAuth shared probe", Handler: probeOAuthSharedHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-callback-page", Description: "Parity harness OAuth callback page probe", Handler: probeOAuthCallbackPageHandler},
-			BuiltinSlashCommand{Name: "probe-oauth-codex", Description: "Parity harness OpenAI Codex OAuth probe", Handler: probeOAuthCodexHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-openrouter", Description: "Parity harness OpenRouter OAuth probe", Handler: probeOAuthOpenRouterHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-xai", Description: "Parity harness xAI OAuth probe", Handler: probeOAuthXaiHandler},
 		)
@@ -782,20 +778,8 @@ func probeOAuthCallbackPageHandler(sc *SlashContext) error {
 	return nil
 }
 
-func probeOAuthCodexHandler(sc *SlashContext) error {
-	if sc.ProbeOAuthCodex == nil {
-		return fmt.Errorf("codex oauth probe unavailable")
-	}
-	out, err := sc.ProbeOAuthCodex()
-	if err != nil {
-		return err
-	}
-	sc.Append(out)
-	return nil
-}
-
 // probeOAuthOpenRouterHandler and probeOAuthXaiHandler call package-level probes
-// directly. Unlike the anthropic/codex probes, these need nothing from
+// directly. Unlike the anthropic probe, these need nothing from
 // InteractiveMode, so they avoid the SlashContext function-field wiring.
 func probeOAuthOpenRouterHandler(sc *SlashContext) error {
 	out, err := probeOAuthOpenRouter()

@@ -325,7 +325,6 @@
       "type": "string",
       "enum": [
         "/bug",
-        "/changelog",
         "/clone",
         "/compact",
         "/copy",
@@ -366,16 +365,12 @@
       "enum": [
         "anthropic-messages",
         "google-generative-ai",
-        "google-interactions",
-        "mistral-conversations",
-        "openai-codex-responses"
+        "google-interactions"
       ]
     },
     "stripFeatureId": {
       "type": "string",
       "enum": [
-        "changelog",
-        "docs",
         "export-html",
         "extension-sdk-go",
         "extension-sdk-lisp",

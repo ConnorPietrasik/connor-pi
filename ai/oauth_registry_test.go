@@ -145,10 +145,10 @@ func TestAuthStorage_ProjectIDRoundTrip(t *testing.T) {
 	}
 }
 
-func TestCodexOAuthProvider_GetAPIKeyAccessToken(t *testing.T) {
-	p, ok := GetOAuthProvider("openai-codex")
+func TestOpenRouterOAuthProvider_GetAPIKeyAccessToken(t *testing.T) {
+	p, ok := GetOAuthProvider("openrouter")
 	if !ok {
-		t.Fatal("missing openai-codex provider")
+		t.Fatal("missing openrouter provider")
 	}
 	got := p.GetAPIKey(OAuthCredentials{Access: "access.jwt"})
 	if got != "access.jwt" {

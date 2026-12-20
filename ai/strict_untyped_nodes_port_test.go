@@ -65,9 +65,6 @@ func requestOfTool(t *testing.T, api strictWireAPI, tool ToolSchema) (map[string
 	var first map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
-		if r.Header.Get("Content-Encoding") == "zstd" {
-			raw, _ = decodeZstdFrameForTest(raw)
-		}
 		if first == nil {
 			_ = json.Unmarshal(raw, &first)
 		}

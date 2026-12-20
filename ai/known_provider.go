@@ -9,7 +9,6 @@ const (
 	KnownProviderGoogle                    KnownProvider = "google"
 	KnownProviderGoogleAIUltra             KnownProvider = "google-ai-ultra"
 	KnownProviderOpenai                    KnownProvider = "openai"
-	KnownProviderOpenaiCodex               KnownProvider = "openai-codex"
 	KnownProviderRadius                    KnownProvider = "radius"
 	KnownProviderTypesafe                  KnownProvider = "typesafe"
 	KnownProviderNvidia                    KnownProvider = "nvidia"

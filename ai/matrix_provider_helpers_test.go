@@ -15,11 +15,6 @@ func newMatrixProviderWithKey(t *testing.T, m *GeneratedModel, url string, oauth
 		return NewOpenAIProvider(OpenAIConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Compat: m.Compat})
 	case APIOpenAIResponses:
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Compat: m.Compat, IsReasoning: m.Reasoning})
-	case APIOpenAICodexResponses:
-		if key == "matrix-key" {
-			key = codexTestToken(t, "matrix-account")
-		}
-		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: key, Model: m.ID, ProviderID: m.Provider, BaseURL: url, Compat: m.Compat})
 	default:
 		t.Fatalf("unsupported matrix API %s for %s/%s", m.API, m.Provider, m.ID)
 		return nil

@@ -20,8 +20,6 @@ func TestOAuthCredentialMembersFollowPiFlowLiterals(t *testing.T) {
 			`{"type":"oauth","refresh":"r","access":"a","expires":7}`},
 		{"kimi-coding.ts:260 and xai.ts:137-142", OAuthCredentials{Refresh: "r", Access: "a", Expires: 7, order: credentialKeyOrder{keys: accessFirstCredentialMembers}},
 			`{"type":"oauth","access":"a","refresh":"r","expires":7}`},
-		{"openai-codex.ts:323-329", OAuthCredentials{Refresh: "r", Access: "a", Expires: 7, AccountID: "acct", order: credentialKeyOrder{keys: codexCredentialMembers}},
-			`{"type":"oauth","access":"a","refresh":"r","expires":7,"accountId":"acct"}`},
 		{"radius.ts:127-133", OAuthCredentials{Refresh: "r", Access: "a", Expires: 7, Scope: "sc", order: credentialKeyOrder{keys: radiusCredentialMembers}},
 			`{"type":"oauth","access":"a","refresh":"r","expires":7,"scope":"sc"}`},
 	}

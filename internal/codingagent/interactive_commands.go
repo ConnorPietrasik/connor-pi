@@ -374,8 +374,7 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 			snap.Cost = totals.cost
 			return formatCostSummary(snap, m.opts.Model)
 		},
-		ShowHotkeys:   m.handleHotkeysCommand,
-		ShowChangelog: m.handleChangelogCommand,
+		ShowHotkeys: m.handleHotkeysCommand,
 
 		// Session ops.
 		CurrentSession: func() *Session { return m.currentSession() },
@@ -1162,7 +1161,6 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 		ProbeSelectList:        m.probeSelectList,
 		ProbeOAuthShared:       m.probeOAuthShared,
 		ProbeOAuthCallbackPage: m.probeOAuthCallbackPage,
-		ProbeOAuthCodex:        m.probeOAuthCodex,
 		LoginProviders:         func() []tui.OAuthProvider { return m.getLoginProviderOptions() },
 		LogoutProviders:        m.getLogoutProviderOptions,
 		SelectAuthMethod:       m.showLoginAuthTypeSelector,

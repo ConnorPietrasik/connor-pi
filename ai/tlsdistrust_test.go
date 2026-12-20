@@ -66,17 +66,6 @@ func TestStreamingTransportHookNamesTheCA(t *testing.T) {
 	}
 }
 
-func TestCodexWebSocketTLSConfigChecksTheChain(t *testing.T) {
-	config := codexWebSocketTLSConfig()
-	if config.VerifyConnection == nil {
-		t.Fatal("the WebSocket TLS config has no VerifyConnection hook")
-	}
-	err := config.VerifyConnection(tlsdistrusttest.BlockedState("chatgpt.com", tlsdistrusttest.EmSignRootG1(t), compromisedTLSIntermediate(t)))
-	if !errors.Is(err, tlsdistrust.ErrDistrusted) {
-		t.Fatalf("VerifyConnection on a chain through a compromised CA = %v, want ErrDistrusted", err)
-	}
-}
-
 func TestStreamingTransportRefusesTheRemovedRoots(t *testing.T) {
 	clearProxyEnv(t)
 	transport, ok := newStreamingTransport(false).(*proxyTunnelTransport)

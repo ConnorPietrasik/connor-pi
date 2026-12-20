@@ -42,15 +42,13 @@ func TestProviderConfigAPIFieldUsesAIAPI(t *testing.T) {
 func TestKnownAPIsCoverUpstreamUnion(t *testing.T) {
 	upstreamKnownAPIs := []ai.API{
 		ai.APIOpenAICompletions,
-		ai.APIMistralConversations,
 		ai.APIOpenAIResponses,
-		ai.APIOpenAICodexResponses,
 		ai.APIAnthropicMessages,
 		ai.APIGoogleGenerativeAI,
 		ai.APIPiMessages,
 	}
-	if len(upstreamKnownAPIs) != 7 {
-		t.Errorf("KnownAPIs count = %d, want 7 (the upstream union of types.ts:7-15 less the cloud APIs this fork deleted)",
+	if len(upstreamKnownAPIs) != 5 {
+		t.Errorf("KnownAPIs count = %d, want 5 (the upstream union of types.ts:7-15 less the cloud APIs this fork deleted)",
 			len(upstreamKnownAPIs))
 	}
 	// Compile-time check that each constant is typed `ai.API`, not

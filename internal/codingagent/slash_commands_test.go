@@ -752,10 +752,9 @@ func TestFormatNumber(t *testing.T) {
 func TestBuiltinSlashCommandsFollowUpstreamOrder(t *testing.T) {
 	want := []string{
 		"settings", "model", "tree", "thinking", "scoped-models", "export", "import", "share", "bug",
-		"copy", "name", "session", "changelog", "hotkeys", "fork", "clone", "trust", "login", "logout",
+		"copy", "name", "session", "hotkeys", "fork", "clone", "trust", "login", "logout",
 		"new", "compact", "resume", "reload", "quit",
 	}
-	want = slices.DeleteFunc(want, strippedFeatureCommand) // a build that strips the changelog has no /changelog
 	var got []string
 	for _, cmd := range BuiltinSlashCommands() {
 		if cmd.Hidden || strings.HasPrefix(cmd.Name, "probe-") {

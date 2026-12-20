@@ -414,9 +414,7 @@ func runOAuthProviderLogin(ctx context.Context, provider ai.OAuthProviderInterfa
 
 func sortedOAuthProviders() []ai.OAuthProviderInterface {
 	providers := ai.GetOAuthProviders()
-	order := map[string]int{
-		"openai-codex": 0,
-	}
+	order := map[string]int{}
 	sortx.Func(providers, func(a, b ai.OAuthProviderInterface) int {
 		aiOrder, aok := order[a.ID()]
 		biOrder, bok := order[b.ID()]

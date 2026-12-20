@@ -15,7 +15,6 @@ var knownIDs = map[string][]string{
 	},
 	ListCommands: {
 		"/bug",
-		"/changelog",
 		"/clone",
 		"/compact",
 		"/copy",
@@ -51,12 +50,8 @@ var knownIDs = map[string][]string{
 		"anthropic-messages",
 		"google-generative-ai",
 		"google-interactions",
-		"mistral-conversations",
-		"openai-codex-responses",
 	},
 	ListFeatures: {
-		"changelog",
-		"docs",
 		"export-html",
 		"extension-sdk-go",
 		"extension-sdk-lisp",

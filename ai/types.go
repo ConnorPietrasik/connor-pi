@@ -52,14 +52,12 @@ type API string
 //
 // upstream: types.ts:7-15
 const (
-	APIOpenAICompletions    API = "openai-completions"
-	APIMistralConversations API = "mistral-conversations"
-	APIOpenAIResponses      API = "openai-responses"
-	APIOpenAICodexResponses API = "openai-codex-responses"
-	APIAnthropicMessages    API = "anthropic-messages"
-	APIGoogleGenerativeAI   API = "google-generative-ai"
-	APIGoogleInteractions   API = "google-interactions"
-	APIPiMessages           API = "pi-messages"
+	APIOpenAICompletions  API = "openai-completions"
+	APIOpenAIResponses    API = "openai-responses"
+	APIAnthropicMessages  API = "anthropic-messages"
+	APIGoogleGenerativeAI API = "google-generative-ai"
+	APIGoogleInteractions API = "google-interactions"
+	APIPiMessages         API = "pi-messages"
 )
 
 // ─── Content Types ────────────────────────────────────────────────────────────
@@ -894,15 +892,15 @@ type StreamOptions struct {
 	// RequestMetadataOrder is the insertion order of RequestMetadata's keys on the wire.
 	// Keys missing from it follow in sorted order. Callers that decode the metadata from JSON fill it.
 	RequestMetadataOrder []string `json:"-"`
-	// ServiceTier is the OpenAI Responses and Codex service_tier request value (OpenAIResponsesOptions.serviceTier).
+	// ServiceTier is the OpenAI Responses service_tier request value (OpenAIResponsesOptions.serviceTier).
 	ServiceTier string `json:"serviceTier,omitempty"`
-	// TextVerbosity is the Codex text verbosity ("low", "medium" or "high"); empty is "low" (OpenAICodexResponsesOptions.textVerbosity).
+	// TextVerbosity is a provider text verbosity ("low", "medium" or "high").
 	TextVerbosity string `json:"textVerbosity,omitempty"`
-	// ReasoningEffort is the raw OpenAI-compatible or Mistral API effort. Unlike the provider-neutral Thinking level, it is mapped but not clamped so the provider can reject unsupported values.
+	// ReasoningEffort is the raw OpenAI-compatible API effort. Unlike the provider-neutral Thinking level, it is mapped but not clamped so the provider can reject unsupported values.
 	ReasoningEffort string
 	// ReasoningSummary is the raw OpenAI Responses reasoning summary mode ("auto", "detailed" or "concise"). Without an effort it requests medium effort.
 	ReasoningSummary string `json:"reasoningSummary,omitempty"`
-	// PromptMode is the raw Mistral prompt mode, independent of provider-neutral Thinking.
+	// PromptMode is a raw provider prompt mode, independent of provider-neutral Thinking.
 	PromptMode string `json:"promptMode,omitempty"`
 	// IsReasoning indicates whether the model supports extended reasoning.
 	// Used by providers to decide developer vs system role and reasoning_effort gating.
@@ -949,7 +947,7 @@ type StreamOptions struct {
 	// Transport requests a provider-specific streaming transport.
 	// Empty lets the provider choose its default.
 	Transport Transport
-	// TimeoutMs bounds the full Mistral request through SSE consumption, and response headers or stream idleness for other supported providers. Nil selects the provider default; zero remains explicit and follows the selected provider's timeout semantics.
+	// TimeoutMs bounds the full request through SSE consumption, and response headers or stream idleness for other supported providers. Nil selects the provider default; zero remains explicit and follows the selected provider's timeout semantics.
 	TimeoutMs *int `json:"timeoutMs,omitempty"`
 	// WebSocketConnectTimeoutMs bounds only the opening handshake. Nil selects the provider default; zero explicitly disables it.
 	WebSocketConnectTimeoutMs *int `json:"websocketConnectTimeoutMs,omitempty"`

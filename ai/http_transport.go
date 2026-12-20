@@ -286,9 +286,7 @@ func newStreamingHTTPClient(insecure bool) *http.Client {
 
 // streamingHTTPClientNoRetry builds the streaming client without the provider
 // retry transport, for providers upstream does not wrap with
-// retryProviderRequest. Only mistral-conversations is excluded: retrying it
-// when maxRetries>0 would diverge from upstream, which leaves it on the SDK's
-// own (disabled) retries.
+// retryProviderRequest.
 func streamingHTTPClientNoRetry() *http.Client {
 	client := baseStreamingHTTPClient(false)
 	client.Transport = &nodeFetchTransport{base: &sseIdleTransport{base: client.Transport}, connectionIdle: true}

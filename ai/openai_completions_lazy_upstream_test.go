@@ -1,5 +1,3 @@
-//go:build !pig_strip_mistral_conversations && !pig_strip_openai_codex_responses
-
 package ai
 
 import "testing"

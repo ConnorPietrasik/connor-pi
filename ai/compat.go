@@ -127,7 +127,6 @@ var builtinAPIs = []struct {
 }{
 	{APIOpenAICompletions, OpenAICompletionsAPI},
 	{APIOpenAIResponses, OpenAIResponsesAPI},
-	{APIOpenAICodexResponses, OpenAICodexResponsesAPI},
 	{APIPiMessages, PiMessagesAPI},
 }
 

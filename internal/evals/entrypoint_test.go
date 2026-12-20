@@ -11,8 +11,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 )
 
 func TestParseEntrypointArgsReadsWhatTheHostPasses(t *testing.T) {
@@ -151,9 +149,6 @@ func TestAssertDocumentationFollowsTheVariant(t *testing.T) {
 // check requires absent, including the ones pig itself never materializes.
 func TestRemovePigDocumentationRemovesEveryNameEntrypointChecks(t *testing.T) {
 	root := t.TempDir()
-	if _, err := pigdocs.Sync(root); err != nil {
-		t.Fatal(err)
-	}
 	for _, name := range []string{"README.md", "CHANGELOG.md"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)

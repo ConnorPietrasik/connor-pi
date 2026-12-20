@@ -7,10 +7,10 @@ import (
 
 func TestTagMapsIDsToBuildTags(t *testing.T) {
 	for id, want := range map[string]string{
-		"mcp":                   "pig_strip_mcp",
-		"llama.cpp":             "pig_strip_llama_cpp",
-		"mistral-conversations": "pig_strip_mistral_conversations",
-		"node-extensions":       "pig_strip_node_extensions",
+		"mcp":                "pig_strip_mcp",
+		"llama.cpp":          "pig_strip_llama_cpp",
+		"anthropic-messages": "pig_strip_anthropic_messages",
+		"node-extensions":    "pig_strip_node_extensions",
 	} {
 		if got := Tag(id); got != want {
 			t.Errorf("Tag(%q) = %q, want %q", id, got, want)
@@ -36,21 +36,21 @@ func hideRecords(t *testing.T) {
 
 func TestStripHasAndUndo(t *testing.T) {
 	hideRecords(t)
-	if Has(ListFeatures, Docs) {
-		t.Fatal("a fresh process strips docs")
+	if Has(ListFeatures, Mermaid) {
+		t.Fatal("a fresh process strips mermaid")
 	}
-	undo := Strip(ListFeatures, Docs)
-	again := Strip(ListFeatures, Docs)
-	if !Has(ListFeatures, Docs) || Has(ListAPIs, Docs) {
-		t.Fatal("Strip did not record exactly features/docs")
+	undo := Strip(ListFeatures, Mermaid)
+	again := Strip(ListFeatures, Mermaid)
+	if !Has(ListFeatures, Mermaid) || Has(ListAPIs, Mermaid) {
+		t.Fatal("Strip did not record exactly features/mermaid")
 	}
 	again()
-	if !Has(ListFeatures, Docs) {
+	if !Has(ListFeatures, Mermaid) {
 		t.Fatal("undoing a repeated Strip removed the first one")
 	}
 	undo()
-	if Has(ListFeatures, Docs) {
-		t.Fatal("undo left features/docs stripped")
+	if Has(ListFeatures, Mermaid) {
+		t.Fatal("undo left features/mermaid stripped")
 	}
 	if got, want := Error("HTML export", ListFeatures, ExportHTML).Error(), "HTML export is stripped from this Piglet (strip.features: export-html)"; got != want {
 		t.Fatalf("Error = %q, want %q", got, want)
@@ -62,8 +62,7 @@ func TestFeatureIDsAreStable(t *testing.T) {
 	want := []string{
 		"themes", "skills", "prompt-templates",
 		"node-extensions", "extension-sdk-go", "extension-sdk-rust", "extension-sdk-python", "extension-sdk-lisp",
-		"syntax-highlight", "word-dictionaries", "export-html", "self-update", "changelog",
-		"docs", "mermaid", "piglet-builder",
+		"syntax-highlight", "word-dictionaries", "export-html", "self-update", "mermaid", "piglet-builder",
 	}
 	if got := Features(); !slices.Equal(got, want) {
 		t.Fatalf("Features() = %v, want %v", got, want)

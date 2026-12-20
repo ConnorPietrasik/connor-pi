@@ -10,8 +10,8 @@ func TestOpenAIResponsesReplaysToolCallsWithStatusCompleted(t *testing.T) {
 	model := &Model{
 		ID: "gpt-6.2-sol",
 		ProviderMeta: ProviderMetadata{
-			ProviderID: "openai-codex",
-			API:        APIOpenAICodexResponses,
+			ProviderID: "openai",
+			API:        APIOpenAIResponses,
 		},
 	}
 	assistant := AssistantMessage{
@@ -34,7 +34,7 @@ func TestOpenAIResponsesReplaysToolCallsWithStatusCompleted(t *testing.T) {
 		},
 	})
 
-	items, err := ConvertResponsesMessages(model, ctx, map[string]bool{"openai-codex": true}, ConvertResponsesMessagesOptions{
+	items, err := ConvertResponsesMessages(model, ctx, map[string]bool{"openai": true}, ConvertResponsesMessagesOptions{
 		GrammarToolInputProperties: map[string]string{"codemode": "code"},
 	})
 	if err != nil {

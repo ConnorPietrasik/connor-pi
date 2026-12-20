@@ -15,7 +15,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/piglogin"
 	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/internal/configroot"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 	"github.com/Pi-in-Go/PiG/tui"
 	"github.com/Pi-in-Go/PiG/tui/widthx"
 )
@@ -217,12 +216,9 @@ const compactHints = "escape interrupt · ctrl+c/ctrl+d clear/exit · / commands
 
 const pressLine = "Press ctrl+o to show full startup help and loaded resources."
 
-// onboardingLine is the self-help line of the built-in header; a build that strips docs has no docs to look up (startup_header.go).
+// onboardingLine is the self-help line of the built-in header (startup_header.go).
 func onboardingLine() string {
-	if pigstrip.Has(pigstrip.ListFeatures, pigstrip.Docs) {
-		return "PiG can explain its own features. Ask it how to use or extend PiG."
-	}
-	return "PiG can explain its own features and look up its docs. Ask it how to use or extend PiG."
+	return "PiG can explain its own features. Ask it how to use or extend PiG."
 }
 
 // D2: the pig head takes Pi's logo slot. Its first line carries the version and its other lines the header's next lines,

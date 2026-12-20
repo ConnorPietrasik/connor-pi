@@ -17,7 +17,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/internal/coding/pigidentity"
 	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 )
 
@@ -141,18 +140,6 @@ func userAgentProviderCases(t *testing.T) []userAgentProviderCase {
 			},
 			sse: userAgentOpenAIResponsesSSE,
 		},
-		{
-			name: "openai-codex-responses",
-			build: func(client *http.Client) Provider {
-				p, ok := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestTokenForAccount("user-agent"), Model: "gpt-5"}).(*openAIResponsesProvider)
-				if !ok {
-					t.Fatal("NewOpenAICodexResponsesProvider did not return *openAIResponsesProvider")
-				}
-				p.client = client
-				return p
-			},
-			sse: userAgentOpenAIResponsesSSE,
-		},
 	}
 }
 
@@ -170,9 +157,6 @@ func TestProviderDefaultUserAgent(t *testing.T) {
 			var header http.Header
 			provider := tc.build(sseClient(&header, tc.sse))
 			opts := StreamOptions{}
-			if provider.ID() == string(APIOpenAICodexResponses) {
-				opts.Transport = TransportSSE
-			}
 			drainProviderStream(t, provider, opts)
 			if got := header.Get("User-Agent"); got != want {
 				t.Errorf("User-Agent = %q, want %q", got, want)
@@ -208,20 +192,6 @@ func TestProviderUserAgentOverridePrecedence(t *testing.T) {
 			sse:           userAgentOpenAIResponsesSSE,
 			optionsHeader: ProviderHeaders{"User-Agent": new("request-client")},
 		},
-		{
-			name: "openai-codex-responses request header outranks model header",
-			build: func(client *http.Client, extraHeaders map[string]string) Provider {
-				p, ok := NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{APIKey: codexTestTokenForAccount("user-agent"), Model: "gpt-5"}).(*openAIResponsesProvider)
-				if !ok {
-					t.Fatal("NewOpenAICodexResponsesProvider did not return *openAIResponsesProvider")
-				}
-				p.cfg.ExtraHeaders = extraHeaders
-				p.client = client
-				return p
-			},
-			sse:           userAgentOpenAIResponsesSSE,
-			optionsHeader: ProviderHeaders{"User-Agent": new("request-client")},
-		},
 	} {
 		if api, _, _ := strings.Cut(tc.name, " "); !BuiltAPI(API(api)) {
 			// A build with this API's pig_strip tag has no provider for the row.
@@ -231,9 +201,6 @@ func TestProviderUserAgentOverridePrecedence(t *testing.T) {
 			var header http.Header
 			provider := tc.build(sseClient(&header, tc.sse), map[string]string{"User-Agent": "model-client"})
 			opts := StreamOptions{}
-			if provider.ID() == string(APIOpenAICodexResponses) {
-				opts.Transport = TransportSSE
-			}
 			want := "model-client"
 			if tc.optionsHeader != nil {
 				opts.Headers = tc.optionsHeader
@@ -244,19 +211,5 @@ func TestProviderUserAgentOverridePrecedence(t *testing.T) {
 				t.Errorf("User-Agent = %q, want %q", got, want)
 			}
 		})
-	}
-}
-
-// openai-codex-stream.test.ts "lets model and caller headers override originator and User-Agent" (#10429): the identity headers are defaults, Authorization is not.
-// The WebSocket handshake builds the same base headers the HTTP request would carry: a model header wins over the
-// default Originator, a caller header over the default User-Agent. The stream half of this probe went with the
-// openai-codex-responses API this fork strips.
-func TestCodexWebSocketHeadersOverrideOriginatorAndUserAgent(t *testing.T) {
-	ws := codexWebSocketHeaders(ClientIdentityTarget{}, nil, map[string]string{"originator": "my-app"}, ProviderHeaders{"user-agent": new("my-app/1.0")}, "token", "acct", "request")
-	if ws.Get("originator") != "my-app" || ws.Get("User-Agent") != "my-app/1.0" {
-		t.Errorf("websocket originator = %q, User-Agent = %q", ws.Get("originator"), ws.Get("User-Agent"))
-	}
-	if defaults := codexWebSocketHeaders(ClientIdentityTarget{}, nil, nil, nil, "token", "acct", "request"); defaults.Get("User-Agent") != FormatUserAgent(nil) || defaults.Get("originator") != pigidentity.CodexOriginator {
-		t.Errorf("default websocket identity = %q / %q", defaults.Get("originator"), defaults.Get("User-Agent"))
 	}
 }

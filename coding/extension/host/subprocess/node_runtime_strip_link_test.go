@@ -36,22 +36,6 @@ func skipWithoutNodeExtensions(t testing.TB) {
 	}
 }
 
-// The node-extensions tag no longer removes a runtime archive, because PiG embeds none. What it still selects is
-// ai's zstd fallback: Codex request bodies are compressed by klauspost in every other build (ai/zstd_codex.go).
-// A cmd/pig links the decoder anyway through the docs bundle, the changelog and the SDK bundles, so what this
-// guards is a Piglet Binary that strips those too; see TestFullStripBuildOfCmdPigLinksNoZstd.
-func TestStripNodeExtensionsSelectsTheRawZstdFallback(t *testing.T) {
-	const runtimeTag = "pig_strip_node_extensions"
-	const zstd = "github.com/klauspost/compress/zstd"
-	const pkg = "github.com/Pi-in-Go/PiG/ai"
-	if stock := stripGoList(t, "", "-deps", pkg); !slices.Contains(stock, zstd) {
-		t.Errorf("the stock ai package does not link %s", zstd)
-	}
-	if stripped := stripGoList(t, runtimeTag, "-deps", pkg); slices.ContainsFunc(stripped, func(p string) bool { return p == zstd || strings.HasPrefix(p, zstd+"/") }) {
-		t.Errorf("a %s build of the ai package links %s", runtimeTag, zstd)
-	}
-}
-
 // D92: a cmd/pig built with every Piglet strip tag links no zstd decoder. Each zstd frame (the Node runtime pack, the docs
 // bundle, the changelog, the SDK bundles) is stripped by some tag, so the decoder goes with the last of them.
 func TestFullStripBuildOfCmdPigLinksNoZstd(t *testing.T) {

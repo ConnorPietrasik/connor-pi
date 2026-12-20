@@ -20,12 +20,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"syscall"
 
 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
-	"github.com/Pi-in-Go/PiG/internal/pigdocs"
 )
 
 // EntrypointConfig locates the image's contents.
@@ -63,44 +61,18 @@ func assertWorkspace(config EntrypointConfig, variant string) error {
 	return assertDocumentation(variant)
 }
 
-// assertDocumentation is entrypoint.ts:48-62 over what PiG's agent sees. A pig run materializes its embedded
-// documentation under the config root it starts with, so the check materializes a fresh root, applies the variant's
-// removal, and then asserts the result: without_docs leaves no README.md, CHANGELOG.md, docs or examples; with_docs
-// leaves README.md and models.md in docs, non-empty, with every embedded page present. PiG's bundle has no
-// CHANGELOG.md or examples directory (D22), so with_docs cannot require them.
+// assertDocumentation verifies the eval root carries no documentation bundle: this build ships none, so both
+// documentation variants see a docs-free root.
 func assertDocumentation(variant string) error {
 	root, err := os.MkdirTemp("", "pig-eval-docs-")
 	if err != nil {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(root) }()
-	if _, err := pigdocs.Sync(root); err != nil {
-		return err
-	}
 	switch DocumentationVariant(variant) {
-	case DocumentationVariantWithoutDocs:
-		if err := removePigDocumentation(root); err != nil {
-			return err
-		}
-		for _, name := range []string{"README.md", "CHANGELOG.md", "docs", "examples"} {
-			if _, err := os.Lstat(filepath.Join(root, name)); err == nil {
-				return fmt.Errorf("without_docs contains pig %s.", name)
-			}
-		}
-		return nil
-	case DocumentationVariantWithDocs:
-		docs := pigdocs.DocsDir(root)
-		names := pigdocs.List()
-		for _, required := range []string{"README.md", "models.md"} {
-			if !slices.Contains(names, required) {
-				return fmt.Errorf("Missing documentation: %s", filepath.Join(docs, required))
-			}
-		}
-		for _, name := range names {
-			path := filepath.Join(docs, name)
-			if data, err := os.ReadFile(path); err != nil || len(data) == 0 {
-				return fmt.Errorf("Missing documentation: %s", path)
-			}
+	case DocumentationVariantWithoutDocs, DocumentationVariantWithDocs:
+		if _, err := os.Lstat(filepath.Join(root, "docs")); err == nil {
+			return fmt.Errorf("eval root unexpectedly contains a docs bundle")
 		}
 		return nil
 	}

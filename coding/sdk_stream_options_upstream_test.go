@@ -58,7 +58,7 @@ func captureSDKStreamOptions(t *testing.T, api ai.API, settings icodingagent.Set
 
 // .upstream/v0.99.1/packages/coding-agent/test/sdk-stream-options.test.ts:203,209
 func TestSDKStreamOptionsDefaultsTimeoutForEveryProvider(t *testing.T) {
-	for _, api := range []ai.API{ai.APIOpenAICodexResponses, ai.APIOpenAICompletions} {
+	for _, api := range []ai.API{ai.APIOpenAIResponses, ai.APIOpenAICompletions} {
 		t.Run(string(api), func(t *testing.T) {
 			got := captureSDKStreamOptions(t, api, icodingagent.Settings{HTTPIdleTimeoutMs: new(1234)}, ai.StreamOptions{}, nil)
 			if got.TimeoutMs == nil || *got.TimeoutMs != 1234 {
@@ -70,7 +70,7 @@ func TestSDKStreamOptionsDefaultsTimeoutForEveryProvider(t *testing.T) {
 
 // .upstream/v0.99.1/packages/coding-agent/test/sdk-stream-options.test.ts:215
 func TestSDKRequestTimeoutOverridesIdleTimeout(t *testing.T) {
-	got := captureSDKStreamOptions(t, ai.APIOpenAICodexResponses, icodingagent.Settings{HTTPIdleTimeoutMs: new(1234)}, ai.StreamOptions{TimeoutMs: new(0)}, nil)
+	got := captureSDKStreamOptions(t, ai.APIOpenAIResponses, icodingagent.Settings{HTTPIdleTimeoutMs: new(1234)}, ai.StreamOptions{TimeoutMs: new(0)}, nil)
 	if got.TimeoutMs == nil || *got.TimeoutMs != 0 {
 		t.Fatalf("timeoutMs=%v", got.TimeoutMs)
 	}
@@ -78,7 +78,7 @@ func TestSDKRequestTimeoutOverridesIdleTimeout(t *testing.T) {
 
 // .upstream/v0.99.1/packages/coding-agent/test/sdk-stream-options.test.ts:225
 func TestSDKForwardsWebSocketConnectTimeoutFromSettings(t *testing.T) {
-	got := captureSDKStreamOptions(t, ai.APIOpenAICodexResponses, icodingagent.Settings{WebSocketConnectTimeoutMs: new(1234)}, ai.StreamOptions{}, nil)
+	got := captureSDKStreamOptions(t, ai.APIOpenAIResponses, icodingagent.Settings{WebSocketConnectTimeoutMs: new(1234)}, ai.StreamOptions{}, nil)
 	if got.WebSocketConnectTimeoutMs == nil || *got.WebSocketConnectTimeoutMs != 1234 {
 		t.Fatalf("websocketConnectTimeoutMs=%v", got.WebSocketConnectTimeoutMs)
 	}
@@ -86,7 +86,7 @@ func TestSDKForwardsWebSocketConnectTimeoutFromSettings(t *testing.T) {
 
 // .upstream/v0.99.1/packages/coding-agent/test/sdk-stream-options.test.ts:231
 func TestSDKRequestWebSocketTimeoutOverridesSettings(t *testing.T) {
-	got := captureSDKStreamOptions(t, ai.APIOpenAICodexResponses, icodingagent.Settings{WebSocketConnectTimeoutMs: new(1234)}, ai.StreamOptions{WebSocketConnectTimeoutMs: new(0)}, nil)
+	got := captureSDKStreamOptions(t, ai.APIOpenAIResponses, icodingagent.Settings{WebSocketConnectTimeoutMs: new(1234)}, ai.StreamOptions{WebSocketConnectTimeoutMs: new(0)}, nil)
 	if got.WebSocketConnectTimeoutMs == nil || *got.WebSocketConnectTimeoutMs != 0 {
 		t.Fatalf("websocketConnectTimeoutMs=%v", got.WebSocketConnectTimeoutMs)
 	}

@@ -59,7 +59,7 @@ func oauthToAuth(providerID string, provider OAuthProviderInterface) func(Creden
 		switch providerID {
 		case "kimi-coding":
 			return ModelAuth{Headers: ProviderHeaders{"Authorization": new("Bearer " + credential.Access)}}, nil
-		case "anthropic", "openai-codex", "openrouter", "xai":
+		case "anthropic", "openrouter", "xai":
 			return ModelAuth{APIKey: credential.Access}, nil
 		}
 		return ModelAuth{APIKey: provider.GetAPIKey(credentialToOAuth(credential))}, nil
@@ -133,7 +133,6 @@ var builtinOAuthNames = map[string]struct {
 	subscription bool
 }{
 	"anthropic":    {"Anthropic (Claude Pro/Max)", true},
-	"openai-codex": {"OpenAI (ChatGPT Plus/Pro)", true},
 	"openrouter":   {"OpenRouter OAuth", false},
 	"radius":       {"Radius", false},
 }
@@ -188,7 +187,7 @@ func oauthCredentialStore(provider OAuthProviderInterface) OAuthCredentialStore 
 }
 
 // builtinAPIKeyAuth mirrors each built-in upstream provider's api-key auth.
-// openai-codex is OAuth-only. Like Pi's provider modules, which each construct their auth once, every built-in provider has one API-key method that all callers share; the methods are stateless and nothing modifies them.
+// Like Pi's provider modules, which each construct their auth once, every built-in provider has one API-key method that all callers share; the methods are stateless and nothing modifies them.
 func builtinAPIKeyAuth(providerID string) (*APIKeyAuth, bool) {
 	auth, ok := builtinAPIKeyAuths()[providerID]
 	return auth, ok
@@ -206,9 +205,7 @@ var builtinAPIKeyAuths = sync.OnceValue(func() map[string]*APIKeyAuth {
 })
 
 // builtinAPIKeyAuthMethods are the providers whose API-key auth is not the environment-variable method of builtinAPIKeyNames.
-var builtinAPIKeyAuthMethods = map[string]func() *APIKeyAuth{
-	"openai-codex": func() *APIKeyAuth { return nil },
-}
+var builtinAPIKeyAuthMethods = map[string]func() *APIKeyAuth{}
 
 func newBuiltinAPIKeyAuth(providerID string) (*APIKeyAuth, bool) {
 	if method, ok := builtinAPIKeyAuthMethods[providerID]; ok {

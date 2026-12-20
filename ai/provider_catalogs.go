@@ -153,17 +153,6 @@ func NVIDIAImageModels() ImageModelCatalog { return imageModelCatalog("nvidia") 
 // NVIDIAClassifierModels is NVIDIA_CLASSIFIER_MODELS.
 func NVIDIAClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("nvidia") }
 
-// OpenAICodexModels is OPENAI_CODEX_MODELS.
-func OpenAICodexModels() ChatModelCatalog { return chatModelCatalog("openai-codex") }
-
-// OpenAICodexImageModels is OPENAI_CODEX_IMAGE_MODELS.
-func OpenAICodexImageModels() ImageModelCatalog { return imageModelCatalog("openai-codex") }
-
-// OpenAICodexClassifierModels is OPENAI_CODEX_CLASSIFIER_MODELS.
-func OpenAICodexClassifierModels() ClassifierModelCatalog {
-	return classifierModelCatalog("openai-codex")
-}
-
 // OpenAIModels is OPENAI_MODELS.
 func OpenAIModels() ChatModelCatalog { return chatModelCatalog("openai") }
 

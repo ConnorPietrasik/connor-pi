@@ -109,7 +109,7 @@ func leakSurfaces() []leakSurface {
 			return strings.Join(out, "\n")
 		}},
 		{name: "system prompt docs section", lists: []string{pigstrip.ListExtensions, pigstrip.ListFeatures}, render: func(*testing.T) string {
-			return prompts.BuildDefaultPrompt(prompts.Options{Cwd: "/work", Tools: []string{}, PigDocsPath: "/pig/docs"})
+			return prompts.BuildDefaultPrompt(prompts.Options{Cwd: "/work", Tools: []string{}})
 		}},
 		{name: "provider login help", lists: []string{pigstrip.ListCommands, pigstrip.ListFeatures}, render: func(*testing.T) string {
 			return FormatNoModelsAvailableMessage() + "\n" + FormatNoModelSelectedMessage() + "\n" + FormatNoAPIKeyFoundMessage("openai")

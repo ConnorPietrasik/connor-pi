@@ -26,7 +26,6 @@ func providerCatalogCases() []providerCatalogCase {
 		{"moonshotai-cn", MoonshotAICNModels, MoonshotAICNImageModels, MoonshotAICNClassifierModels},
 		{"moonshotai", MoonshotAIModels, MoonshotAIImageModels, MoonshotAIClassifierModels},
 		{"nvidia", NVIDIAModels, NVIDIAImageModels, NVIDIAClassifierModels},
-		{"openai-codex", OpenAICodexModels, OpenAICodexImageModels, OpenAICodexClassifierModels},
 		{"openai", OpenAIModels, OpenAIImageModels, OpenAIClassifierModels},
 		{"opencode-go", OpenCodeGoModels, OpenCodeGoImageModels, OpenCodeGoClassifierModels},
 		{"opencode", OpenCodeModels, OpenCodeImageModels, OpenCodeClassifierModels},

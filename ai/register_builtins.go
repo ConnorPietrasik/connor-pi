@@ -24,13 +24,6 @@ var builtInProviders = map[API]ProviderFactory{
 			BaseURL: baseURL,
 		})
 	},
-	APIOpenAICodexResponses: func(apiKey, model, baseURL string) Provider {
-		return NewOpenAICodexResponsesProvider(OpenAICodexResponsesConfig{
-			APIKey:  apiKey,
-			Model:   model,
-			BaseURL: baseURL,
-		})
-	},
 	APIPiMessages: func(apiKey, model, baseURL string) Provider {
 		return NewPiMessagesProvider(PiMessagesConfig{
 			APIKey:     apiKey,

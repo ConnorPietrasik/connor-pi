@@ -8,16 +8,12 @@ import (
 
 // Pi streamSimple dispatches every built-in api.
 func TestDirectSimpleAuthenticationReachesRealConverters(t *testing.T) {
-	for _, api := range []API{APIAnthropicMessages, APIGoogleGenerativeAI, APIMistralConversations, APIOpenAICodexResponses, APIOpenAICompletions, APIOpenAIResponses} {
+	for _, api := range []API{APIAnthropicMessages, APIGoogleGenerativeAI, APIOpenAICompletions, APIOpenAIResponses} {
 		t.Run(string(api), func(t *testing.T) {
 			model := &Model{ID: "test-model", ProviderMeta: ProviderMetadata{API: api, ProviderID: "test-provider", BaseURL: "https://example.invalid"}, Capabilities: ModelCapabilities{ContextWindow: 10000, MaxOutputTokens: 1000}}
 			sentinel := errors.New("captured")
 			called := false
-			// openai-codex-responses.ts extractAccountId throws before onPayload for a key that is not a ChatGPT token.
 			apiKey := "request-key"
-			if api == APIOpenAICodexResponses {
-				apiKey = codexToken()
-			}
 			stream, err := StreamSimple(t.Context(), model, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("Hi")}}}), StreamOptions{APIKey: apiKey, OnPayload: func(any, *Model) (any, error) { called = true; return nil, sentinel }})
 			if !BuiltAPI(api) {
 				// A build with this API's pig_strip tag fails the call with the strip before it builds a payload.
@@ -53,7 +49,7 @@ func TestDirectSimpleAuthenticationReachesRealConverters(t *testing.T) {
 }
 
 func TestDirectSimpleAuthHeadersMatchAPIRequirements(t *testing.T) {
-	for _, api := range []API{APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIGoogleGenerativeAI, APIMistralConversations, APIOpenAICodexResponses} {
+	for _, api := range []API{APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIGoogleGenerativeAI} {
 		for _, name := range []string{"Authorization", "X-Api-Key", "Other"} {
 			for _, value := range []*string{nil, new(""), new(" \t"), new("credential")} {
 				want := value != nil && *value == "credential" && ((api == APIAnthropicMessages && name != "Other") || ((api == APIOpenAICompletions || api == APIOpenAIResponses) && (name == "Authorization" || name == "Cf-Aig-Authorization")))

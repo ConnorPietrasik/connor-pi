@@ -1,10 +1,7 @@
-//go:build !pig_strip_mistral_conversations
-
 package ai
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -111,47 +108,4 @@ func BenchmarkRequestLargeWriteFollowUp(b *testing.B) {
 			build()
 		}
 	})
-}
-
-// codexContinuationBody is a Codex request body with items input items of about 1 KB each.
-func codexContinuationBody(items int) []byte {
-	input := make([]any, items)
-	for i := range input {
-		input[i] = map[string]any{"type": "message", "role": "user", "content": []any{map[string]any{"type": "input_text", "text": fmt.Sprintf("%d %s", i, strings.Repeat("text <b> & ", 90))}}}
-	}
-	body, err := marshalRequestBody(map[string]any{"model": "gpt-5", "store": false, "stream": true, "instructions": "i", "input": input, "tool_choice": "auto"})
-	if err != nil {
-		panic(err)
-	}
-	return body
-}
-
-// BenchmarkCodexWebSocketContinuation is a cached WebSocket turn at 2,000 input items: read the body, compare it with the previous
-// request and response, write the delta message and keep the request for the next turn.
-func BenchmarkCodexWebSocketContinuation(b *testing.B) {
-	previous, body := codexContinuationBody(1998), codexContinuationBody(2000)
-	last, err := readCodexRequest(previous)
-	if err != nil {
-		b.Fatal(err)
-	}
-	response := []any{map[string]any{"type": "message", "role": "user", "content": []any{map[string]any{"type": "input_text", "text": fmt.Sprintf("%d %s", 1998, strings.Repeat("text <b> & ", 90))}}}}
-	responseItem, _ := marshalRequestBody(response[0])
-	continuation := &codexWebSocketContinuation{lastRest: last.rest(), lastResponseID: "resp_1", baseline: append(slices.Clone(last.input), responseItem)}
-	b.ReportAllocs()
-	for b.Loop() {
-		entry := &codexWebSocketEntry{continuation: continuation}
-		request, err := readCodexRequest(body)
-		if err != nil {
-			b.Fatal(err)
-		}
-		delta := cachedCodexDelta(entry, request)
-		if delta == nil || delta.count != 1 {
-			b.Fatalf("no continuation: %+v", delta)
-		}
-		if _, err := codexWebSocketMessage(request, delta); err != nil {
-			b.Fatal(err)
-		}
-		item, _ := marshalRequestBody(response[0])
-		_ = &codexWebSocketContinuation{lastRest: request.rest(), baseline: append(slices.Clone(request.input), item)}
-	}
 }
