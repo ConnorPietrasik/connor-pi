@@ -93,9 +93,6 @@ type RequestAuthRuntime struct {
 	configError string
 	configOrder []string
 
-	// radius holds the built-in Radius provider and one per models.json
-	// "oauth": "radius" gateway, as upstream configureRadiusProviders.
-	radius      map[string]*ai.RadiusProvider
 	modelsStore ai.ModelsStore
 
 	providers         []*RuntimeProvider
@@ -134,7 +131,6 @@ func NewRequestAuthRuntime(ctx context.Context, options RequestAuthRuntimeOption
 		runtime.config, runtime.configError = registry.readConfig()
 		runtime.configOrder = modelsJSONProviderOrder(filepath.Join(options.AgentDir, "models.json"))
 	}
-	runtime.configureRadiusProviders()
 	runtime.rebuildProviders()
 	if options.RefreshOnCreate {
 		runtime.Refresh(ctx)
@@ -148,25 +144,6 @@ func (r *RequestAuthRuntime) configProvider(providerID string) (providerConfig, 
 	}
 	config, ok := r.config.Providers[providerID]
 	return config, ok
-}
-
-// configureRadiusProviders mirrors upstream configureRadiusProviders.
-func (r *RequestAuthRuntime) configureRadiusProviders() {
-	// The default built-in is all.ts:169 radiusProvider(), with no options.
-	r.radius = map[string]*ai.RadiusProvider{RadiusProviderID: ai.NewRadiusGatewayProvider(ai.RadiusProviderOptions{})}
-	if r.config == nil {
-		return
-	}
-	for providerID, config := range r.config.Providers {
-		if config.OAuth == nil || config.OAuth.Kind != "radius" || config.BaseURL == "" {
-			continue
-		}
-		name := config.Name
-		if name == "" {
-			name = providerID
-		}
-		r.radius[providerID] = ai.NewRadiusGatewayProvider(ai.RadiusProviderOptions{ID: providerID, Name: name, Gateway: radiusBaseURLVersionSuffix.ReplaceAllString(config.BaseURL, "")})
-	}
 }
 
 // rebuildProviders composes built-ins first, in catalog order, then
@@ -208,10 +185,6 @@ func (r *RequestAuthRuntime) composeProvider(providerID string) *RuntimeProvider
 	hasBase := baseErr == nil
 	baseName := ai.ProviderDisplayName(providerID)
 	baseModels := builtinRuntimeModels(providerID)
-	if radius := r.radius[providerID]; radius != nil {
-		base, hasBase, baseModels = radius.Auth(), true, radiusRuntimeModels(radius)
-		baseName = radius.Name()
-	}
 	config, hasConfig := r.configProvider(providerID)
 	if !hasBase && !hasConfig {
 		return nil
@@ -254,15 +227,6 @@ func builtinRuntimeModels(providerID string) []RuntimeModel {
 			Reasoning: model.Reasoning,
 			Headers:   ai.ProviderHeadersFromStrings(model.Headers),
 		})
-	}
-	return models
-}
-
-func radiusRuntimeModels(provider *ai.RadiusProvider) []RuntimeModel {
-	catalog := provider.GetModels()
-	models := make([]RuntimeModel, 0, len(catalog))
-	for _, model := range catalog {
-		models = append(models, RuntimeModel{Provider: model.ProviderMeta.ProviderID, ID: model.ID, Name: model.DisplayName, Reasoning: model.ProviderMeta.Reasoning, Rank: model.Rank, Label: model.Label})
 	}
 	return models
 }
@@ -772,31 +736,9 @@ func (r *RequestAuthRuntime) Refresh(ctx context.Context) {
 	r.availabilityError = ""
 }
 
-// refreshCatalogs mirrors the offline part of upstream Models.refresh for
-// Radius providers: the stored catalog, or a legacy catalog imported from a
-// stored OAuth credential, replaces the dynamic models. Upstream
-// ModelRuntime.create drops the per-provider refresh errors, and so does this.
+// refreshCatalogs restores dynamic catalogs from the models store without
+// network access, then recomposes the providers.
 func (r *RequestAuthRuntime) refreshCatalogs(ctx context.Context) {
-	for _, providerID := range slices.Sorted(maps.Keys(r.radius)) {
-		provider := r.radius[providerID]
-		stored, err := r.modelsStore.Read(ctx, providerID)
-		if err != nil {
-			continue
-		}
-		credential, err := r.credentials.Read(ctx, providerID)
-		if err != nil {
-			continue
-		}
-		_ = provider.RefreshModels(ctx, ai.RefreshModelsContext{Credential: credential, Stored: stored, Publish: func(publication ai.ModelsPublication) (bool, error) {
-			if publication.Persist != nil {
-				if err := r.modelsStore.Write(ctx, providerID, *publication.Persist); err != nil {
-					return false, err
-				}
-			}
-			publication.Update()
-			return true, nil
-		}})
-	}
 	r.rebuildProviders()
 }
 

@@ -20,27 +20,11 @@ func TestProviderRequestFailureTextIsPis(t *testing.T) {
 	for name, tc := range map[string]struct {
 		provider Provider
 		want     string
-	}{
-		"pi-messages transport": {NewPiMessagesProvider(PiMessagesConfig{BaseURL: server.URL, APIKey: "k", Model: "pi-1", ProviderID: "radius"}), "fetch failed"},
-	} {
+	}{} {
 		t.Run(name, func(t *testing.T) {
 			if result := transportErrorTestResult(t, tc.provider); result.StopReason != StopReasonError || result.ErrorMessage != tc.want {
 				t.Fatalf("result = reason %q error %q, want %q", result.StopReason, result.ErrorMessage, tc.want)
 			}
 		})
-	}
-}
-
-// pi-messages.ts createErrorEvent builds its error message as an object literal with errorMessage before timestamp, unlike the
-// other API modules, whose output object exists (timestamp included) before the request.
-func TestPiMessagesErrorListsErrorMessageBeforeTimestampLikePi(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		connection, _ := closeHTTPConnection(t, writer)
-		_ = connection.Close()
-	}))
-	defer server.Close()
-	result := transportErrorTestResult(t, NewPiMessagesProvider(PiMessagesConfig{BaseURL: server.URL, APIKey: "k", Model: "pi-1", ProviderID: "radius"}))
-	if !result.ErrorBeforeTimestamp {
-		t.Fatalf("pi-messages error message lists timestamp first: %#v", result)
 	}
 }

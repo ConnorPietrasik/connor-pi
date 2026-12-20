@@ -12,11 +12,11 @@ func TestNoExtensionsSkipsBuiltInExtensionsButExplicitBuiltinStillLoads(t *testi
 	for _, tt := range []struct {
 		name  string
 		flags []string
-		llama bool
+		mcp   bool
 	}{
-		{"default loads the built-in llama.cpp extension", nil, true},
+		{"default loads the built-in mcp extension", nil, true},
 		{"--no-extensions skips it", []string{"--no-extensions"}, false},
-		{"--no-extensions -e builtin:llama.cpp loads it", []string{"--no-extensions", "-e", "builtin:llama.cpp"}, true},
+		{"--no-extensions -e builtin:mcp loads it", []string{"--no-extensions", "-e", "builtin:mcp"}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
@@ -38,8 +38,8 @@ func TestNoExtensionsSkipsBuiltInExtensionsButExplicitBuiltinStillLoads(t *testi
 						builtin = append(builtin, command["name"].(string))
 					}
 				}
-				if got := slices.Contains(builtin, "llama"); got != tt.llama {
-					t.Fatalf("built-in commands = %v; llama loaded = %v, want %v", builtin, got, tt.llama)
+				if got := slices.Contains(builtin, "mcp"); got != tt.mcp {
+					t.Fatalf("built-in commands = %v; mcp loaded = %v, want %v", builtin, got, tt.mcp)
 				}
 				return true
 			})

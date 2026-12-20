@@ -25,7 +25,6 @@ func TestClassifiersEndWithTheOutcomeOfTheRequestLifecycle(t *testing.T) {
 	}{
 		{"openai-decisions", ClassifyOpenAIDecisions, openAIDecisionsTestModel(), openAIDecisionsTestContext()},
 		{"typesafe-system-one", ClassifyTypesafeSystemOne, typesafeTestModel(), typesafeTestContext()},
-		{"llama-cpp", ClassifyLlamaCpp, llamaTestModel(), llamaTestContext()},
 	}
 	for _, c := range classifiers {
 		t.Run(c.name+"/cancelled while the request is in flight", func(t *testing.T) {

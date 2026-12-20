@@ -1,7 +1,6 @@
 package codingagent
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -142,40 +141,6 @@ func (m *InteractiveMode) probeOAuthCallbackPage() (string, error) {
 		strings.Contains(errorPage, "Authentication failed") && strings.Contains(errorPage, "bad &lt;tag&gt;"),
 		!strings.Contains(errorPage, "<tag>") && strings.Contains(errorPage, "&amp; more"),
 		strings.Contains(errorPage, "line1") && strings.Contains(errorPage, "line2")), nil
-}
-
-// probeOAuthOpenRouter drives the OpenRouter PKCE flow through its manual-code
-// path against a stubbed token endpoint, proving the key exchange carries the
-// PKCE verifier + S256 method and yields a permanent (non-expiring) key. Not a
-// method: it needs nothing from InteractiveMode.
-func probeOAuthOpenRouter() (string, error) {
-	var gotBody string
-	creds, err := withMockDefaultClient(func(req *http.Request) (*http.Response, error) {
-		if req.URL.String() == "https://openrouter.ai/api/v1/auth/keys" {
-			body, _ := io.ReadAll(req.Body)
-			gotBody = string(body)
-			return jsonResponse(200, `{"key":"or-key"}`), nil
-		}
-		return nil, fmt.Errorf("unexpected openrouter request: %s %s", req.Method, req.URL.String())
-	}, func() (ai.OAuthCredentials, error) {
-		return ai.LoginOpenRouter(context.Background(), ai.OAuthLoginCallbacks{
-			OnAuth:            func(ai.OAuthAuthInfo) {},
-			OnManualCodeInput: func() (string, error) { return "or-code", nil },
-			OnProgress:        func(string) {},
-		})
-	})
-	if err != nil {
-		return "", err
-	}
-	refresh := creds.Refresh
-	if refresh == "" {
-		refresh = "none"
-	}
-	return fmt.Sprintf("openrouter-oauth:access=%s:refresh=%s:pkce=%t:s256=%t:exp=%t",
-		creds.Access, refresh,
-		strings.Contains(gotBody, `"code_verifier":"`),
-		strings.Contains(gotBody, `"code_challenge_method":"S256"`),
-		creds.Expires > time.Now().UnixMilli()), nil
 }
 
 // probeOAuthXai drives the xAI device-code flow against stubbed device and

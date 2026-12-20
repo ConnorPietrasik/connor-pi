@@ -2,9 +2,7 @@ package codingagent
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -137,82 +135,4 @@ type credentialDiscoveryHandle struct {
 func (h *credentialDiscoveryHandle) SetModelOnMain(ctx context.Context, model *ai.Model, options ModelMutationOptions, dispatch func(func() error) error) error {
 	h.selected = append(h.selected, model)
 	return h.postLoginModelHandle.SetModelOnMain(ctx, model, options, dispatch)
-}
-
-func TestPostLoginModelDiscoveryUpstream(t *testing.T) {
-	for _, tc := range []struct {
-		name             string
-		ids              []string
-		selected         string
-		changed, timeout bool
-	}{
-		// Upstream packages/coding-agent/test/suite/regressions/7027-credential-refresh-hang.test.ts:184, both table rows.
-		{"selects balanced from fast balanced", []string{"fast", "balanced"}, "balanced", false, false},
-		{"selects fast from fast powerful", []string{"fast", "powerful"}, "fast", false, false},
-		// Upstream packages/coding-agent/test/suite/regressions/7027-credential-refresh-hang.test.ts:197,204,212.
-		{"reports an empty catalog only after refresh", nil, "", false, false},
-		{"preserves a model selected during refresh", []string{"fast", "balanced"}, "", true, false},
-		{"bounds refresh to 15 seconds", nil, "", false, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("PI_OFFLINE", "1")
-			registry, _, store := radiusTestRegistry(t, `{"providers":{"radius":{"oauth":"radius","baseUrl":"https://local.invalid"}}}`, map[string]ai.Credential{"radius": {Type: ai.CredentialAPIKey, Key: "test-key"}})
-			synctest.Test(t, func(t *testing.T) {
-				mode := newPostLoginTestMode(t)
-				mode.opts.ModelRegistry = registry
-				handle := &credentialDiscoveryHandle{postLoginModelHandle: &postLoginModelHandle{recordingCompactHandle: &recordingCompactHandle{agent: mode.agent}, settings: mode.opts.SettingsManager}}
-				mode.opts.SessionHandle = handle
-				unknown := &ai.Model{ID: "unknown", ProviderMeta: ai.ProviderMetadata{ProviderID: "unknown", API: "unknown"}}
-				mode.opts.Model = unknown
-				blocked := &interactiveCatalogStore{InMemoryModelsStore: store, release: make(chan struct{}), started: make(chan context.Context, 4)}
-				registry.SetModelsStore(blocked)
-				if DefaultModelPerProvider()["radius"] != "balanced" {
-					t.Fatal("wrong Radius default")
-				}
-				before := time.Now()
-				mode.completeProviderAuthentication("radius", "Radius", ai.CredentialOAuth, unknown, "", nil)
-				signal := <-blocked.started
-				synctest.Wait()
-				if text := plainRender(mode.chatContainer); !strings.Contains(text, "Credentials saved") || strings.Contains(text, "Error:") || mode.opts.Model != unknown || len(handle.selected) != 0 {
-					t.Fatalf("premature selection: %s", text)
-				}
-				if tc.changed {
-					mode.opts.Model = &ai.Model{ID: "faux-1", ProviderMeta: ai.ProviderMetadata{ProviderID: "faux"}}
-				}
-				if tc.timeout {
-					<-signal.Done()
-					if elapsed := time.Since(before); elapsed != 15*time.Second || !errors.Is(context.Cause(signal), context.DeadlineExceeded) {
-						t.Fatalf("deadline = %s", elapsed)
-					}
-				}
-				var models []json.RawMessage
-				for _, id := range tc.ids {
-					models = append(models, json.RawMessage(fmt.Sprintf(`{"id":%q,"name":%q,"provider":"radius","api":"pi-messages","baseUrl":"https://local.invalid/v1","input":["text"],"contextWindow":1000,"maxTokens":100}`, id, id)))
-				}
-				if err := store.Write(t.Context(), "radius", ai.ModelsStoreEntry{Models: mustStoredModels(models)}); err != nil {
-					t.Fatal(err)
-				}
-				close(blocked.release)
-				drainPostLoginTasks(mode)
-				text := plainRender(mode.chatContainer)
-				if tc.selected != "" {
-					if len(handle.selected) != 1 || modelSpec(handle.selected[0]) != "radius/"+tc.selected || !handle.persisted {
-						t.Fatalf("Session selection calls=%v, persist=%v", handle.selected, handle.persisted)
-					}
-					if modelSpec(mode.opts.Model) != "radius/"+tc.selected || mode.opts.SettingsManager.GetDefaultModel() != tc.selected || strings.Contains(text, "Error:") {
-						t.Fatalf("selection = %s; output = %s", modelSpec(mode.opts.Model), text)
-					}
-				} else if tc.changed {
-					if mode.opts.Model.ID != "faux-1" || len(handle.selected) != 0 || strings.Contains(text, "Error:") || strings.Contains(text, "Selected") {
-						t.Fatalf("changed selection = %+v; %s", mode.opts.Model, text)
-					}
-				} else if len(handle.selected) != 0 || mode.opts.Model != unknown || !strings.Contains(text, "no models are available") {
-					t.Fatalf("empty catalog = %+v; %s", mode.opts.Model, text)
-				}
-				if tc.timeout && !strings.Contains(text, "timed out") {
-					t.Fatalf("missing timeout warning: %s", text)
-				}
-			})
-		})
-	}
 }

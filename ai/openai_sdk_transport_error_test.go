@@ -188,38 +188,3 @@ type timeoutTestError struct{}
 func (timeoutTestError) Error() string   { return "i/o timeout" }
 func (timeoutTestError) Timeout() bool   { return true }
 func (timeoutTestError) Temporary() bool { return false }
-
-// openrouter-images.ts builds an OpenAI SDK client, so its pre-header transport failures carry the same SDK messages.
-func TestOpenRouterImagesSDKTransportError(t *testing.T) {
-	for _, test := range []struct {
-		name      string
-		listen    bool
-		timeoutMs int
-		want      string
-	}{
-		{"refused", false, 0, "Connection error."},
-		{"timeout", true, 100, "Request timed out."},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			listener, err := net.Listen("tcp", "127.0.0.1:0")
-			if err != nil {
-				t.Fatal(err)
-			}
-			address := listener.Addr().String()
-			if test.listen {
-				defer func() { _ = listener.Close() }()
-			} else {
-				_ = listener.Close()
-			}
-			model := openRouterFluxModel()
-			model.BaseURL = "http://" + address
-			result, err := GenerateImages(t.Context(), model, ImagesContext{Input: []ContentBlock{TextContent{Text: "Generate a dog"}}}, ProviderImagesOptions{APIKey: "test", TimeoutMs: test.timeoutMs})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if result.StopReason != ImagesStopReasonError || result.ErrorMessage != test.want {
-				t.Fatalf("result=%+v, want %s", result, test.want)
-			}
-		})
-	}
-}

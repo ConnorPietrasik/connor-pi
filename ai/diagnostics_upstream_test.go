@@ -103,7 +103,7 @@ type namedTestError struct{}
 func (namedTestError) Error() string { return "named" }
 func (namedTestError) Name() string  { return "CustomName" }
 
-// packages/ai/src/utils/diagnostics.ts extractDiagnosticError reports `error.name`; a Go error states it with a Name method. ModelsError and PiMessagesResponseError set `this.name` in their constructors.
+// packages/ai/src/utils/diagnostics.ts extractDiagnosticError reports `error.name`; a Go error states it with a Name method. ModelsError sets `this.name` in its constructor.
 func TestErrorNameFollowsTheNameMethod(t *testing.T) {
 	if got := ExtractDiagnosticError(namedTestError{}); got.Name != "CustomName" {
 		t.Errorf("name = %q", got.Name)
@@ -117,21 +117,7 @@ func TestErrorNameFollowsTheNameMethod(t *testing.T) {
 	if got := (&ModelsError{}).Name(); got != "ModelsError" {
 		t.Errorf("ModelsError name = %q", got)
 	}
-	if got := (&PiMessagesResponseError{}).Name(); got != "PiMessagesResponseError" {
-		t.Errorf("PiMessagesResponseError name = %q", got)
-	}
 	if got := ExtractDiagnosticError(NewModelsError(ModelsErrorAuth, "failed", errors.New("cause"))); got.Name != "ModelsError" || got.Message != "failed: cause" {
 		t.Errorf("models error = %+v", got)
-	}
-}
-
-// upstream: pi-messages.ts PiMessagesResponseError(message, code, diagnosticDetails) stores all three; an empty code reads as undefined.
-func TestNewPiMessagesResponseErrorStoresItsArguments(t *testing.T) {
-	err := NewPiMessagesResponseError("boom", "rate_limited", map[string]any{"k": "v"})
-	if err.Error() != "boom" || err.DiagnosticCode() != "rate_limited" || err.DiagnosticDetails["k"] != "v" || err.Name() != "PiMessagesResponseError" {
-		t.Fatalf("NewPiMessagesResponseError = %+v", err)
-	}
-	if NewPiMessagesResponseError("boom", "", nil).DiagnosticCode() != nil {
-		t.Fatal("an empty code must read as undefined")
 	}
 }

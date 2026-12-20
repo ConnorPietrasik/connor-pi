@@ -1,11 +1,13 @@
 # Connor Pi
 
 This is my own fork of PiG, meant to cut out all the stuff I don't care about + maybe add some stuff.
-Main things to keep: Base functionality with a local OpenAI-style server. RPC support.
+Main things to keep: Base functionality with a local OpenAI-style server, Linux terminal + RPC support.
 
 **Linux only.** No `//go:build` line in the tree names darwin, windows or any BSD, and `GOOS=darwin` / `GOOS=windows` do not build. Don't add a platform fallback, and don't name a file `_unix.go` or `_other.go` expecting a constraint from it: those suffixes are not GOOS values, so the file compiles everywhere. Put the real constraint on the line.
 
 That last rule cuts both ways, and the trap is live in `coding/extension/host/runtimecell`: `readdir_shared_other.go` and `vanished_dir_other.go` carry no build constraint and hold the *only* definitions of `readDirShared` and `windowsDeletion`, so on Linux they are not dead Windows branches but the implementation itself. `ReadDirShared` calls `readDirShared`, and deleting the `_other.go` file breaks the build. The names are misleading; treat them as the real code.
+
+ref/ contains a clone of the inference server that is being targeted. 
 
 ## Code and lint policy
 

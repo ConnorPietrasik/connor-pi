@@ -26,7 +26,7 @@ func TestProviderResponseAwaitCancellationAndCleanup(t *testing.T) {
 	defer cancel()
 	finished := make(chan error, 1)
 	go func() {
-		stream, err := provider.Stream(ctx, piMessagesTestContext(), StreamOptions{OnResponse: func(ctx context.Context, _ ProviderResponse, _ *Model) error {
+		stream, err := provider.Stream(ctx, simpleTestContext(), StreamOptions{OnResponse: func(ctx context.Context, _ ProviderResponse, _ *Model) error {
 			close(entered)
 			<-ctx.Done()
 			return ctx.Err()
@@ -71,7 +71,7 @@ func TestFauxResponseObservationPrecedesFactoryAndEmptyQueue(t *testing.T) {
 		return FauxResponse{}.AssistantMessage(), nil
 	})})
 	for range 2 {
-		stream, err := provider.Stream(t.Context(), piMessagesTestContext(), StreamOptions{OnResponse: func(_ context.Context, r ProviderResponse, _ *Model) error {
+		stream, err := provider.Stream(t.Context(), simpleTestContext(), StreamOptions{OnResponse: func(_ context.Context, r ProviderResponse, _ *Model) error {
 			if r.Status != 200 || r.Headers == nil || len(r.Headers) != 0 {
 				t.Errorf("faux response = %#v", r)
 			}

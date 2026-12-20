@@ -7,9 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -118,60 +116,3 @@ func TestBuildModelResolvesStaticAPIKeyOnce(t *testing.T) {
 }
 
 // Pi 0.87.1 packages/ai/src/providers/radius.ts:36-38 owns OAuth per gateway. Startup must not send this credential through the global OAuth provider registry.
-func TestBuildModelRadiusStoredCredential(t *testing.T) {
-	var mu sync.Mutex
-	var seen []string
-	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		seen = append(seen, r.URL.Path+" "+r.Header.Get("Authorization"))
-		mu.Unlock()
-		switch r.URL.Path {
-		case "/v1/oauth/token":
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"access_token":"fresh-access","refresh_token":"fresh-refresh","expires_in":3600}`)
-		case "/v1/messages":
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(w, "data: {\"type\":\"start\"}\n\ndata: {\"type\":\"done\",\"reason\":\"stop\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":2,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}}\n\n")
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer gateway.Close()
-	dir := t.TempDir()
-	config := `{"providers":{"radius-dev":{"baseUrl":"` + gateway.URL + `/v1","oauth":"radius","api":"pi-messages","models":[{"id":"auto"}]}}}`
-	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(config), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := auth.Set("radius-dev", ai.Credential{Type: ai.CredentialOAuth, Access: "old", Refresh: "stale", Expires: 1}); err != nil {
-		t.Fatal(err)
-	}
-	model, _, _, err := buildModel("radius-dev/auto", testServices(t, dir))
-	if err != nil {
-		t.Fatalf("Radius startup: %v", err)
-	}
-	mu.Lock()
-	startupRequests := slices.Clone(seen)
-	mu.Unlock()
-	if len(startupRequests) != 0 {
-		t.Fatalf("startup resolved Radius auth: %v", startupRequests)
-	}
-	stream, err := model.Provider.Stream(t.Context(), ai.NormalizeContext(ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("Hello")}}}), ai.StreamOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for range stream.Events(t.Context()) {
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if want := []string{"/v1/oauth/token ", "/v1/messages Bearer fresh-access"}; !slices.Equal(seen, want) {
-		t.Fatalf("Radius requests = %q, want %q", seen, want)
-	}
-	stored, ok, err := auth.GetRaw("radius-dev")
-	if err != nil || !ok || stored.Access != "fresh-access" || stored.Refresh != "fresh-refresh" {
-		t.Fatalf("stored Radius credential = %+v, %v, %v", stored, ok, err)
-	}
-}

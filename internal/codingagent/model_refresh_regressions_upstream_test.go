@@ -1,8 +1,6 @@
 package codingagent
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,67 +10,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
-
-func TestScopedModelsRefreshUpstream7153(t *testing.T) {
-	clearAllAuthEnv(t)
-	t.Setenv("PI_OFFLINE", "1")
-	for _, tc := range []struct {
-		name   string
-		cancel bool
-	}{
-		// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/7153-scoped-models-refresh.test.ts:76
-		{"renders cached models immediately and updates after background refresh", false},
-		// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/7153-scoped-models-refresh.test.ts:98
-		{"cancels the background refresh when the selector closes", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			registry, _, store := radiusTestRegistry(t, `{"providers":{"radius":{"baseUrl":"https://catalog.example.test","oauth":"radius"}}}`, map[string]ai.Credential{"radius": {Type: ai.CredentialAPIKey, Key: "test-key"}})
-			if err := store.Write(t.Context(), "radius", ai.ModelsStoreEntry{Models: mustStoredModels([]json.RawMessage{storedPickerModel("cached", "Cached")})}); err != nil {
-				t.Fatal(err)
-			}
-			registry.RefreshCatalogs(t.Context(), CatalogRefreshOptions{})
-			settleModelTasks(registry)
-			synctest.Test(t, func(t *testing.T) {
-				blocked := &interactiveCatalogStore{InMemoryModelsStore: store, release: make(chan struct{}), started: make(chan context.Context, 4)}
-				registry.SetModelsStore(blocked)
-				m, _ := newExtensionDialogProbeSized(t, 100, 40)
-				m.opts.ModelRegistry = registry
-				m.opts.AgentDir = registry.agentDir
-				m.runCtx = t.Context()
-				m.statusLine = NewFooterComponent(nil, "", nil)
-				done := make(chan struct{})
-				go func() { m.showScopedModels(); close(done) }()
-				signal := <-blocked.started
-				synctest.Wait()
-				rendered := strings.Join(m.editorContainer.Render(100), "\n")
-				if !strings.Contains(rendered, "cached") || !strings.Contains(rendered, "Refreshing model catalogs…") || strings.Contains(rendered, "refreshed") {
-					t.Errorf("initial selector = %q", rendered)
-				}
-				input, _ := m.modalRoute()
-				if !tc.cancel {
-					if err := store.Write(t.Context(), "radius", ai.ModelsStoreEntry{Models: mustStoredModels([]json.RawMessage{storedPickerModel("cached", "Cached"), storedPickerModel("refreshed", "Refreshed")})}); err != nil {
-						t.Fatal(err)
-					}
-					close(blocked.release)
-					synctest.Wait()
-					rendered = strings.Join(m.editorContainer.Render(100), "\n")
-					if !strings.Contains(rendered, "refreshed") || !strings.Contains(rendered, "Model catalogs refreshed.") {
-						t.Errorf("refreshed selector = %q", rendered)
-					}
-				}
-				input <- []byte("\x1b")
-				<-done
-				if tc.cancel {
-					synctest.Wait()
-					if signal.Err() == nil {
-						t.Error("closing selector did not cancel refresh")
-					}
-					close(blocked.release)
-				}
-			})
-		})
-	}
-}
 
 func TestModelsJSONHotReloadUpstream6999(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/suite/regressions/6999-models-json-hot-reload.test.ts:59

@@ -111,7 +111,6 @@ func builtinTypedBase(id string, fallback ai.ModelsStreamFunction) *ai.ModelsPro
 		}
 	}
 	if len(images) > 0 {
-		ai.RegisterBuiltInImagesAPIProviders()
 		base.GenerateImages = func(ctx context.Context, model *ai.ImageModel, request ai.ImagesContext, options ai.ImagesOptions) (ai.AssistantImages, error) {
 			implementation, ok := ai.GetImagesAPIProvider(model.API)
 			if !ok {
@@ -191,7 +190,7 @@ func (r *ModelRegistry) typedModelProviderIDs() []string {
 	r.mu.RUnlock()
 	var ids []string
 	for _, id := range r.modelProviderIDs() {
-		if registered[id] || len(builtinImageModelsOf(id)) > 0 || len(builtinClassifierModelsOf(id)) > 0 || r.isRadiusProvider(id) || r.GetProvider(id) != nil {
+		if registered[id] || len(builtinImageModelsOf(id)) > 0 || len(builtinClassifierModelsOf(id)) > 0 || r.GetProvider(id) != nil {
 			ids = append(ids, id)
 		}
 	}

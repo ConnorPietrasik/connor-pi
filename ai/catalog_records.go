@@ -40,15 +40,7 @@ var recordChunks [(len(generatedRows) + catalogRecordChunk - 1) / catalogRecordC
 // isCatalogRecordRef reports whether s is a built-in row's own reference. A record is a JSON object, so it never starts with NUL.
 func isCatalogRecordRef(s string) bool { return len(s) == 3 && s[0] == 0 }
 
-// deriveCatalogRecord is rewriteRecordIdentity(record, id, name) for a record that may be a reference. The reference of a built-in row becomes a longer reference (NUL, row, NUL, id, NUL, name) that ResolveCatalogRecord rewrites when its JSON is read, so listing the OpenRouter routing variants of the catalog expands no chunk.
-func deriveCatalogRecord(record, id, name string) string {
-	if isCatalogRecordRef(record) {
-		return record + "\x00" + id + "\x00" + name
-	}
-	return rewriteRecordIdentity(ResolveCatalogRecord(record), id, name)
-}
-
-// ResolveCatalogRecord returns the JSON that record stands for: the built-in row it refers to, that row's record with an id and a name rewritten (deriveCatalogRecord), or record itself when it is JSON already (a models store record, an extension's, or "").
+// ResolveCatalogRecord returns the JSON that record stands for: the built-in row it refers to, or record itself when it is JSON already (a models store record, an extension's, or "").
 func ResolveCatalogRecord(record string) string {
 	if len(record) < 3 || record[0] != 0 {
 		return record
@@ -69,12 +61,7 @@ func ResolveCatalogRecord(record string) string {
 		chunk.lines = strings.Split(unsafe.String(unsafe.SliceData(raw), len(raw)), "\n")
 		expandedCatalogChunks.Add(1)
 	})
-	base := chunk.lines[row%catalogRecordChunk]
-	if len(record) == 3 {
-		return base
-	}
-	id, name, _ := strings.Cut(record[4:], "\x00")
-	return rewriteRecordIdentity(base, id, name)
+	return chunk.lines[row%catalogRecordChunk]
 }
 
 // catalogGzipPool reuses gzip.Reader (and its 40 KB flate reader) across chunk inflations so expanding multiple

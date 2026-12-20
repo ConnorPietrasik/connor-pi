@@ -15,7 +15,7 @@ var builtinChatModelsSink []*ai.Model
 // convertedByEachReader is what the composer and the provider model data built from the listed catalog before the conversion was shared: every listed
 // model converted by its own ToModel call, with the capabilities the typed base set on it.
 func convertedByEachReader(id string) []*ai.Model {
-	listed := builtinChatCatalogListed(id)
+	listed := builtinChatCatalog(id)
 	if len(listed) == 0 {
 		return nil
 	}
@@ -34,7 +34,7 @@ func TestBuiltinChatModelsFollowTheStrippedAPIsWithoutMixing(t *testing.T) {
 	var stockLen int
 	var api ai.API
 	for _, provider := range ai.ListProviders() {
-		models := builtinChatCatalogListed(provider)
+		models := builtinChatCatalog(provider)
 		apis := map[ai.API]bool{}
 		for i := range models {
 			apis[models[i].API] = true
@@ -101,7 +101,7 @@ func TestBuiltinChatModelsFollowTheStrippedAPIsWithoutMixing(t *testing.T) {
 // bundled models are the whole snapshot. Run under -race.
 func TestProviderModelDataIsOneRefreshWhileRegistrationsCommit(t *testing.T) {
 	registry := NewModelRegistry(t.TempDir())
-	stock := len(builtinChatCatalogListed("anthropic"))
+	stock := len(builtinChatCatalog("anthropic"))
 	register := func(i int) {
 		if err := registry.RegisterExtensionProvider("anthropic", extension.ProviderConfig{BaseURL: "https://refresh-" + strconv.Itoa(i) + ".test"}); err != nil {
 			t.Error(err)

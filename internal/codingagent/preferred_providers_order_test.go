@@ -69,8 +69,9 @@ func TestCompareProvidersOrdersEveryProviderByNameWithoutAPartner(t *testing.T) 
 // that order, then every other provider alphabetically by name; a provider's account option stays above its API key
 // option.
 func TestLoginProviderOptionsListPreferredPartnersFirstThenTheRestAlphabetically(t *testing.T) {
-	withPreferredProviders(t, "radius", "openrouter")
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir()})
+	withPreferredProviders(t, "openai", "anthropic")
+	registry, _, _ := modelsJSONTestRegistry(t, `{"providers":{"openai":{"baseUrl":"https://one.invalid","api":"openai-completions"},"anthropic":{"baseUrl":"https://two.invalid","api":"openai-completions"}}}`, nil)
+	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry})
 	options := m.getLoginProviderOptions(false)
 	assertPartnersFirst(t, "login", options)
 }
@@ -150,14 +151,15 @@ func TestLogoutProviderOptionsListPreferredPartnersFirst(t *testing.T) {
 
 // /login <provider> completions list the preferred partners first as well.
 func TestLoginArgCompletionsListPreferredPartnersFirst(t *testing.T) {
-	withPreferredProviders(t, "radius", "openrouter")
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir()})
+	withPreferredProviders(t, "openai", "anthropic")
+	registry, _, _ := modelsJSONTestRegistry(t, `{"providers":{"openai":{"baseUrl":"https://one.invalid","api":"openai-completions"},"anthropic":{"baseUrl":"https://two.invalid","api":"openai-completions"}}}`, nil)
+	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry})
 	items := m.loginArgCompletions("")
-	if len(items) < 2 || items[0].Value != "radius" || items[1].Value != "openrouter" {
+	if len(items) < 2 || items[0].Value != "openai" || items[1].Value != "anthropic" {
 		var values []string
 		for _, item := range items {
 			values = append(values, item.Value)
 		}
-		t.Fatalf("completions start %v, want radius then openrouter", strings.Join(values[:min(4, len(values))], ", "))
+		t.Fatalf("completions start %v, want openai then anthropic", strings.Join(values[:min(4, len(values))], ", "))
 	}
 }

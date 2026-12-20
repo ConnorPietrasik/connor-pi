@@ -54,7 +54,8 @@ func TestLoginRegisteredProviderUsesDeclaredMethodWithoutDefaultModel(t *testing
 }
 
 func TestLoginArgumentCompletionWithoutCredentials(t *testing.T) {
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir()})
+	registry, _, _ := modelsJSONTestRegistry(t, `{"providers":{"openrouter":{"baseUrl":"https://openrouter.invalid","api":"openai-completions"}}}`, nil)
+	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry})
 	// Missing credential storage must not remove provider metadata from completion.
 	m.opts.AgentDir = filepath.Join(m.opts.AgentDir, "missing")
 	if items := m.loginArgCompletions("openrouter"); len(items) != 1 {

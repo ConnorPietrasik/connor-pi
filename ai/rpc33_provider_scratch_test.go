@@ -515,7 +515,7 @@ func TestProviderScratchThroughStream(t *testing.T) {
 					provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{Model: "no-catalog-model", ProviderID: "custom-proxy", BaseURL: server.URL, APIKey: key, GetAPIKey: keyFunc})
 				}
 				defer func() { _ = provider.Close() }()
-				stream, err := provider.Stream(t.Context(), piMessagesTestContext(), StreamOptions{})
+				stream, err := provider.Stream(t.Context(), simpleTestContext(), StreamOptions{})
 				if err != nil {
 					t.Fatal(err)
 				}

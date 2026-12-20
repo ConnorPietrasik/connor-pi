@@ -26,7 +26,7 @@ func (r *ModelRegistry) remoteOverlay(providerID string) *remoteCatalogOverlay {
 	}
 	overlay := r.remoteOverlays[providerID]
 	if overlay == nil {
-		overlay = &remoteCatalogOverlay{replaces: providerID == openRouterProviderID}
+		overlay = &remoteCatalogOverlay{}
 		r.remoteOverlays[providerID] = overlay
 	}
 	return overlay
@@ -63,44 +63,19 @@ func (r *ModelRegistry) simpleFallback(id string, fallback ai.ModelsStreamFuncti
 }
 
 func (r *ModelRegistry) builtinBase(id string, fallback ai.ModelsStreamFunction) *ai.ModelsProvider {
-	r.mu.RLock()
-	radius := r.radiusProviderLocked(id)
-	r.mu.RUnlock()
-	if radius != nil {
-		base := &ai.ModelsProvider{
-			ID:             radius.ID(),
-			Name:           radius.Name(),
-			Auth:           radius.Auth(),
-			GetModels:      func() ([]*ai.Model, error) { return radius.GetModels(), nil },
-			GetAllModels:   func() ([]ai.AnyModel, error) { return radius.GetAllModels(), nil },
-			Classify:       radius.Classify,
-			GenerateImages: radius.GenerateImages,
-			Stream:         fallback,
-			StreamSimple:   r.simpleFallback(id, fallback),
-		}
-		return base
-	}
 	base := builtinTypedBase(id, fallback)
 	if base != nil && fallback != nil {
 		base.StreamSimple = r.simpleFallback(id, fallback)
 	}
-	if base == nil || id == RadiusProviderID {
+	if base == nil {
 		return base
 	}
 	r.remoteMu.Lock()
 	baseURL := r.catalogBaseURL
 	r.remoteMu.Unlock()
 	overlay := r.remoteOverlay(id)
-	// OpenRouter narrows the catalog to the models, limits and prices of the user's key.
-	// upstream: model-runtime.ts:create (provider.id === "openrouter" selects withPersonalizedCatalog and personalizeOpenRouterCatalog)
-	if id == openRouterProviderID {
-		return withPersonalizedCatalogOverlay(base, ai.PersonalizeOpenRouterCatalog, baseURL, builtinModelDataGeneratedAt(), overlay)
-	}
 	return withRemoteCatalogOverlay(base, baseURL, builtinModelDataGeneratedAt(), overlay)
 }
-
-// openRouterProviderID is the built-in provider whose catalog is personalized with the user's key (model-runtime.ts:create).
-const openRouterProviderID = "openrouter"
 
 // providerBaseURLOverride is the base URL an extension registration or models.json sets for a provider, or "" when neither does; an extension's wins, as in
 // resolveGeneratedModelLocked and the dynamic provider resolution.
@@ -118,12 +93,12 @@ func (r *ModelRegistry) providerBaseURLOverride(id string) string {
 	return ""
 }
 
-// remoteCatalogProviderIDs are the built-in providers whose catalogs the overlay refreshes: not Radius, which has its own catalog, and not
+// remoteCatalogProviderIDs are the built-in providers whose catalogs the overlay refreshes: not
 // a provider an extension replaced, whose composed base refreshes through the native collection.
 func (r *ModelRegistry) remoteCatalogProviderIDs(selected []string) []string {
 	var ids []string
 	for _, id := range ai.ListProviders() {
-		if r.isRadiusProvider(id) || r.GetProvider(id) != nil {
+		if r.GetProvider(id) != nil {
 			continue
 		}
 		if len(selected) > 0 && !slices.Contains(selected, id) {
@@ -132,12 +107,6 @@ func (r *ModelRegistry) remoteCatalogProviderIDs(selected []string) []string {
 		ids = append(ids, id)
 	}
 	return ids
-}
-
-func (r *ModelRegistry) isRadiusProvider(id string) bool {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.radius[id] != nil || id == RadiusProviderID
 }
 
 // refreshRemoteCatalogs restores the stored catalog overlay of each built-in provider and, when the network is allowed and the provider has

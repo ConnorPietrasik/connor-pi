@@ -111,13 +111,7 @@ func LookupModel(spec string) (*GeneratedModel, bool) {
 	if entries := registryByID[id]; len(entries) > 0 {
 		return entries[0], true
 	}
-	// pig divergence (D199): an OpenRouter routing variant is derived from its base entry; the catalog stores none.
-	return lookupOpenRouterVariant(spec, func(base string) (*GeneratedModel, bool) {
-		if entry, ok := LookupModel(base); ok && isOpenRouterBase(entry) {
-			return entry, true
-		}
-		return LookupModelExact("openrouter/" + base) //portlint:allow providerliteral the variants are OpenRouter's own routing suffixes
-	})
+	return nil, false
 }
 
 // LookupModelExact resolves only the fully-qualified "provider/id" key,
@@ -140,8 +134,7 @@ func LookupModelExact(spec string) (*GeneratedModel, bool) {
 	if ok {
 		return m, true
 	}
-	// pig divergence (D199): an OpenRouter routing variant is derived from its base entry; the catalog stores none.
-	return lookupOpenRouterVariant(spec, LookupModelExact)
+	return nil, false
 }
 
 // scanModelExact is the byFQ index's answer for spec without the index: the last catalog model whose "<provider>/<model-id>" is spec
@@ -247,9 +240,6 @@ func (m *GeneratedModel) catalogView() *Model {
 // provider prefix. Empty provider returns everything. It omits the models
 // of a stripped API (OfferedModels); LookupModel and LookupModelExact
 // still find them.
-//
-// pig divergence (D199): the list of OpenRouter, or of every provider, also holds each OpenRouter model's routing variants
-// (WithOpenRouterRoutingVariants), derived for the list and not stored in the catalog.
 func ListModels(provider string) []GeneratedModel {
 	stripped := strippedAPIs()
 	if provider == "" {
@@ -259,7 +249,7 @@ func ListModels(provider string) []GeneratedModel {
 				out = append(out, GeneratedModels[i])
 			}
 		}
-		return WithOpenRouterRoutingVariants(out)
+		return out
 	}
 	registryProviderOnce.Do(initRegistryProvider)
 	models := registryByProvider[provider]
@@ -278,9 +268,6 @@ func ListModels(provider string) []GeneratedModel {
 		if !slices.Contains(stripped, model.API) {
 			out = append(out, *model)
 		}
-	}
-	if provider == "openrouter" { //portlint:allow providerliteral the variants are OpenRouter's own routing suffixes
-		return WithOpenRouterRoutingVariants(out)
 	}
 	return out
 }

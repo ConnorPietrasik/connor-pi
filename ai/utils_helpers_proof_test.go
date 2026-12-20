@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"encoding/json"
 	"testing"
 )
 
@@ -45,24 +44,5 @@ func TestGetProviderEnvValueScopedOverrideThenProcessEnvironment(t *testing.T) {
 	}
 	if got := getProviderEnvValue("PIG_TEST_PROVIDER_ENV_VALUE_UNSET", nil); got != "" {
 		t.Errorf("unset variable = %q, want empty", got)
-	}
-}
-
-// radius-config.ts:57-59 getRadiusCredentialConfig: the sanitized gatewayConfig of an OAuth credential, undefined when there is none or it is malformed.
-func TestGetRadiusCredentialConfigSanitizesTheCredentialsGatewayConfig(t *testing.T) {
-	valid := &Credential{Type: CredentialOAuth, GatewayConfig: json.RawMessage(`{"baseUrl":"https://radius.example.com/v1","models":[]}`)}
-	config, ok := GetRadiusCredentialConfig(valid)
-	if !ok || config.BaseURL != "https://radius.example.com/v1" || len(config.Models) != 0 {
-		t.Errorf("valid config = %+v, %v", config, ok)
-	}
-	for name, credential := range map[string]*Credential{
-		"nil credential":      nil,
-		"no gateway config":   {Type: CredentialOAuth},
-		"malformed config":    {Type: CredentialOAuth, GatewayConfig: json.RawMessage(`{"models":"nope"}`)},
-		"config without base": {Type: CredentialOAuth, GatewayConfig: json.RawMessage(`{"models":[]}`)},
-	} {
-		if config, ok := GetRadiusCredentialConfig(credential); ok {
-			t.Errorf("%s produced %+v", name, config)
-		}
 	}
 }

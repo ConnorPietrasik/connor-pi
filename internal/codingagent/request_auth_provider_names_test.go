@@ -20,11 +20,11 @@ func BenchmarkRequestAuthProviderProjection(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	radiusProvider := initial.GetProvider(RadiusProviderID)
-	if radiusProvider == nil {
-		b.Fatal("missing radius provider")
+	groqProvider := initial.GetProvider("groq")
+	if groqProvider == nil {
+		b.Fatal("missing groq provider")
 	}
-	entries := len(radiusProvider.models)
+	entries := len(groqProvider.models)
 	b.Run("per-1000-entries", func(b *testing.B) {
 		benchalloc.Per1000Entries(b, entries, func() {
 			runtime, err := NewRequestAuthRuntime(b.Context(), RequestAuthRuntimeOptions{Credentials: credentials})

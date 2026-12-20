@@ -30,8 +30,8 @@ func TestLoginProviderOwnedAuthOptionsProjection(t *testing.T) {
 	}
 	options := slices.DeleteFunc(m.getLoginProviderOptions(false), func(p tui.OAuthProvider) bool { return p.ID != "openrouter" && p.ID != "google-vertex" })
 	// Pi 1.0.0 also sets subscription from provider.auth.oauth?.isSubscription === true (interactive-mode.ts:5722); neither provider here declares it.
-	want := []tui.OAuthProvider{{ID: "openrouter", Name: "OpenRouter", AuthType: "oauth", Subscription: new(false)}, {ID: "openrouter", Name: "OpenRouter", AuthType: "api_key", Subscription: new(false)}, {ID: "google-vertex", Name: "Google Vertex AI", AuthType: "api_key", Subscription: new(false)}}
-	wantMethods := []string{"OpenRouter (subscription)", "OpenRouter API key", "Google Cloud credentials"}
+	want := []tui.OAuthProvider{{ID: "openrouter", Name: "OpenRouter", AuthType: "api_key", Subscription: new(false)}, {ID: "openrouter", Name: "OpenRouter", AuthType: "oauth", Subscription: new(false)}, {ID: "google-vertex", Name: "Google Vertex AI", AuthType: "api_key", Subscription: new(false)}}
+	wantMethods := []string{"OpenRouter API key", "OpenRouter (subscription)", "Google Cloud credentials"}
 	var gotMethods []string
 	for i := range options {
 		// Pi's provider.method is the provider's own auth object (interactive-mode.ts:5788-5822); compare its name, not the object.

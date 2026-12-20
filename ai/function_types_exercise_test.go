@@ -2,8 +2,6 @@ package ai
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -107,52 +105,6 @@ func TestFauxResponseFactoryReceivesRequestStateAndModel(t *testing.T) {
 	}
 }
 
-// Pi openrouter-images.ts:76-81 passes the request's maxRetries and maxRetryDelayMs to retryProviderRequest:
-// a retryable status is retried within the budget, no budget means one attempt, and a server-requested delay above the cap fails at once.
-func TestOpenRouterImagesRetriesWithRequestMaxRetriesAndDelayCap(t *testing.T) {
-	var attempts int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		attempts++
-		w.Header().Set("Content-Type", "application/json")
-		if attempts == 1 {
-			w.Header().Set("retry-after-ms", "1")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"error":{"message":"busy","code":503}}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"id":"resp-1","choices":[{"message":{"content":"done"}}]}`))
-	}))
-	defer server.Close()
-	model := ImageModel{ID: "img", API: APIImagesOpenRouter, Provider: ProviderImagesOpenRouter, BaseURL: server.URL, Output: []string{"image"}}
-	request := ImagesContext{Input: []ContentBlock{TextContent{Text: "draw"}}}
-
-	result := GenerateImagesOpenRouter(t.Context(), model, request, ImagesOptions{APIKey: "k"})
-	if result.StopReason != ImagesStopReasonError || attempts != 1 {
-		t.Fatalf("no retry budget: stop=%s attempts=%d err=%q", result.StopReason, attempts, result.ErrorMessage)
-	}
-
-	attempts = 0
-	result = GenerateImagesOpenRouter(t.Context(), model, request, ImagesOptions{APIKey: "k", MaxRetries: new(1)})
-	if result.StopReason != ImagesStopReasonStop || result.ResponseID != "resp-1" || attempts != 2 {
-		t.Fatalf("one retry: stop=%s id=%q attempts=%d err=%q", result.StopReason, result.ResponseID, attempts, result.ErrorMessage)
-	}
-
-	attempts = 0
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		attempts++
-		w.Header().Set("retry-after", "120")
-		w.WriteHeader(http.StatusTooManyRequests)
-		_, _ = w.Write([]byte(`{"error":{"message":"slow down","code":429}}`))
-	}))
-	defer slow.Close()
-	model.BaseURL = slow.URL
-	result = GenerateImagesOpenRouter(t.Context(), model, request, ImagesOptions{APIKey: "k", MaxRetries: new(3), MaxRetryDelayMs: new(1000)})
-	if result.StopReason != ImagesStopReasonError || attempts != 1 || !strings.Contains(result.ErrorMessage, "Server requested 120s retry delay (max: 1s)") {
-		t.Fatalf("delay cap: stop=%s attempts=%d err=%q", result.StopReason, attempts, result.ErrorMessage)
-	}
-}
-
-// Pi models.ts:1086-1087 createProvider carries the input's baseUrl and headers onto the Provider unchanged (and leaves them unset when omitted).
 func TestCreateProviderCarriesBaseURLAndHeaders(t *testing.T) {
 	api := &ProviderStreams{Stream: func(context.Context, *Model, TranscriptContext, StreamOptions) (*AssistantMessageEventStream, error) {
 		return nil, nil

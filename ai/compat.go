@@ -127,7 +127,6 @@ var builtinAPIs = []struct {
 }{
 	{APIOpenAICompletions, OpenAICompletionsAPI},
 	{APIOpenAIResponses, OpenAIResponsesAPI},
-	{APIPiMessages, PiMessagesAPI},
 }
 
 // RegisterBuiltInAPIProviders registers the built-in API implementations without replacing an entry that is already registered, so an override registered earlier survives (compat.ts registerBuiltInApiProviders). The registry runs it once at first use, as compat.ts runs it on import.

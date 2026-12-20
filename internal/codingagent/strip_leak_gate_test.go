@@ -88,7 +88,8 @@ func leakSurfaces() []leakSurface {
 			return strings.Join(out, "\n")
 		}},
 		{name: "/login providers", lists: all, render: func(t *testing.T) string {
-			m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: NewModelRegistry(t.TempDir())})
+			registry, _, _ := modelsJSONTestRegistry(t, `{"providers":{"openai":{"baseUrl":"https://one.invalid","api":"openai-completions"},"anthropic":{"baseUrl":"https://two.invalid","api":"openai-completions"}}}`, nil)
+			m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry})
 			var out []string
 			for _, provider := range m.getLoginProviderOptions(false) {
 				methodName := ""

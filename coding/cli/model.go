@@ -41,12 +41,6 @@ func buildModelFromRef(ctx context.Context, providerID, modelID string, services
 	}
 	entry := resolveStartupModelEntry(providerID, modelID, registry)
 
-	// Radius runtime keys are in-memory metadata; the shared builder owns stored credential reads and refresh.
-	if _, radius := registry.RadiusOAuth(providerID); radius {
-		if key, ok := registry.RuntimeAPIKey(providerID); ok && key != "" {
-			entry.APIKey = key
-		}
-	}
 	return coding.BuildModelFromEntry(providerID, modelID, entry, services)
 }
 

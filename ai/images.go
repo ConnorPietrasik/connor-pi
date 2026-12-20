@@ -156,7 +156,3 @@ func catchImagesMismatch(call func() (AssistantImages, error)) (result Assistant
 	}()
 	return call()
 }
-
-func init() {
-	RegisterBuiltInImagesAPIProviders()
-}

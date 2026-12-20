@@ -180,7 +180,9 @@ func TestModelRegistry_ResolveAPIKeyFromEnv_AdditionalProviders(t *testing.T) {
 func TestModelRegistry_HasConfiguredAuth_OAuth(t *testing.T) {
 	dir := t.TempDir()
 	authPath := filepath.Join(dir, "auth.json")
-	_ = os.WriteFile(authPath, []byte(`{"openrouter":{"type":"oauth","access":"tok"}}`), 0o644)
+	ai.RegisterOAuthProvider("fake-oauth", testOAuthProvider{})
+	defer ai.UnregisterOAuthProvider("fake-oauth")
+	_ = os.WriteFile(authPath, []byte(`{"fake-oauth":{"type":"oauth","access":"tok"}}`), 0o644)
 	auth, err := ai.NewAuthStorage(authPath)
 	if err != nil {
 		t.Fatal(err)
@@ -188,8 +190,8 @@ func TestModelRegistry_HasConfiguredAuth_OAuth(t *testing.T) {
 	r := NewModelRegistry(dir)
 	r.SetAuthStorage(auth)
 
-	if !r.HasConfiguredAuth("openrouter") {
-		t.Fatal("expected HasConfiguredAuth=true for openrouter with stored oauth")
+	if !r.HasConfiguredAuth("fake-oauth") {
+		t.Fatal("expected HasConfiguredAuth=true for fake-oauth with stored oauth")
 	}
 }
 
@@ -930,3 +932,17 @@ func TestModelRegistryCustomModelsInheritAndOverridePromptCacheKeyMode(t *testin
 		}
 	}
 }
+
+// testOAuthProvider is a minimal OAuthProviderInterface for auth tests.
+type testOAuthProvider struct{}
+
+func (testOAuthProvider) ID() string               { return "fake-oauth" }
+func (testOAuthProvider) Name() string             { return "Fake OAuth" }
+func (testOAuthProvider) UsesCallbackServer() bool { return false }
+func (testOAuthProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
+	return ai.OAuthCredentials{}, nil
+}
+func (testOAuthProvider) RefreshToken(ai.OAuthCredentials) (ai.OAuthCredentials, error) {
+	return ai.OAuthCredentials{}, nil
+}
+func (testOAuthProvider) GetAPIKey(creds ai.OAuthCredentials) string { return creds.Access }

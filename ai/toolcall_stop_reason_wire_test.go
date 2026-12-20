@@ -84,20 +84,6 @@ data: {"type":"response.completed","response":{"id":"response-1","status":%q}}
 	}
 }
 
-func TestPiMessagesWireToolCallPreservesStop(t *testing.T) {
-	baseURL, _ := startPiMessagesServer(t, piMessagesResponder{events: []any{
-		map[string]any{"type": "toolcall_start", "contentIndex": 0, "id": "call-1", "toolName": "read"},
-		map[string]any{"type": "toolcall_end", "contentIndex": 0, "toolCall": map[string]any{"type": "toolCall", "id": "call-1", "name": "read", "arguments": map[string]any{}}},
-		map[string]any{"type": "done", "reason": "stop", "usage": piMessagesTestUsage},
-	}})
-	provider := newTestPiMessagesProvider(baseURL, nil)
-	stream, err := provider.Stream(context.Background(), piMessagesTestContext(), StreamOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertWireStopReason(t, stream, StopReasonStop)
-}
-
 func TestToolCallDonePreservesProviderTerminalReasons(t *testing.T) {
 	for _, reason := range []StopReason{StopReasonStop, StopReasonToolUse, StopReasonLength, StopReasonDeferred} {
 		t.Run(fmt.Sprintf("done_%s", reason), func(t *testing.T) {

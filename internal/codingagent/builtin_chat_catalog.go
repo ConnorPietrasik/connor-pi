@@ -19,22 +19,12 @@ type builtinChatCatalogs struct {
 	byProvider map[string][]ai.GeneratedModel
 	// converted is the chat models of each provider's listed catalog as GeneratedModel.ToModel builds them, built once per provider and generation on first read (convertedModels).
 	converted map[string]*convertedChatModels
-	// openRouterListed is the OpenRouter list builtinChatCatalogListed derives, built on first use.
-	openRouterListed []ai.GeneratedModel
-	// openRouterIdentified is the OpenRouter catalog and its listing by identity (builtinChatCatalogListing), identified on first use.
-	openRouterIdentified *builtinChatCatalogIdentity
 }
 
 // convertedChatModels is the converted chat models of one provider of one generation: built once, then read-only.
 type convertedChatModels struct {
 	once   sync.Once
 	models []*ai.Model
-}
-
-// builtinChatCatalogIdentity is a bundled catalog and the listing by identity that names its entries.
-type builtinChatCatalogIdentity struct {
-	catalog []ai.GeneratedModel
-	listing []ai.ListedOpenRouterModel
 }
 
 var currentBuiltinChatCatalogs atomic.Pointer[builtinChatCatalogs]
@@ -55,7 +45,7 @@ func currentBuiltinChatCatalogsNow() *builtinChatCatalogs {
 	return catalogs
 }
 
-// builtinChatCatalog returns the models of Pi's bundled catalog that ai.ListModels(id) lists, without the OpenRouter routing variants it derives (D199; builtinChatCatalogListed lists them), in the same order, copying them at most once rather than on every call. The list is shared, and may be a window of ai.GeneratedModels itself, so callers read it and never write an element; its capacity is clipped, so an append copies it.
+// builtinChatCatalog returns the models of Pi's bundled catalog that ai.ListModels(id) lists, in the same order, copying them at most once rather than on every call. The list is shared, and may be a window of ai.GeneratedModels itself, so callers read it and never write an element; its capacity is clipped, so an append copies it.
 func builtinChatCatalog(id string) []ai.GeneratedModel {
 	return currentBuiltinChatCatalogsNow().catalog(id)
 }
@@ -107,7 +97,7 @@ func (catalogs *builtinChatCatalogs) catalog(id string) []ai.GeneratedModel {
 	return models
 }
 
-// builtinChatModels is the chat models builtinChatCatalogListed(id) lists, as GeneratedModel.ToModel builds them, in that order: nil when it lists none.
+// builtinChatModels is the chat models builtinChatCatalog(id) lists, as GeneratedModel.ToModel builds them, in that order: nil when it lists none.
 // The conversion runs once per provider and generation of the catalog (the stripped APIs), where each reader converted the list itself before: the composer's
 // models and all-models reads and the provider model data of a registration read this one snapshot (the metadata readers of one refresh).
 // Each call returns its own slice of its own top-level models, so a reader may replace a model's field or an element as it could a converted model; the
@@ -127,7 +117,7 @@ func builtinChatModels(id string) []*ai.Model {
 
 // convertedModels is the converted chat models of provider id in this generation, built on first use: the list and the models come from this one generation.
 func (catalogs *builtinChatCatalogs) convertedModels(id string) []*ai.Model {
-	listed := catalogs.listed(id)
+	listed := catalogs.catalog(id)
 	if len(listed) == 0 {
 		return nil
 	}
@@ -146,64 +136,4 @@ func (catalogs *builtinChatCatalogs) convertedModels(id string) []*ai.Model {
 		entry.models = models
 	})
 	return entry.models
-}
-
-// builtinChatCatalogListed is builtinChatCatalog for a caller that lists the catalog's models: the bundled catalog of OpenRouter also holds each
-// model's routing variants, derived once from the bundled models (ai.SharedOpenRouterRoutingVariants) the first time the list is read, so a caller that
-// only resolves a model or counts the catalog (builtinChatCatalog) builds none. The list is shared, and read-only like builtinChatCatalog's: when no
-// OpenRouter model is stripped it is the list ai holds, whose entries are the ones ai.LookupModel returns.
-//
-// pig divergence (D199): Pi lists no OpenRouter routing variant; PiG derives them from the bundled models instead of storing them.
-func builtinChatCatalogListed(id string) []ai.GeneratedModel {
-	return currentBuiltinChatCatalogsNow().listed(id)
-}
-
-// listed is builtinChatCatalogListed(id) in this generation.
-func (catalogs *builtinChatCatalogs) listed(id string) []ai.GeneratedModel {
-	catalog := catalogs.catalog(id)
-	if id != "openrouter" || len(catalog) == 0 { //portlint:allow providerliteral the variants are OpenRouter's own routing suffixes
-		return catalog
-	}
-	catalogs.mu.RLock()
-	listed := catalogs.openRouterListed
-	catalogs.mu.RUnlock()
-	if listed != nil {
-		return listed
-	}
-	listed = ai.SharedOpenRouterRoutingVariants(catalog)
-	listed = listed[:len(listed):len(listed)]
-	catalogs.mu.Lock()
-	defer catalogs.mu.Unlock()
-	if catalogs.openRouterListed != nil {
-		return catalogs.openRouterListed
-	}
-	catalogs.openRouterListed = listed
-	return listed
-}
-
-// builtinChatCatalogListing identifies the models builtinChatCatalogListed(id) lists, in its order, without building that list: catalog is
-// builtinChatCatalog(id), and listing names each listed model and the entry of catalog it is, or is a routing variant of (ai.OpenRouterListing).
-// A nil listing lists catalog itself. A caller that reads only what identifies a model (its provider, id and name, and what a variant repeats
-// from its model) reads these, so no routing variant is built for it. The listing is identified once and shared, read-only like the catalog.
-//
-// pig divergence (D199): Pi lists no OpenRouter routing variant; PiG derives them from the bundled models instead of storing them.
-func builtinChatCatalogListing(id string) (catalog []ai.GeneratedModel, listing []ai.ListedOpenRouterModel) {
-	catalog = builtinChatCatalog(id)
-	if id != "openrouter" || len(catalog) == 0 { //portlint:allow providerliteral the variants are OpenRouter's own routing suffixes
-		return catalog, nil
-	}
-	catalogs := currentBuiltinChatCatalogs.Load()
-	catalogs.mu.RLock()
-	identified := catalogs.openRouterIdentified
-	catalogs.mu.RUnlock()
-	if identified == nil {
-		identified = &builtinChatCatalogIdentity{catalog: catalog, listing: ai.OpenRouterListing(catalog)}
-		catalogs.mu.Lock()
-		if catalogs.openRouterIdentified == nil {
-			catalogs.openRouterIdentified = identified
-		}
-		identified = catalogs.openRouterIdentified
-		catalogs.mu.Unlock()
-	}
-	return identified.catalog, identified.listing
 }

@@ -13,7 +13,7 @@ import (
 func BenchmarkRuntimeModelsSelection(b *testing.B) {
 	registry := NewModelRegistry(b.TempDir())
 	b.Cleanup(registry.CloseModelTasks)
-	entries := len(registry.GetProviderModelData(RadiusProviderID))
+	entries := len(registry.GetProviderModelData("radius"))
 	// Warm up process-wide catalog listings so standalone runs match full-package runs.
 	if len(registry.RuntimeModels()) == 0 {
 		b.Fatal("empty catalog")

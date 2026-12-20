@@ -7,13 +7,10 @@ import (
 	"sync"
 )
 
-// builtInOAuthProviders mirrors upstream utils/oauth/index.ts provider registry, limited to the providers pig has
-// actually ported in Go. A provider whose OAuth flow this fork cut has no row: openai (ChatGPT), kimi-coding, meta and
-// xai are gone, so an OAuth provider reaches the registry only through these or an extension's own registration.
-var builtInOAuthProviders = map[string]OAuthProviderInterface{
-	"openrouter":   OpenRouterOAuthProvider{},
-	"radius":       CreateRadiusOAuth(RadiusOAuthOptions{ID: "radius", Name: "Radius", Gateway: DefaultRadiusGateway}),
-}
+// builtInOAuthProviders holds the built-in OAuth flows this fork ships. This fork ships none: a local
+// OpenAI-style server takes an API key, so an OAuth provider reaches the registry only through an
+// extension's own registration.
+var builtInOAuthProviders = map[string]OAuthProviderInterface{}
 
 // customOAuthProviders holds dynamically registered OAuth providers.
 // Mirrors upstream registerOAuthProvider (oauth/index.ts:64).

@@ -57,7 +57,7 @@ func toolFactory(name, description string) extension.ExtensionFactory {
 // registry but leave it out of the default active set until `defaultTools` or setActiveTools selects it.
 func TestProductionBuiltInRowsRegisterTheirToolsInactive(t *testing.T) {
 	paths, tools := builtinSelectionTools(t, nil, "")
-	if want := []string{"builtin:llama.cpp", "builtin:tool-search", "builtin:mcp", "builtin:pig-login"}; !slices.Equal(paths, want) {
+	if want := []string{"builtin:tool-search", "builtin:mcp", "builtin:pig-login"}; !slices.Equal(paths, want) {
 		t.Fatalf("paths = %q, want %q", paths, want)
 	}
 	for _, name := range []string{"tool_search"} {

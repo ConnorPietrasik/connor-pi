@@ -23,8 +23,10 @@ func (fakeOAuthProvider) RefreshToken(OAuthCredentials) (OAuthCredentials, error
 func (fakeOAuthProvider) GetAPIKey(creds OAuthCredentials) string { return creds.Access }
 
 func TestGetOAuthAPIKey_PassesTheAccessTokenThrough(t *testing.T) {
-	next, apiKey, err := GetOAuthAPIKey("openrouter", map[string]OAuthCredentials{
-		"openrouter": {Access: "access-token", Refresh: "refresh-token", Expires: time.Now().Add(time.Hour).UnixMilli()},
+	RegisterOAuthProvider("fake-oauth", fakeOAuthProvider{})
+	defer UnregisterOAuthProvider("fake-oauth")
+	next, apiKey, err := GetOAuthAPIKey("fake-oauth", map[string]OAuthCredentials{
+		"fake-oauth": {Access: "access-token", Refresh: "refresh-token", Expires: time.Now().Add(time.Hour).UnixMilli()},
 	})
 	if err != nil {
 		t.Fatalf("GetOAuthAPIKey: %v", err)
@@ -145,10 +147,12 @@ func TestAuthStorage_ProjectIDRoundTrip(t *testing.T) {
 	}
 }
 
-func TestOpenRouterOAuthProvider_GetAPIKeyAccessToken(t *testing.T) {
-	p, ok := GetOAuthProvider("openrouter")
+func TestFakeOAuthProvider_GetAPIKeyAccessToken(t *testing.T) {
+	RegisterOAuthProvider("fake-oauth", fakeOAuthProvider{})
+	defer UnregisterOAuthProvider("fake-oauth")
+	p, ok := GetOAuthProvider("fake-oauth")
 	if !ok {
-		t.Fatal("missing openrouter provider")
+		t.Fatal("missing fake-oauth provider")
 	}
 	got := p.GetAPIKey(OAuthCredentials{Access: "access.jwt"})
 	if got != "access.jwt" {

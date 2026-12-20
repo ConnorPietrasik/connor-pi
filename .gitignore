@@ -38,6 +38,7 @@ Thumbs.db
 *~
 *.swp
 *.swo
+ref/
 
 # Common local credential files.
 /*.npmrc

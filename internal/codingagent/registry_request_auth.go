@@ -17,10 +17,6 @@ func (r *ModelRegistry) registryAuthConfig(id string) (ai.ProviderAuth, provider
 	base, baseErr := ai.BuiltinProviderAuth(id)
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	if radius := r.radiusProviderLocked(id); radius != nil {
-		base = radius.Auth()
-		baseErr = nil
-	}
 	// upstream: model-runtime.ts composeProvider (`nativeExtensionProviders.get(providerId) ?? builtins.get(providerId)`): a provider object's own auth is the base, so its declared OAuth and API-key methods, logins and loginLabel are the provider's.
 	if native := r.native[id].provider; native != nil {
 		base, baseErr = native.Auth, nil

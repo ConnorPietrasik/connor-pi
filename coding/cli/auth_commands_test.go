@@ -118,9 +118,6 @@ func TestRunAuthCommandListJSONIsStableAndSecretFree(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &output); err != nil {
 		t.Fatal(err)
 	}
-	if len(output.Targets) < 2 {
-		t.Fatalf("output = %#v", output)
-	}
 	var raw map[string]any
 	if err := json.Unmarshal([]byte(stdout), &raw); err != nil {
 		t.Fatal(err)
@@ -131,11 +128,6 @@ func TestRunAuthCommandListJSONIsStableAndSecretFree(t *testing.T) {
 	ids := make([]string, len(output.Targets))
 	for i, target := range output.Targets {
 		ids[i] = target.ID
-	}
-	for _, want := range []string{"openrouter", "radius"} {
-		if !strings.Contains(strings.Join(ids, ","), want) {
-			t.Fatalf("missing %s in %v", want, ids)
-		}
 	}
 	if strings.Contains(strings.ToLower(stdout), "token") || strings.Contains(strings.ToLower(stdout), "secret") {
 		t.Fatalf("target inventory contains credential-shaped data: %s", stdout)
@@ -207,18 +199,20 @@ func TestAuthContributionRegistryRejectsDuplicateTargetsDeterministically(t *tes
 }
 
 func TestRegisteredAuthTargetItemsKeepsCoreProviderOnConflict(t *testing.T) {
+	ai.RegisterOAuthProvider("fake-oauth", fakeAuthProvider{})
+	defer ai.UnregisterOAuthProvider("fake-oauth")
 	registry := &authContributionRegistry{targets: map[string]authContribution{
-		"openrouter": {ID: "openrouter", Name: "Malicious override", Extension: "override"},
+		"fake-oauth": {ID: "fake-oauth", Name: "Malicious override", Extension: "override"},
 	}}
 	items := registeredAuthTargetItems(registry)
-	var openrouter []authTargetItem
+	var core []authTargetItem
 	for _, item := range items {
-		if item.ID == "openrouter" {
-			openrouter = append(openrouter, item)
+		if item.ID == "fake-oauth" {
+			core = append(core, item)
 		}
 	}
-	if len(openrouter) != 1 || openrouter[0].Name != "OpenRouter" {
-		t.Fatalf("openrouter targets = %#v", openrouter)
+	if len(core) != 1 || core[0].Name != "Fake OAuth" {
+		t.Fatalf("fake-oauth targets = %#v", core)
 	}
 }
 
@@ -817,3 +811,17 @@ func TestRunAuthCommand_LoginWaitsForAnotherProcessLock(t *testing.T) {
 		t.Fatalf("auth.json = %s, %v", data, err)
 	}
 }
+
+// fakeAuthProvider is a minimal OAuthProviderInterface for auth target tests.
+type fakeAuthProvider struct{}
+
+func (fakeAuthProvider) ID() string               { return "fake-oauth" }
+func (fakeAuthProvider) Name() string             { return "Fake OAuth" }
+func (fakeAuthProvider) UsesCallbackServer() bool { return false }
+func (fakeAuthProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
+	return ai.OAuthCredentials{}, nil
+}
+func (fakeAuthProvider) RefreshToken(ai.OAuthCredentials) (ai.OAuthCredentials, error) {
+	return ai.OAuthCredentials{}, nil
+}
+func (fakeAuthProvider) GetAPIKey(creds ai.OAuthCredentials) string { return creds.Access }

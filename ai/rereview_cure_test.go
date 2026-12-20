@@ -74,34 +74,6 @@ func TestPrepareResponsesPromptAndConvertResponsesMessagesSeparation(t *testing.
 	}
 }
 
-// L7: OnResponse callback error on a retried attempt in OpenRouterImages is unwrapped to the bare message.
-func TestOpenRouterImagesOnResponseCallbackErrorIsUnwrapped(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Retry-After", "0")
-		w.WriteHeader(http.StatusTooManyRequests)
-		_, _ = w.Write([]byte(`{"error":{"message":"rate limited"}}`))
-	}))
-	defer server.Close()
-	wantErr := "images callback exploded"
-	model := ImageModel{
-		ID:       "img-model",
-		Provider: "openrouter",
-		API:      "openrouter-images",
-		BaseURL:  server.URL,
-	}
-	res := GenerateImagesOpenRouter(t.Context(), model, ImagesContext{Input: []ImagesInputContent{TextContent{Text: "a cat"}}}, ProviderImagesOptions{
-		APIKey:     "k",
-		MaxRetries: new(1),
-		OnResponse: func(ProviderResponse, ImageModel) error {
-			return errors.New(wantErr)
-		},
-	})
-	if res.StopReason != ImagesStopReasonError || res.ErrorMessage != wantErr {
-		t.Fatalf("res = stop=%q err=%q, want error / %q", res.StopReason, res.ErrorMessage, wantErr)
-	}
-}
-
-// L14: classifierPost maps an OnResponse error to the timeout error when the attempt timer fired.
 func TestClassifierPostOnResponseTimeoutReturnsTimeoutError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

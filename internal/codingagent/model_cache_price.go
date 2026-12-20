@@ -10,15 +10,6 @@ func (r *ModelRegistry) CacheReadPrice(providerID, modelID string) float64 {
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	if provider := r.radiusProviderLocked(providerID); provider != nil {
-		rate = 0
-		for _, model := range provider.GetModels() {
-			if model.ID == modelID {
-				rate = model.Capabilities.CacheReadCostPer1M
-				break
-			}
-		}
-	}
 	var configured *providerConfig
 	if r.config != nil {
 		if provider, ok := r.config.Providers[providerID]; ok {

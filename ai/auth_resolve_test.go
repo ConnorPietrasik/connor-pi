@@ -227,10 +227,6 @@ func TestBuiltinProviderAuthCoversEveryCatalogProvider(t *testing.T) {
 			t.Errorf("%s has no auth method", providerID)
 		}
 	}
-	openrouter, _ := BuiltinProviderAuth("openrouter")
-	if openrouter.OAuth == nil {
-		t.Fatalf("openrouter auth = %+v; want OAuth", openrouter)
-	}
 }
 
 func TestBuiltinAPIKeyAuthResolution(t *testing.T) {
@@ -262,14 +258,16 @@ func TestBuiltinAPIKeyAuthResolution(t *testing.T) {
 
 }
 
-func TestOAuthToAuthMirrorsBuiltinProviders(t *testing.T) {
-	openrouter, _ := OAuthProviderAuth("openrouter")
-	auth, err := openrouter.ToAuth(Credential{Type: CredentialOAuth, Access: "tok"})
+func TestOAuthToAuthMirrorsRegisteredProviders(t *testing.T) {
+	RegisterOAuthProvider("fake-oauth", fakeOAuthProvider{})
+	defer UnregisterOAuthProvider("fake-oauth")
+	oauth, _ := OAuthProviderAuth("fake-oauth")
+	auth, err := oauth.ToAuth(Credential{Type: CredentialOAuth, Access: "tok"})
 	if err != nil || auth.APIKey != "tok" || auth.Headers != nil {
-		t.Fatalf("openrouter toAuth = %+v, %v", auth, err)
+		t.Fatalf("fake-oauth toAuth = %+v, %v", auth, err)
 	}
-	if openrouter.Name != "OpenRouter OAuth" || openrouter.IsSubscription {
-		t.Fatalf("openrouter OAuth metadata = %q %v", openrouter.Name, openrouter.IsSubscription)
+	if oauth.Name != "Fake OAuth" || oauth.IsSubscription {
+		t.Fatalf("fake-oauth OAuth metadata = %q %v", oauth.Name, oauth.IsSubscription)
 	}
 }
 

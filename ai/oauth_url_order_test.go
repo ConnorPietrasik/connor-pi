@@ -1,11 +1,8 @@
 package ai
 
 import (
-	"context"
-	"errors"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -45,50 +42,6 @@ func placeholderQuery(t *testing.T, rawURL string, placeholders map[string]strin
 	return base + "?" + strings.Join(pairs, "&")
 }
 
-// openrouter.ts:127-132 build the authorize search with URLSearchParams in this order. The expected URL is Node's
-// output for callback_url=http://127.0.0.1:<port>/oauth/callback/<uuid> and code_challenge=CHALLENGE.
-func TestOpenRouterAuthorizeURLKeepsUpstreamParameterOrder(t *testing.T) {
-	t.Setenv("PI_OAUTH_CALLBACK_HOST", "")
-	auth, ok := OAuthProviderAuth("openrouter")
-	if !ok {
-		t.Fatal("openrouter OAuth provider is not registered")
-	}
-	stop := errors.New("stop after the authorize URL")
-	var authorizeURL string
-	_, err := auth.Login(t.Context(), AuthInteraction{
-		Prompt: func(context.Context, AuthPrompt) (string, error) { return "", stop },
-		Notify: func(event AuthEvent) {
-			if event, ok := event.(AuthURLEvent); ok {
-				authorizeURL = event.URL
-			}
-		},
-	}, LoginOptions{})
-	if !errors.Is(err, stop) {
-		t.Fatalf("login error = %v, want the manual prompt error", err)
-	}
-	want := []string{"callback_url", "code_challenge", "code_challenge_method"}
-	if got := queryKeys(t, authorizeURL); !slices.Equal(got, want) {
-		t.Fatalf("authorize URL parameter order = %v, want %v\nURL: %s", got, want, authorizeURL)
-	}
-	parsed, err := url.Parse(authorizeURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	callbackURL, err := url.Parse(parsed.Query().Get("callback_url"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if callbackURL.Hostname() != "127.0.0.1" || !strings.HasPrefix(callbackURL.Path, "/oauth/callback/") {
-		t.Fatalf("callback_url = %s, want http://127.0.0.1:<port>/oauth/callback/<uuid>", callbackURL)
-	}
-	wantURL := "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A" + callbackURL.Port() + "%2Foauth%2Fcallback%2F" + strings.TrimPrefix(callbackURL.Path, "/oauth/callback/") + "&code_challenge=CHALLENGE&code_challenge_method=S256"
-	if got := placeholderQuery(t, authorizeURL, map[string]string{"code_challenge": "CHALLENGE"}); got != wantURL {
-		t.Fatalf("authorize URL =\n%s\nwant\n%s", got, wantURL)
-	}
-}
-
-// orderedQuery must serialize like URLSearchParams.toString (WHATWG application/x-www-form-urlencoded). The expected
-// strings are Node's new URLSearchParams([[k, v], ...]).toString() output.
 func TestOrderedQueryMatchesURLSearchParamsSerializer(t *testing.T) {
 	cases := []struct {
 		pairs []string
@@ -105,4 +58,13 @@ func TestOrderedQueryMatchesURLSearchParamsSerializer(t *testing.T) {
 			t.Errorf("orderedQuery(%q) = %q, want %q", tc.pairs, got, tc.want)
 		}
 	}
+}
+
+// orderedQuery is URLSearchParams.toString for a flat name, value, name, value list.
+func orderedQuery(pairs ...string) string {
+	fields := make(formFields, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		fields = append(fields, [2]string{pairs[i], pairs[i+1]})
+	}
+	return fields.Encode()
 }

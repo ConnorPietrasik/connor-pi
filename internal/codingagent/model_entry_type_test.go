@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/ai"
 )
 
 // Pi's ModelDefinitionSchema (model-config.ts) has no `type`, and provider-composer.ts:210-249 modelFromJson builds every
@@ -49,14 +47,3 @@ func TestModelsJSONTypeIsIgnored(t *testing.T) {
 // A Radius baseline model carries the catalog's "type":"chat" (model-catalog.ts flattenModelCatalog keeps the member) and a
 // gateway model carries what the gateway sent (radius-config.ts getRadiusModelsFromConfig spreads it); the registry entry
 // keeps either.
-func TestRadiusModelEntryKeepsTheModelType(t *testing.T) {
-	for _, modelType := range []ai.ModelType{ai.ModelTypeChat, ""} {
-		model := &ai.Model{Type: modelType, ID: "m", ProviderMeta: ai.ProviderMetadata{ProviderID: "radius"}}
-		if got := radiusModelEntry(model).Type; got != modelType {
-			t.Errorf("radiusModelEntry(Type %q).Type = %q", modelType, got)
-		}
-		if got := nativeModelFromEntry(radiusModelEntry(model)).Type; got != modelType {
-			t.Errorf("model of radiusModelEntry(Type %q).Type = %q", modelType, got)
-		}
-	}
-}

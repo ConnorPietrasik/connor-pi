@@ -182,15 +182,6 @@ func OpenCodeImageModels() ImageModelCatalog { return imageModelCatalog("opencod
 // OpenCodeClassifierModels is OPENCODE_CLASSIFIER_MODELS.
 func OpenCodeClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("opencode") }
 
-// OpenRouterModels is OPENROUTER_MODELS.
-func OpenRouterModels() ChatModelCatalog { return chatModelCatalog("openrouter") }
-
-// OpenRouterImageModels is OPENROUTER_IMAGE_MODELS.
-func OpenRouterImageModels() ImageModelCatalog { return imageModelCatalog("openrouter") }
-
-// OpenRouterClassifierModels is OPENROUTER_CLASSIFIER_MODELS.
-func OpenRouterClassifierModels() ClassifierModelCatalog { return classifierModelCatalog("openrouter") }
-
 // QwenTokenPlanCNModels is QWEN_TOKEN_PLAN_CN_MODELS.
 func QwenTokenPlanCNModels() ChatModelCatalog { return chatModelCatalog("qwen-token-plan-cn") }
 

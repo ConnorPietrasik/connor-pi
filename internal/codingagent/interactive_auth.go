@@ -207,29 +207,14 @@ func (m *InteractiveMode) runOAuthLogin(loginCtx context.Context, loginProvider 
 	}
 }
 
-// lookupOAuthProvider resolves a /login provider ID to its OAuth flow. A
-// configured Radius provider (built-in or a models.json gateway) owns its ID.
+// lookupOAuthProvider resolves a /login provider ID to its registered OAuth flow.
 func (m *InteractiveMode) lookupOAuthProvider(providerID string) (ai.OAuthProviderInterface, bool) {
-	if m.opts.ModelRegistry != nil {
-		if flow, ok := m.opts.ModelRegistry.RadiusOAuth(providerID); ok {
-			return flow, true
-		}
-	}
 	return ai.GetOAuthProvider(providerID)
 }
 
-// oauthProviders lists the registered OAuth flows with the registry's Radius
-// flows replacing or adding entries by provider ID.
+// oauthProviders lists the registered OAuth flows.
 func (m *InteractiveMode) oauthProviders() []ai.OAuthProviderInterface {
-	providers := ai.GetOAuthProviders()
-	if m.opts.ModelRegistry == nil {
-		return providers
-	}
-	for _, flow := range m.opts.ModelRegistry.RadiusOAuthFlows() {
-		providers = slices.DeleteFunc(providers, func(provider ai.OAuthProviderInterface) bool { return provider.ID() == flow.ID() })
-		providers = append(providers, flow)
-	}
-	return providers
+	return ai.GetOAuthProviders()
 }
 
 func catalogRefreshWarning(actionLabel string, result CatalogRefreshResult) string {
@@ -271,10 +256,6 @@ func (m *InteractiveMode) selectOAuthLoginMethod(provider ai.OAuthProviderInterf
 		labels = append(labels, option.Label)
 	}
 	selector := tui.NewExtensionSelectorComponent(prompt.Message, labels, nil, nil)
-	// Pi introduces Radius in its sign-in method prompt (interactive-mode.ts:6194).
-	if provider.ID() == RadiusProviderID {
-		selector.SetDescription(radiusLoginIntro)
-	}
 	index, ok := m.runEditorSlotExtensionSelector(selector)
 	if !ok || index < 0 || index >= len(prompt.Options) {
 		return "", false
@@ -492,10 +473,6 @@ func (m *InteractiveMode) runLoginRegisteredOAuth(loginCtx context.Context, prov
 		return nil
 	}
 	m.completeProviderAuthentication(provider.ID(), providerName, ai.CredentialOAuth, previousModel, authPath, dlg.Redact)
-	// Pi offers the Radius MCP server after a Radius sign-in (interactive-mode.ts:6276).
-	if provider.ID() == RadiusProviderID {
-		m.offerRadiusMcpServer(provider.ID(), providerName)
-	}
 	return nil
 }
 

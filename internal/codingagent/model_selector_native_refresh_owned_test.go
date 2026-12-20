@@ -21,7 +21,7 @@ import (
 // registry's model tasks cancels the collection's refreshes and returns only once the provider's refresh has returned.
 func TestModelSelectorNativeProviderRefreshDoesNotOutliveShutdown(t *testing.T) {
 	t.Setenv("PI_OFFLINE", "1")
-	registry, _, _ := radiusTestRegistry(t, "", nil)
+	registry, _, _ := modelsJSONTestRegistry(t, "", nil)
 	var armed, settled atomic.Bool
 	started := make(chan struct{}, 4)
 	provider := credentialTestProvider("lingering-native")

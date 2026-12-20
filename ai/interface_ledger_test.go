@@ -273,7 +273,6 @@ func TestUpstreamLiteralConstants(t *testing.T) {
 		{"MAX_PROVIDER_ERROR_BODY_CHARS (utils/error-body.ts)", MaxProviderErrorBodyChars, 4000},
 		{"DEFAULT_MAX_AGENT_RETRY_DELAY_MS (utils/retry.ts)", DefaultMaxAgentRetryDelayMs, 60000},
 		{"OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH (api/openai-prompt-cache.ts)", openAIPromptCacheKeyMaxLength, 64},
-		{"DEFAULT_RADIUS_GATEWAY (providers/radius-config.ts)", DefaultRadiusGateway, "https://radius.pi.dev"},
 		{"UNSUPPORTED_PROXY_PROTOCOL_MESSAGE (utils/node-http-proxy.ts)", UnsupportedProxyProtocolMessage, "Unsupported proxy protocol. SOCKS and PAC proxy URLs are not supported; use an HTTP or HTTPS proxy URL."},
 		{"ANTHROPIC_AUTH_TOKEN_ENV (env-api-keys.ts)", AnthropicAuthTokenEnv, "ANTHROPIC_AUTH_TOKEN"},
 		{"ANTHROPIC_OAUTH_TOKEN_ENV (env-api-keys.ts)", AnthropicOAuthTokenEnv, "ANTHROPIC_OAUTH_TOKEN"},

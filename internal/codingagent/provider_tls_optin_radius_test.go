@@ -16,7 +16,7 @@ func TestRadiusCompositionTakesTheTLSOptInFromTheFileEntry(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			models := `{"providers":{"radius":{"oauth":"radius","baseUrl":"https://local.invalid","api":"openai-completions","models":[{"id":"extra","name":"Extra","contextWindow":128,"maxTokens":16}]` + tc.insecure + `}}}`
-			registry, _, _ := radiusTestRegistry(t, models, nil)
+			registry, _, _ := modelsJSONTestRegistry(t, models, nil)
 			entry, found := registry.Resolve("radius", "extra")
 			if !found {
 				t.Fatal("radius/extra is not resolved")

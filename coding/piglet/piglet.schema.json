@@ -365,7 +365,8 @@
       "enum": [
         "anthropic-messages",
         "google-generative-ai",
-        "google-interactions"
+        "google-interactions",
+        "pi-messages"
       ]
     },
     "stripFeatureId": {

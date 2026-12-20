@@ -182,12 +182,6 @@ func BuildFallbackModel(fallback *ai.Model, svcs *AgentSessionServices) (*ai.Mod
 	if native := registry.NativeProvider(providerID); native != nil {
 		return bindNativeEntry(registry.ModelRegistry, native, entry), nil
 	}
-	// Radius runtime keys are in-memory metadata; the shared builder owns stored credential reads and refresh.
-	if _, radius := registry.RadiusOAuth(providerID); radius {
-		if key, ok := registry.RuntimeAPIKey(providerID); ok && key != "" {
-			entry.APIKey = key
-		}
-	}
 	return buildModelFromEntry(providerID, modelID, entry, svcs, "")
 }
 
@@ -345,22 +339,6 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
 			Compat:                             cloneCompat(entry.Compat),
 			IsReasoning:                        entry.Reasoning,
 		}), nil
-	case ai.APIPiMessages:
-		config := ai.PiMessagesConfig{
-			ModelMetadata: modelFromEntry(entry, nil),
-			BaseURL:       baseURL,
-			APIKey:        apiKey,
-			Model:         modelID,
-			ProviderID:    providerID,
-			ExtraHeaders:  extraHeaders,
-		}
-		if _, radius := svcs.Registry().RadiusOAuth(providerID); radius && !resolvedAuth {
-			registry := svcs.Registry().ModelRegistry
-			config.GetAPIKey = func(ctx context.Context) (string, error) { return registry.RadiusAPIKey(ctx, providerID) }
-		} else {
-			config.GetAPIKey = resolveAPIKey
-		}
-		return ai.NewPiMessagesProvider(config), nil
 	default:
 		// An api no case above implements is looked up in the API registry when the request starts, and a name nothing is registered for is refused there.
 		// upstream: provider-composer.ts:605-606 (composeModelProvider's streamWith: getApiProvider(model.api), then the throw)

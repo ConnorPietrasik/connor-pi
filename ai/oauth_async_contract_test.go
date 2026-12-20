@@ -3,11 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
-	"io"
-	"net"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"runtime"
 	"strings"
 	"sync"
@@ -186,31 +182,6 @@ func TestWaitForCallbackOrManualInputReturnsOnlyAfterTheManualPromptReturned(t *
 	}
 }
 
-func TestOpenRouterOAuthLoginReturnsOnlyAfterTheManualPromptReturned(t *testing.T) {
-	withOpenRouterToken(t, func(*http.Request) (*http.Response, error) { return cannedResp(200, `{"key":"key-for-BROWSER"}`), nil })
-	var callbackURL string
-	gate := newJoinGate(t, func(ctx context.Context) { getCallback(t, ctx, callbackURL) })
-	var credential OAuthCredentials
-	var err error
-	done := make(chan struct{})
-	go joinProbeWaiter(func() {
-		credential, err = LoginOpenRouter(t.Context(), OAuthLoginCallbacks{OnAuth: func(info OAuthAuthInfo) {
-			parsed, parseErr := url.Parse(info.URL)
-			if parseErr != nil {
-				t.Error(parseErr)
-				return
-			}
-			callbackURL = parsed.Query().Get("callback_url") + "?code=BROWSER"
-		}, OnManualCodeInputContext: gate.prompt})
-	}, done)
-	gate.requireJoined(t, done)
-	if err != nil || credential.Access != "key-for-BROWSER" {
-		t.Fatalf("credential = %+v, err = %v", credential, err)
-	}
-}
-
-// device-code.ts abortableSleep rejects with the cancel message when the signal aborts while the poll loop sleeps, and the loop never goes on to the deadline check:
-// a login cancelled during the last sleep is "Login cancelled", not a timeout. The real sleep runs here; the clock is at the deadline and the signal aborts as it starts.
 func TestPollDeviceCodeSleepCancelledByTheSignalIsLoginCancelledNotATimeout(t *testing.T) {
 	for _, waitBeforeFirstPoll := range []bool{false, true} {
 		name := "between polls"
@@ -274,130 +245,5 @@ func TestRetrySleepOnAnAbortedSignalIsAlwaysAborted(t *testing.T) {
 				t.Fatalf("sleepContext(aborted, %v) = %v, want the Aborted error", delay, err)
 			}
 		}
-	}
-}
-
-// openrouter.ts exchangeAuthorizationCode throws "Login cancelled" before it makes the request when the signal is already aborted, and an abort wins over the
-// timeout when the request fails after it.
-func TestOpenRouterExchangeIsCancelledBeforeAndDuringTheRequest(t *testing.T) {
-	t.Run("already aborted: no request", func(t *testing.T) {
-		var requests atomic.Int32
-		withOpenRouterToken(t, func(*http.Request) (*http.Response, error) {
-			requests.Add(1)
-			return cannedResp(200, `{"key":"k"}`), nil
-		})
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		if _, err := exchangeOpenRouterCode(ctx, "code", "verifier"); err == nil || err.Error() != "Login cancelled" {
-			t.Fatalf("err = %v, want Login cancelled", err)
-		}
-		if requests.Load() != 0 {
-			t.Fatalf("%d requests after the login was cancelled", requests.Load())
-		}
-	})
-	t.Run("aborted while the request is in flight", func(t *testing.T) {
-		entered := make(chan struct{})
-		withOpenRouterToken(t, func(r *http.Request) (*http.Response, error) {
-			close(entered)
-			<-r.Context().Done()
-			return nil, r.Context().Err()
-		})
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		errs := make(chan error, 1)
-		go func() { _, err := exchangeOpenRouterCode(ctx, "code", "verifier"); errs <- err }()
-		<-entered
-		cancel()
-		if err := <-errs; err == nil || err.Error() != "Login cancelled" {
-			t.Fatalf("err = %v, want Login cancelled", err)
-		}
-	})
-}
-
-// radius.ts requestOAuthToken and requestDeviceAuthorization turn a fetch that fails after the signal aborted into "Login cancelled" (not the fetch's abort error),
-// whichever gateway request was in flight.
-func TestRadiusOAuthLoginCancelledWhileTheGatewayHasNotAnswered(t *testing.T) {
-	for _, stalled := range []string{"/v1/oauth/device", "/v1/oauth/token"} {
-		t.Run(stalled, func(t *testing.T) {
-			var enteredOnce sync.Once
-			entered := make(chan struct{})
-			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				// The body is read first: the server notices a dropped connection only once it has.
-				_, _ = io.Copy(io.Discard, request.Body)
-				if request.URL.Path == stalled {
-					enteredOnce.Do(func() { close(entered) })
-					<-request.Context().Done()
-					return
-				}
-				writeRadiusJSON(writer, 200, map[string]any{"device_code": "d", "user_code": "u", "verification_uri": "https://v", "expires_in": 60})
-			}))
-			defer server.Close()
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			errs := make(chan error, 1)
-			go func() {
-				_, err := newTestRadiusOAuth(server.URL, time.Now()).LoginContext(ctx, OAuthLoginCallbacks{OnSelect: selectRadiusMethod(RadiusLoginMethodDeviceCode)})
-				errs <- err
-			}()
-			<-entered
-			cancel()
-			if err := <-errs; err == nil || err.Error() != "Login cancelled" {
-				t.Fatalf("err = %v, want Login cancelled", err)
-			}
-		})
-	}
-}
-
-// radius.ts loginWithBrowser closes the callback server in finally: when the login returns, the loopback port is free again, whether the callback completed the
-// sign-in or the exchange failed.
-func TestRadiusOAuthBrowserLoginReleasesTheLoopbackPortBeforeReturning(t *testing.T) {
-	for _, tokenStatus := range []int{200, 400} {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			switch request.URL.Path {
-			case "/v1/oauth":
-				writeRadiusJSON(writer, 200, map[string]any{"authorizationEndpoint": "http://" + request.Host + "/authorize"})
-			default:
-				if tokenStatus == 200 {
-					writeRadiusJSON(writer, 200, map[string]any{"access_token": "access", "refresh_token": "refresh", "expires_in": 3600})
-				} else {
-					writeRadiusJSON(writer, tokenStatus, map[string]any{"error": "invalid_grant", "error_description": "code expired"})
-				}
-			}
-		}))
-		oauth := newTestRadiusOAuth(server.URL, time.Now())
-		oauth.callbackAddress = freeLoopbackAddress(t)
-		pages := make(chan struct{})
-		_, err := oauth.LoginContext(t.Context(), OAuthLoginCallbacks{
-			OnSelect: selectRadiusMethod(RadiusLoginMethodBrowser),
-			OnAuth: func(info OAuthAuthInfo) {
-				authorize, parseErr := url.Parse(info.URL)
-				if parseErr != nil {
-					t.Error(parseErr)
-					close(pages)
-					return
-				}
-				callback := authorize.Query().Get("redirect_uri") + "?code=browser-code&state=" + url.QueryEscape(authorize.Query().Get("state"))
-				go func() {
-					defer close(pages)
-					response, getErr := oauthNativeClient.Get(callback)
-					if getErr != nil {
-						t.Error(getErr)
-						return
-					}
-					_, _ = io.Copy(io.Discard, response.Body)
-					_ = response.Body.Close()
-				}()
-			},
-		})
-		<-pages
-		server.Close()
-		if (tokenStatus == 200) != (err == nil) {
-			t.Fatalf("status %d: err = %v", tokenStatus, err)
-		}
-		listener, listenErr := net.Listen("tcp", oauth.callbackAddress)
-		if listenErr != nil {
-			t.Fatalf("status %d: the loopback port is still held after the login returned: %v", tokenStatus, listenErr)
-		}
-		_ = listener.Close()
 	}
 }

@@ -23,7 +23,6 @@ func TestProviderRequestBodiesWriteMarkupLiterally(t *testing.T) {
 	}{
 		{"openai-completions", OpenAICompletionsAPI, APIOpenAICompletions, "openai", ""},
 		{"openai-responses", OpenAIResponsesAPI, APIOpenAIResponses, "openai", ""},
-		{"pi-messages", PiMessagesAPI, APIPiMessages, "radius", ""},
 	}
 	for _, c := range cases {
 		if !BuiltAPI(c.api) {
@@ -66,23 +65,3 @@ func TestProviderRequestBodiesWriteMarkupLiterally(t *testing.T) {
 }
 
 // openrouter-images.ts sends its request with JSON.stringify as well.
-func TestOpenRouterImagesRequestWritesMarkupLiterally(t *testing.T) {
-	const text = "<summary>a & b</summary>"
-	var mu sync.Mutex
-	var body string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		mu.Lock()
-		body = string(raw)
-		mu.Unlock()
-		w.WriteHeader(http.StatusBadRequest)
-	}))
-	defer server.Close()
-	model := ImageModel{ID: "img", API: APIImagesOpenRouter, Provider: ProviderImagesOpenRouter, BaseURL: server.URL, Output: []string{"image"}}
-	GenerateImagesOpenRouter(t.Context(), model, ImagesContext{Input: []ContentBlock{TextContent{Text: text}}}, ImagesOptions{APIKey: "k"})
-	mu.Lock()
-	defer mu.Unlock()
-	if !strings.Contains(body, text) || strings.Contains(body, `\u003c`) || strings.Contains(body, `\u0026`) {
-		t.Errorf("images request is not written literally: %s", body)
-	}
-}

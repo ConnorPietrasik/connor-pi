@@ -113,7 +113,7 @@ func TestCompatRegistryOrderReplacementAndReset(t *testing.T) {
 		return out
 	}
 	// The built-in APIs of compat.go builtinAPIs: the APIs this fork implements no provider for have no entry.
-	builtin := []API{APIOpenAICompletions, APIOpenAIResponses, APIPiMessages}
+	builtin := []API{APIOpenAICompletions, APIOpenAIResponses}
 	resetCompatRegistry(t)
 	if got := apis(); !slices.Equal(got, builtin) {
 		t.Fatalf("built-in order = %v", got)
@@ -219,9 +219,6 @@ func TestAPIStreamsSendPlainAndSimpleOptions(t *testing.T) {
 				t.Fatalf("missing key = %v, %v; want an error event", failed, err)
 			}
 		})
-	}
-	if events, err := PiMessagesAPI().Stream(t.Context(), compatTestModel("radius", APIPiMessages), transcript, StreamOptions{}); err != nil || events.Result().ErrorMessage != `No API key provided for provider "radius"` {
-		t.Fatalf("pi-messages without a key: %v, %v", events, err)
 	}
 }
 

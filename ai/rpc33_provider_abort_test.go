@@ -66,7 +66,7 @@ func TestOpenAIProviderAbortAfterAdmission(t *testing.T) {
 					provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{ProviderID: "custom-proxy", Model: "no-catalog-model", BaseURL: server.URL, APIKey: "test"})
 				}
 				defer func() { _ = provider.Close() }()
-				stream, err := provider.Stream(ctx, piMessagesTestContext(), StreamOptions{MaxRetries: new(0)})
+				stream, err := provider.Stream(ctx, simpleTestContext(), StreamOptions{MaxRetries: new(0)})
 				if err != nil {
 					t.Fatal(err)
 				}

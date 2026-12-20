@@ -234,20 +234,6 @@ func TestGetImageProvidersListsTheCatalogProvidersSorted(t *testing.T) {
 	}
 }
 
-// pi-messages.ts PiMessagesResponseError carries message, an optional code and diagnostic details; the code property is absent when none was sent.
-// Pi: packages/ai/src/api/pi-messages.ts PiMessagesResponseError.
-func TestPiMessagesResponseErrorCarriesCodeAndDetails(t *testing.T) {
-	details := map[string]any{"status": 502}
-	err := NewPiMessagesResponseError("backend failed", "overloaded", details)
-	if err.Error() != "backend failed" || err.Name() != "PiMessagesResponseError" || err.DiagnosticCode() != "overloaded" || err.DiagnosticDetails["status"] != 502 {
-		t.Fatalf("error = %+v", err)
-	}
-	if bare := NewPiMessagesResponseError("m", "", nil); bare.DiagnosticCode() != nil || bare.DiagnosticDetails != nil {
-		t.Fatalf("code-less error = %+v", bare)
-	}
-}
-
-// getImageProviders lists providers in a stable order whatever the registry's iteration order is.
 func TestGetImageProvidersSortsAMultiProviderRegistry(t *testing.T) {
 	saved := imageModelRegistry
 	t.Cleanup(func() { imageModelRegistry = saved })

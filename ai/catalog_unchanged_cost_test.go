@@ -2,8 +2,8 @@ package ai
 
 import "testing"
 
-// listedCatalogEntries is every entry the catalog lists: the bundled models and each OpenRouter model's D199 routing variants.
-func listedCatalogEntries() []GeneratedModel { return WithOpenRouterRoutingVariants(GeneratedModels) }
+// listedCatalogEntries is every entry the catalog lists.
+func listedCatalogEntries() []GeneratedModel { return GeneratedModels }
 
 // The fast path computes no baseline: nothing is decoded from a record or encoded from a model, so the record cache stays empty, and a call allocates
 // only the copy of the record it returns and the entry's typed model it compares with.

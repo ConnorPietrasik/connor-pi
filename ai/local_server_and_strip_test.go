@@ -186,35 +186,3 @@ func removedAPIsList() []string {
 	}
 	return out
 }
-
-// TestStrippingAnAPIKeepsOpenRouterVariantsShared closes the bug that stripping an API some other
-// provider's catalog serves used to cause. ListModels and the caller's own catalog both leave a
-// stripped API's models out, and SharedOpenRouterRoutingVariants only returns the held list when the
-// models it is given alias the bundled source. When the two disagreed about which models exist, the
-// listed variants became copies while LookupModelExact kept returning the held ones, so one variant was
-// held twice. The assertion is the pointer identity the D199 invariant is about.
-func TestStrippingAnAPIKeepsOpenRouterVariantsShared(t *testing.T) {
-	for _, provider := range []string{"openrouter", "anthropic"} {
-		catalog := bundledOpenRouterModels()
-		if provider != "openrouter" || len(catalog) == 0 {
-			continue
-		}
-		listed := SharedOpenRouterRoutingVariants(catalog)
-		if len(listed) == 0 {
-			t.Fatal("no listed openrouter models")
-		}
-		variants := 0
-		for i := range listed {
-			if _, _, ok := OpenRouterRoutingVariant(listed[i].Provider, listed[i].ID); !ok {
-				continue
-			}
-			variants++
-			if got, ok := LookupModelExact("openrouter/" + listed[i].ID); !ok || got != &listed[i] {
-				t.Fatalf("LookupModelExact(openrouter/%s) = %p, %t; want the listed entry %p", listed[i].ID, got, ok, &listed[i])
-			}
-		}
-		if variants == 0 {
-			t.Fatal("no routing variant was listed")
-		}
-	}
-}

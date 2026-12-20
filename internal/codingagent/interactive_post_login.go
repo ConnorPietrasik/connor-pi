@@ -62,10 +62,9 @@ func (m *InteractiveMode) completeProviderAuthentication(providerID, providerNam
 		m.opts.DefaultModelPerProvider = DefaultModelPerProvider()
 	}
 	defaultID, hasDefault := m.opts.DefaultModelPerProvider[providerID]
-	isLlamaCpp := providerID == "llama.cpp"
-	deferSelection := isUnknownModel(previousModel) && (isLlamaCpp || (hasDefault && !slices.ContainsFunc(m.availableModelItems(), func(model tui.ModelSelectorItem) bool {
+	deferSelection := isUnknownModel(previousModel) && hasDefault && !slices.ContainsFunc(m.availableModelItems(), func(model tui.ModelSelectorItem) bool {
 		return model.Provider == providerID && model.ID == defaultID
-	})))
+	})
 	session, handle := m.currentSession(), m.opts.SessionHandle
 	registry := m.opts.ModelRegistry
 	refresh := func() {
@@ -122,9 +121,6 @@ func postLoginModel(providerID, actionLabel, defaultID string, models []tui.Mode
 	providerModels := slices.DeleteFunc(slices.Clone(models), func(model tui.ModelSelectorItem) bool { return model.Provider != providerID })
 	hasDefault := defaultID != ""
 	switch {
-	case providerID == "llama.cpp":
-		status, errMsg := llamaCppPostLoginGuidance(actionLabel, len(providerModels))
-		return "", status, errMsg
 	case !hasDefault:
 		return "", "", fmt.Sprintf(`%s, but no default model is configured for provider "%s". Use /model to select a model.`, actionLabel, providerID)
 	case len(providerModels) == 0:
@@ -270,12 +266,4 @@ func (m *InteractiveMode) finishProviderAuthentication(providerID, actionLabel s
 			finish(model, err)
 		})
 	})
-}
-
-// llamaCppPostLoginGuidance mirrors interactive-mode.ts llamaCppPostLoginGuidance.
-func llamaCppPostLoginGuidance(actionLabel string, availableModelCount int) (status, errMsg string) {
-	if availableModelCount == 0 {
-		return "", actionLabel + ". No llama.cpp models are available. Use /llama to download or load a model, then /model to select it."
-	}
-	return actionLabel + ". Use /model to select a llama.cpp model.", ""
 }

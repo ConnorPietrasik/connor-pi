@@ -24,14 +24,6 @@ var builtInProviders = map[API]ProviderFactory{
 			BaseURL: baseURL,
 		})
 	},
-	APIPiMessages: func(apiKey, model, baseURL string) Provider {
-		return NewPiMessagesProvider(PiMessagesConfig{
-			APIKey:     apiKey,
-			Model:      model,
-			BaseURL:    baseURL,
-			ProviderID: string(APIPiMessages),
-		})
-	},
 }
 
 // LookupBuiltInProvider returns the factory for a built-in API, if registered.

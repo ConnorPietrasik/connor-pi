@@ -8,12 +8,13 @@ package ai
 //
 // This fork implements no cloud provider, so every API it does not implement is
 // listed here and stripped at init by removed_apis.go. The OpenAI-family APIs a
-// local server needs (openai-completions, openai-responses) and pi-messages are
-// deliberately absent: they stay offered.
+// local server needs (openai-completions, openai-responses) are deliberately
+// absent: they stay offered.
 func StrippableAPIs() []API {
 	return []API{
 		APIAnthropicMessages,
 		APIGoogleGenerativeAI,
 		APIGoogleInteractions,
+		APIPiMessages,
 	}
 }

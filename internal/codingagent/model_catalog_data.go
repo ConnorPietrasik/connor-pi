@@ -17,30 +17,15 @@ func (r *ModelRegistry) GetProviderModelData(id string) []*ai.Model {
 	if r.GetProvider(id) != nil {
 		return r.GetNativeModels(id)
 	}
-	r.mu.RLock()
-	radius := r.radiusProviderLocked(id)
-	r.mu.RUnlock()
 	var baseline []*ai.Model
-	if radius != nil {
-		// A Radius provider's catalog is its own (radius.ts getModels), so neither the bundled catalog nor a remote overlay is built to be replaced.
-		for _, model := range radius.GetModels() {
-			baseline = append(baseline, nativeModelFromEntry(radiusModelEntry(model)))
-		}
-	} else {
-		baseline = builtinChatModels(id)
-		// The remote catalog overlay adds models to, and replaces same-id models of, the bundled catalog (remote-catalog-provider.ts:getModels).
-		// A personalized catalog (the user's own list) replaces the bundled one instead (remote-catalog-provider.ts:withPersonalizedCatalog getModels).
-		if overlay := r.remoteOverlayModels(id); len(overlay) > 0 {
-			chatOverlay := slices.DeleteFunc(overlay, func(model ai.AnyModel) bool { return !ai.IsModelType(model, ai.ModelTypeChat) })
-			merged := mergeRemoteCatalogModels(ai.AnyModels(baseline), chatOverlay)
-			if r.remoteOverlayReplaces(id) {
-				// pig divergence (D199): the saved list replaces the bundled one, so OpenRouter's routing variants are derived from it, as they are from the bundled models.
-				merged = ai.WithOpenRouterRoutingVariantModels(chatOverlay)
-			}
-			baseline = baseline[:0:0]
-			for _, model := range merged {
-				baseline = append(baseline, model.(*ai.Model))
-			}
+	baseline = builtinChatModels(id)
+	// The remote catalog overlay adds models to, and replaces same-id models of, the bundled catalog (remote-catalog-provider.ts:getModels).
+	if overlay := r.remoteOverlayModels(id); len(overlay) > 0 {
+		chatOverlay := slices.DeleteFunc(overlay, func(model ai.AnyModel) bool { return !ai.IsModelType(model, ai.ModelTypeChat) })
+		merged := mergeRemoteCatalogModels(ai.AnyModels(baseline), chatOverlay)
+		baseline = baseline[:0:0]
+		for _, model := range merged {
+			baseline = append(baseline, model.(*ai.Model))
 		}
 	}
 	r.mu.RLock()
@@ -66,12 +51,12 @@ func (r *ModelRegistry) GetProviderModelData(id string) []*ai.Model {
 	return ai.OfferedModels(models)
 }
 
-// plainGeneratedModels returns the bundled catalog of provider id, with OpenRouter's routing variants (builtinChatCatalogListed), when nothing changes it: no provider code, remote catalog overlay, Radius provider, extension registration or models.json entry. GetProviderModelData's models for such a provider are exactly plainModelData of it, and building them has no effect to observe.
+// plainGeneratedModels returns the bundled catalog of provider id when nothing changes it: no provider code, remote catalog overlay, extension registration or models.json entry. GetProviderModelData's models for such a provider are exactly plainModelData of it, and building them has no effect to observe.
 func (r *ModelRegistry) plainGeneratedModels(id string) ([]ai.GeneratedModel, bool) {
 	if !r.isPlainGenerated(id) {
 		return nil, false
 	}
-	return builtinChatCatalogListed(id), true
+	return builtinChatCatalog(id), true
 }
 
 // isPlainGenerated reports whether nothing changes the bundled catalog of provider id (plainGeneratedModels).
@@ -83,14 +68,13 @@ func (r *ModelRegistry) isPlainGenerated(id string) bool {
 		return false
 	}
 	r.mu.RLock()
-	radius := r.radiusProviderLocked(id)
 	_, registered := r.dynamic[id]
 	configured := false
 	if r.config != nil {
 		_, configured = r.config.Providers[id]
 	}
 	r.mu.RUnlock()
-	return radius == nil && !registered && !configured
+	return !registered && !configured
 }
 
 // ownsOnlyOwnProviderModels reports whether GetProviderModelData(id) can only contain models whose ProviderID equals id.
@@ -127,12 +111,6 @@ func (r *ModelRegistry) GetProviderModelDataByID(id, modelID string) *ai.Model {
 	if r.isPlainGenerated(id) {
 		for _, generated := range ai.OfferedGeneratedModels(builtinChatCatalog(id)) {
 			if generated.ID == modelID {
-				return generated.ToModel()
-			}
-		}
-		// pig divergence (D199): an OpenRouter routing variant is derived from its base model, not read from the bundled list.
-		if _, _, variant := ai.OpenRouterRoutingVariant(id, modelID); variant {
-			if generated, ok := ai.LookupModelExact(id + "/" + modelID); ok && len(ai.OfferedGeneratedModels([]ai.GeneratedModel{*generated})) == 1 {
 				return generated.ToModel()
 			}
 		}
@@ -190,35 +168,17 @@ func (r *ModelRegistry) GetAllModelData() []*ai.Model {
 type ModelDataSource struct {
 	// Generated is the catalog entry of a plain bundled catalog's model, or the entry a routing variant is derived from.
 	Generated *ai.GeneratedModel
-	// Listed names a routing variant of Generated; it is nil for Generated itself.
-	Listed *ai.ListedOpenRouterModel
-	Model  *ai.Model
+	Model     *ai.Model
 }
 
 // ID is the id of a plain bundled catalog's model.
-func (s ModelDataSource) ID() string {
-	if s.Listed != nil {
-		return s.Listed.ID
-	}
-	return s.Generated.ID
-}
+func (s ModelDataSource) ID() string { return s.Generated.ID }
 
 // Name is the name of a plain bundled catalog's model.
-func (s ModelDataSource) Name() string {
-	if s.Listed != nil {
-		return s.Listed.Name
-	}
-	return s.Generated.DisplayName
-}
+func (s ModelDataSource) Name() string { return s.Generated.DisplayName }
 
-// Entry is the catalog entry of a plain bundled catalog's model. A routing variant is derived from its model when it is first asked for
-// (ai.HeldOpenRouterVariant), so a caller that keeps few models builds few variants.
-func (s ModelDataSource) Entry() *ai.GeneratedModel {
-	if s.Listed != nil {
-		return ai.HeldOpenRouterVariant(s.Generated, s.Listed.VariantName())
-	}
-	return s.Generated
-}
+// Entry is the catalog entry of a plain bundled catalog's model.
+func (s ModelDataSource) Entry() *ai.GeneratedModel { return s.Generated }
 
 // GetAllModelDataSources is GetAllModelData for a caller that reads every model's identity and builds few models: it lists the same models,
 // in the same order, without building a plain bundled catalog's models.
@@ -226,27 +186,8 @@ func (r *ModelRegistry) GetAllModelDataSources() []ModelDataSource {
 	var sources []ModelDataSource
 	for _, id := range r.modelProviderIDs() {
 		if r.isPlainGenerated(id) {
-			catalog, listing := builtinChatCatalogListing(id)
-			offered := ai.OfferedGeneratedModels(catalog)
-			switch {
-			case listing == nil:
-				for _, generated := range offered {
-					sources = append(sources, ModelDataSource{Generated: generated})
-				}
-			case len(offered) == len(catalog):
-				// pig divergence (D199): a routing variant is offered when its model is (it repeats the model's API), so the listing names the offered models and no variant is built to list it.
-				for i := range listing {
-					listed := &listing[i]
-					source := ModelDataSource{Generated: &catalog[listed.Base]}
-					if listed.Variant != 0 {
-						source.Listed = listed
-					}
-					sources = append(sources, source)
-				}
-			default:
-				for _, generated := range ai.OfferedGeneratedModels(builtinChatCatalogListed(id)) {
-					sources = append(sources, ModelDataSource{Generated: generated})
-				}
+			for _, generated := range ai.OfferedGeneratedModels(builtinChatCatalog(id)) {
+				sources = append(sources, ModelDataSource{Generated: generated})
 			}
 			continue
 		}

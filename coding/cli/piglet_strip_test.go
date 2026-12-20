@@ -138,10 +138,9 @@ func TestApplyPigletStripFeatures(t *testing.T) {
 }
 
 // TestApplyPigletStripRecordsEveryList pins D92's one strip state: the runtime strip records every list in pigstrip, as a
-// Binary's OFF shims record what it compiled out, so every site that asks pigstrip (the Radius MCP offer after a Radius
-// /login, the llama.cpp entry and host, the built-in extension paths, the slash command registry) drops the entry.
+// Binary's OFF shims record what it compiled out, so every site that asks pigstrip (the built-in extension paths, the slash command registry) drops the entry.
 func TestApplyPigletStripRecordsEveryList(t *testing.T) {
-	for _, name := range []string{"mcp", llamaBuiltinName} {
+	for _, name := range []string{"mcp"} {
 		if pigstrip.Has(pigstrip.ListExtensions, name) {
 			t.Skipf("this build compiles %s out", name)
 		}
@@ -154,15 +153,12 @@ func TestApplyPigletStripRecordsEveryList(t *testing.T) {
 	t.Cleanup(applyPigletStrip(p, &flags))
 	for _, want := range []struct{ list, id string }{
 		{pigstrip.ListTools, "grep"}, {pigstrip.ListCommands, "/share"}, {pigstrip.ListExtensions, "mcp"},
-		{pigstrip.ListExtensions, llamaBuiltinName}, {pigstrip.ListAPIs, "anthropic-messages"},
+		{pigstrip.ListAPIs, "anthropic-messages"},
 		{pigstrip.ListFeatures, pigstrip.Themes},
 	} {
 		if !pigstrip.Has(want.list, want.id) {
 			t.Errorf("strip.%s %s is not recorded in pigstrip", want.list, want.id)
 		}
-	}
-	if got := llamaInlineExtensions(); got != nil {
-		t.Errorf("llamaInlineExtensions() = %v, want nil under strip.extensions llama.cpp", got)
 	}
 	if !builtinExtensionStripped("builtin:mcp") {
 		t.Error("builtin:mcp stays a built-in extension path under strip.extensions mcp")

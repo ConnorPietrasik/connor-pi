@@ -40,8 +40,6 @@ func fetchOptionProvider(api API, baseURL string) Provider {
 		return NewOpenAIProvider(OpenAIConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	case APIOpenAIResponses:
 		return NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
-	case APIPiMessages:
-		return NewPiMessagesProvider(PiMessagesConfig{APIKey: "test-key", Model: "test-model", ProviderID: "test-provider", BaseURL: baseURL})
 	default:
 		panic("unexpected test API")
 	}
@@ -82,7 +80,6 @@ func TestFetchOptionUpstream(t *testing.T) {
 		{"passes fetch through streamSimple to the Anthropic SDK", []API{APIAnthropicMessages}, false},
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:73
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:103
-		{"uses fetch for pi-messages HTTP requests", []API{APIPiMessages}, false},
 		// packages/ai/test/fetch-option.test.ts:124 (Pi f72f799a4: the Google adapters take a custom fetch; maxRetries 0 there, a 401 here is not retried)
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -131,21 +128,4 @@ func TestFetchOptionUpstream(t *testing.T) {
 	// covered the escape hatch of the removed custom-fetch rejection; "keeps the global dispatcher for Google adapters when no fetch is given" is
 	// TestGoogleAdaptersWithoutFetchUseTheirOwnClientNotACallersFetch.
 	// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:161
-	t.Run("uses fetch for image generation", func(t *testing.T) {
-		var customCalls, fallbackCalls atomic.Int32
-		fallback := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			fallbackCalls.Add(1)
-			w.WriteHeader(http.StatusUnauthorized)
-		}))
-		t.Cleanup(fallback.Close)
-		ambient := http.DefaultClient
-		custom := &http.Client{Transport: fetchOptionTransport(func(request *http.Request) (*http.Response, error) {
-			customCalls.Add(1)
-			return &http.Response{StatusCode: http.StatusUnauthorized, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"upstream rejected request"}}`)), Request: request}, nil
-		})}
-		result := GenerateImagesOpenRouter(t.Context(), ImageModel{ID: "test-model", API: APIImagesOpenRouter, Provider: ProviderImagesOpenRouter, BaseURL: fallback.URL, Output: []string{"image"}}, ImagesContext{Input: []ContentBlock{TextContent{Text: "draw"}}}, ProviderImagesOptions{APIKey: "test-key", Fetch: custom})
-		if result.StopReason != ImagesStopReasonError || customCalls.Load() != 1 || fallbackCalls.Load() != 0 || http.DefaultClient != ambient {
-			t.Fatalf("result=%+v custom=%d fallback=%d", result, customCalls.Load(), fallbackCalls.Load())
-		}
-	})
 }

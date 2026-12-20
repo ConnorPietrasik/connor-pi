@@ -125,10 +125,10 @@ func TestExtensionWarningDiagnosticsFormatPackageWarnings(t *testing.T) {
 // Ports .upstream/v0.99.1/packages/coding-agent/src/core/resource-loader.ts:706-735 with extensions/index.ts:8: `-e
 // builtin:llama.cpp` names a known built-in extension, so the production built-in pass reports no "Unknown built-in extension"
 // error for it (the llama host loads it); an unknown name still fails.
-func TestProductionBuiltinPassAcceptsExplicitLlama(t *testing.T) {
+func TestProductionBuiltinPassAcceptsExplicitBuiltin(t *testing.T) {
 	_, cwd, agentDir := resourceExtensionFixture(t)
 	loader := &extensionSetLoader{CWD: cwd, Settings: codingagent.NewSettingsManager(cwd, agentDir), Inline: builtInExtensions,
-		Flags: Args{NoExtensions: true, Extensions: []string{"builtin:llama.cpp", "builtin:missing"}}}
+		Flags: Args{NoExtensions: true, Extensions: []string{"builtin:tool-search", "builtin:missing"}}}
 	_, errs, _ := loader.loadBuiltinsAfter(nil)
 	if want := []extensionSetError{{Path: "builtin:missing", Error: "Unknown built-in extension: builtin:missing"}}; !slices.Equal(errs, want) {
 		t.Fatalf("errors = %+v, want %+v", errs, want)

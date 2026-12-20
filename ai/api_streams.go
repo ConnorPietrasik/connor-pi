@@ -26,9 +26,6 @@ func apiStreams(api API) *ProviderStreams {
 				return nil, fmt.Errorf("model is nil")
 			}
 			return LazyStream(ctx, model, func(ctx context.Context) (*AssistantMessageEventStream, error) {
-				if api == APIPiMessages {
-					return apiStream(ctx, api, model, transcript, options)
-				}
 				// The module's streamSimple throws a missing key synchronously (streamSimpleAs returns it as a lazySetupError, which lazyStream reports); every other failure ends the module's own stream.
 				return apiModuleStreamAs(ctx, apiModuleOutputAPI(api, model), model, func(ctx context.Context) (*AssistantMessageEventStream, error) {
 					return streamSimpleAs(ctx, api, model, transcript, options)
@@ -69,12 +66,6 @@ func apiModuleOutputAPI(api API, model *Model) API {
 
 func apiStreamProvider(api API, model *Model, options StreamOptions) (Provider, error) {
 	meta := model.ProviderMeta
-	if api == APIPiMessages {
-		if options.APIKey == "" {
-			return nil, fmt.Errorf("No API key provided for provider %q", meta.ProviderID)
-		}
-		return NewPiMessagesProvider(PiMessagesConfig{ModelMetadata: model, APIKey: options.APIKey, Model: model.ID, ProviderID: meta.ProviderID, BaseURL: meta.BaseURL, ExtraHeaders: meta.Headers}), nil
-	}
 	meta.API = api
 	if err := strippedDirectAPIError(api, model); err != nil {
 		return nil, err
@@ -91,9 +82,6 @@ func OpenAICompletionsAPI() *ProviderStreams { return apiStreams(APIOpenAIComple
 
 // OpenAIResponsesAPI is the openai-responses API (openAIResponsesApi).
 func OpenAIResponsesAPI() *ProviderStreams { return apiStreams(APIOpenAIResponses) }
-
-// PiMessagesAPI is the pi-messages API (piMessagesApi).
-func PiMessagesAPI() *ProviderStreams { return apiStreams(APIPiMessages) }
 
 // StreamOpenAICompletions is the openai-completions stream (legacy-api-aliases.ts streamOpenAICompletions).
 func StreamOpenAICompletions(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {

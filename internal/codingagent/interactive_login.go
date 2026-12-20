@@ -195,17 +195,8 @@ func (m *InteractiveMode) loginArgCompletions(prefix string) []tui.AutocompleteI
 	return out
 }
 
-// showLoginAuthTypeSelector mirrors Pi's showLoginAuthTypeSelector (interactive-mode.ts:5809-5883). The top-level
-// menu (nil providers) offers Radius directly, as its last option, labeled with its status; choosing it returns the
-// Radius provider ID.
+// showLoginAuthTypeSelector mirrors Pi's showLoginAuthTypeSelector (interactive-mode.ts:5809-5883).
 func (m *InteractiveMode) showLoginAuthTypeSelector(providers []tui.OAuthProvider) (string, bool) {
-	var radius *tui.OAuthProvider
-	if providers == nil {
-		options := m.getLoginProviderOptions()
-		if index := slices.IndexFunc(options, func(p tui.OAuthProvider) bool { return p.ID == RadiusProviderID && p.AuthType == "oauth" }); index >= 0 {
-			radius = &options[index]
-		}
-	}
 	title, oauthLabel := "Select authentication method:", "Sign in with an account"
 	if len(providers) > 0 {
 		title = "Select authentication method for " + providers[0].Name + ":"
@@ -215,25 +206,9 @@ func (m *InteractiveMode) showLoginAuthTypeSelector(providers []tui.OAuthProvide
 			}
 		}
 	}
-	options := []string{oauthLabel, "Sign in with an API key"}
-	if radius == nil {
-		index, ok := m.runEditorSlotExtensionSelector(tui.NewExtensionSelectorComponent(title, options, nil, nil))
-		if index == 1 {
-			return "api_key", ok
-		}
-		return "oauth", ok
-	}
-	radiusText := radiusLoginMenuPrefix + radius.Name
-	radiusLabel := radiusText + tui.FormatAuthSelectorProviderStatus(*radius)
-	selector := tui.NewExtensionSelectorComponent(title, append(options, radiusLabel), nil, nil)
-	menu := newRadiusLoginMenu(selector, radiusLabel, radiusText, m.requestRender)
-	defer menu.Dispose()
-	index, ok := m.runEditorSlotExtensionSelectorAs(selector, menu)
-	switch index {
-	case 1:
+	index, ok := m.runEditorSlotExtensionSelector(tui.NewExtensionSelectorComponent(title, []string{oauthLabel, "Sign in with an API key"}, nil, nil))
+	if index == 1 {
 		return "api_key", ok
-	case 2:
-		return radius.ID, ok
 	}
 	return "oauth", ok
 }

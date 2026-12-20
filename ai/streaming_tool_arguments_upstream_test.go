@@ -76,13 +76,6 @@ var streamingArgumentsPaths = []streamingArgumentsPath{
 		},
 		body: responsesStreamingBody,
 	},
-	{
-		name: "pi-messages",
-		provider: func(url string) Provider {
-			return NewPiMessagesProvider(PiMessagesConfig{BaseURL: url + "/v1", APIKey: "test", Model: "auto", ProviderID: "radius"})
-		},
-		body: piMessagesStreamingBody,
-	},
 }
 
 func chatStreamingBody(deltas []string, idEveryChunk bool) string {
@@ -124,25 +117,6 @@ func responsesStreamingBody(deltas []string, _ JsonObject, text string) string {
 	return body.String()
 }
 
-func piMessagesStreamingBody(deltas []string, arguments JsonObject, _ string) string {
-	var body strings.Builder
-	body.WriteString(streamingSSE("", map[string]any{"type": "start"}))
-	body.WriteString(streamingSSE("", map[string]any{"type": "toolcall_start", "contentIndex": 0, "id": "call_1", "toolName": "write"}))
-	for _, delta := range deltas {
-		body.WriteString(streamingSSE("", map[string]any{"type": "toolcall_delta", "contentIndex": 0, "delta": delta}))
-	}
-	body.WriteString(streamingSSE("", map[string]any{"type": "toolcall_end", "contentIndex": 0, "toolCall": map[string]any{"type": "toolCall", "id": "call_1", "name": "write", "arguments": arguments}}))
-	body.WriteString(streamingSSE("", map[string]any{"type": "done", "reason": "toolUse", "usage": map[string]any{"input": 1, "output": 1, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 2, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0}}}))
-	return body.String()
-}
-
-// streamingBlockKeys are the members a content block may carry; anything else is stream state leaking into partial messages.
-var streamingBlockKeys = map[string][]string{
-	"text":     {"type", "text", "textSignature"},
-	"thinking": {"type", "thinking", "thinkingSignature", "redacted"},
-	"toolCall": {"type", "id", "name", "arguments", "argumentsError", "thoughtSignature", "namespace"},
-}
-
 func expectNoStreamState(t *testing.T, message *AssistantMessage, label string) {
 	t.Helper()
 	encoded, err := json.Marshal(message.Observe())
@@ -164,6 +138,13 @@ func expectNoStreamState(t *testing.T, message *AssistantMessage, label string) 
 			}
 		}
 	}
+}
+
+// streamingBlockKeys are the members a content block may carry; anything else is stream state leaking into partial messages.
+var streamingBlockKeys = map[string][]string{
+	"text":     {"type", "text", "textSignature"},
+	"thinking": {"type", "thinking", "thinkingSignature", "redacted"},
+	"toolCall": {"type", "id", "name", "arguments", "argumentsError", "thoughtSignature", "namespace"},
 }
 
 // streamPath streams one write call through path and returns every event with the result.

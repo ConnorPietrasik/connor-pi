@@ -2,14 +2,9 @@ package codingagent
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"path/filepath"
-	"strings"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/tui"
@@ -30,8 +25,6 @@ func TestPostLoginModelSelectionRules(t *testing.T) {
 		{"missing default", "openai", []string{"other"}, "", `, but its default model "` + providerDefault("openai") + `" is not available. Use /model to select a model.`},
 		{"radius default", "radius", []string{"fast", "balanced"}, "balanced", ""},
 		{"radius catalog order", "radius", []string{"powerful", "fast"}, "powerful", ""},
-		{"llama empty", "llama.cpp", nil, "", ". No llama.cpp models are available. Use /llama to download or load a model, then /model to select it."},
-		{"llama loaded", "llama.cpp", []string{"local"}, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			models := []tui.ModelSelectorItem{{Provider: "other", ID: DefaultModelPerProvider()[tc.provider]}}
@@ -44,9 +37,6 @@ func TestPostLoginModelSelectionRules(t *testing.T) {
 				wantProblem = action + wantProblem
 			}
 			wantStatus := ""
-			if tc.name == "llama loaded" {
-				wantStatus = action + ". Use /model to select a llama.cpp model."
-			}
 			if selected != tc.selected || status != wantStatus || problem != wantProblem {
 				t.Fatalf("selection = %q, %q, %q; want %q, %q, %q", selected, status, problem, tc.selected, wantStatus, wantProblem)
 			}
@@ -56,98 +46,6 @@ func TestPostLoginModelSelectionRules(t *testing.T) {
 
 // Port of Pi test/suite/regressions/7027-credential-refresh-hang.test.ts:128-219.
 // The real registry reads a blocked store; discovery, deadlines, and owner-loop delivery are deterministic.
-func TestPostLoginModelDiscovery(t *testing.T) {
-	t.Setenv("PI_OFFLINE", "1")
-	for _, name := range []string{"prefer default", "catalog order", "external path", "empty", "preserve model", "preserve session", "timeout", "refresh error", "shutdown"} {
-		t.Run(name, func(t *testing.T) {
-			registry, _, store := radiusTestRegistry(t, `{"providers":{"radius":{"oauth":"radius","baseUrl":"https://local.invalid"}}}`, map[string]ai.Credential{"radius": {Type: ai.CredentialAPIKey, Key: "test-key"}})
-			synctest.Test(t, func(t *testing.T) {
-				m := newPostLoginTestMode(t)
-				m.opts.ModelRegistry = registry
-				blocked := &interactiveCatalogStore{InMemoryModelsStore: store, release: make(chan struct{}), started: make(chan context.Context, 4)}
-				registry.SetModelsStore(blocked)
-				authPath := ""
-				if name == "external path" {
-					authPath = filepath.Join(m.opts.AgentDir, "external-store.json")
-				}
-				refreshStarted := time.Now()
-				m.completeProviderAuthentication("radius", "Radius", ai.CredentialOAuth, nil, authPath, nil)
-				refreshCtx := <-blocked.started
-				synctest.Wait()
-				if got := plainRender(m.chatContainer); !strings.Contains(got, "Refreshing model catalog…") || strings.Contains(got, "Error:") || m.opts.Model != nil {
-					t.Fatalf("login did not defer: %s", got)
-				}
-				if name == "external path" && !strings.Contains(plainRender(m.chatContainer), authPath+". Refreshing model catalog…") {
-					t.Fatal("deferred notice lost the external credential path")
-				}
-				switch name {
-				case "preserve model":
-					m.opts.Model = &ai.Model{ID: "chosen"}
-				case "preserve session":
-					m.opts.SessionHandle = &recordingCompactHandle{}
-				case "timeout":
-					// Pi awaits advanceTimersByTimeAsync(15_000), including the cancellation callback, before releasing the blocked store.
-					<-refreshCtx.Done()
-					if elapsed := time.Since(refreshStarted); elapsed != 15*time.Second || !errors.Is(refreshCtx.Err(), context.DeadlineExceeded) {
-						t.Fatalf("refresh cancellation after %s: %v; want DeadlineExceeded at 15s", elapsed, refreshCtx.Err())
-					}
-				case "refresh error":
-					blocked.readError = errors.New("store failed")
-				case "shutdown":
-					m.backgroundCancel()
-				}
-				ids := []string{"fast", "balanced"}
-				if name == "catalog order" {
-					ids = []string{"powerful", "fast"}
-				}
-				if name == "empty" || name == "timeout" {
-					ids = nil
-				}
-				var models []json.RawMessage
-				for _, id := range ids {
-					models = append(models, json.RawMessage(fmt.Sprintf(`{"id":%q,"name":%q,"provider":"radius","api":"pi-messages","baseUrl":"https://local.invalid/v1","input":["text"],"contextWindow":1000,"maxTokens":100}`, id, id)))
-				}
-				if err := store.Write(t.Context(), "radius", ai.ModelsStoreEntry{Models: mustStoredModels(models)}); err != nil {
-					t.Fatal(err)
-				}
-				close(blocked.release)
-				drainPostLoginTasks(m)
-				got := plainRender(m.chatContainer)
-				if name == "external path" && (!strings.Contains(got, "Selected balanced. Credentials saved to "+authPath) || strings.Contains(got, "auth.json")) {
-					t.Fatal("deferred completion reported the wrong store")
-				}
-				switch name {
-				case "prefer default", "catalog order", "external path":
-					want := "balanced"
-					if name == "catalog order" {
-						want = "powerful"
-					}
-					if modelSpec(m.opts.Model) != "radius/"+want || m.opts.SettingsManager.GetDefaultModel() != want {
-						t.Fatalf("model/default = %s/%s", modelSpec(m.opts.Model), m.opts.SettingsManager.GetDefaultModel())
-					}
-				case "preserve model", "preserve session", "shutdown":
-					if strings.Contains(got, "Selected") || strings.Contains(got, "Error:") {
-						t.Fatalf("late completion changed selection: %s", got)
-					}
-				case "empty", "timeout", "refresh error":
-					if !strings.Contains(got, "no models are available for that provider") {
-						t.Fatalf("missing deferred error: %s", got)
-					}
-				}
-				if name == "timeout" && (refreshCtx.Err() == nil || !strings.Contains(got, "model catalog refresh timed out; using cached models.")) {
-					t.Fatalf("deadline not reported: %s", got)
-				}
-				if name == "refresh error" && !strings.Contains(got, "model catalog could not be refreshed; using cached models.") {
-					t.Fatalf("missing warning: %s", got)
-				}
-				if name == "shutdown" && refreshCtx.Err() == nil {
-					t.Fatal("shutdown did not cancel refresh")
-				}
-			})
-		})
-	}
-}
-
 func drainPostLoginTasks(m *InteractiveMode) {
 	for {
 		synctest.Wait()
@@ -161,40 +59,6 @@ func drainPostLoginTasks(m *InteractiveMode) {
 }
 
 // Pi's #7027 regression completes a known-model login without awaiting the catalog network operation.
-func TestPostLoginCompletesBeforeBackgroundRefresh(t *testing.T) {
-	t.Setenv("PI_OFFLINE", "1")
-	registry, _, store := radiusTestRegistry(t, `{"providers":{"radius":{"oauth":"radius","baseUrl":"https://local.invalid"}}}`, nil)
-	synctest.Test(t, func(t *testing.T) {
-		m := newPostLoginTestMode(t)
-		m.opts.ModelRegistry = registry
-		previous := &ai.Model{ID: "chosen"}
-		m.opts.Model = previous
-		blocked := &interactiveCatalogStore{InMemoryModelsStore: store, release: make(chan struct{}), started: make(chan context.Context, 4)}
-		registry.SetModelsStore(blocked)
-		before := time.Now()
-		m.completeProviderAuthentication("radius", "Radius", ai.CredentialAPIKey, previous, "", nil)
-		refreshCtx := <-blocked.started
-		synctest.Wait()
-		if time.Since(before) != 0 {
-			t.Fatal("login awaited the catalog deadline")
-		}
-		got := plainRender(m.chatContainer)
-		if !strings.Contains(got, "Saved API key for Radius. Credentials saved to") || strings.Contains(got, "Warning:") {
-			t.Fatalf("initial status = %s", got)
-		}
-		<-refreshCtx.Done()
-		if elapsed := time.Since(before); elapsed != 15*time.Second || !errors.Is(refreshCtx.Err(), context.DeadlineExceeded) {
-			t.Fatalf("refresh cancellation after %s: %v; want DeadlineExceeded at 15s", elapsed, refreshCtx.Err())
-		}
-		drainPostLoginTasks(m)
-		close(blocked.release)
-		got = plainRender(m.chatContainer)
-		if !strings.Contains(got, "model catalog refresh timed out; using cached models.") || strings.Contains(got, "Error:") || m.opts.Model != previous {
-			t.Fatalf("completion = %s", got)
-		}
-	})
-}
-
 func BenchmarkPostLoginModelSelection(b *testing.B) {
 	var models []tui.ModelSelectorItem
 	for _, model := range ai.ListModels("") {

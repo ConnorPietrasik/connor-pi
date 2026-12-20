@@ -11,17 +11,6 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-func TestLoginOAuthListReportsEnvironmentKey(t *testing.T) {
-	t.Setenv("OPENROUTER_API_KEY", "fake-env")
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir()})
-	providers := m.oauthProviderList("login-oauth")
-	selector := tui.NewOAuthSelectorComponent("login", providers, nil, nil)
-	selector.HandleInput("openrouter")
-	if text := plainRender(selector); !strings.Contains(text, "API key configured") {
-		t.Fatalf("OAuth status: %s", text)
-	}
-}
-
 func TestLogoutIncludesStoredAPIKeyProviders(t *testing.T) {
 	dir := t.TempDir()
 	auth, err := ai.NewAuthStorage(dir + "/auth.json")

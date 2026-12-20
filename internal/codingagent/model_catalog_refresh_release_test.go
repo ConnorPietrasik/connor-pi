@@ -16,26 +16,13 @@ type blockedRefresh struct {
 	release     func()
 }
 
-// refreshFamilies are the provider shapes a catalog refresh goes through the coordinator for: a Radius catalog under its own id, a models.json OAuth gateway
-// under another id and base URL, and a native Models provider an extension registers. None of them is named by the coordinator.
+// refreshFamilies are the provider shapes a catalog refresh goes through the coordinator for: a native Models provider an extension registers.
 var refreshFamilies = []struct {
 	name  string
 	block func(t *testing.T, ignoreCancel bool) blockedRefresh
 }{
-	{"radius catalog", func(t *testing.T, ignoreCancel bool) blockedRefresh {
-		registry, _, store := radiusTestRegistry(t, "", nil)
-		blocked := &interactiveCatalogStore{InMemoryModelsStore: store, release: make(chan struct{}), started: make(chan context.Context, 4), ignoreCancel: ignoreCancel}
-		registry.SetModelsStore(blocked)
-		return blockedRefresh{registry, func() { <-blocked.started }, func() { close(blocked.release) }}
-	}},
-	{"models.json gateway", func(t *testing.T, ignoreCancel bool) blockedRefresh {
-		registry, _, store := radiusTestRegistry(t, `{"providers":{"gateway":{"baseUrl":"https://gateway.invalid/v1","oauth":"radius"}}}`, nil)
-		blocked := &interactiveCatalogStore{InMemoryModelsStore: store, release: make(chan struct{}), started: make(chan context.Context, 4), ignoreCancel: ignoreCancel, providerID: "gateway"}
-		registry.SetModelsStore(blocked)
-		return blockedRefresh{registry, func() { <-blocked.started }, func() { close(blocked.release) }}
-	}},
 	{"native provider", func(t *testing.T, ignoreCancel bool) blockedRefresh {
-		registry, _, _ := radiusTestRegistry(t, "", nil)
+		registry, _, _ := modelsJSONTestRegistry(t, "", nil)
 		var armed atomic.Bool
 		started, release := make(chan struct{}, 4), make(chan struct{})
 		provider := credentialTestProvider("held-native")

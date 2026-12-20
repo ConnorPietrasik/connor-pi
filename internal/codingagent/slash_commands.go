@@ -692,7 +692,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 			BuiltinSlashCommand{Name: "probe-select-list", Description: "Parity harness SelectList probe", Handler: probeSelectListHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-shared", Description: "Parity harness OAuth shared probe", Handler: probeOAuthSharedHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-callback-page", Description: "Parity harness OAuth callback page probe", Handler: probeOAuthCallbackPageHandler},
-			BuiltinSlashCommand{Name: "probe-oauth-openrouter", Description: "Parity harness OpenRouter OAuth probe", Handler: probeOAuthOpenRouterHandler},
 			BuiltinSlashCommand{Name: "probe-oauth-xai", Description: "Parity harness xAI OAuth probe", Handler: probeOAuthXaiHandler},
 		)
 	}
@@ -771,18 +770,6 @@ func probeOAuthCallbackPageHandler(sc *SlashContext) error {
 		return fmt.Errorf("oauth callback page probe unavailable")
 	}
 	out, err := sc.ProbeOAuthCallbackPage()
-	if err != nil {
-		return err
-	}
-	sc.Append(out)
-	return nil
-}
-
-// probeOAuthOpenRouterHandler and probeOAuthXaiHandler call package-level probes
-// directly. Unlike the anthropic probe, these need nothing from
-// InteractiveMode, so they avoid the SlashContext function-field wiring.
-func probeOAuthOpenRouterHandler(sc *SlashContext) error {
-	out, err := probeOAuthOpenRouter()
 	if err != nil {
 		return err
 	}

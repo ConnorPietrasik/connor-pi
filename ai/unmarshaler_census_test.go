@@ -68,9 +68,9 @@ var unmarshalerCensus = map[string]readCensusRow{
 		return compat, err
 	}, units: 5},
 
-	"ai.oaiChunkChoice":         {table: readCensusStream + " (openai-completions rows: choice delta content, reasoning and tool call arguments)"},
-	"ai.piMessagesContentIndex": {other: readCensusNumber}, "ai.usageInt": {other: readCensusNumber},
-	"ai.Usage": {other: "token counts and costs: numbers"}, "ai.OpenRouterRate": {other: "a price of the OpenRouter model list: a number or a numeric string"},
+	"ai.oaiChunkChoice":  {table: readCensusStream + " (openai-completions rows: choice delta content, reasoning and tool call arguments)"},
+	"ai.Usage":           {other: "token counts and costs: numbers"},
+	"ai.usageInt": {other: readCensusNumber},
 	"ai.ThinkingBudgets": {other: "token budgets: numbers"}, "agent.jsInt64": {other: readCensusNumber},
 
 	"ai.Credential": {other: readCensusCredential}, "ai.rawCredential": {other: readCensusCredential}, "ai.OAuthCredentials": {other: readCensusCredential},

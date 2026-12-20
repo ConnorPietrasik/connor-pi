@@ -12,8 +12,8 @@ package ai
 // the strip is what refuses these APIs when a request names one directly, and
 // what keeps them out of a registry an extension populates.
 //
-// The OpenAI-family APIs a local server needs (openai-completions,
-// openai-responses) and pi-messages are deliberately not stripped.
+// The OpenAI-family APIs a local server needs (openai-completions and
+// openai-responses, both served by Radiance) are deliberately not stripped.
 
 import "github.com/Pi-in-Go/PiG/internal/pigstrip"
 
@@ -22,6 +22,7 @@ var removedAPIs = []API{
 	APIAnthropicMessages,
 	APIGoogleGenerativeAI,
 	APIGoogleInteractions,
+	APIPiMessages,
 }
 
 func init() {

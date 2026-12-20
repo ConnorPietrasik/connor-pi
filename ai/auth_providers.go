@@ -131,16 +131,10 @@ func oauthRefresh(provider OAuthProviderInterface) func(context.Context, Credent
 var builtinOAuthNames = map[string]struct {
 	name         string
 	subscription bool
-}{
-	"anthropic":    {"Anthropic (Claude Pro/Max)", true},
-	"openrouter":   {"OpenRouter OAuth", false},
-	"radius":       {"Radius", false},
-}
+}{}
 
 // Provider-owned labels from the matching packages/ai/src/providers/*.ts lazyOAuth metadata.
-var builtinOAuthLoginLabels = map[string]string{
-	"openrouter": "Sign in with OpenRouter",
-}
+var builtinOAuthLoginLabels = map[string]string{}
 
 // OAuthProviderAuth returns the OAuth auth method for a provider registered
 // in the OAuth provider registry.

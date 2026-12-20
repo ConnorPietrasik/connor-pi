@@ -20,7 +20,6 @@ import (
 
 const (
 	ClassifierAPITypesafeSystemOne ClassifierAPI = "typesafe-system-one"
-	ClassifierAPILlamaCppClassify  ClassifierAPI = "llama-cpp-classify"
 	ClassifierAPIOpenAIDecisions   ClassifierAPI = "openai-decisions"
 	ClassifierAPIPiDecision        ClassifierAPI = "pi-decision"
 )

@@ -19,12 +19,7 @@ func TestRequestBuildDoesNotCopyWhatItDoesNotSend(t *testing.T) {
 			continue
 		}
 		t.Run(model.Provider+"/"+model.ID, func(t *testing.T) {
-			var provider Provider
-			if model.API == APIPiMessages {
-				provider = NewPiMessagesProvider(PiMessagesConfig{BaseURL: "http://127.0.0.1:1", APIKey: "matrix-key", Model: model.ID, ProviderID: model.Provider})
-			} else {
-				provider = newMatrixProvider(t, model, "http://127.0.0.1:1", false)
-			}
+			provider := newMatrixProvider(t, model, "http://127.0.0.1:1", false)
 			t.Cleanup(func() { _ = provider.Close() })
 			// prepare builds the history a request is built from; the closure it returns is the measured work.
 			prepare := func(details func(int) any) func() {

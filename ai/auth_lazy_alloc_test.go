@@ -14,12 +14,14 @@ func TestLazyOAuthCostsOneAllocationPlusItsMethods(t *testing.T) {
 	if allocs := testing.AllocsPerRun(100, func() { lazyOAuthSink = LazyOAuth(LazyOAuthInput{Name: "Lazy", Load: load}) }); allocs > 4 {
 		t.Fatalf("LazyOAuth = %v allocations, want at most 4", allocs)
 	}
-	// openrouter is a provider this fork ships an OAuth flow for, so the lookup goes through the built-in tables.
+	// A registered OAuth provider's lookup goes through the registry tables.
+	RegisterOAuthProvider("fake-oauth", fakeOAuthProvider{})
+	defer UnregisterOAuthProvider("fake-oauth")
 	if allocs := testing.AllocsPerRun(100, func() {
 		var ok bool
-		lazyOAuthSink, ok = OAuthProviderAuth("openrouter")
+		lazyOAuthSink, ok = OAuthProviderAuth("fake-oauth")
 		if !ok {
-			panic("openrouter has no OAuth")
+			panic("fake-oauth has no OAuth")
 		}
 	}); allocs > 5 {
 		t.Fatalf("OAuthProviderAuth = %v allocations, want at most 5", allocs)

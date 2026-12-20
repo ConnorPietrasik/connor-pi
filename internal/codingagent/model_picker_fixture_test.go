@@ -12,11 +12,11 @@ import (
 )
 
 // pickerBenchmarkModels is the size of the picker benchmarks' scenario: the 67 models that the benchmarks listed and scoped when their rows were written (Gemini 23 and OpenAI 44 built-in models, ai/models_generated.go of 2026-11-12).
-const pickerBenchmarkModels = 65
+const pickerBenchmarkModels = 60
 
-// pickerBenchmarkProviders are the providers of the fixture that the picker benchmarks configure with a key: nvidia 18, ant-ling 30, radius 15, baseten 1 and one of fireworks’ 2 entries, pickerBenchmarkModels in all, on three APIs, with and without image input and reasoning.
+// pickerBenchmarkProviders are the providers of the fixture that the picker benchmarks configure with a key: nvidia 18, ant-ling 30, openai 8, baseten 1, zai 1, opencode 1 and one of fireworks’ 2 entries, pickerBenchmarkModels in all, on three APIs, with and without image input and reasoning.
 // Fireworks’ other entry is on anthropic-messages, an API this fork strips, so the fixture keys the providers whose models survive it.
-var pickerBenchmarkProviders = []string{"nvidia", "ant-ling", "radius", "baseten", "fireworks"}
+var pickerBenchmarkProviders = []string{"nvidia", "ant-ling", "openai", "baseten", "zai", "opencode", "fireworks"}
 
 // fixtureModelRegistry is the production registry (NewModelRegistry) over the models.json of catalogfixture.ModelsJSON: all catalogfixture.FixtureEntries fixture models as custom models of 19 providers, those of pickerBenchmarkProviders with an API key, so they are the available models. The built-in catalog adds no available model, so the picker benchmarks do not move when it is refreshed. A built-in provider that the environment configures lists a model outside the fixture, and the registry fails the benchmark or test.
 func fixtureModelRegistry(tb testing.TB) *ModelRegistry {

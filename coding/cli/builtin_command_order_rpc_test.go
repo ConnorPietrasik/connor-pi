@@ -32,7 +32,7 @@ func TestRPCGetCommandsListsBuiltinExtensionCommandsInIndexOrder(t *testing.T) {
 				builtin = append(builtin, command["name"].(string))
 			}
 		}
-		if want := []string{"llama", "mcp", "sprite"}; !slices.Equal(builtin, want) {
+		if want := []string{"mcp", "sprite"}; !slices.Equal(builtin, want) {
 			t.Fatalf("built-in extension commands = %v, want %v", builtin, want)
 		}
 		return true

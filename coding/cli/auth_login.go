@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -115,9 +114,6 @@ func RunAuthLogin(ctx context.Context, args []string, options AuthLoginOptions) 
 		terminal.Write("Saved API key for " + provider.Name + ". Credentials saved to " + authJSONPath(options.AgentDir))
 	}
 	refreshProviderCatalog(ctx, provider, modelRuntime, terminal)
-	if provider.ID == ai.RadiusProviderID {
-		configureRadiusMcpServer(provider, options)
-	}
 	return 0
 }
 
@@ -384,28 +380,4 @@ func refreshProviderCatalog(ctx context.Context, provider *ai.ModelsProvider, mo
 	case len(result.Errors) > 0:
 		terminal.Write("The " + provider.Name + " model catalog could not be refreshed; " + codingagent.AppName + " retries on next start.")
 	}
-}
-
-// configureRadiusMcpServer points the Radius MCP server in the global mcp.json at the Radius login without asking, since the login is what the server
-// needs; /login asks instead. Nothing changes when a global server already uses this login.
-func configureRadiusMcpServer(provider *ai.ModelsProvider, options AuthLoginOptions) {
-	terminal := options.Terminal
-	plan, err := codingagent.PlanRadiusMcpServer(provider.ID, options.AgentDir, options.CWD)
-	if err != nil {
-		terminal.Error("Could not update " + filepath.Join(options.AgentDir, "mcp.json") + ": " + err.Error())
-		return
-	}
-	if plan == nil {
-		return
-	}
-	replaced, err := plan.Apply()
-	if err != nil {
-		terminal.Error("Could not update " + plan.McpPath + ": " + err.Error())
-		return
-	}
-	verb := "Added"
-	if replaced {
-		verb = "Updated"
-	}
-	terminal.Write(verb + ` MCP server "` + plan.Name + `" in ` + plan.McpPath + " to use the " + provider.Name + " login.")
 }

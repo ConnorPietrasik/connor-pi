@@ -64,10 +64,6 @@ var moduleFailureProviders = []moduleFailureProvider{
 		provider := NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: "http://provider.invalid/v1", APIKey: "k", Model: "m", ProviderID: "custom"})
 		return provider, moduleFailureTranscript(), StreamOptions{OnPayload: moduleFailurePayload(d)}
 	}},
-	{name: "pi-messages", api: APIPiMessages, instant: true, failure: func(t *testing.T, d time.Duration) (Provider, TranscriptContext, StreamOptions) {
-		provider := NewPiMessagesProvider(PiMessagesConfig{BaseURL: "http://provider.invalid", APIKey: "k", Model: "m", ProviderID: "custom"})
-		return provider, moduleFailureRejectedTranscript(), StreamOptions{}
-	}},
 }
 
 // moduleFailureTimings are the calls a provider's failure is measured with. Inside a synctest bubble the clock moves only when the call sleeps, so each wanted value is exact: `offset` is how far into a millisecond the call begins, `took` how long it lasts,

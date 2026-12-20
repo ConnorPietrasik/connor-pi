@@ -172,9 +172,6 @@ func (r *ModelRegistry) extensionProviderIDs() []string {
 			ids = append(ids, providerID)
 		}
 	}
-	for providerID := range r.radius {
-		ids = append(ids, providerID)
-	}
 	storage := r.credentialStore
 	r.mu.RUnlock()
 	if storage != nil {

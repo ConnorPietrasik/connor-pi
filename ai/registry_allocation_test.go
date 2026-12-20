@@ -24,7 +24,7 @@ func TestListModelsAllocatesOnlyFilteredCatalog(t *testing.T) {
 			}
 			got := ListModels(provider)
 			// The OpenRouter routing variants ListModels derives (D199) are not in the generated catalog; the catalog's own models keep its order.
-			if !reflect.DeepEqual(piListedModels(got), want) {
+			if !reflect.DeepEqual(got, want) {
 				t.Fatal("filtered catalog differs from generated order or metadata")
 			}
 			if cap(got) != len(got) {

@@ -376,9 +376,7 @@ type ModelRegistry struct {
 	// stored under mu, and credential reads load it without taking mu.
 	runtimeCredentials atomic.Pointer[ai.RuntimeCredentials]
 
-	// radius holds the Radius providers (built-in plus models.json gateways)
-	// and modelsStore their persisted dynamic catalogs (radius_models.go).
-	radius      map[string]*ai.RadiusProvider
+	// modelsStore holds the persisted dynamic catalogs (radius_models.go).
 	modelsStore ai.ModelsStore
 
 	refreshMu     sync.Mutex
@@ -580,7 +578,6 @@ func (r *ModelRegistry) readConfig() (*modelsConfig, string) {
 
 func (r *ModelRegistry) load() {
 	r.config, r.loadError = r.readConfig()
-	r.configureRadiusProvidersLocked()
 }
 
 // LoadError returns model configuration read, parse, and schema errors with the source path. Provider refresh failures surface through the Model Runtime's availability error, as in Pi.
@@ -590,14 +587,6 @@ func (r *ModelRegistry) LoadError() string {
 	messages := []string{}
 	if r.loadError != "" {
 		messages = append(messages, r.loadError)
-	}
-	// An "oauth" radius provider's definitions are composed with its catalog's models as defaults, which are known only now (model-runtime.ts getError).
-	for _, providerID := range slices.Sorted(maps.Keys(r.radius)) {
-		if provider := r.radiusProviderLocked(providerID); provider != nil {
-			if failure := r.radiusCompositionFailureLocked(provider); failure != "" {
-				messages = append(messages, fmt.Sprintf("Provider %q: %s", providerID, failure))
-			}
-		}
 	}
 	return strings.Join(messages, "\n\n")
 }
@@ -617,9 +606,6 @@ func (r *ModelRegistry) Resolve(providerID, modelID string) (ModelEntry, bool) {
 			return ModelEntry{}, false
 		}
 		return NativeModelEntry(model), true
-	}
-	if entry, found, owned := r.resolveRadiusModel(providerID, modelID); owned {
-		return entry, found
 	}
 	entry, ok, needsDefaults := r.resolveLocked(providerID, modelID)
 	if needsDefaults {
@@ -725,9 +711,6 @@ func providerHasDefaults(provider providerConfig) bool {
 
 // ResolveGeneratedModel layers provider configuration and a matching model override onto one generated model.
 func (r *ModelRegistry) ResolveGeneratedModel(providerID, modelID string, generated *ai.GeneratedModel) ModelEntry {
-	if entry, found, _ := r.resolveRadiusModel(providerID, modelID); found {
-		return entry
-	}
 	return r.layerCatalogEntry(providerID, modelID, generatedModelEntry(providerID, modelID, generated))
 }
 
@@ -738,9 +721,6 @@ func (r *ModelRegistry) ResolveGeneratedModel(providerID, modelID string, genera
 // copied model's own request headers and overrides belong to its id and are not carried over, as Pi sends the provider's headers only.
 func (r *ModelRegistry) ResolveFallbackModel(model *ai.Model) ModelEntry {
 	providerID, modelID := model.ProviderMeta.ProviderID, model.ID
-	if entry, found, _ := r.resolveRadiusModel(providerID, modelID); found {
-		return entry
-	}
 	entry := NativeModelEntry(model)
 	r.mu.RLock()
 	registration, registered := r.dynamic[providerID]
@@ -769,12 +749,6 @@ func (r *ModelRegistry) ResolveRemoteCatalogModel(providerID, modelID string) (M
 		})
 	}
 	carried := carriedID(modelID)
-	if !carried {
-		// pig divergence (D199): an OpenRouter routing variant reads every property from its base model, so the overlay's record of the base is the variant's record; GetProviderModelDataByID derives it.
-		if base, _, variant := ai.OpenRouterRoutingVariant(providerID, modelID); variant {
-			carried = carriedID(base)
-		}
-	}
 	if !carried {
 		return ModelEntry{}, false
 	}
@@ -947,9 +921,6 @@ func (r *ModelRegistry) HasModelDefinition(providerID, modelID string) bool {
 	if r.GetProvider(providerID) != nil {
 		return r.NativeModels().GetModel(providerID, modelID) != nil
 	}
-	if _, found, owned := r.radiusModel(providerID, modelID); owned {
-		return found
-	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	if dynamic, ok := r.dynamic[providerID]; ok {
@@ -967,9 +938,6 @@ func (r *ModelRegistry) HasModelDefinition(providerID, modelID string) bool {
 
 // HasGeneratedModel reports whether provider composition retains one generated identity.
 func (r *ModelRegistry) HasGeneratedModel(providerID, modelID string) bool {
-	if _, found, owned := r.radiusModel(providerID, modelID); owned {
-		return found
-	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	if dynamic, ok := r.dynamic[providerID]; ok && dynamic.Models != nil {
@@ -1393,7 +1361,6 @@ func (r *ModelRegistry) refreshContext(ctx context.Context, providers []string) 
 	r.mu.Lock()
 	r.config = config
 	r.loadError = loadError
-	r.configureRadiusProvidersLocked()
 	listener := r.onChange
 	observers := slices.Clone(r.observers)
 	r.mu.Unlock()
@@ -1411,7 +1378,7 @@ func (r *ModelRegistry) refreshContext(ctx context.Context, providers []string) 
 
 // GetAll returns explicit models and configured overlays for exact generated identities; dynamic providers take precedence over models.json. It omits the models of a stripped API, as the composed catalog does (ai.OfferedModels).
 func (r *ModelRegistry) GetAll() []ModelEntry {
-	out := append(r.getAllConfigured(), r.radiusEntries(nil)...)
+	out := r.getAllConfigured()
 	out = slices.DeleteFunc(out, func(entry ModelEntry) bool {
 		return r.GetProvider(entry.ProviderID) != nil || pigstrip.Has(pigstrip.ListAPIs, entry.API)
 	})
@@ -1472,9 +1439,6 @@ func (r *ModelRegistry) getAllConfigured() []ModelEntry {
 	}
 	if r.config != nil {
 		for providerID, provider := range r.config.Providers {
-			if r.radiusProviderLocked(providerID) != nil {
-				continue
-			}
 			if dynamic, shadowed := r.dynamic[providerID]; shadowed && dynamic.Models != nil {
 				continue
 			}
@@ -1501,24 +1465,18 @@ func (r *ModelRegistry) GetAvailable() []ModelEntry {
 }
 
 // GetAvailableModelData returns the available catalog without request authentication or backend construction.
-// It reads every provider's catalog as GetAllModelData does, in the same order, but builds a model of a plain bundled catalog (plainGeneratedModels) only when the model is available, and a Radius provider's models only when the provider has auth: a catalog built for a provider without auth is discarded unseen.
+// It reads every provider's catalog as GetAllModelData does, in the same order, but builds a model of a plain bundled catalog (plainGeneratedModels) only when the model is available.
 func (r *ModelRegistry) GetAvailableModelData() []*ai.Model {
 	type providerData struct {
 		id      string
 		models  []*ai.Model
 		isPlain bool
-		// isRadius marks a provider whose models come only from its Radius catalog, bound to the provider's own ID (ai.newRadiusParts), so models read from it are available exactly when the provider is.
-		isRadius bool
 	}
 	ids := r.modelProviderIDs()
 	data := make([]providerData, len(ids))
 	for i, id := range ids {
 		if r.isPlainGenerated(id) {
 			data[i] = providerData{id: id, isPlain: true}
-			continue
-		}
-		if r.isRadiusCatalog(id) {
-			data[i] = providerData{id: id, isRadius: true}
 			continue
 		}
 		data[i].models = r.GetProviderModelData(id)
@@ -1536,7 +1494,7 @@ func (r *ModelRegistry) GetAvailableModelData() []*ai.Model {
 			if len(builtinChatCatalog(provider.id)) == 0 || !r.providerAvailable(ctx, configured, filters, provider.id) {
 				continue
 			}
-			plain := builtinChatCatalogListed(provider.id)
+			plain := builtinChatCatalog(provider.id)
 			for i := range plain {
 				generated := &plain[i]
 				if accept(generated.Provider, generated.ID) {
@@ -1545,12 +1503,6 @@ func (r *ModelRegistry) GetAvailableModelData() []*ai.Model {
 			}
 			continue
 		}
-		if provider.isRadius {
-			if !r.providerAvailable(ctx, configured, filters, provider.id) {
-				continue
-			}
-			provider.models = r.GetProviderModelData(provider.id)
-		}
 		for _, model := range provider.models {
 			if accept(model.ProviderMeta.ProviderID, model.ID) {
 				out = append(out, model)
@@ -1558,16 +1510,6 @@ func (r *ModelRegistry) GetAvailableModelData() []*ai.Model {
 		}
 	}
 	return out
-}
-
-// isRadiusCatalog reports whether GetProviderModelData(id) lists only the models of the Radius provider id: no provider code and no extension registration take the catalog (GetProviderModelData's radius branch).
-func (r *ModelRegistry) isRadiusCatalog(id string) bool {
-	if r.GetProvider(id) != nil {
-		return false
-	}
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.radiusProviderLocked(id) != nil
 }
 
 // providerAvailable reports whether providerID has configured auth, reading it and its account filter once into configured and filters.
@@ -1610,9 +1552,6 @@ func (r *ModelRegistry) hasConfiguredAuth(ctx context.Context, providerID string
 		r.nativeMu.Lock()
 		defer r.nativeMu.Unlock()
 		return r.nativeAvailable[providerID]
-	}
-	if _, owned := r.RadiusOAuth(providerID); owned {
-		return r.radiusHasAuth(ctx, providerID)
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -1702,9 +1641,6 @@ func (r *ModelRegistry) GetProviderDisplayName(providerID string) string {
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	if provider := r.radiusProviderLocked(providerID); provider != nil {
-		return provider.Name()
-	}
 	if prov, ok := r.dynamic[providerID]; ok {
 		if prov.Name != "" {
 			return prov.Name
@@ -1808,15 +1744,12 @@ func (r *ModelRegistry) storedCredentialLocked(ctx context.Context, providerID s
 // noStoredCredentials is the empty credential store for an env-only auth check. Nothing writes to it.
 var noStoredCredentials = ai.NewInMemoryCredentialStore()
 
-// AvailableProviderCount returns the number of distinct providers with configured auth: Radius, dynamic, models.json and
+// AvailableProviderCount returns the number of distinct providers with configured auth: dynamic, models.json and
 // built-in providers, like the providers of getAvailable() that updateAvailableProviderCount counts (interactive-mode.ts:5252-5256).
 // /sprite create uses it to require a configured provider.
 func (r *ModelRegistry) AvailableProviderCount() int {
 	providers := make(map[string]struct{})
 	ctx := availabilityPassContext()
-	for _, entry := range r.radiusEntries(func(providerID string) bool { return r.radiusHasAuth(ctx, providerID) }) {
-		providers[entry.ProviderID] = struct{}{}
-	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	// Check dynamic providers.

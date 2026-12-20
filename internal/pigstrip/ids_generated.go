@@ -50,6 +50,7 @@ var knownIDs = map[string][]string{
 		"anthropic-messages",
 		"google-generative-ai",
 		"google-interactions",
+		"pi-messages",
 	},
 	ListFeatures: {
 		"export-html",

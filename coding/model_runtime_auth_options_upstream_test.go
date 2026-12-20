@@ -139,20 +139,6 @@ func TestModelRuntimeRecordsRealStoreReadFailureUpstream(t *testing.T) {
 	}
 }
 
-// model-runtime-auth-options.test.ts:108 on ModelRuntime.create({credentials: AuthStorage.inMemory(...)}): the injected OAuth credential is the active credential. coding.ModelRuntime has no getProviders, so the method projection runs on the request-auth runtime above.
-func TestCreateModelRuntimeInjectedOAuthIsActiveAuthUpstream(t *testing.T) {
-	t.Setenv("ANTHROPIC_API_KEY", "")
-	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
-	// openrouter is a provider this fork still ships an OAuth flow for.
-	credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{"openrouter": {Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
-	runtime := createRuntimeOnCredentials(t, credentials, t.TempDir())
-	check, err := runtime.CheckAuth(t.Context(), "openrouter")
-	if err != nil || check == nil || check.Type != ai.CredentialOAuth {
-		t.Fatalf("CheckAuth = %+v, %v", check, err)
-	}
-}
-
-// model-runtime-auth-options.test.ts:159 "constructs an API key method for an extension API-key provider".
 func TestExtensionAPIKeyProviderGetsAPIKeyMethodUpstream(t *testing.T) {
 	services := newRuntimeTestServices(t)
 	registerRefreshSignalProvider(t, services, "extension-api-key", ProviderConfigInput{Name: "Extension API Key", BaseURL: "https://example.test/v1", APIKey: "$EXTENSION_TEST_API_KEY", API: ai.APIOpenAICompletions, Models: []ai.AnyModel{authOptionsTestModel("extension-model")}})

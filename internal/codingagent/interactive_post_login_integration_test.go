@@ -3,9 +3,6 @@ package codingagent
 import (
 	"context"
 	"errors"
-	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -35,8 +32,6 @@ func TestPostLoginModelBranches(t *testing.T) {
 		{name: "missing default", provider: "opencode-go", defaultID: "kimi-k2.6", models: []string{"other"}, wantError: `Saved API key for Provider, but its default model "kimi-k2.6" is not available. Use /model to select a model.`},
 		{name: "radius prefers balanced", provider: "radius", defaultID: "balanced", models: []string{"z-first", "balanced"}, wantID: "balanced"},
 		{name: "radius catalog order", provider: "radius", defaultID: "balanced", models: []string{"z-first", "a-last"}, wantID: "z-first"},
-		{name: "llama empty", provider: "llama.cpp", wantError: "Saved API key for Provider. No llama.cpp models are available. Use /llama to download or load a model, then /model to select it."},
-		{name: "llama loaded", provider: "llama.cpp", models: []string{"loaded"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			models := []tui.ModelSelectorItem{{Provider: "unrelated", ID: tc.defaultID}}
@@ -46,9 +41,6 @@ func TestPostLoginModelBranches(t *testing.T) {
 			before := slices.Clone(models)
 			id, status, message := postLoginModel(tc.provider, "Saved API key for Provider", tc.defaultID, models)
 			wantStatus := ""
-			if tc.name == "llama loaded" {
-				wantStatus = "Saved API key for Provider. Use /model to select a llama.cpp model."
-			}
 			if id != tc.wantID || status != wantStatus || message != tc.wantError {
 				t.Fatalf("got %q, %q, %q; want %q, %q, %q", id, status, message, tc.wantID, wantStatus, tc.wantError)
 			}
@@ -119,94 +111,7 @@ func (h *postLoginModelHandle) SetModel(model *ai.Model, options ...ModelMutatio
 
 // Pi defers missing defaults until refresh and checks Session and model identity
 // before finishing (interactive-mode.ts:5889-5894,5961-5963).
-func TestPostLoginDeferredCatalog(t *testing.T) {
-	for _, change := range []string{"none", "model", "session", "failure", "cancel"} {
-		t.Run(change, func(t *testing.T) {
-			m := newPostLoginTestMode(t)
-			t.Setenv("PIG_OFFLINE", "")
-			t.Setenv("PI_OFFLINE", "")
-			if err := os.Unsetenv("PI_OFFLINE"); err != nil {
-				t.Fatal(err)
-			}
-			requested, release := make(chan struct{}), make(chan struct{})
-			gateway := newRadiusTestGateway(t, func(w http.ResponseWriter, r *http.Request, origin string) {
-				close(requested)
-				select {
-				case <-release:
-				case <-r.Context().Done():
-					return
-				}
-				if change == "failure" {
-					w.WriteHeader(http.StatusInternalServerError)
-					return
-				}
-				serveRadiusConfig(w, r, origin)
-			})
-			registry, auth, _ := radiusTestRegistry(t, `{"providers":{"radius":{"baseUrl":"`+gateway.server.URL+`","oauth":"radius"}}}`, nil)
-			m.opts.ModelRegistry = registry
-			m.opts.AgentDir = filepath.Dir(auth.Path())
-			handle := &postLoginModelHandle{recordingCompactHandle: &recordingCompactHandle{agent: m.agent, inner: &Session{}}, settings: m.opts.SettingsManager}
-			m.opts.SessionHandle = handle
-			m.backgroundCtx, m.backgroundCancel = context.WithCancel(t.Context())
-			t.Cleanup(m.backgroundCancel)
-			if err := setPostLoginAPIKey(m, "radius", "fake-key"); err != nil {
-				t.Fatal(err)
-			}
-			<-requested
-			if m.opts.Model != nil || !strings.Contains(plainRender(m.chatContainer), "Refreshing model catalog…") {
-				t.Fatal("selected before refresh completed")
-			}
-			var selected *ai.Model
-			if change == "model" {
-				selected = &ai.Model{ID: "user-choice"}
-				m.opts.Model = selected
-			}
-			if change == "session" {
-				handle.inner = &Session{}
-			}
-			if change == "cancel" {
-				m.backgroundCancel()
-			}
-			close(release)
-			switch change {
-			case "none":
-				waitPostLoginStatus(t, m, "Selected auto")
-			case "failure":
-				waitPostLoginStatus(t, m, "no models are available for that provider")
-			default:
-				m.opts.ModelBuilder = func(string) (*ai.Model, error) {
-					t.Error("superseded refresh built a model")
-					return nil, errors.New("superseded")
-				}
-				drainIntegratedCatalogTasks(m)
-			}
-			switch change {
-			case "none":
-				if got := modelSpec(m.opts.Model); got != "radius/auto" {
-					t.Fatalf("catalog-order fallback = %q", got)
-				}
-			case "failure":
-				got := plainRender(m.chatContainer)
-				if !strings.Contains(got, "model catalog could not be refreshed; using cached models.") || !strings.Contains(got, "no models are available for that provider") {
-					t.Fatalf("chat = %q", got)
-				}
-			case "cancel":
-				if got := plainRender(m.chatContainer); !strings.Contains(got, "Refreshing model catalog…") || strings.Contains(got, "Error:") || strings.Contains(got, "Warning:") {
-					t.Fatalf("cancelled completion mutated UI: %q", got)
-				}
-				if m.opts.Model != nil || handle.persisted {
-					t.Fatal("selected after shutdown")
-				}
-			default:
-				if m.opts.Model != selected || handle.persisted {
-					t.Fatal("refresh replaced model/session or selected after cancellation")
-				}
-			}
-		})
-	}
-}
-
-type postLoginOAuthProvider struct{ initiationCaptureOAuthProvider }
+type postLoginOAuthProvider struct{}
 
 func (*postLoginOAuthProvider) ID() string   { return "opencode-go" }
 func (*postLoginOAuthProvider) Name() string { return "OpenCode Go" }
