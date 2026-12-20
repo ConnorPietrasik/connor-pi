@@ -4,7 +4,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent/prompts"
@@ -255,18 +254,7 @@ func FormatPathRelativeToCwdOrAbsolute(filePath, cwd string) string {
 // MarkPathIgnoredByCloudSync best-effort marks a directory as ignored by
 // cloud sync providers. Mirrors upstream markPathIgnoredByCloudSync.
 func MarkPathIgnoredByCloudSync(path string) {
-	var commands [][]string
-	switch runtime.GOOS {
-	case "darwin":
-		commands = [][]string{
-			{"xattr", "-w", "com.dropbox.ignored", "1", path},
-			{"xattr", "-w", "com.apple.fileprovider.ignore#P", "1", path},
-		}
-	case "linux":
-		commands = [][]string{{"setfattr", "-n", "user.com.dropbox.ignored", "-v", "1", path}}
-	default:
-		return
-	}
+	commands := [][]string{{"setfattr", "-n", "user.com.dropbox.ignored", "-v", "1", path}}
 	for _, args := range commands {
 		cmd := linkerexec.Command(args[0], args[1:]...)
 		cmd.Stdout = io.Discard

@@ -42,7 +42,7 @@ func TestBunReleaseSignatureVerifiesWithThePinnedKey(t *testing.T) {
 	tampered := map[string][]byte{
 		"digest": bytes.Replace(armored, []byte("36368faef7527875d5ffa52e53cd48021741f2a83eb6208a8dd64068d422a913"), []byte("36368faef7527875d5ffa52e53cd48021741f2a83eb6208a8dd64068d422a914"), 1),
 		"name":   bytes.Replace(armored, []byte("  bun-linux-x64.zip"), []byte("  bun-linux-x65.zip"), 1),
-		"line":   bytes.Replace(armored, []byte("ce4c17497b2f29712a99d3d53f028de28cd42e3bacb8589599e7f000e49b6405  bun-windows-x64.zip\n"), nil, 1),
+		"line":   bytes.Replace(armored, []byte("36368faef7527875d5ffa52e53cd48021741f2a83eb6208a8dd64068d422a913  bun-linux-x64.zip\n"), nil, 1),
 	}
 	for name, data := range tampered {
 		if bytes.Equal(data, armored) {
@@ -93,7 +93,7 @@ func TestPinnedKeyIsRobobunsPublishedKey(t *testing.T) {
 
 // Every pinned asset is one of PiG's release targets, and each target has an archive.
 func TestAssetsCoverPigReleaseTargets(t *testing.T) {
-	targets := []string{"linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "android-x64", "android-arm64", "windows-x64", "windows-arm64"}
+	targets := []string{"linux-x64", "linux-arm64", "android-x64", "android-arm64"}
 	for _, target := range targets {
 		if _, ok := assetFor(assets, target, false); !ok {
 			t.Errorf("no archive for %s", target)

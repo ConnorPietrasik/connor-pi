@@ -4,8 +4,6 @@ package codingagent
 
 import (
 	"bytes"
-	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,10 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // These tests cover command and OSC 52 paths from packages/coding-agent/test/clipboard.test.ts. Command-failure fixtures do not assert NativeClipboard.setText behavior.
@@ -46,27 +42,19 @@ type clipboardFixture struct {
 	copier clipboardCopier
 	run    *fakeClipboardRun
 	out    *bytes.Buffer
-	// native is the helper returned by getNativeClipboard; nil models a missing native module.
-	native       *tui.NativeClipboard
-	nativeLookup int
 }
 
 func fakeEnvLookup(values map[string]string) func(string) string {
 	return func(name string) string { return values[name] }
 }
 
-func newClipboardFixture(t *testing.T, platform string, env map[string]string) *clipboardFixture {
+func newClipboardFixture(t *testing.T, env map[string]string) *clipboardFixture {
 	t.Helper()
 	f := &clipboardFixture{run: &fakeClipboardRun{t: t}, out: &bytes.Buffer{}}
 	f.copier = clipboardCopier{
-		platform: platform,
-		getenv:   fakeEnvLookup(env),
-		run:      f.run.run,
-		stdout:   f.out,
-		native: func() *tui.NativeClipboard {
-			f.nativeLookup++
-			return f.native
-		},
+		getenv: fakeEnvLookup(env),
+		run:    f.run.run,
+		stdout: f.out,
 	}
 	return f
 }
@@ -75,21 +63,8 @@ func (f *clipboardFixture) osc52Writes() int {
 	return strings.Count(f.out.String(), "\x1b]52;c;")
 }
 
-func TestCopyToClipboardMacOSUsesPbcopy(t *testing.T) {
-	f := newClipboardFixture(t, "darwin", nil)
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.run.calls, []string{"pbcopy"}) || *f.run.input[0] != "hello" {
-		t.Fatalf("calls = %v, want pbcopy with the text", f.run.calls)
-	}
-	if f.osc52Writes() != 0 {
-		t.Fatal("local success emitted OSC 52")
-	}
-}
-
 func TestCopyToClipboardLinuxUsesX11Tools(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"DISPLAY": ":0"})
+	f := newClipboardFixture(t, map[string]string{"DISPLAY": ":0"})
 	if err := f.copier.copy("hello"); err != nil {
 		t.Fatal(err)
 	}
@@ -99,17 +74,17 @@ func TestCopyToClipboardLinuxUsesX11Tools(t *testing.T) {
 }
 
 func TestCopyToClipboardRemoteEmitsOSC52AfterTheLocalWrite(t *testing.T) {
-	f := newClipboardFixture(t, "darwin", map[string]string{"SSH_CONNECTION": "client server"})
+	f := newClipboardFixture(t, map[string]string{"SSH_CONNECTION": "client server"})
 	if err := f.copier.copy("hello"); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.run.calls, []string{"pbcopy"}) || f.osc52Writes() != 1 {
-		t.Fatalf("calls = %v, OSC 52 writes = %d; want pbcopy then one OSC 52", f.run.calls, f.osc52Writes())
+	if len(f.run.calls) != 0 || f.osc52Writes() != 1 {
+		t.Fatalf("calls = %v, OSC 52 writes = %d; want no commands and one OSC 52", f.run.calls, f.osc52Writes())
 	}
 }
 
 func TestCopyToClipboardTriesXclipAndXselAfterWlCopy(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"})
+	f := newClipboardFixture(t, map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"})
 	f.run.reply = func(name string, _ []string) ([]byte, bool) { return nil, name == "xsel" }
 	if err := f.copier.copy("hello"); err != nil {
 		t.Fatal(err)
@@ -120,7 +95,7 @@ func TestCopyToClipboardTriesXclipAndXselAfterWlCopy(t *testing.T) {
 }
 
 func TestCopyToClipboardLocalLinuxFailureReportsX11(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"DISPLAY": ":0"})
+	f := newClipboardFixture(t, map[string]string{"DISPLAY": ":0"})
 	f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
 	err := f.copier.copy("hello")
 	if err == nil || err.Error() != "Clipboard unavailable: install `xclip` or `xsel`, or check X11 access" {
@@ -134,7 +109,7 @@ func TestCopyToClipboardLocalLinuxFailureReportsX11(t *testing.T) {
 // Ports packages/coding-agent/test/clipboard.test.ts "Termux on Android writes
 // through termux-clipboard-set" (#10391).
 func TestCopyToClipboardTermuxOnAndroidWritesThroughTermuxClipboardSet(t *testing.T) {
-	f := newClipboardFixture(t, "android", map[string]string{"TERMUX_VERSION": "0.119"})
+	f := newClipboardFixture(t, map[string]string{"TERMUX_VERSION": "0.119"})
 	if err := f.copier.copy("hello"); err != nil {
 		t.Fatal(err)
 	}
@@ -150,24 +125,20 @@ func TestCopyToClipboardTermuxOnAndroidWritesThroughTermuxClipboardSet(t *testin
 // Ports packages/coding-agent/test/clipboard.test.ts "reports the Termux:API
 // requirement on Android" (#10391): the hint is not Linux-only.
 func TestCopyToClipboardReportsTheTermuxAPIRequirementOnAndroid(t *testing.T) {
-	for _, platform := range []string{"android", "linux"} {
-		t.Run(platform, func(t *testing.T) {
-			f := newClipboardFixture(t, platform, map[string]string{"TERMUX_VERSION": "0.119"})
-			f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
-			err := f.copier.copy("hello")
-			if err == nil || err.Error() != "Clipboard unavailable: install the Termux:API app and `termux-api` package" {
-				t.Fatalf("err = %v", err)
-			}
-			if f.osc52Writes() != 0 {
-				t.Fatal("Termux failure emitted OSC 52")
-			}
-		})
+	f := newClipboardFixture(t, map[string]string{"TERMUX_VERSION": "0.119"})
+	f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
+	err := f.copier.copy("hello")
+	if err == nil || err.Error() != "Clipboard unavailable: install the Termux:API app and `termux-api` package" {
+		t.Fatalf("err = %v", err)
+	}
+	if f.osc52Writes() != 0 {
+		t.Fatal("Termux failure emitted OSC 52")
 	}
 }
 
 // Ports packages/coding-agent/test/clipboard.test.ts:179.
 func TestCopyToClipboardDisplayLessLinuxFallsBackToOSC52(t *testing.T) {
-	f := newClipboardFixture(t, "linux", nil)
+	f := newClipboardFixture(t, nil)
 	if err := f.copier.copy("hello"); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +163,7 @@ func clipboardJavaScriptTextCases() []struct{ name, text, utf8, base64 string } 
 func TestCopyToClipboardOSC52EncodesJavaScriptUTF8(t *testing.T) {
 	for _, tc := range clipboardJavaScriptTextCases() {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newClipboardFixture(t, "linux", nil)
+			f := newClipboardFixture(t, nil)
 			if err := f.copier.copy(tc.text); err != nil {
 				t.Fatal(err)
 			}
@@ -216,7 +187,7 @@ func TestCopyToClipboardOSC52PayloadBoundary(t *testing.T) {
 		{"paired_surrogates_at_limit", strings.Repeat("\xed\xa0\xbd\xed\xb8\x80", 18_750), strings.Repeat("8J+YgPCfmIDwn5iA", 6_250), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newClipboardFixture(t, "linux", nil)
+			f := newClipboardFixture(t, nil)
 			err := f.copier.copy(tc.text)
 			if tc.oversized {
 				if err == nil || err.Error() != "Clipboard unavailable: text exceeds the OSC 52 size limit" || f.out.Len() != 0 {
@@ -261,9 +232,8 @@ func BenchmarkClipboardCopyUTF8(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			copier := clipboardCopier{
-				platform: "linux",
-				getenv:   func(string) string { return "" },
-				stdout:   io.Discard,
+				getenv: func(string) string { return "" },
+				stdout: io.Discard,
 			}
 			b.ReportAllocs()
 			for b.Loop() {
@@ -361,124 +331,13 @@ func TestRunClipboardCommandDefaultTimeoutIsThreeSeconds(t *testing.T) {
 	}
 }
 
-// nativeSetTextRecorder returns a native helper whose SetText records its text and returns result.
-func nativeSetTextRecorder(texts *[]string, result func() error) *tui.NativeClipboard {
-	return &tui.NativeClipboard{SetText: func(_ context.Context, text string) error {
-		*texts = append(*texts, text)
-		return result()
-	}}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:114 (local native success skips OSC 52 and commands).
-func TestCopyToClipboardLocalNativeSuccessSkipsOSC52AndCommands(t *testing.T) {
-	f := newClipboardFixture(t, "darwin", nil)
-	var texts []string
-	f.native = nativeSetTextRecorder(&texts, func() error { return nil })
+func TestCopyToClipboardLinuxUsesXclipWithInputAndTimeout(t *testing.T) {
+	f := newClipboardFixture(t, map[string]string{"DISPLAY": ":0"})
 	if err := f.copier.copy("hello"); err != nil {
 		t.Fatal(err)
-	}
-	if !slices.Equal(texts, []string{"hello"}) || f.osc52Writes() != 0 || len(f.run.calls) != 0 {
-		t.Fatalf("native writes=%q OSC 52=%d commands=%v", texts, f.osc52Writes(), f.run.calls)
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:120 (Linux skips the native writer) with the exact xclip options.
-func TestCopyToClipboardLinuxSkipsTheNativeWriter(t *testing.T) {
-	f := newClipboardFixture(t, "linux", map[string]string{"DISPLAY": ":0"})
-	var texts []string
-	f.native = nativeSetTextRecorder(&texts, func() error { return nil })
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if f.nativeLookup != 0 || len(texts) != 0 {
-		t.Fatalf("native lookups=%d writes=%q", f.nativeLookup, texts)
 	}
 	if !slices.Equal(f.run.calls, []string{"xclip"}) || !slices.Equal(f.run.args[0], []string{"-selection", "clipboard"}) ||
 		f.run.input[0] == nil || *f.run.input[0] != "hello" || f.run.timeouts[0] != 5*time.Second {
 		t.Fatalf("calls=%v args=%q input=%v timeouts=%v", f.run.calls, f.run.args, f.run.input, f.run.timeouts)
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:130 (waits for the native write before emitting remote OSC 52). Upstream awaits setText, so the copy call must not return or emit while the native write is pending.
-func TestCopyToClipboardWaitsForTheNativeWriteBeforeRemoteOSC52(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		f := newClipboardFixture(t, "darwin", map[string]string{"SSH_CONNECTION": "client server"})
-		release := make(chan struct{})
-		f.native = &tui.NativeClipboard{SetText: func(context.Context, string) error { <-release; return nil }}
-		done := make(chan error, 1)
-		go func() { done <- f.copier.copy("hello") }()
-		synctest.Wait()
-		if f.osc52Writes() != 0 {
-			t.Fatal("OSC 52 emitted before the native write completed")
-		}
-		select {
-		case err := <-done:
-			t.Fatalf("copy returned before the native write completed: %v", err)
-		default:
-		}
-		close(release)
-		synctest.Wait()
-		if err := <-done; err != nil {
-			t.Fatal(err)
-		}
-		if f.osc52Writes() != 1 || len(f.run.calls) != 0 {
-			t.Fatalf("OSC 52=%d commands=%v", f.osc52Writes(), f.run.calls)
-		}
-	})
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:145 (a rejected native write falls back to pbcopy).
-func TestCopyToClipboardRejectedNativeWriteFallsBackToPbcopy(t *testing.T) {
-	f := newClipboardFixture(t, "darwin", nil)
-	var texts []string
-	f.native = nativeSetTextRecorder(&texts, func() error { return errors.New("native failed") })
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(texts, []string{"hello"}) || !slices.Equal(f.run.calls, []string{"pbcopy"}) ||
-		len(f.run.args[0]) != 0 || f.run.input[0] == nil || *f.run.input[0] != "hello" || f.run.timeouts[0] != 5*time.Second {
-		t.Fatalf("native=%q calls=%v args=%q input=%v timeouts=%v", texts, f.run.calls, f.run.args, f.run.input, f.run.timeouts)
-	}
-	if f.osc52Writes() != 0 {
-		t.Fatal("OSC 52 emitted after a verified pbcopy write")
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:151 (a read-only native clipboard uses the command writer).
-func TestCopyToClipboardReadOnlyNativeClipboardUsesTheCommandWriter(t *testing.T) {
-	f := newClipboardFixture(t, "darwin", nil)
-	f.native = &tui.NativeClipboard{GetText: func(context.Context) (*string, bool, error) { return nil, true, nil }}
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.run.calls) != 1 {
-		t.Fatalf("commands=%v, want exactly one", f.run.calls)
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts:260,267 with the preceding rejected native write.
-func TestCopyToClipboardRemoteNativeAndCommandFailure(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		text    string
-		wantErr string
-		osc52   int
-	}{
-		{"uses OSC 52 when native and command writes fail in a remote session", "hello", "", 1},
-		{"does not emit oversized OSC 52 payloads", strings.Repeat("x", 80_000), "Clipboard unavailable: text exceeds the OSC 52 size limit", 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newClipboardFixture(t, "darwin", map[string]string{"SSH_CONNECTION": "client server"})
-			var texts []string
-			f.native = nativeSetTextRecorder(&texts, func() error { return errors.New("native failed") })
-			f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
-			err := f.copier.copy(tc.text)
-			if (tc.wantErr == "") != (err == nil) || (err != nil && err.Error() != tc.wantErr) {
-				t.Fatalf("err=%v, want %q", err, tc.wantErr)
-			}
-			if len(texts) != 1 || f.osc52Writes() != tc.osc52 {
-				t.Fatalf("native writes=%d OSC 52=%d, want %d", len(texts), f.osc52Writes(), tc.osc52)
-			}
-		})
 	}
 }

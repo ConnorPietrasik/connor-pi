@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 )
 
@@ -92,21 +91,10 @@ func TestSettingsThemeAndEditorUpstream(t *testing.T) {
 		}
 	})
 	// .upstream/v0.99.1/packages/coding-agent/test/settings-manager.test.ts:467
-	t.Run("should fall back to platform defaults", func(t *testing.T) {
+	t.Run("should fall back to nano", func(t *testing.T) {
 		t.Setenv("VISUAL", "")
 		t.Setenv("EDITOR", "")
-		// Go's runtime.GOOS is immutable and calls Win32 "windows". Exercise every upstream platform through the production resolver, plus the public getter on the actual host.
-		for _, tc := range []struct{ platform, goos, want string }{
-			{"win32", "windows", "notepad"},
-			{"darwin", "darwin", "nano"},
-			{"linux", "linux", "nano"},
-		} {
-			t.Run(tc.platform, func(t *testing.T) {
-				settingsEqual(t, resolveExternalEditorCommand("", "", "", tc.goos), tc.want)
-				if runtime.GOOS == tc.goos {
-					settingsEqual(t, NewInMemorySettingsManager(Settings{}).GetExternalEditorCommand(), tc.want)
-				}
-			})
-		}
+		settingsEqual(t, resolveExternalEditorCommand("", "", ""), "nano")
+		settingsEqual(t, NewInMemorySettingsManager(Settings{}).GetExternalEditorCommand(), "nano")
 	})
 }

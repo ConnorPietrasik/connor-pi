@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"syscall"
 
@@ -56,7 +55,7 @@ func useTrampoline(cmd *exec.Cmd) {
 		return
 	}
 	self := "/proc/self/exe"
-	if runtime.GOOS != "linux" || linkerexec.Current().Active() {
+	if linkerexec.Current().Active() {
 		// The linker is /proc/self/exe in a process it started.
 		var err error
 		if self, err = linkerexec.Executable(); err != nil {

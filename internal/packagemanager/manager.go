@@ -343,9 +343,6 @@ func PackageSourceIdentityChecked(baseDir, raw string) (string, error) {
 		}
 		return "unsupported:" + strings.TrimSpace(raw), nil
 	}
-	if path, local := strings.CutPrefix(identity, "local:"); local && ref.Kind == sourceref.KindLocal && resolvepath.FoldsCase() {
-		identity = "local:" + resolvepath.ComparisonKey(path)
-	}
 	return identity, nil
 }
 
@@ -516,7 +513,7 @@ func InstallGitCheckout(sm *codingagent.SettingsManager, ref sourceref.Ref, chec
 	if !strings.Contains(repo, "://") && !strings.HasPrefix(repo, "git@") {
 		repo = "https://" + repo
 	}
-	if err := RunPackageProcess(resolveInstallOptions(opts).output, "", "git", "clone", GitCloneRepo(runtime.GOOS, repo), checkout); err != nil {
+	if err := RunPackageProcess(resolveInstallOptions(opts).output, "", "git", "clone", repo, checkout); err != nil {
 		return err
 	}
 	if ref.GitRef != "" {
@@ -543,7 +540,7 @@ func GitCheckoutPath(cwd, agentDir, source string, local bool) (string, error) {
 		return "", fmt.Errorf("invalid Git package source: %s", source)
 	}
 	root := codingagent.GitInstallRoot(cwd, agentDir, local)
-	relative, err := GitCheckoutRelative(runtime.GOOS, root, ref)
+	relative, err := GitCheckoutRelative(root, ref)
 	if err != nil {
 		return "", err
 	}
@@ -554,24 +551,13 @@ func GitCheckoutPath(cwd, agentDir, source string, local bool) (string, error) {
 // root: its host, then its repository path, as Pi lays it out.
 //
 // pig additive (D18): a file:// source is not a Pi source, and nesting its
-// whole absolute path under the install root can push $GIT_DIR past Git for
-// Windows' own PATH_MAX, which core.longpaths does not lift. Its checkout is
+// whole absolute path under the install root can push $GIT_DIR past PATH_MAX. Its checkout is
 // <host>/<12 hex of sha256(absolute repo path)>/<basename> instead; the leaf stays the repository name because a direct extension takes its identity from its directory name. An older
 // nested file:// checkout is not read or migrated; it is cloned again.
-//
-// Windows cannot name a directory with ':', and NTFS reads name:stream as an
-// alternate data stream, so there any segment containing ':' is refused.
-func GitCheckoutRelative(goos, root string, ref sourceref.Ref) (string, error) {
+func GitCheckoutRelative(root string, ref sourceref.Ref) (string, error) {
 	segments := append([]string{ref.GitHost}, strings.Split(ref.GitPath, "/")...)
 	if strings.HasPrefix(strings.ToLower(ref.GitRepo), "file://") {
 		segments = append([]string{ref.GitHost}, fileCheckoutSegments(ref.GitPath)...)
-	}
-	if goos == "windows" {
-		for _, segment := range segments {
-			if strings.Contains(segment, ":") {
-				return "", fmt.Errorf("Refusing to use path outside package install root: %s", filepath.Join(append([]string{root}, segments...)...))
-			}
-		}
 	}
 	absoluteRoot, err := filepath.Abs(root)
 	if err != nil {
@@ -597,25 +583,7 @@ func fileCheckoutSegments(repoPath string) []string {
 	return []string{fmt.Sprintf("%x", digest[:6]), segments[len(segments)-1]}
 }
 
-// GitCloneRepo is the URL git clones for repo. Git for Windows reads
-// file://localhost/C:/... as the UNC path //localhost/C:/..., so there a
-// localhost file URL with a drive becomes the equivalent file:///C:/....
-func GitCloneRepo(goos, repo string) string {
-	const localhost = "file://localhost/"
-	//portlint:allow utf16units PiG-only Windows clone fix with no Pi counterpart; the prefix is ASCII, and EqualFold can only accept the first 17 bytes when they are ASCII (the only non-ASCII fold to a prefix letter is U+017F for s, which takes 2 bytes for one letter and so cannot fill 17 bytes with 17 letters), so the slice ends on a character boundary
-	if goos != "windows" || len(repo) < len(localhost) || !strings.EqualFold(repo[:len(localhost)], localhost) {
-		return repo
-	}
-	//portlint:allow utf16units the first len(localhost) bytes matched the ASCII prefix above, so this offset is a character boundary
-	rest := repo[len(localhost):]
-	drive, _, _ := strings.Cut(rest, "/")
-	if !IsDriveSegment(drive) {
-		return repo
-	}
-	return "file:///" + rest
-}
-
-// IsDriveSegment reports whether segment is a Windows drive such as C:.
+// IsDriveSegment reports whether segment is a drive-shaped segment such as C:.
 func IsDriveSegment(segment string) bool {
 	//portlint:allow utf16units PiG-only drive check: a segment of 2 bytes whose bytes are an ASCII letter and a colon is exactly a 2-unit string of those characters, and any non-ASCII segment fails the byte tests and has more than 2 bytes or a non-letter first byte
 	return len(segment) == 2 && segment[1] == ':' && ('A' <= segment[0] && segment[0] <= 'Z' || 'a' <= segment[0] && segment[0] <= 'z')

@@ -26,14 +26,10 @@ var upstreamClipboardPNG = []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
 
 func newClipboardImageFixture(t *testing.T, platform string, env map[string]string) *clipboardImageFixture {
 	t.Helper()
-	oldRun, oldEnv, oldPlatform, oldNative := clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard
+	oldRun, oldEnv, oldNative := clipboardRun, clipboardEnv, getNativeClipboard
 	t.Cleanup(func() {
-		clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard = oldRun, oldEnv, oldPlatform, oldNative
+		clipboardRun, clipboardEnv, getNativeClipboard = oldRun, oldEnv, oldNative
 	})
-	clipboardGOOS = platform
-	if platform == "win32" {
-		clipboardGOOS = "windows"
-	}
 	clipboardEnv = func(key string) string { return env[key] }
 	fixture := &clipboardImageFixture{command: func(string, []string) ([]byte, error) { return nil, errors.New("command failed") }, getImage: func() ([]byte, bool, error) { return upstreamClipboardPNG, true, nil }}
 	clipboardRun = func(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -187,55 +183,47 @@ func TestUpstreamClipboardImage(t *testing.T) {
 			}
 		})
 	}
-	for _, platform := range []string{"darwin", "win32"} {
-		for _, value := range []struct {
-			name      string
-			bytes     []byte
-			available bool
-		}{{"PNG", upstreamClipboardPNG, true}, {"null", nil, true}, {"empty", []byte{}, true}, {"undefined", nil, false}} {
-			// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:124.
-			t.Run(platform+": reads native image "+value.name+" once", func(t *testing.T) {
-				f := newClipboardImageFixture(t, platform, map[string]string{})
-				f.getImage = func() ([]byte, bool, error) { return value.bytes, value.available, nil }
-				var want []byte
-				if len(value.bytes) > 0 {
-					want = value.bytes
-				}
-				assertClipboardImage(t, want)
-				if f.imageCalls != 1 || len(f.commands) != 0 {
-					t.Fatalf("image=%d commands=%v", f.imageCalls, f.commands)
-				}
-			})
-		}
+	for _, value := range []struct {
+		name      string
+		bytes     []byte
+		available bool
+	}{{"PNG", upstreamClipboardPNG, true}, {"null", nil, true}, {"empty", []byte{}, true}, {"undefined", nil, false}} {
+		// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:124.
+		t.Run("reads native image "+value.name+" once", func(t *testing.T) {
+			f := newClipboardImageFixture(t, "linux", map[string]string{})
+			f.getImage = func() ([]byte, bool, error) { return value.bytes, value.available, nil }
+			var want []byte
+			if len(value.bytes) > 0 {
+				want = value.bytes
+			}
+			assertClipboardImage(t, want)
+			if f.imageCalls != 1 || !slices.Equal(f.commands, []string{"xclip"}) {
+				t.Fatalf("image=%d commands=%v", f.imageCalls, f.commands)
+			}
+		})
 	}
 	// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:134.
 	t.Run("returns null without a native helper", func(t *testing.T) {
-		f := newClipboardImageFixture(t, "win32", map[string]string{})
+		f := newClipboardImageFixture(t, "linux", map[string]string{})
 		f.missing = true
 		assertClipboardImage(t, nil)
 		if f.imageCalls != 0 {
 			t.Fatal("missing helper read")
 		}
 	})
-	for _, platform := range []string{"linux", "win32"} {
-		// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:140.
-		t.Run(platform+": propagates native transfer errors without fallback", func(t *testing.T) {
-			f := newClipboardImageFixture(t, platform, map[string]string{"WAYLAND_DISPLAY": "1", "DISPLAY": ":0"})
-			failure := errors.New("Native clipboard operation failed")
-			f.getImage = func() ([]byte, bool, error) { return nil, true, failure }
-			_, _, err := ReadClipboardImageContext(t.Context())
-			if err != failure {
-				t.Fatalf("error=%v, want original failure", err)
-			}
-			var want []string
-			if platform == "linux" {
-				want = []string{"wl-paste", "xclip"}
-			}
-			if !slices.Equal(f.commands, want) {
-				t.Fatalf("commands=%v", f.commands)
-			}
-		})
-	}
+	// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:140.
+	t.Run("propagates native transfer errors without fallback", func(t *testing.T) {
+		f := newClipboardImageFixture(t, "linux", map[string]string{"WAYLAND_DISPLAY": "1", "DISPLAY": ":0"})
+		failure := errors.New("Native clipboard operation failed")
+		f.getImage = func() ([]byte, bool, error) { return nil, true, failure }
+		_, _, err := ReadClipboardImageContext(t.Context())
+		if err != failure {
+			t.Fatalf("error=%v, want original failure", err)
+		}
+		if !slices.Equal(f.commands, []string{"wl-paste", "xclip"}) {
+			t.Fatalf("commands=%v", f.commands)
+		}
+	})
 	// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:156.
 	t.Run("Termux does not read image clipboards", func(t *testing.T) {
 		f := newClipboardImageFixture(t, "linux", map[string]string{"TERMUX_VERSION": "0.119"})
@@ -256,7 +244,7 @@ func TestClipboardImageTermuxSkipsConfiguredBackends(t *testing.T) {
 
 func TestClipboardImageNativeTransferOwnsCallerLifetime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f := newClipboardImageFixture(t, "darwin", map[string]string{})
+		f := newClipboardImageFixture(t, "linux", map[string]string{})
 		parent, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
 		started := make(chan struct{})
@@ -283,7 +271,7 @@ func TestClipboardImageNativeTransferOwnsCallerLifetime(t *testing.T) {
 		if err := <-done; err != failure {
 			t.Fatalf("native read error=%v, want original caller cause", err)
 		}
-		if len(f.commands) != 0 || f.imageCalls != 1 {
+		if !slices.Equal(f.commands, []string{"xclip"}) || f.imageCalls != 1 {
 			t.Fatalf("image calls=%d commands=%v", f.imageCalls, f.commands)
 		}
 	})

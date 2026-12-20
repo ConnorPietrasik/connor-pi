@@ -31,7 +31,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
@@ -77,7 +76,7 @@ func externalEditorFailure(command, name string, err error) *ExternalEditorFailu
 //
 // Reference: upstream openExternalEditor() in modes/interactive/interactive-mode.ts.
 func OpenExternalEditor(ctx context.Context, initial string, configuredEditor string) (string, error) {
-	editorCmd := resolveExternalEditorCommand(configuredEditor, os.Getenv("VISUAL"), os.Getenv("EDITOR"), runtime.GOOS)
+	editorCmd := resolveExternalEditorCommand(configuredEditor, os.Getenv("VISUAL"), os.Getenv("EDITOR"))
 
 	// upstream: packages/coding-agent/src/modes/interactive/external-editor.ts:editInExternalEditor creates the private directory
 	// (mode 0700) and writes prompt.md in it; cleanup is best effort.

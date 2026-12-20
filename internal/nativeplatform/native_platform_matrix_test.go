@@ -2,9 +2,7 @@ package nativeplatform
 
 import "testing"
 
-// native-platform.ts loads a helper only for x64 and arm64 (loadNativePlatformHelper). A Linux build has the X11
-// clipboard helper and no platform helper: getNativeClipboard answers on linux when a display is set, and
-// GetNativePlatformHelper answers nil on every host.
+// The X11 clipboard helper loads only for x64 and arm64 when a display is set; GetNativePlatformHelper answers nil.
 func TestNativePlatformSelectionMatrix(t *testing.T) {
 	loaded := &NativeClipboard{}
 	load := func() *NativeClipboard { return loaded }
@@ -16,21 +14,18 @@ func TestNativePlatformSelectionMatrix(t *testing.T) {
 	}
 	noDisplay := func(string) string { return "" }
 	for _, tc := range []struct {
-		name, goos, arch string
+		name, arch string
 		getenv           func(string) string
 		clipboard        bool
 	}{
-		{"linux amd64 with a display", "linux", "amd64", display, true},
-		{"linux arm64 with a display", "linux", "arm64", display, true},
-		{"linux without a display", "linux", "amd64", noDisplay, false},
-		{"linux riscv64", "linux", "riscv64", display, false},
-		{"linux arm", "linux", "arm", display, false},
-		{"darwin arm64", "darwin", "arm64", noDisplay, false},
-		{"windows amd64", "windows", "amd64", noDisplay, false},
-		{"freebsd amd64", "freebsd", "amd64", display, false},
+		{"amd64 with a display", "amd64", display, true},
+		{"arm64 with a display", "arm64", display, true},
+		{"without a display", "amd64", noDisplay, false},
+		{"riscv64", "riscv64", display, false},
+		{"arm", "arm", display, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := nativeClipboardFor(tc.goos, tc.arch, tc.getenv, load); (got != nil) != tc.clipboard {
+			if got := nativeClipboardFor(tc.arch, tc.getenv, load); (got != nil) != tc.clipboard {
 				t.Errorf("clipboard = %v, want present %v", got, tc.clipboard)
 			}
 		})

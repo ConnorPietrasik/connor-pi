@@ -87,7 +87,7 @@ func TestForegroundNotControllingTerminalChild(t *testing.T) {
 	ops.start = func() error { calls = append(calls, "start"); return nil }
 	ops.requestRender = func() { calls = append(calls, "render-force") }
 	ops.kill = func(pid int) error { calls = append(calls, fmt.Sprintf("kill:%d:SIGTSTP", pid)); return nil }
-	if err := suspendTerminal(t.Context(), "linux", nil, ops); err != nil {
+	if err := suspendTerminal(t.Context(), ops); err != nil {
 		t.Fatal(err)
 	}
 	calls = calls[:0] // the suspend's own SIGTSTP

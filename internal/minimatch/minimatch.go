@@ -22,8 +22,6 @@ type Options struct {
 	Dot bool
 	// NoNegate makes a leading `!` literal instead of a negation.
 	NoNegate bool
-	// Platform is minimatch's platform option: "win32" reads Windows drive letters and UNC roots, anything else, "", means the platform of the running process.
-	Platform string
 }
 
 // maxPatternLength is MAX_PATTERN_LENGTH, in UTF-16 code units.
@@ -55,11 +53,8 @@ type Minimatch struct {
 	pattern   string
 	negate    bool
 	comment   bool
-	empty     bool
-	isWindows bool
-	nocase    bool
-	// windowsNoMagicRoot keeps the root of a Windows path a string, so that case in it is compared as the platform does.
-	windowsNoMagicRoot bool
+	empty  bool
+	nocase bool
 	set                [][]portion
 	globParts          [][]string
 	matchers           map[string]*matcher
@@ -68,11 +63,7 @@ type Minimatch struct {
 var (
 	braceRE      = lazyregexp.New(`\{[^{\n\r\x{2028}\x{2029}]*\}`)
 	slashSplitRE = lazyregexp.New(`/+`)
-	uncRootRE    = lazyregexp.New(`^//[^/]+`)
 	globMagicRE  = lazyregexp.New(`[?*]|[+@!]\([^\n\r\x{2028}\x{2029}]*?\)|\[|\]`)
-	driveRE      = lazyregexp.New(`^[a-zA-Z]:$`)
-	driveStartRE = lazyregexp.New(`^[a-zA-Z]:`)
-	longUNCRE    = lazyregexp.New(`^[uU][nN][cC]$`)
 	emptyExtRE   = lazyregexp.New(`^[?*+@]\(\)$`)
 )
 
@@ -95,8 +86,6 @@ func New(pattern string, options Options) (*Minimatch, error) {
 		return nil, ErrPatternTooLong
 	}
 	m := &Minimatch{options: options, pattern: pattern, nocase: options.NoCase, matchers: map[string]*matcher{}}
-	m.isWindows = options.Platform == "win32"
-	m.windowsNoMagicRoot = m.isWindows && m.nocase
 	m.make()
 	return m, nil
 }
@@ -136,18 +125,6 @@ func (m *Minimatch) make() {
 	for i, s := range m.globParts {
 		m.set[i] = m.parseRow(s)
 	}
-	// do not treat the ? in UNC paths as magic
-	if m.isWindows {
-		for i, p := range m.set {
-			parts := m.globParts[i]
-			if len(p) > 3 && p[0].isString() && p[0].s == "" && p[1].isString() && p[1].s == "" && at(parts, 2) == "?" && (isDriveRow(p[3]) || isLongUNC(at(parts, 3))) {
-				if isLongUNC(parts[3]) {
-					p[3] = portion{s: "UNC"}
-				}
-				p[2] = portion{s: "?"}
-			}
-		}
-	}
 	// with noext, `@(...)` would be literal
 	if !m.options.NoExt {
 		m.mergeRows()
@@ -162,44 +139,7 @@ func at(parts []string, i int) string {
 	return parts[i]
 }
 
-func isLongUNC(s string) bool { return longUNCRE.MatchString(s) }
-
-func isDriveRow(p portion) bool { return p.isString() && driveRE.MatchString(p.s) }
-
 func (m *Minimatch) parseRow(s []string) []portion {
-	if m.isWindows && m.windowsNoMagicRoot {
-		// check if it's a drive or unc path. The root of a long UNC path, //?/UNC/host/share, is 6 portions.
-		n := 4
-		if at(s, 2) == "?" && isLongUNC(at(s, 3)) {
-			n = 6
-		}
-		isUNC := len(s) > 2 && s[0] == "" && s[1] == "" && (s[2] == "?" || !globMagicRE.MatchString(s[2]))
-		if isUNC {
-			for _, p := range s[3:min(n, len(s))] {
-				if globMagicRE.MatchString(p) {
-					isUNC = false
-				}
-			}
-		}
-		isDrive := driveStartRE.MatchString(at(s, 0))
-		if isUNC {
-			row := make([]portion, 0, len(s))
-			for i, p := range s {
-				if i < n {
-					row = append(row, portion{s: p})
-				} else {
-					row = append(row, m.parse(p))
-				}
-			}
-			return row
-		} else if isDrive {
-			row := []portion{{s: s[0]}}
-			for _, p := range s[1:] {
-				row = append(row, m.parse(p))
-			}
-			return row
-		}
-	}
 	row := make([]portion, len(s))
 	for i, p := range s {
 		row[i] = m.parse(p)
@@ -218,72 +158,13 @@ func braceExpand(pattern string) []string {
 	return braceExpansionExpand(strings.ReplaceAll(pattern, `\\`, `\\\\`))
 }
 
-// slashSplit is #slashSplit: p.split(/\/+/), and for a Windows path that starts with // an extra ” for the one it loses.
+// slashSplit is #slashSplit: p.split(/\/+).
 func (m *Minimatch) slashSplit(p string) []string {
-	if m.isWindows && uncRootRE.MatchString(p) {
-		return append([]string{""}, slashSplitRE.Split(p, -1)...)
-	}
 	return slashSplitRE.Split(p, -1)
 }
 
-// rootIndex is #rootIndex: on Windows, the index of the last root portion of a row: 0 for `c:/...`, 3 for `//?/c:/...` and `//host/share/...`, and 5 for `//?/UNC/host/share/...`. Otherwise -1.
-func (m *Minimatch) rootIndex(row []string) int {
-	if !m.isWindows {
-		return -1
-	}
-	if len(row) > 0 && driveRE.MatchString(row[0]) {
-		return 0
-	}
-	if len(row) > 3 && row[0] == "" && row[1] == "" && row[2] == "?" && driveRE.MatchString(row[3]) {
-		return 3
-	}
-	if h := uncHost(row); h != -1 {
-		return h + 1
-	}
-	return -1
-}
-
-// uncHost is the index of the host in a row or split path that starts with a Windows UNC root: 2 for `//host/share`, and 4 for `//?/UNC/host/share`. Otherwise -1. `//?/c:` is not one.
-func uncHost(p []string) int {
-	if len(p) < 2 || p[0] != "" || p[1] != "" {
-		return -1
-	}
-	h := 2
-	if at(p, 2) == "?" {
-		if len(p) > 3 && isLongUNC(p[3]) {
-			h = 4
-		} else {
-			return -1
-		}
-	}
-	if h+1 < len(p) && p[h] != "" && p[h+1] != "" {
-		return h
-	}
-	return -1
-}
-
-// uncHostPortions is uncHost for a row of the set, where a host or share can be the globstar (which is no host).
-func uncHostPortions(p []portion) int {
-	if len(p) < 2 || !p[0].isEmpty() || !p[1].isEmpty() {
-		return -1
-	}
-	h := 2
-	if len(p) > 2 && p[2].isString() && p[2].s == "?" {
-		if len(p) > 3 && p[3].isString() && isLongUNC(p[3].s) {
-			h = 4
-		} else {
-			return -1
-		}
-	}
-	if h+1 < len(p) && !p[h].globstar && !p[h+1].globstar && !p[h].isEmpty() && !p[h+1].isEmpty() {
-		return h
-	}
-	return -1
-}
-
 func (m *Minimatch) levelOneOptimize(parts []string) []string {
-	// .. can not remove the root of a Windows path
-	root := m.rootIndex(parts) + 1
+	root := 0
 	var set []string
 	for _, part := range parts {
 		prev := ""
@@ -522,10 +403,6 @@ func (m *Minimatch) Match(f string) bool {
 	if m.empty {
 		return f == ""
 	}
-	// treat the test path as a set of pathparts
-	if m.isWindows {
-		f = strings.ReplaceAll(f, `\`, "/")
-	}
 	ff := m.slashSplit(f)
 	// just ONE of the pattern sets in this.set needs to match in order for it to be valid. If negating, then just one match means that we have failed. Either way, return on the first hit.
 	for _, pattern := range m.set {
@@ -540,45 +417,6 @@ func (m *Minimatch) Match(f string) bool {
 // matchRow matches the parts of a path against one row of the set.
 func (m *Minimatch) matchRow(file []string, pattern []portion) bool {
 	fileStart, patternStart := 0, 0
-	// UNC paths like //?/X:/... can match X:/... and vice versa, and //?/UNC/host/share/... can match //host/share/... and vice versa. Drive letters in absolute drive or unc paths, and the host and share of UNC paths, are always compared case-insensitively.
-	fh := -1
-	if m.isWindows {
-		fh = uncHost(file)
-	}
-	ph := -1
-	if fh != -1 {
-		ph = uncHostPortions(pattern)
-	}
-	if ph != -1 {
-		host, share := pattern[ph], pattern[ph+1]
-		if !host.isString() || !share.isString() {
-			// a host or share with magic is matched as usual
-			fileStart, patternStart = fh, ph
-		} else if jsstring.ToLower(file[fh]) == jsstring.ToLower(host.s) && jsstring.ToLower(file[fh+1]) == jsstring.ToLower(share.s) {
-			fileStart, patternStart = fh+2, ph+2
-		}
-	} else if m.isWindows {
-		fileDrive := len(file) > 0 && driveRE.MatchString(file[0])
-		fileUNC := !fileDrive && len(file) > 3 && file[0] == "" && file[1] == "" && file[2] == "?" && driveRE.MatchString(file[3])
-		patternDrive := len(pattern) > 0 && isDriveRow(pattern[0])
-		patternUNC := !patternDrive && len(pattern) > 3 && pattern[0].isString() && pattern[0].s == "" && pattern[1].isString() && pattern[1].s == "" && pattern[2].isString() && pattern[2].s == "?" && isDriveRow(pattern[3])
-		fdi, pdi := -1, -1
-		if fileUNC {
-			fdi = 3
-		} else if fileDrive {
-			fdi = 0
-		}
-		if patternUNC {
-			pdi = 3
-		} else if patternDrive {
-			pdi = 0
-		}
-		// the drives match, so start matching after them
-		if fdi >= 0 && pdi >= 0 && jsstring.ToLower(file[fdi]) == jsstring.ToLower(pattern[pdi].s) {
-			patternStart = pdi + 1
-			fileStart = fdi + 1
-		}
-	}
 	for _, p := range pattern {
 		if p.globstar {
 			return m.matchGlobstar(file, pattern, fileStart, patternStart)

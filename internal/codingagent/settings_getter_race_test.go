@@ -58,12 +58,8 @@ func TestSettingsExternalEditorCommandPrecedence(t *testing.T) {
 			}
 		})
 	}
-	for _, tc := range []struct{ platform, want string }{{"windows", "notepad"}, {"linux", "nano"}, {"darwin", "nano"}} {
-		t.Run(tc.platform, func(t *testing.T) {
-			if got := resolveExternalEditorCommand("", "", "", tc.platform); got != tc.want {
-				t.Fatalf("platform default=%q, want %q", got, tc.want)
-			}
-		})
+	if got := resolveExternalEditorCommand("", "", ""); got != "nano" {
+		t.Fatalf("default = %q, want %q", got, "nano")
 	}
 }
 

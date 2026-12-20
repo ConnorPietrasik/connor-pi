@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -144,23 +143,19 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 // clipboardCopier holds copyToClipboard's environment so tests inject every
 // dependency instead of touching the host.
 type clipboardCopier struct {
-	platform string // runtime.GOOS
-	getenv   func(string) string
-	run      func(name string, args []string, options clipboardCommandOptions) ([]byte, bool)
-	stdout   io.Writer
+	getenv func(string) string
+	run    func(name string, args []string, options clipboardCommandOptions) ([]byte, bool)
+	stdout io.Writer
 	// ordered runs a terminal write so that it is before the bytes of a frame or after them (orderClipboardWrites); nil runs it where it is made.
 	ordered func(write func())
-	native  func() *tui.NativeClipboard
 }
 
 func hostClipboardCopier() clipboardCopier {
 	return clipboardCopier{
-		platform: runtime.GOOS,
-		getenv:   os.Getenv,
-		run:      runClipboardCommand,
-		stdout:   os.Stdout,
-		ordered:  orderedTerminalWrite,
-		native:   func() *tui.NativeClipboard { return getNativeClipboard() },
+		getenv:  os.Getenv,
+		run:     runClipboardCommand,
+		stdout:  os.Stdout,
+		ordered: orderedTerminalWrite,
 	}
 }
 
@@ -226,14 +221,8 @@ func (c clipboardCopier) emitOSC52(text string) bool {
 	return true
 }
 
-// writerCommands lists the direct clipboard writers for the platform.
+// writerCommands lists the direct clipboard writers.
 func (c clipboardCopier) writerCommands() [][]string {
-	switch c.platform {
-	case "darwin":
-		return [][]string{{"pbcopy"}}
-	case "windows":
-		return [][]string{{"clip"}}
-	}
 	var commands [][]string
 	if c.getenv("TERMUX_VERSION") != "" {
 		commands = append(commands, []string{"termux-clipboard-set"})
@@ -249,26 +238,19 @@ func (c clipboardCopier) writerCommands() [][]string {
 
 func (c clipboardCopier) copy(text string) error {
 	copied := false
-	// Direct writes precede OSC 52 so the terminal cannot race the native writer. Linux tools retain clipboard selection ownership after this call returns.
+	// Direct writes precede OSC 52 so the terminal cannot race the writer. Linux tools retain clipboard selection ownership after this call returns.
 	// upstream: packages/coding-agent/src/utils/clipboard.ts:copyToClipboard
-	if c.platform != "linux" && c.native != nil {
-		if clipboard := c.native(); clipboard != nil && clipboard.SetText != nil {
-			copied = clipboard.SetText(context.Background(), text) == nil
-		}
-	}
-	if !copied {
-		for _, command := range c.writerCommands() {
-			if _, ok := c.run(command[0], command[1:], clipboardCommandOptions{input: &text, timeout: 5 * time.Second}); ok {
-				copied = true
-				break
-			}
+	for _, command := range c.writerCommands() {
+		if _, ok := c.run(command[0], command[1:], clipboardCommandOptions{input: &text, timeout: 5 * time.Second}); ok {
+			copied = true
+			break
 		}
 	}
 	osc52Emitted := false
 	// OSC 52 cannot be verified, so a desktop session with a display reports
 	// the failure instead. Without a display the terminal is the only route,
 	// and remote sessions always emit it to reach the client clipboard.
-	headless := c.platform == "linux" && c.getenv("DISPLAY") == "" && c.getenv("WAYLAND_DISPLAY") == "" && c.getenv("TERMUX_VERSION") == ""
+	headless := c.getenv("DISPLAY") == "" && c.getenv("WAYLAND_DISPLAY") == "" && c.getenv("TERMUX_VERSION") == ""
 	oversized := false
 	if !osc52Emitted && (c.isRemoteSession() || (!copied && headless)) {
 		if c.emitOSC52(text) {
@@ -289,7 +271,6 @@ func (c clipboardCopier) unavailableError(oversized bool) error {
 		return errors.New("Clipboard unavailable: text exceeds the OSC 52 size limit")
 	case c.getenv("TERMUX_VERSION") != "":
 		return errors.New("Clipboard unavailable: install the Termux:API app and `termux-api` package")
-	case c.platform != "linux":
 	case c.getenv("WAYLAND_DISPLAY") != "":
 		return errors.New("Clipboard unavailable: install `wl-clipboard` (`wl-copy`) or check Wayland access")
 	case c.getenv("DISPLAY") != "":

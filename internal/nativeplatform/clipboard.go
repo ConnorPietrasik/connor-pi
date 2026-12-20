@@ -22,14 +22,11 @@ type NativeClipboard struct {
 
 // GetNativeClipboard checks display presence without opening a connection. The helper object is cached; each read rechecks display availability through the OS.
 func GetNativeClipboard() *NativeClipboard {
-	return nativeClipboardFor(runtime.GOOS, runtime.GOARCH, os.Getenv, platformClipboard)
+	return nativeClipboardFor(runtime.GOARCH, os.Getenv, platformClipboard)
 }
 
-func nativeClipboardFor(platform, arch string, getenv func(string) string, load func() *NativeClipboard) *NativeClipboard {
+func nativeClipboardFor(arch string, getenv func(string) string, load func() *NativeClipboard) *NativeClipboard {
 	if arch != "amd64" && arch != "arm64" {
-		return nil
-	}
-	if platform != "linux" {
 		return nil
 	}
 	if getenv("DISPLAY") == "" {

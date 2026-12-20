@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -2206,7 +2205,7 @@ func (m *InteractiveMode) run(ctx context.Context) error {
 	if m.opts.PackageUpdateChecker != nil {
 		go func() { //portlint:allow golifetime unawaited checkForPackageUpdates() in Pi (interactive-mode.ts:660-665); the checker takes no context and postUITask drops the result once the loop exits
 			updates := m.opts.PackageUpdateChecker()
-			m.postUITask(func() { m.finishPackageUpdateCheck(runtime.GOOS, updates) })
+			m.postUITask(func() { m.finishPackageUpdateCheck(updates) })
 		}()
 	}
 

@@ -71,9 +71,8 @@ func TestClipboardImageConvertsWindowsBitmapOnlyClipboard(t *testing.T) {
 		{"CF_DIB 16-bit BI_RGB 5-5-5", syntheticClipboardBMP(40, 16, 0, nil, 4, 1, []uint32{0x7c00, 0x03e0, 0x001f, 0xffff}), 4, "ff0000ff00ff00ff0000ffffffffffff"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			oldPlatform, oldNative := clipboardGOOS, getNativeClipboard
-			t.Cleanup(func() { clipboardGOOS, getNativeClipboard = oldPlatform, oldNative })
-			clipboardGOOS = "windows"
+			oldNative := getNativeClipboard
+			t.Cleanup(func() { getNativeClipboard = oldNative })
 			getNativeClipboard = func() *tui.NativeClipboard {
 				return &tui.NativeClipboard{GetImage: func(context.Context) ([]byte, bool, error) { return tc.bitmap, true, nil }}
 			}
@@ -108,9 +107,8 @@ func TestClipboardImageRejectsBitmapsPhotonRejects(t *testing.T) {
 		"zero colour mask":               syntheticClipboardBMP(40, 32, 3, []uint32{0, 0xff00, 0xff}, 2, 1, []uint32{0xffffffff, 0x1234}),
 	} {
 		t.Run(name, func(t *testing.T) {
-			oldPlatform, oldNative := clipboardGOOS, getNativeClipboard
-			t.Cleanup(func() { clipboardGOOS, getNativeClipboard = oldPlatform, oldNative })
-			clipboardGOOS = "windows"
+			oldNative := getNativeClipboard
+			t.Cleanup(func() { getNativeClipboard = oldNative })
 			getNativeClipboard = func() *tui.NativeClipboard {
 				return &tui.NativeClipboard{GetImage: func(context.Context) ([]byte, bool, error) { return bitmap, true, nil }}
 			}

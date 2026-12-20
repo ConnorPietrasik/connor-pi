@@ -35,14 +35,14 @@ var detectCapabilitiesTriggers = []map[string]string{
 	{"TERM": "xterm-direct"},
 }
 
-// detectCapabilitiesBranchOrderCases is every environment, every pair of environments, with the tmux hyperlink probe answering both ways, on Linux and on a Windows console.
+// detectCapabilitiesBranchOrderCases is every environment, every pair of environments, with the tmux hyperlink probe answering both ways.
 // colorDetectionCases includes it, so the Pi comparison of TestColorDetectionMatchesPi and the tui-components/37 scenario check the order in which detectCapabilitiesFromEnvironment tests its branches.
 func detectCapabilitiesBranchOrderCases() []piColorCase {
 	var cases []piColorCase
 	add := func(platform string, probe bool, env map[string]string) {
 		cases = append(cases, piColorCase{Env: env, Platform: platform, TmuxProbe: probe})
 	}
-	for _, platform := range []string{"linux", "win32"} {
+	for _, platform := range []string{"linux"} {
 		for _, probe := range []bool{false, true} {
 			add(platform, probe, map[string]string{})
 			for first, one := range detectCapabilitiesTriggers {

@@ -13,15 +13,14 @@ import (
 // environment participates. Package hooks are fully restored.
 func clipboardImageEvidenceBackend(t *testing.T, run clipboardRunner) {
 	t.Helper()
-	oldRun, oldEnv, oldOS := clipboardRun, clipboardEnv, clipboardGOOS
+	oldRun, oldEnv := clipboardRun, clipboardEnv
 	t.Cleanup(func() {
-		clipboardRun, clipboardEnv, clipboardGOOS = oldRun, oldEnv, oldOS
+		clipboardRun, clipboardEnv = oldRun, oldEnv
 	})
 	clipboardRun = run
 	clipboardEnv = func(key string) string {
 		return map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}[key]
 	}
-	clipboardGOOS = "linux"
 }
 
 // Upstream clipboard-image.ts uses undefined for failure and null for empty.

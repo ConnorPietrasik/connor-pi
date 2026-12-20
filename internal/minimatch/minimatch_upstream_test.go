@@ -1,6 +1,6 @@
 package minimatch
 
-// Ports of the minimatch 11.0.3 tests that its commit range v10.2.6..v11.0.3 added or changed and that run on the options PiG ports (nocase, dot, nonegate, platform): test/end-check.ts, test/unc.ts, test/merge-rows.ts, test/match-rows.ts, test/windows-root-dotdot.ts (optimization level 1), test/multiple-non-adjacent-globstars.ts, test/split-cache.ts, test/cache.ts, test/escaping.js, test/patterns.js, test/tricky-negations.js, test/nocase-magic.js and test/the-sky-is-full-of-stars-at-least-100.ts. The inputs and expected results are the upstream ones; a row that sets an option PiG does not port (matchBase, partial, flipNegate, preserveMultipleSlashes, optimizationLevel 2, windowsPathsNoEscape, noext, braceExpandMax, maxGlobstarRecursion) is not ported. Rows are regenerated from the upstream files with the same inputs.
+// Ports of the minimatch 11.0.3 tests that its commit range v10.2.6..v11.0.3 added or changed and that run on the options PiG ports (nocase, dot, nonegate): test/end-check.ts, test/merge-rows.ts, test/match-rows.ts (optimization level 1), test/multiple-non-adjacent-globstars.ts, test/split-cache.ts, test/cache.ts, test/escaping.js, test/patterns.js, test/tricky-negations.js, test/nocase-magic.js and test/the-sky-is-full-of-stars-at-least-100.ts. The inputs and expected results are the upstream ones; a row that sets an option PiG does not port (matchBase, partial, flipNegate, preserveMultipleSlashes, optimizationLevel 2, windowsPathsNoEscape, noext, braceExpandMax, maxGlobstarRecursion) is not ported. Rows are regenerated from the upstream files with the same inputs.
 
 import (
 	"reflect"
@@ -37,7 +37,6 @@ var endCheckRows = []upstreamRow{
 	{"x/b/c", "a/**", false, false, false, "posix"},
 	{"a.md", "!*.js", true, false, false, "posix"},
 	{"a.js", "!*.js", false, false, false, "posix"},
-	{"C:\\a\\b.js", "c:/a/*.js", true, false, false, "win32"},
 	{"src/a.js", "src/**", true, false, false, "posix"},
 	{"xsrc/a.js", "src/**", false, false, false, "posix"},
 	{"a/srcx/b", "**/src/**", false, false, false, "posix"},
@@ -75,35 +74,6 @@ var endCheckRows = []upstreamRow{
 	{"a/.b/c.js", "!**/*.js", true, false, false, "posix"},
 	{"a/b/c.js", "{**/*.js,x}", true, false, false, "posix"},
 	{"a/.b/c.js", "{**/*.js,*/.b/*}", true, false, false, "posix"},
-	{"C:\\src\\a.js", "c:/src/*.js", true, false, false, "win32"},
-	{"c:\\src\\a.js", "C:/src/*.js", true, false, false, "win32"},
-	{"D:\\src\\a.js", "c:/src/*.js", false, false, false, "win32"},
-	{"C:\\lib\\a.js", "c:/src/*.js", false, false, false, "win32"},
-	{"C:", "c:", true, false, false, "win32"},
-	{"C:\\", "c:/", true, false, false, "win32"},
-	{"//?/C:/src/a.js", "c:/src/*.js", true, false, false, "win32"},
-	{"C:/src/a.js", "//?/c:/src/*.js", true, false, false, "win32"},
-	{"\\\\?\\C:\\src\\a.js", "//?/c:/src/*.js", true, false, false, "win32"},
-	{"//?/C:", "//?/c:", true, false, false, "win32"},
-	{"//host/share/a.js", "//host/share/*.js", true, false, false, "win32"},
-	{"\\\\host\\share\\a.js", "//host/share/*.js", true, false, false, "win32"},
-	{"\\\\host\\other\\a.js", "//host/share/*.js", false, false, false, "win32"},
-	{"a\\b\\c.js", "**/*.js", true, false, false, "win32"},
-	{"a\\.b\\c.js", "**/*.js", false, false, false, "win32"},
-	{"C:\\a\\c.js", "**/*.js", true, false, false, "win32"},
-	{"//?/C:/a/c.js", "**/*.js", true, false, false, "win32"},
-	{"a\\b\\c.md", "**/*.js", false, false, false, "win32"},
-	{"a\\node_modules\\x", "**/node_modules/**", true, false, false, "win32"},
-	{"a\\lib\\x", "**/node_modules/**", false, false, false, "win32"},
-	{"a\\b\\c.js\\", "**/*.js", true, false, false, "win32"},
-	{"C:\\src\\a.js", "c:/src/*.js", true, true, false, "win32"},
-	{"C:\\SRC\\a.js", "c:/src/*.js", true, true, false, "win32"},
-	{"a\\b/c.js", "**/*.js", true, false, false, "win32"},
-	{"a/b\\c.js", "**/*.js", true, false, false, "win32"},
-	{"a\\.b/c.js", "**/*.js", false, false, false, "win32"},
-	{"a/.b\\c.js", "**/*.js", false, false, false, "win32"},
-	{"a\\/.b\\/c.js", "**/*.js", false, false, false, "win32"},
-	{"a/\\b\\/c.js\\/", "**/*.js", true, false, false, "win32"},
 	{"node_modules/x", "**/node_modules/**", true, false, false, "posix"},
 	{"a/node_modules/x", "**/node_modules/**", true, false, false, "posix"},
 	{"a/b/node_modules/x/y", "**/node_modules/**", true, false, false, "posix"},
@@ -134,77 +104,18 @@ var endCheckRows = []upstreamRow{
 	{"src/a/..", "src/**", false, false, true, "posix"},
 	{"lib/a", "@(src|lib)/**", true, false, false, "posix"},
 	{"test/a", "@(src|lib)/**", false, false, false, "posix"},
-	{"a\\node_modules\\x", "**/node_modules/**", true, false, false, "win32"},
-	{"a\\.b\\node_modules\\x", "**/node_modules/**", false, false, false, "win32"},
-	{"src\\a", "src/**", true, false, false, "win32"},
 	{"a/node_modules/x", "!**/node_modules/**", false, false, false, "posix"},
 	{"a/lib/x", "!**/node_modules/**", true, false, false, "posix"},
 	{"a/b/x.js", "{**/b/**,c}", true, false, false, "posix"},
-}
-
-var uncRows = []upstreamRow{
-	{"c:/x", "//?/c:/*", true, false, false, "win32"},
-	{"//?/c:/x", "c:/*", true, false, false, "win32"},
-	{"//?/c:/x", "//?/c:/*", true, false, false, "win32"},
-	{"C:/x", "//?/c:/*", true, false, false, "win32"},
-	{"//?/C:/x", "c:/*", true, false, false, "win32"},
-	{"//?/C:/x", "//?/c:/*", true, false, false, "win32"},
-	{"c:/x", "//?/C:/*", true, false, false, "win32"},
-	{"//?/c:/x", "C:/*", true, false, false, "win32"},
-	{"//?/c:/x", "//?/C:/*", true, false, false, "win32"},
-	{"c:/x", "//?/C:/*", true, false, false, "win32"},
-	{"c:/x", "C:/*", true, false, false, "win32"},
-	{"C:/x", "//?/c:/*", true, false, false, "win32"},
-	{"C:/x", "c:/*", true, false, false, "win32"},
-	{"d:/x", "//?/c:/*", false, false, false, "win32"},
-	{"//?/d:/x", "c:/*", false, false, false, "win32"},
-	{"//?/d:/x", "//?/c:/*", false, false, false, "win32"},
-	{"//x/c:/x", "//?/c:/*", false, false, false, "win32"},
-	{"//x/y/z", "//x/y/*", true, false, false, "win32"},
-	{"//HOST/SHARE/z", "//host/share/*", true, false, false, "win32"},
-	{"//host/share/z", "//Host/Share/z", true, false, false, "win32"},
-	{"//host/share", "//HOST/SHARE", true, false, false, "win32"},
-	{"//host/share/a/b", "//HOST/SHARE/**", true, false, false, "win32"},
-	{"//host/share/Z", "//HOST/SHARE/z", false, false, false, "win32"},
-	{"//host/share/Z", "//HOST/SHARE/z", true, true, false, "win32"},
-	{"//host/other/z", "//HOST/SHARE/*", false, false, false, "win32"},
-	{"//other/share/z", "//HOST/SHARE/*", false, false, false, "win32"},
-	{"//HOST/share/z", "//h*/share/*", false, false, false, "win32"},
-	{"//HOST/share/z", "//h*/share/*", true, true, false, "win32"},
-	{"//?/UNC/host/share/x", "//host/share/*", true, false, false, "win32"},
-	{"//host/share/x", "//?/UNC/host/share/*", true, false, false, "win32"},
-	{"//?/unc/Host/Share/x", "//?/UNC/HOST/share/x", true, false, false, "win32"},
-	{"//?/UNC/host/share/a/b", "//HOST/SHARE/**", true, false, false, "win32"},
-	{"//?/UNC/host/other/x", "//host/share/*", false, false, false, "win32"},
-	{"//?/UNC/other/share/x", "//?/UNC/host/share/*", false, false, false, "win32"},
-	{"//x/UNC/host/share/a", "//?/UNC/host/share/a", false, false, false, "win32"},
-	{"//?/UNC/host/s1/x", "//h*/s?/x", true, false, false, "win32"},
-	{"//host/s1/x", "//?/UNC/h*/s?/x", true, false, false, "win32"},
-	{"//?/UNC/HOST/s1/x", "//h*/s?/x", false, false, false, "win32"},
-	{"//?/UNC/host/x", "//?/UNC/host/share/../x", false, false, false, "win32"},
-	{"//?/UNC/host/share/y", "//?/UNC/host/share/x/../y", true, false, false, "win32"},
 }
 
 // test/end-check.ts: each case is matched twice, as the upstream loop does, and must equal the full match.
 func TestUpstreamEndCheck(t *testing.T) {
 	for _, r := range endCheckRows {
 		for range 2 {
-			if got := Match(r.f, r.p, Options{NoCase: r.nocase, Dot: r.dot, Platform: r.platform}); got != r.want {
+			if got := Match(r.f, r.p, Options{NoCase: r.nocase, Dot: r.dot}); got != r.want {
 				t.Errorf("Match(%q, %q, nocase=%v dot=%v platform=%q) = %v, want %v", r.f, r.p, r.nocase, r.dot, r.platform, got, r.want)
 			}
-		}
-	}
-}
-
-// test/unc.ts "UNC drive letter paths match normal paths": the file as given and with its slashes turned to backslashes.
-func TestUpstreamUNC(t *testing.T) {
-	for _, r := range uncRows {
-		o := Options{NoCase: r.nocase, Dot: r.dot, Platform: r.platform}
-		if got := Match(r.f, r.p, o); got != r.want {
-			t.Errorf("Match(%q, %q) = %v, want %v", r.f, r.p, got, r.want)
-		}
-		if got := Match(strings.ReplaceAll(r.f, "/", `\`), r.p, o); got != r.want {
-			t.Errorf("Match(%q, %q) = %v, want %v", strings.ReplaceAll(r.f, "/", `\`), r.p, got, r.want)
 		}
 	}
 }
@@ -222,57 +133,6 @@ func portionKinds(row []portion) []string {
 		}
 	}
 	return out
-}
-
-// test/unc.ts: long UNC roots are not magic, and their host and share are matchers only with magic.
-func TestUpstreamLongUNCRoots(t *testing.T) {
-	for _, o := range []Options{{Platform: "win32", NoCase: true}} {
-		m, _ := New("//?/unc/host/share/*", o)
-		if got, want := portionKinds(m.set[0]), []string{"", "", "?", "UNC", "host", "share", "matcher:*"}; !slices.Equal(got, want) {
-			t.Errorf("set = %q, want %q", got, want)
-		}
-		for f, want := range map[string]bool{"//?/UNC/HOST/SHARE/x": true, "//HOST/share/x": true, "//x/UNC/host/share/x": false} {
-			if got := m.Match(f); got != want {
-				t.Errorf("Match(%q) = %v, want %v", f, got, want)
-			}
-		}
-	}
-	m, _ := New("//?/UNC/h*/share/*", Options{Platform: "win32", NoCase: true})
-	if got, want := portionKinds(m.set[0]), []string{"", "", "?", "UNC", "matcher:h*", "matcher:share", "matcher:*"}; !slices.Equal(got, want) {
-		t.Errorf("set = %q, want %q", got, want)
-	}
-	if !m.Match("//HOST/share/x") {
-		t.Error(`Match("//HOST/share/x") = false, want true`)
-	}
-	share, _ := New("//host/share/*", Options{Platform: "win32"})
-	if got, want := portionKinds(share.set[0]), []string{"", "", "host", "share", "matcher:*"}; !slices.Equal(got, want) {
-		t.Errorf("set = %q, want %q", got, want)
-	}
-	unc, _ := New("//?/d:/*", Options{Platform: "win32"})
-	if got, want := portionKinds(unc.set[0]), []string{"", "", "?", "d:", "matcher:*"}; !slices.Equal(got, want) {
-		t.Errorf("set = %q, want %q", got, want)
-	}
-}
-
-// test/unc.ts "matching a drive letter does not change the pattern".
-func TestUpstreamDriveLetterMatchLeavesPattern(t *testing.T) {
-	for _, pattern := range []string{"c:/x/**/y", "//?/c:/x/**/y"} {
-		m, _ := New(pattern, Options{Platform: "win32"})
-		before := make([][]string, len(m.set))
-		for i, r := range m.set {
-			before[i] = portionKinds(r)
-		}
-		for f, want := range map[string]bool{"C:/x/a/y": true, "c:/x/a/y": true, "//?/C:/x/y": true, "d:/x/a/y": false} {
-			if got := m.Match(f); got != want {
-				t.Errorf("%q: Match(%q) = %v, want %v", pattern, f, got, want)
-			}
-		}
-		for i, r := range m.set {
-			if !slices.Equal(portionKinds(r), before[i]) {
-				t.Errorf("%q: Match changed row %d to %q", pattern, i, portionKinds(r))
-			}
-		}
-	}
 }
 
 // test/merge-rows.ts: rows of brace expansion that differ in one matcher portion become one row with @(...).
@@ -315,7 +175,7 @@ func TestUpstreamMergeRows(t *testing.T) {
 	}
 }
 
-// test/match-rows.ts: a row of the set is matched against the split path, and a drive letter on Windows.
+// test/match-rows.ts: a row of the set is matched against the split path.
 func TestUpstreamMatchRows(t *testing.T) {
 	for _, r := range []upstreamRow{
 		{"a/b/c", "a/*/c", true, false, false, ""},
@@ -325,57 +185,6 @@ func TestUpstreamMatchRows(t *testing.T) {
 		{"a/.x/c.js", "a/**/c.js", false, false, false, ""},
 	} {
 		if got := Match(r.f, r.p, Options{}); got != r.want {
-			t.Errorf("Match(%q, %q) = %v, want %v", r.f, r.p, got, r.want)
-		}
-	}
-	m, _ := New("c:/x", Options{Platform: "win32"})
-	if !m.Match("C:/x") || m.Match("d:/x") {
-		t.Error("c:/x on win32 must match C:/x and not d:/x")
-	}
-	// the row is not changed to the case of the path
-	if got := portionKinds(m.set[0]); !slices.Equal(got, []string{"c:", "x"}) {
-		t.Errorf("set = %q, want [c: x]", got)
-	}
-}
-
-// test/windows-root-dotdot.ts at optimization level 1 (the PiG port runs level 1): .. cannot remove the root of a Windows pattern or path.
-func TestUpstreamWindowsRootDotDot(t *testing.T) {
-	cases := []struct {
-		p     string
-		parts []string
-	}{
-		{"C:/foo/../..", []string{"C:", ".."}},
-		{"C:/../x", []string{"C:", "..", "x"}},
-		{"C:/a/../../x", []string{"C:", "..", "x"}},
-		{"C:/a/b/../../c", []string{"C:", "c"}},
-		{"//srv/share/../x", []string{"", "", "srv", "share", "..", "x"}},
-		{"//srv/share/a/../../x", []string{"", "", "srv", "share", "..", "x"}},
-		{"//srv/..", []string{"", "", "srv", ".."}},
-		{"//?/C:/a/../../x", []string{"", "", "?", "C:", "..", "x"}},
-		{"//?/UNC/srv/share/a/../../x", []string{"", "", "?", "UNC", "srv", "share", "..", "x"}},
-		{"//srv/*/a/../../x", []string{"", "", "srv", "*", "..", "x"}},
-	}
-	for _, c := range cases {
-		m, _ := New(c.p, Options{Platform: "win32"})
-		if !reflect.DeepEqual(m.globParts, [][]string{c.parts}) {
-			t.Errorf("%q: globParts = %q, want %q", c.p, m.globParts, c.parts)
-		}
-	}
-	// the same as the posix root
-	posix, _ := New("/a/../../x", Options{Platform: "linux"})
-	if !reflect.DeepEqual(posix.globParts, [][]string{{"", "..", "x"}}) {
-		t.Errorf("posix globParts = %q", posix.globParts)
-	}
-	for _, r := range []upstreamRow{
-		{"/", "C:/foo/../..", false, false, false, "win32"},
-		{"C:/x", "C:/../x", false, false, false, "win32"},
-		{"/x", "C:/a/../../x", false, false, false, "win32"},
-		{"x", "C:/a/../../x", false, false, false, "win32"},
-		{"//srv/x", "//srv/share/../x", false, false, false, "win32"},
-		{"C:/c", "C:/a/b/../../c", true, false, false, "win32"},
-		{"//srv/share/y", "//srv/share/x/../y", true, false, false, "win32"},
-	} {
-		if got := Match(r.f, r.p, Options{Platform: r.platform}); got != r.want {
 			t.Errorf("Match(%q, %q) = %v, want %v", r.f, r.p, got, r.want)
 		}
 	}
@@ -433,20 +242,6 @@ func TestUpstreamNonAdjacentGlobstars(t *testing.T) {
 	} {
 		if got := Match(r.f, r.p, Options{Dot: r.dot}); got != r.want {
 			t.Errorf("Match(%q, %q, dot=%v) = %v, want %v", r.f, r.p, r.dot, got, r.want)
-		}
-	}
-}
-
-// test/split-cache.ts: windows and posix split the same path differently.
-func TestUpstreamSplitCache(t *testing.T) {
-	win, _ := New("a/b", Options{Platform: "win32"})
-	posix, _ := New("a/b", Options{Platform: "linux"})
-	for i, want := range []bool{true, false, true} {
-		if got := win.Match(`a\b`); i != 1 && got != want {
-			t.Errorf("win32 Match(a\\b) = %v, want %v", got, want)
-		}
-		if posix.Match(`a\b`) {
-			t.Error(`posix Match(a\b) = true, want false`)
 		}
 	}
 }

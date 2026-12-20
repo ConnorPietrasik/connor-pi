@@ -12,9 +12,9 @@ import (
 // promise resolves with that path. EnsureTool is the awaited path: both statuses arrive in order on the calling goroutine, the second one after the binary is in
 // place, and the returned path is the one the status names.
 func TestEnsureToolReportsInstalledToAfterTheDownloadSettles(t *testing.T) {
-	asset := buildTarGz(t, "fd-v9.0.0-aarch64-apple-darwin/fd", []byte("#!/bin/sh\n"))
-	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-apple-darwin.tar.gz", asset)
-	tm := makeTestManager(t, srv, "darwin", "arm64")
+	asset := buildTarGz(t, "fd-v9.0.0-aarch64-unknown-linux-musl/fd", []byte("#!/bin/sh\n"))
+	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz", asset)
+	tm := makeTestManager(t, srv, "arm64")
 	t.Setenv("PATH", t.TempDir())
 
 	var statuses []ToolStatus

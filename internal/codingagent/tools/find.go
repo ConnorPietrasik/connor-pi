@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,7 +13,6 @@ import (
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
-	"github.com/Pi-in-Go/PiG/internal/minimatch"
 	"github.com/Pi-in-Go/PiG/internal/nodepath"
 	"github.com/Pi-in-Go/PiG/internal/nodespawn"
 )
@@ -121,7 +119,7 @@ func (t *FindTool) Execute(ctx context.Context, _ string, rawParams json.RawMess
 	}
 
 	// Pi 1.5.1 (#9262, #11972): see newFindFdInvocation for the arguments.
-	invocation, err := newFindFdInvocation(p.Pattern, searchPath, effectiveLimit, false, t.insideGitRepo(searchPath))
+	invocation, err := newFindFdInvocation(p.Pattern, searchPath, effectiveLimit, t.insideGitRepo(searchPath))
 	if err != nil {
 		return findError(err.Error()), nil
 	}
@@ -130,24 +128,13 @@ func (t *FindTool) Execute(ctx context.Context, _ string, rawParams json.RawMess
 		return findError("Operation aborted"), nil
 	}
 
-	// A Windows path matcher lists every entry, so fd stops once one match past the limit arrived (--max-results would count non-matching entries).
 	fdCtx, stopFd := context.WithCancel(ctx)
 	defer stopFd()
 
 	cmd := exec.CommandContext(fdCtx, fdPath, invocation.args...)
-	// Upstream's spawn finds fd with libuv's search on Windows.
 	nodespawn.SetProgram(cmd)
 	var stdout, stderr strings.Builder
-	var filter *findPathFilter
-	if invocation.pathMatcher != nil {
-		filter = &findPathFilter{matcher: invocation.pathMatcher, limit: effectiveLimit, stop: stopFd}
-		if invocation.matchRelative {
-			filter.relativize = func(line string) string { return relativizeFindResultPath(line, searchPath) }
-		}
-		cmd.Stdout = filter
-	} else {
-		cmd.Stdout = &stdout
-	}
+	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		// Upstream's catch rejects with an error spawn throws unchanged; only
@@ -160,10 +147,6 @@ func (t *FindTool) Execute(ctx context.Context, _ string, rawParams json.RawMess
 	waitErr := cmd.Wait()
 	if ctx.Err() != nil {
 		return findError("Operation aborted"), nil
-	}
-	if filter != nil {
-		filter.finish()
-		stdout.WriteString(filter.kept.String())
 	}
 	// readline decodes the child's bytes as UTF-8 (one U+FFFD per ill-formed subpart) before it splits them.
 	lines := readlineLines(jsstring.FromUTF8([]byte(stdout.String())))
@@ -297,34 +280,26 @@ func readlineLines(output string) []string {
 	return lines
 }
 
-// relativizeFindResultPath mirrors upstream relativizeFindResultPath on the host's path module: an absolute result
-// becomes relative to the search root, separators become "/", and a trailing separator (a directory) is kept.
+// relativizeFindResultPath mirrors upstream relativizeFindResultPath on the POSIX path module: an absolute result
+// becomes relative to the search root, and a trailing separator (a directory) is kept.
 func relativizeFindResultPath(resultPath, searchPath string) string {
-	return relativizeFindResultPathFor(resultPath, searchPath, false, nodepath.Process())
+	return relativizeFindResultPathFor(resultPath, searchPath, nodepath.Process())
 }
 
-// relativizeFindResultPathFor is relativizeFindResultPath with upstream's injectable pathModule: path.win32 when
-// windows is set, else path.posix, each reading the process state env.
+// relativizeFindResultPathFor is relativizeFindResultPath with the process state env passed in.
 // A working directory that cannot be read leaves the result unrelativized.
-func relativizeFindResultPathFor(resultPath, searchPath string, windows bool, env nodepath.Env) string {
-	sep := "/"
-	isAbsolute, relative := nodepath.PosixIsAbsolute, nodepath.PosixRelative
-	if windows {
-		sep = `\`
-		isAbsolute, relative = nodepath.Win32IsAbsolute, nodepath.Win32Relative
-	}
-	hadTrailingSeparator := strings.HasSuffix(resultPath, sep) || (sep == `\` && strings.HasSuffix(resultPath, "/"))
+func relativizeFindResultPathFor(resultPath, searchPath string, env nodepath.Env) string {
+	hadTrailingSeparator := strings.HasSuffix(resultPath, "/")
 	relativePath := resultPath
-	if isAbsolute(resultPath) {
-		if rel, err := relative(env, searchPath, resultPath); err == nil {
+	if nodepath.PosixIsAbsolute(resultPath) {
+		if rel, err := nodepath.PosixRelative(env, searchPath, resultPath); err == nil {
 			relativePath = rel
 		}
 	}
-	posixPath := strings.Join(strings.Split(relativePath, sep), "/")
-	if hadTrailingSeparator && !strings.HasSuffix(posixPath, "/") {
-		return posixPath + "/"
+	if hadTrailingSeparator && !strings.HasSuffix(relativePath, "/") {
+		return relativePath + "/"
 	}
-	return posixPath
+	return relativePath
 }
 
 // insideGitRepo is the .git lookup above the search path; gitRepoLookup replaces it in tests.
@@ -335,28 +310,20 @@ func (t *FindTool) insideGitRepo(searchPath string) bool {
 	return insideGitRepo(searchPath)
 }
 
-// findFdInvocation is the fd command line of one find call and, on Windows for a pattern with a path separator, the matcher that picks the
-// paths fd lists.
+// findFdInvocation is the fd command line of one find call.
 type findFdInvocation struct {
-	args        []string
-	pathMatcher *minimatch.Minimatch
-	// matchRelative says pathMatcher matches a listed path relative to the search path (a relative path pattern), not the absolute path fd
-	// printed (an absolute pattern).
-	matchRelative bool
+	args []string
 }
 
 // findGlobEscaper is find.ts's searchPath.replace(/[\\*?[\]{}]/g, "\\$&"): the search path as literal text of an fd glob.
 var findGlobEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`, `]`, `\]`, `{`, `\{`, `}`, `\}`)
 
-// newFindFdInvocation builds find.ts's fd arguments. On Windows `\` in the pattern is a path separator and becomes `/` (#9262); on POSIX it stays
-// a glob escape. fd before 10.5.1 never matches --full-path globs on Windows and workarounds for that break on fd 10.5.1 (sharkdp/fd#2067), so on
-// Windows a path pattern (one with `/`) is not given to fd: fd lists every entry and the matcher decides (#11972), against the path relative to
-// the search path, or the absolute path for an absolute pattern. Its options keep fd's glob behaviour: `*` matches dotfiles, `+(a|b)` is literal,
-// and an all-lowercase pattern matches case-insensitively (smart case). A trailing `/**` matches as `/**/*`, because minimatch's `src/**` also
-// matches `src` itself and fd's does not.
+// newFindFdInvocation builds find.ts's fd arguments. A `\` in the pattern stays
+// a glob escape. Its options keep fd's glob behaviour: `*` matches dotfiles, `+(a|b)` is literal,
+// and an all-lowercase pattern matches case-insensitively (smart case).
 // Pi 282b01c80 (#12116, #12066): a relative path pattern is anchored at the search path, like grep's glob: "src/*.ts" finds "src/a.ts" but not
 // "pkg/src/b.ts", and "**/src/*.ts" finds both. The former leading "**/" matched through the folders above the search path.
-func newFindFdInvocation(pattern, searchPath string, effectiveLimit float64, windows, insideGit bool) (findFdInvocation, error) {
+func newFindFdInvocation(pattern, searchPath string, effectiveLimit float64, insideGit bool) (findFdInvocation, error) {
 	args := []string{"--color=never", "--hidden"}
 	// fd ignores .gitignore outside git repos unless --no-require-git; inside a repo its git-aware default stops parent rules at nested repos
 	// (upstream #5960).
@@ -365,9 +332,6 @@ func newFindFdInvocation(pattern, searchPath string, effectiveLimit float64, win
 	}
 	// fd --glob matches the basename unless --full-path is set; in --full-path mode it matches the absolute candidate path.
 	effectivePattern := pattern
-	if windows {
-		effectivePattern = strings.ReplaceAll(pattern, `\`, "/")
-	}
 	// fd's full paths never contain "/./", so "./src/*.ts" would find nothing; drop the leading "./" (upstream #12020).
 	for strings.HasPrefix(effectivePattern, "./") {
 		//portlint:allow utf16units the two bytes are the ASCII "./" the loop condition matched, so a byte and a UTF-16 offset agree
@@ -376,23 +340,7 @@ func newFindFdInvocation(pattern, searchPath string, effectiveLimit float64, win
 	isPathPattern := strings.Contains(effectivePattern, "/")
 	// fd's smart case: an all-lowercase pattern matches case-insensitively.
 	ignoreCase := effectivePattern == jsstring.ToLower(effectivePattern)
-	// Absolute patterns are matched as given (path.isAbsolute of the host's path module).
-	isAbsolute := nodepath.PosixIsAbsolute
-	if windows {
-		isAbsolute = nodepath.Win32IsAbsolute
-	}
-	isRelativePathPattern := isPathPattern && !isAbsolute(effectivePattern)
-	if windows && isPathPattern {
-		globPattern := effectivePattern
-		if strings.HasSuffix(globPattern, "/**") {
-			globPattern = strings.TrimSuffix(globPattern, "**") + "**/*"
-		}
-		matcher, err := minimatch.New(globPattern, minimatch.Options{Dot: true, NoExt: true, NoCase: ignoreCase, Platform: "win32"})
-		if err != nil {
-			return findFdInvocation{}, err
-		}
-		return findFdInvocation{args: append(args, "--", "", searchPath), pathMatcher: matcher, matchRelative: isRelativePathPattern}, nil
-	}
+	isRelativePathPattern := isPathPattern && !nodepath.PosixIsAbsolute(effectivePattern)
 	// One result past the limit tells "exactly N matches" from "more than N".
 	args = append(args, "--glob", "--max-results", jsNumber(effectiveLimit+1))
 	if isPathPattern {
@@ -407,68 +355,4 @@ func newFindFdInvocation(pattern, searchPath string, effectiveLimit float64, win
 		}
 	}
 	return findFdInvocation{args: append(args, "--", effectivePattern, searchPath)}, nil
-}
-
-// findPathFilter is the writer fd's stdout goes to when a path matcher decides the results: it keeps the lines the matcher accepts, one past the
-// limit at most, and stops fd once it has them.
-type findPathFilter struct {
-	matcher *minimatch.Minimatch
-	// relativize, when set, turns a listed path into the path relative to the search path, which the matcher of a relative pattern matches.
-	relativize func(line string) string
-	limit      float64
-	stop       func()
-
-	pending []byte
-	count   float64
-	done    bool
-	// kept is the accepted lines, each followed by a newline.
-	kept strings.Builder
-}
-
-func (f *findPathFilter) Write(p []byte) (int, error) {
-	if f.done {
-		return len(p), nil
-	}
-	f.pending = append(f.pending, p...)
-	for !f.done {
-		end := bytes.IndexByte(f.pending, '\n')
-		if end < 0 {
-			break
-		}
-		f.line(f.pending[:end])
-		f.pending = f.pending[end+1:]
-	}
-	if f.done {
-		f.pending = nil
-	}
-	return len(p), nil
-}
-
-// finish handles the text after the last newline, which readline emits as a final line.
-func (f *findPathFilter) finish() {
-	if !f.done && len(f.pending) > 0 {
-		f.line(f.pending)
-	}
-	f.pending = nil
-}
-
-func (f *findPathFilter) line(raw []byte) {
-	line := jsstring.Trim(strings.TrimSuffix(jsstring.FromUTF8(raw), "\r"))
-	if line == "" {
-		return
-	}
-	candidate := line
-	if f.relativize != nil {
-		candidate = f.relativize(line)
-	}
-	if !f.matcher.Match(candidate) {
-		return
-	}
-	f.kept.WriteString(line)
-	f.kept.WriteByte('\n')
-	f.count++
-	if f.count > f.limit {
-		f.done = true
-		f.stop()
-	}
 }

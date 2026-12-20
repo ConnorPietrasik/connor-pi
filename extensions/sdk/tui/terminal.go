@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -78,8 +77,8 @@ func probeTmuxHyperlinks() bool {
 	return false
 }
 
-// detectFromEnvironment is pi-tui's detectCapabilitiesFromEnvironment over env, with goos standing in for process.platform.
-func detectFromEnvironment(env func(string) string, goos string, tmuxForwardsHyperlink func() bool) TerminalCapabilities {
+// detectFromEnvironment is pi-tui's detectCapabilitiesFromEnvironment over env.
+func detectFromEnvironment(env func(string) string, tmuxForwardsHyperlink func() bool) TerminalCapabilities {
 	termProgram := jsstring.ToLower(env("TERM_PROGRAM"))
 	terminalEmulator := jsstring.ToLower(env("TERMINAL_EMULATOR"))
 	term := jsstring.ToLower(env("TERM"))
@@ -104,8 +103,6 @@ func detectFromEnvironment(env func(string) string, goos string, tmuxForwardsHyp
 		return TerminalCapabilities{TrueColor: true, Hyperlinks: true}
 	case terminalEmulator == "jetbrains-jediterm":
 		return TerminalCapabilities{TrueColor: true}
-	case goos == "windows":
-		return TerminalCapabilities{TrueColor: true}
 	}
 	return TerminalCapabilities{TrueColor: hasTrueColorHint}
 }
@@ -122,7 +119,7 @@ func parseBooleanCapabilityOverride(value string) *bool {
 	return nil
 }
 
-func detect(env func(string) string, goos string, tmuxForwardsHyperlink func() bool) TerminalCapabilities {
+func detect(env func(string) string, tmuxForwardsHyperlink func() bool) TerminalCapabilities {
 	if tmuxForwardsHyperlink == nil {
 		tmuxForwardsHyperlink = probeTmuxHyperlinks
 	}
@@ -131,7 +128,7 @@ func detect(env func(string) string, goos string, tmuxForwardsHyperlink func() b
 	if hyperlinks != nil {
 		probe = func() bool { return *hyperlinks }
 	}
-	detected := detectFromEnvironment(env, goos, probe)
+	detected := detectFromEnvironment(env, probe)
 	switch protocol := jsstring.ToLower(env("PI_IMAGE_PROTOCOL")); protocol {
 	case "kitty", "iterm2":
 		detected.Images = ImageProtocol(protocol)
@@ -150,7 +147,7 @@ func detect(env func(string) string, goos string, tmuxForwardsHyperlink func() b
 // DetectCapabilities is pi-tui's detectCapabilities: the terminal's capabilities from the environment, with PI_HYPERLINKS,
 // PI_IMAGE_PROTOCOL and PI_TRUE_COLOR overriding detection. A nil tmuxForwardsHyperlink runs the default tmux probe.
 func DetectCapabilities(tmuxForwardsHyperlink func() bool) TerminalCapabilities {
-	return detect(os.Getenv, runtime.GOOS, tmuxForwardsHyperlink)
+	return detect(os.Getenv, tmuxForwardsHyperlink)
 }
 
 var capabilityState struct {

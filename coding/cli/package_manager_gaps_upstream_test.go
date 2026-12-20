@@ -3,7 +3,6 @@ package cli
 import (
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -29,7 +28,7 @@ func TestUpstreamGitInstallPathRejectsPathsOutsideRoots(t *testing.T) {
 	}
 	for scope, root := range roots {
 		t.Run(scope, func(t *testing.T) {
-			got, err := packagemanager.GitCheckoutRelative(runtime.GOOS, root, traversal)
+			got, err := packagemanager.GitCheckoutRelative(root, traversal)
 			if err == nil || !strings.Contains(err.Error(), "outside package install root") {
 				t.Fatalf("gitCheckoutRelative = %q, %v; want the outside-install-root refusal", got, err)
 			}

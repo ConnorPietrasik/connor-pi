@@ -33,7 +33,7 @@ func TestUpstreamNativePlatformLinuxRechecksDisplay(t *testing.T) {
 		GetImage: func(context.Context) ([]byte, bool, error) { return nil, true, nil },
 	}
 	load := func() *NativeClipboard { loads++; return helper }
-	get := func() *NativeClipboard { return nativeClipboardFor("linux", "amd64", getenv, load) }
+	get := func() *NativeClipboard { return nativeClipboardFor("amd64", getenv, load) }
 
 	if get() != nil || loads != 0 {
 		t.Fatal("helper loaded without DISPLAY")
@@ -86,7 +86,7 @@ func TestUpstreamNativePlatformLinuxLazyDisplay(t *testing.T) {
 		GetImage: func(context.Context) ([]byte, bool, error) { return nil, true, nil },
 	}
 	getClipboard := func() *NativeClipboard {
-		return nativeClipboardFor("linux", runtime.GOARCH, os.Getenv, func() *NativeClipboard { loads++; return helper })
+		return nativeClipboardFor(runtime.GOARCH, os.Getenv, func() *NativeClipboard { loads++; return helper })
 	}
 	if getClipboard() != nil || loads != 0 {
 		t.Fatal("Wayland-only lookup must not load X11")

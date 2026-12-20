@@ -20,7 +20,7 @@ func TestFindRootRelativizationPOSIXPort(t *testing.T) {
 		{"keeps a trailing slash on directories resolved through path.relative", "/tmp/results/dir/", "/workspace/project", "../../tmp/results/dir/"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := relativizeFindResultPathFor(tc.result, tc.root, false, nodepath.Env{Cwd: "/work"}); got != tc.want {
+			if got := relativizeFindResultPathFor(tc.result, tc.root, nodepath.Env{Cwd: "/work"}); got != tc.want {
 				t.Fatalf("relative(%q,%q)=%q, want %q", tc.result, tc.root, got, tc.want)
 			}
 		})

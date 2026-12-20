@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"slices"
 	"testing"
 )
 
@@ -238,12 +239,12 @@ func TestReadClipboardImageHeadlessLinuxStillProbesXclip(t *testing.T) {
 	}
 }
 
-func TestReadClipboardImageMacOSNative(t *testing.T) {
-	f := newClipboardImageFixture(t, "darwin", map[string]string{})
-	pngBody := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDRfake-mac-png")
+func TestReadClipboardImageLinuxNativeFallback(t *testing.T) {
+	f := newClipboardImageFixture(t, "linux", map[string]string{})
+	pngBody := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDRfake-linux-png")
 	f.getImage = func() ([]byte, bool, error) { return pngBody, true, nil }
 	assertClipboardImage(t, pngBody)
-	if f.imageCalls != 1 || len(f.commands) != 0 {
+	if f.imageCalls != 1 || !slices.Equal(f.commands, []string{"xclip"}) {
 		t.Fatalf("native reads=%d commands=%v", f.imageCalls, f.commands)
 	}
 }

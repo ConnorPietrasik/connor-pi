@@ -11,63 +11,46 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 )
 
 func TestReleaseTarget(t *testing.T) {
-	tests := []struct{ plat, arch, want string }{
-		{"linux", "arm64", "aarch64-unknown-linux-musl.tar.gz"},
-		{"linux", "aarch64", "aarch64-unknown-linux-musl.tar.gz"},
-		{"linux", "x64", "x86_64-unknown-linux-musl.tar.gz"},
-		{"linux", "amd64", "x86_64-unknown-linux-musl.tar.gz"},
-		{"darwin", "arm64", "aarch64-apple-darwin.tar.gz"},
-		{"darwin", "x64", "x86_64-apple-darwin.tar.gz"},
-		{"win32", "x64", "x86_64-pc-windows-msvc.zip"},
-		{"windows", "arm64", "aarch64-pc-windows-msvc.zip"},
+	tests := []struct{ arch, want string }{
+		{"arm64", "aarch64-unknown-linux-musl.tar.gz"},
+		{"aarch64", "aarch64-unknown-linux-musl.tar.gz"},
+		{"x64", "x86_64-unknown-linux-musl.tar.gz"},
+		{"amd64", "x86_64-unknown-linux-musl.tar.gz"},
 		// tools-manager.ts getReleaseTarget maps only x64 and arm64: ARM32, ia32 and riscv64 never fall back to an
 		// x86-64 archive (Pi #11209).
-		{"linux", "arm", ""},
-		{"linux", "ia32", ""},
-		{"linux", "386", ""},
-		{"linux", "riscv64", ""},
-		{"win32", "ia32", ""},
-		{"freebsd", "x64", ""},
-		{"android", "arm64", ""},
+		{"arm", ""},
+		{"ia32", ""},
+		{"386", ""},
+		{"riscv64", ""},
 	}
 	for _, tt := range tests {
-		if got := releaseTarget(tt.plat, tt.arch); got != tt.want {
-			t.Errorf("releaseTarget(%q, %q) = %q, want %q", tt.plat, tt.arch, got, tt.want)
+		if got := releaseTarget(tt.arch); got != tt.want {
+			t.Errorf("releaseTarget(%q) = %q, want %q", tt.arch, got, tt.want)
 		}
 	}
 }
 
 func TestToolsTable_AssetNames(t *testing.T) {
 	cases := []struct {
-		tool, plat, arch, want string
+		tool, arch, want string
 	}{
-		// fd
-		{"fd", "darwin", "arm64", "fd-v9.0.0-aarch64-apple-darwin.tar.gz"},
-		{"fd", "darwin", "x64", "fd-v9.0.0-x86_64-apple-darwin.tar.gz"},
-		// Upstream selects the musl archive for every Linux architecture of both tools.
-		{"fd", "linux", "arm64", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz"},
-		{"fd", "linux", "x64", "fd-v9.0.0-x86_64-unknown-linux-musl.tar.gz"},
-		{"fd", "win32", "x64", "fd-v9.0.0-x86_64-pc-windows-msvc.zip"},
-		{"fd", "win32", "arm64", "fd-v9.0.0-aarch64-pc-windows-msvc.zip"},
-		// rg
-		{"rg", "darwin", "arm64", "ripgrep-14.0.0-aarch64-apple-darwin.tar.gz"},
-		{"rg", "linux", "x64", "ripgrep-14.0.0-x86_64-unknown-linux-musl.tar.gz"},
-		{"rg", "linux", "arm64", "ripgrep-14.0.0-aarch64-unknown-linux-musl.tar.gz"},
-		{"rg", "win32", "x64", "ripgrep-14.0.0-x86_64-pc-windows-msvc.zip"},
+		{"fd", "arm64", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz"},
+		{"fd", "x64", "fd-v9.0.0-x86_64-unknown-linux-musl.tar.gz"},
+		{"rg", "x64", "ripgrep-14.0.0-x86_64-unknown-linux-musl.tar.gz"},
+		{"rg", "arm64", "ripgrep-14.0.0-aarch64-unknown-linux-musl.tar.gz"},
 	}
 	versions := map[string]string{"fd": "9.0.0", "rg": "14.0.0"}
 	for _, c := range cases {
 		cfg := toolsTable[c.tool]
-		got := cfg.GetAssetName(versions[c.tool], releaseTarget(c.plat, c.arch))
+		got := cfg.GetAssetName(versions[c.tool], releaseTarget(c.arch))
 		if got != c.want {
-			t.Errorf("%s/%s/%s: got %q, want %q", c.tool, c.plat, c.arch, got, c.want)
+			t.Errorf("%s/%s: got %q, want %q", c.tool, c.arch, got, c.want)
 		}
 	}
 }
@@ -111,9 +94,6 @@ func TestIsOfflineModeEnabledComparesExactly(t *testing.T) {
 }
 
 func TestLookupToolPath_LocalBinDirWinsOverPATH(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("PATH semantics differ on Windows")
-	}
 	dir := t.TempDir()
 	local := filepath.Join(dir, "fd")
 	if err := os.WriteFile(local, []byte("#!/bin/sh\n"), 0o755); err != nil {
@@ -214,22 +194,21 @@ func buildZip(t *testing.T, relPath string, body []byte) []byte {
 }
 
 // makeTestManager builds a ToolsManager pointed at a fake registry.
-func makeTestManager(t *testing.T, srv *fakeReleaseServer, plat, arch string) *ToolsManager {
+func makeTestManager(t *testing.T, srv *fakeReleaseServer, arch string) *ToolsManager {
 	t.Helper()
 	dir := t.TempDir()
 	tm := NewToolsManager(dir)
 	tm.releaseBaseURL = srv.URL
-	tm.platformOverride = plat
 	tm.archOverride = arch
 	return tm
 }
 
 func TestDownloadTool_TarGz_NestedBinary(t *testing.T) {
 	// Mirrors the canonical fd layout: binary nested under
-	// fd-v9.0.0-aarch64-apple-darwin/fd.
-	asset := buildTarGz(t, "fd-v9.0.0-aarch64-apple-darwin/fd", []byte("#!/bin/sh\necho fd\n"))
-	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-apple-darwin.tar.gz", asset)
-	tm := makeTestManager(t, srv, "darwin", "arm64")
+	// fd-v9.0.0-aarch64-unknown-linux-musl/fd.
+	asset := buildTarGz(t, "fd-v9.0.0-aarch64-unknown-linux-musl/fd", []byte("#!/bin/sh\necho fd\n"))
+	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz", asset)
+	tm := makeTestManager(t, srv, "arm64")
 
 	// Use downloadTool directly to bypass PATH short-circuit in GetToolPath.
 	path, err := tm.downloadTool(context.Background(), "fd")
@@ -243,14 +222,12 @@ func TestDownloadTool_TarGz_NestedBinary(t *testing.T) {
 	if _, err := os.Stat(want); err != nil {
 		t.Errorf("binary not at expected location: %v", err)
 	}
-	if runtime.GOOS != "windows" {
-		info, _ := os.Stat(want)
-		if info.Mode().Perm()&0o100 == 0 {
-			t.Errorf("binary not marked executable: %v", info.Mode())
-		}
+	info, _ := os.Stat(want)
+	if info.Mode().Perm()&0o100 == 0 {
+		t.Errorf("binary not marked executable: %v", info.Mode())
 	}
 	// Archive cleaned up.
-	if _, err := os.Stat(filepath.Join(tm.BinDir(), "fd-v9.0.0-aarch64-apple-darwin.tar.gz")); err == nil {
+	if _, err := os.Stat(filepath.Join(tm.BinDir(), "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz")); err == nil {
 		t.Errorf("archive not removed after extraction")
 	}
 	// After install, GetToolPath should now return the local copy.
@@ -262,8 +239,8 @@ func TestDownloadTool_TarGz_NestedBinary(t *testing.T) {
 func TestDownloadTool_TarGz_FlatBinary(t *testing.T) {
 	// Some archives put the binary at root, not under a nested dir.
 	asset := buildTarGz(t, "rg", []byte("#!/bin/sh\necho rg\n"))
-	srv := newFakeReleaseServer(t, "BurntSushi/ripgrep", "14.0.0", "ripgrep-14.0.0-aarch64-apple-darwin.tar.gz", asset)
-	tm := makeTestManager(t, srv, "darwin", "arm64")
+	srv := newFakeReleaseServer(t, "BurntSushi/ripgrep", "14.0.0", "ripgrep-14.0.0-aarch64-unknown-linux-musl.tar.gz", asset)
+	tm := makeTestManager(t, srv, "arm64")
 
 	path, err := tm.downloadTool(context.Background(), "rg")
 	if err != nil {
@@ -275,25 +252,10 @@ func TestDownloadTool_TarGz_FlatBinary(t *testing.T) {
 	}
 }
 
-func TestDownloadTool_Zip(t *testing.T) {
-	asset := buildZip(t, "fd-v9.0.0-x86_64-pc-windows-msvc/fd.exe", []byte("MZ\x00"))
-	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-x86_64-pc-windows-msvc.zip", asset)
-	tm := makeTestManager(t, srv, "win32", "x64")
-
-	path, err := tm.downloadTool(context.Background(), "fd")
-	if err != nil {
-		t.Fatalf("downloadTool: %v", err)
-	}
-	want := filepath.Join(tm.BinDir(), "fd.exe")
-	if path != want {
-		t.Errorf("path = %q, want %q", path, want)
-	}
-}
-
 func TestDownloadTool_DeeplyNestedBinary(t *testing.T) {
 	asset := buildTarGz(t, "weird/sub/dir/fd", []byte("#!/bin/sh\necho deep\n"))
-	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-apple-darwin.tar.gz", asset)
-	tm := makeTestManager(t, srv, "darwin", "arm64")
+	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz", asset)
+	tm := makeTestManager(t, srv, "arm64")
 
 	path, err := tm.downloadTool(context.Background(), "fd")
 	if err != nil {
@@ -315,7 +277,6 @@ func TestEnsureTool_PathShortCircuit(t *testing.T) {
 	dir := t.TempDir()
 	tm := NewToolsManager(dir)
 	tm.releaseBaseURL = srv.URL
-	tm.platformOverride = "darwin"
 	tm.archOverride = "arm64"
 
 	// Stage a fake fd inside the bin dir; it should be found by GetToolPath.
@@ -340,7 +301,6 @@ func TestDownloadTool_GitHubAPIFailure(t *testing.T) {
 	dir := t.TempDir()
 	tm := NewToolsManager(dir)
 	tm.releaseBaseURL = srv.URL
-	tm.platformOverride = "darwin"
 	tm.archOverride = "arm64"
 
 	_, err := tm.downloadTool(context.Background(), "fd")
@@ -353,66 +313,18 @@ func TestDownloadTool_OfflineMode(t *testing.T) {
 	t.Setenv("PIG_OFFLINE", "1")
 	t.Setenv("PATH", t.TempDir()) // hide system fd so GetToolPath returns ""
 	tm := NewToolsManager(t.TempDir())
-	tm.platformOverride = "darwin"
 	tm.archOverride = "arm64"
 	if got := tm.EnsureTool(context.Background(), "fd", nil); got != "" {
 		t.Errorf("EnsureTool in offline mode should return empty, got %q", got)
 	}
 }
 
-func TestDownloadTool_Android(t *testing.T) {
-	t.Setenv("PATH", t.TempDir()) // hide system fd
-	tm := NewToolsManager(t.TempDir())
-	tm.platformOverride = "android"
-	tm.archOverride = "arm64"
-	if got := tm.EnsureTool(context.Background(), "fd", nil); got != "" {
-		t.Errorf("EnsureTool on android should return empty, got %q", got)
-	}
-}
-
-func TestDownloadTool_DarwinX64FdPin(t *testing.T) {
-	// Upstream pins fd 10.3.0 for darwin-x64. Verify the asset URL uses
-	// 10.3.0, not whatever GitHub reports as latest.
-	var requestedAsset string
-	mux := http.NewServeMux()
-	latestLookups := 0
-	mux.HandleFunc("/sharkdp/fd/releases/latest", func(w http.ResponseWriter, r *http.Request) {
-		latestLookups++
-		http.Redirect(w, r, "/sharkdp/fd/releases/tag/v999.0.0", http.StatusFound)
-	})
-	mux.HandleFunc("/sharkdp/fd/releases/download/", func(w http.ResponseWriter, r *http.Request) {
-		requestedAsset = filepath.Base(r.URL.Path)
-		w.Header().Set("Content-Type", "application/octet-stream")
-		_, _ = w.Write(buildTarGz(t, "fd-v10.3.0-x86_64-apple-darwin/fd", []byte("#!/bin/sh\n")))
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	tm := NewToolsManager(t.TempDir())
-	tm.releaseBaseURL = srv.URL
-	tm.platformOverride = "darwin"
-	tm.archOverride = "x64"
-
-	_, err := tm.downloadTool(context.Background(), "fd")
-	if err != nil {
-		t.Fatalf("downloadTool: %v", err)
-	}
-	// Upstream skips the version lookup for the pinned release (tools-manager.ts downloadTool).
-	if latestLookups != 0 {
-		t.Errorf("latest-release lookups = %d, want 0 (darwin/x64 fd is pinned)", latestLookups)
-	}
-	want := "fd-v10.3.0-x86_64-apple-darwin.tar.gz"
-	if requestedAsset != want {
-		t.Errorf("requested asset = %q, want %q (darwin/x64 should pin fd 10.3.0)", requestedAsset, want)
-	}
-}
-
 func TestDownloadTool_ConcurrentDedup(t *testing.T) {
 	// Stage a sentinel so GetToolPath returns the local path on subsequent
 	// calls; this lets us hit the inflight dedup path on the n-1 racers.
-	asset := buildTarGz(t, "fd-v9.0.0-aarch64-apple-darwin/fd", []byte("#!/bin/sh\n"))
-	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-apple-darwin.tar.gz", asset)
-	tm := makeTestManager(t, srv, "darwin", "arm64")
+	asset := buildTarGz(t, "fd-v9.0.0-aarch64-unknown-linux-musl/fd", []byte("#!/bin/sh\n"))
+	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz", asset)
+	tm := makeTestManager(t, srv, "arm64")
 
 	// Reach into EnsureTool but bypass the PATH short-circuit by setting
 	// PATH to an empty dir for this test's exec.LookPath calls.
@@ -440,9 +352,9 @@ func TestDownloadTool_ConcurrentDedup(t *testing.T) {
 // lock only after a concurrent download has installed the tool and cleared its
 // in-flight entry, must reuse that install instead of downloading again.
 func TestDownloadTool_LateCallerReusesFinishedDownload(t *testing.T) {
-	asset := buildTarGz(t, "fd-v9.0.0-aarch64-apple-darwin/fd", []byte("#!/bin/sh\n"))
-	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-apple-darwin.tar.gz", asset)
-	tm := makeTestManager(t, srv, "darwin", "arm64")
+	asset := buildTarGz(t, "fd-v9.0.0-aarch64-unknown-linux-musl/fd", []byte("#!/bin/sh\n"))
+	srv := newFakeReleaseServer(t, "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz", asset)
+	tm := makeTestManager(t, srv, "arm64")
 	t.Setenv("PATH", t.TempDir())
 
 	lateAtBoundary := make(chan struct{})

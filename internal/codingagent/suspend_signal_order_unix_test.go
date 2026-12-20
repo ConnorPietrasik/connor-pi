@@ -31,7 +31,7 @@ func runSuspendSignalOrderChild(t *testing.T) {
 	var onContinue func() error
 	quit := make(chan struct{})
 	go func() { _, _ = bufio.NewReader(os.Stdin).ReadString('\n'); close(quit) }()
-	if err := suspendTerminal(context.Background(), "unix", nil, suspendOperations{
+	if err := suspendTerminal(context.Background(), suspendOperations{
 		keepAlive:       func(interval time.Duration) func() { return time.NewTicker(interval).Stop },
 		ignoreInterrupt: mode.ignoreSuspendInterrupt,
 		continued:       func(continued func() error, _ func()) func() { onContinue = continued; return func() {} },

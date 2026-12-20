@@ -10,16 +10,6 @@ import (
 )
 
 func TestInteractiveSuspendUpstream(t *testing.T) {
-	// packages/coding-agent/test/interactive-mode-suspend.test.ts:31.
-	t.Run("shows a status message and skips suspend on Windows", func(t *testing.T) {
-		var status []string
-		if err := suspendTerminal(t.Context(), "windows", func(text string) { status = append(status, text) }, suspendOperations{}); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(status, []string{"Suspend to background is not supported on Windows"}) {
-			t.Fatalf("status=%q", status)
-		}
-	})
 	for _, failed := range []bool{false, true} {
 		name := "keeps the process alive while suspended and restores the TUI on SIGCONT"
 		if failed {
@@ -59,7 +49,7 @@ func TestInteractiveSuspendUpstream(t *testing.T) {
 					return nil
 				},
 			}
-			err := suspendTerminal(t.Context(), "linux", nil, ops)
+			err := suspendTerminal(t.Context(), ops)
 			want := []string{"interval", "on-SIGINT", "once-SIGCONT", "stop", "kill:0:SIGTSTP"}
 			if onContinue == nil {
 				t.Fatal("continuation was not registered")
@@ -102,7 +92,7 @@ func TestSuspendCancellationCleansUpWithoutRestart(t *testing.T) {
 		},
 		stop: func() { stops++ }, start: func() error { starts++; return nil }, requestRender: func() { t.Error("render after cancellation") }, kill: func(int) error { return nil }, foreground: func() (bool, error) { return true, nil },
 	}
-	if err := suspendTerminal(ctx, "linux", nil, ops); err != nil {
+	if err := suspendTerminal(ctx, ops); err != nil {
 		t.Fatal(err)
 	}
 	cancel()

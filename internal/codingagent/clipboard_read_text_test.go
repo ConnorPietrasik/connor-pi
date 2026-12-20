@@ -24,11 +24,10 @@ func useClipboardTextTestSeams(
 	native func() *tui.NativeClipboard,
 ) {
 	t.Helper()
-	oldGOOS, oldEnv, oldRun, oldNative := clipboardGOOS, clipboardEnv, clipboardRun, getNativeClipboard
+	oldEnv, oldRun, oldNative := clipboardEnv, clipboardRun, getNativeClipboard
 	t.Cleanup(func() {
-		clipboardGOOS, clipboardEnv, clipboardRun, getNativeClipboard = oldGOOS, oldEnv, oldRun, oldNative
+		clipboardEnv, clipboardRun, getNativeClipboard = oldEnv, oldRun, oldNative
 	})
-	clipboardGOOS = goos
 	clipboardEnv = fakeEnvLookup(env)
 	clipboardRun = run
 	getNativeClipboard = native
@@ -165,25 +164,6 @@ func TestReadClipboardTextTermuxReadsOnAndroid(t *testing.T) {
 	}
 }
 
-// Android without Termux has no command backend, and Android never reaches
-// the Linux Wayland/X11 branch even when the variables are set (upstream
-// readClipboardText: only the Termux command sits outside platform() === "linux").
-func TestReadClipboardTextAndroidSkipsLinuxCommands(t *testing.T) {
-	var calls []string
-	useClipboardTextTestSeams(t, "android", map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"},
-		func(_ context.Context, name string, _ ...string) ([]byte, error) {
-			calls = append(calls, name)
-			return []byte("x"), nil
-		},
-		func() *tui.NativeClipboard {
-			return nativeTextHelper(func(context.Context) (*string, error) { return new("native"), nil })
-		},
-	)
-	if got := readClipboardText(t.Context()); got != "native" || len(calls) != 0 {
-		t.Fatalf("read = %q, commands = %v, want native and no commands", got, calls)
-	}
-}
-
 // Upstream: "uses native X11 after command failures: %j", with getNativeClipboard mocked as upstream does.
 func TestReadClipboardTextUsesInjectedNativeX11AfterCommandFailures(t *testing.T) {
 	for _, tc := range []struct {
@@ -259,9 +239,8 @@ var ctrlVImageBackends = []struct {
 // fallback, and Linux command reads without reaching the host clipboard.
 func useBlockingClipboardBackend(t *testing.T, goos string, env map[string]string, image bool, block func(context.Context) error) {
 	t.Helper()
-	oldGOOS, oldRun, oldNative := clipboardGOOS, clipboardRun, getNativeClipboard
-	t.Cleanup(func() { clipboardGOOS, clipboardRun, getNativeClipboard = oldGOOS, oldRun, oldNative })
-	clipboardGOOS = goos
+	oldRun, oldNative := clipboardRun, getNativeClipboard
+	t.Cleanup(func() { clipboardRun, getNativeClipboard = oldRun, oldNative })
 	withEnv(t, env)
 	clipboardRun = func(ctx context.Context, _ string, _ ...string) ([]byte, error) {
 		return nil, block(ctx)
@@ -424,9 +403,8 @@ func TestReadClipboardTextUsesGetNativeClipboardText(t *testing.T) {
 				lookups++
 				return &tui.NativeClipboard{GetText: func(context.Context) (*string, bool, error) { return new("native text"), true, nil }}
 			}
-			oldGOOS, oldEnv, oldRun := clipboardGOOS, clipboardEnv, clipboardRun
-			t.Cleanup(func() { clipboardGOOS, clipboardEnv, clipboardRun = oldGOOS, oldEnv, oldRun })
-			clipboardGOOS = goos
+			oldEnv, oldRun := clipboardEnv, clipboardRun
+			t.Cleanup(func() { clipboardEnv, clipboardRun = oldEnv, oldRun })
 			clipboardEnv = fakeEnvLookup(map[string]string{"DISPLAY": ":0"})
 			clipboardRun = func(_ context.Context, name string, _ ...string) ([]byte, error) {
 				commands = append(commands, name)

@@ -11,7 +11,7 @@
 //     downloads the appropriate platform asset from GitHub Releases,
 //     extracts it, and installs the binary into <agentDir>/bin.
 //
-// The asset table selects platform-specific release archives. On darwin/x64, fd uses a pinned release.
+// The asset table selects platform-specific release archives.
 //
 // Extraction divergence (D14: documented in docs/parity/DIVERGENCES.md): upstream
 // spawns `tar` and `unzip`. pig uses Go stdlib
@@ -81,26 +81,15 @@ var toolsTable = map[string]toolConfig{
 	},
 }
 
-// releaseTarget mirrors upstream getReleaseTarget: the release target suffix shared by fd and ripgrep, or ""
-// when the platform or architecture has no prebuilt archive. Only x64 and arm64 are mapped; any other
+// releaseTarget mirrors upstream getReleaseTarget: the Linux musl release target suffix shared by fd and ripgrep,
+// or "" when the architecture has no prebuilt archive. Only x64 and arm64 are mapped; any other
 // architecture (ARM32, ia32, riscv64) must not fall back to an x86-64 binary (Pi #11209).
-func releaseTarget(plat, architecture string) string {
-	var archStr string
+func releaseTarget(architecture string) string {
 	switch architecture {
 	case "arm64", "aarch64":
-		archStr = "aarch64"
+		return "aarch64-unknown-linux-musl.tar.gz"
 	case "x64", "amd64", "x86_64":
-		archStr = "x86_64"
-	default:
-		return ""
-	}
-	switch plat {
-	case "darwin":
-		return archStr + "-apple-darwin.tar.gz"
-	case "linux":
-		return archStr + "-unknown-linux-musl.tar.gz"
-	case "windows", "win32":
-		return archStr + "-pc-windows-msvc.zip"
+		return "x86_64-unknown-linux-musl.tar.gz"
 	}
 	return ""
 }
@@ -131,9 +120,8 @@ type ToolsManager struct {
 	// to point at a local server. Default: "https://github.com".
 	releaseBaseURL string
 
-	// platform/arch overrides for testing. Empty means use runtime values.
-	platformOverride string
-	archOverride     string
+	// archOverride is a test override for arch. Empty means the runtime value.
+	archOverride string
 
 	// beforeInflightLock, when set by a test, runs after BeginEnsureTool's first
 	// installed-tool lookup misses and before it takes the in-flight lock.
@@ -155,19 +143,12 @@ func (m *ToolsManager) BinDir() string {
 	return filepath.Join(m.agentDir, "bin")
 }
 
+// platform is "android" under Termux and "linux" everywhere else this build runs.
 func (m *ToolsManager) platform() string {
-	if m.platformOverride != "" {
-		return m.platformOverride
-	}
-	// Map Go's runtime.GOOS to Node's process.platform vocabulary so the
-	// asset-name table can be shared.
-	switch runtime.GOOS {
-	case "windows":
-		return "win32"
-	case "android":
+	if runtime.GOOS == "android" {
 		return "android"
 	}
-	return runtime.GOOS // "darwin", "linux"
+	return "linux"
 }
 
 func (m *ToolsManager) arch() string {
@@ -184,7 +165,7 @@ func (m *ToolsManager) arch() string {
 // Returns the path to the tool, or "" if not found.
 //
 // Lookup order:
-//  1. <agentDir>/bin/<binary>[.exe] (local install)
+//  1. <agentDir>/bin/<binary> (local install)
 //  2. systemBinaryNames in PATH that pass the --version identity probe
 //     (see LookupToolPath)
 func (m *ToolsManager) GetToolPath(tool string) string {
@@ -192,11 +173,7 @@ func (m *ToolsManager) GetToolPath(tool string) string {
 	if !ok {
 		return ""
 	}
-	binExt := ""
-	if m.platform() == "win32" {
-		binExt = ".exe"
-	}
-	localPath := filepath.Join(m.BinDir(), config.BinaryName+binExt)
+	localPath := filepath.Join(m.BinDir(), config.BinaryName)
 	if _, err := os.Stat(localPath); err == nil {
 		return localPath
 	}
@@ -243,8 +220,8 @@ func (m *ToolsManager) BeginEnsureTool(tool string, onStatus func(ToolStatus)) (
 	}
 
 	// Prebuilt downloads only exist for the targets mapped in releaseTarget.
-	if releaseTarget(m.platform(), m.arch()) == "" {
-		reportToolStatus(onStatus, "warning", fmt.Sprintf("%s not found. Automatic download is not supported on %s/%s. Install %s with your system package manager.", config.Name, m.platform(), m.arch(), config.Name))
+	if releaseTarget(m.arch()) == "" {
+		reportToolStatus(onStatus, "warning", fmt.Sprintf("%s not found. Automatic download is not supported on %s. Install %s with your system package manager.", config.Name, m.arch(), config.Name))
 		return "", nil
 	}
 
@@ -531,21 +508,15 @@ func (m *ToolsManager) downloadTool(ctx context.Context, tool string) (string, e
 	if !ok {
 		return "", fmt.Errorf("Unknown tool: %s", tool)
 	}
-	plat := m.platform()
 	architecture := m.arch()
-	target := releaseTarget(plat, architecture)
+	target := releaseTarget(architecture)
 	if target == "" {
-		return "", fmt.Errorf("Unsupported platform: %s/%s", plat, architecture)
+		return "", fmt.Errorf("Unsupported architecture: %s", architecture)
 	}
 
-	// fd is pinned on darwin/x64, so skip the version lookup there.
-	version := "10.3.0"
-	if tool != "fd" || plat != "darwin" || architecture != "x64" {
-		var err error
-		version, err = m.getLatestVersion(ctx, config.Repo)
-		if err != nil {
-			return "", err
-		}
+	version, err := m.getLatestVersion(ctx, config.Repo)
+	if err != nil {
+		return "", err
 	}
 
 	assetName := config.GetAssetName(version, target)
@@ -557,11 +528,7 @@ func (m *ToolsManager) downloadTool(ctx context.Context, tool string) (string, e
 	downloadURL := fmt.Sprintf("%s/%s/releases/download/%s%s/%s",
 		m.releaseBaseURL, config.Repo, config.TagPrefix, version, assetName)
 	archivePath := filepath.Join(m.BinDir(), assetName)
-	binExt := ""
-	if plat == "win32" {
-		binExt = ".exe"
-	}
-	binaryFileName := config.BinaryName + binExt
+	binaryFileName := config.BinaryName
 	binaryPath := filepath.Join(m.BinDir(), binaryFileName)
 
 	if err := m.downloadFile(ctx, downloadURL, archivePath); err != nil {
@@ -622,9 +589,7 @@ func (m *ToolsManager) downloadTool(ctx context.Context, tool string) (string, e
 			}
 		}
 	}
-	if plat != "win32" {
-		_ = os.Chmod(binaryPath, 0o755)
-	}
+	_ = os.Chmod(binaryPath, 0o755)
 	return binaryPath, nil
 }
 

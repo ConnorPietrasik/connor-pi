@@ -127,9 +127,7 @@ func HasTrustRequiringProjectResources(cwd string) bool {
 	if home := cmp.Or(os.Getenv("HOME"), osHomedir()); home != "" {
 		home = normalizeTrustCwd(home)
 		userAgentsSkills = filepath.Join(home, ".agents", "skills")
-		if resolvepath.FoldsCase() {
-			userHomeKey = resolvepath.ComparisonKey(home)
-		}
+		userHomeKey = resolvepath.ComparisonKey(home)
 	}
 	current := normalizeTrustCwd(cwd)
 

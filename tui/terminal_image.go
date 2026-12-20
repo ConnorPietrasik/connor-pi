@@ -7,7 +7,6 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -104,7 +103,6 @@ var (
 	cellDimensions       = CellDimensions{WidthPx: 9, HeightPx: 18}
 	tmuxHyperlinkProbe   = probeTmuxHyperlinks
 	tmuxProbeTimeout     = 250 * time.Millisecond // upstream: terminal-image.ts:probeTmuxHyperlinks
-	capabilityDetectGOOS = runtime.GOOS
 )
 
 func GetCellDimensions() CellDimensions { return cellDimensions }
@@ -135,15 +133,13 @@ func tmuxTermfeaturesIncludeHyperlinks(termfeatures string) bool {
 	return false
 }
 
-// detectCapabilitiesFromEnvironment mirrors upstream
-// detectCapabilitiesFromEnvironment. goos stands in for process.platform.
-func detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink func() bool, goos string) TerminalCapabilities {
+// detectCapabilitiesFromEnvironment mirrors upstream detectCapabilitiesFromEnvironment.
+func detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink func() bool) TerminalCapabilities {
 	termProgram := jsstring.ToLower(os.Getenv("TERM_PROGRAM"))
 	terminalEmulator := jsstring.ToLower(os.Getenv("TERMINAL_EMULATOR"))
 	term := jsstring.ToLower(os.Getenv("TERM"))
 	colorTerm := jsstring.ToLower(os.Getenv("COLORTERM"))
 	hasTrueColorHint := colorTerm == "truecolor" || colorTerm == "24bit" || strings.HasSuffix(term, "-direct")
-	isWindowsConsole := goos == "windows"
 
 	// Emit OSC 8 hyperlinks only when tmux confirms it forwards. Image
 	// protocols are unreliable under tmux, so leave images off.
@@ -208,11 +204,6 @@ func detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink func() bool, goos s
 	if terminalEmulator == "jetbrains-jediterm" {
 		return TerminalCapabilities{Images: "", TrueColor: true, Hyperlinks: false}
 	}
-	// Windows Terminal does not always set WT_SESSION. Modern Windows consoles
-	// support truecolor; keep hyperlinks off unless positively detected above.
-	if isWindowsConsole {
-		return TerminalCapabilities{Images: "", TrueColor: true, Hyperlinks: false}
-	}
 	// Unknown terminal: be conservative about OSC 8, which terminals that
 	// swallow it render as bare text with the URL gone.
 	return TerminalCapabilities{Images: "", TrueColor: hasTrueColorHint, Hyperlinks: false}
@@ -242,7 +233,7 @@ func DetectCapabilities(tmuxForwardsHyperlink func() bool) TerminalCapabilities 
 	if hyperlinks != nil {
 		probe = func() bool { return *hyperlinks }
 	}
-	detected := detectCapabilitiesFromEnvironment(probe, capabilityDetectGOOS)
+	detected := detectCapabilitiesFromEnvironment(probe)
 	switch imageProtocol := jsstring.ToLower(os.Getenv("PI_IMAGE_PROTOCOL")); imageProtocol {
 	case "kitty", "iterm2":
 		detected.Images = ImageProtocol(imageProtocol)

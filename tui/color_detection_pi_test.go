@@ -26,13 +26,13 @@ type piColorResult struct {
 // Upstream 0.99.1 terminal-image.ts detectCapabilities and theme.ts createTheme select only truecolor
 // or 256color. NO_COLOR/FORCE_COLOR affect Chalk, not these theme escapes.
 
-// colorDetectionCases is the environments of the terminal capability and theme comparison: TERM and COLORTERM, named terminals with and without tmux, session variables, the PI_* overrides and the tmux hyperlink probe both ways, on three platforms.
+// colorDetectionCases is the environments of the terminal capability and theme comparison: TERM and COLORTERM, named terminals with and without tmux, session variables, the PI_* overrides and the tmux hyperlink probe both ways.
 func colorDetectionCases() []piColorCase {
 	var cases []piColorCase
 	add := func(platform string, env map[string]string) {
 		cases = append(cases, piColorCase{Env: env, Platform: platform})
 	}
-	for _, platform := range []string{"linux", "darwin", "win32"} {
+	for _, platform := range []string{"linux"} {
 		for _, term := range []string{"", "dumb", "ansi", "xterm", "xterm-256color", "screen-256color", "tmux-256color", "xterm-kitty", "xterm-ghostty", "wezterm"} {
 			for _, colorterm := range []string{"", "truecolor", "24bit", "TRUECOLOR", "false"} {
 				add(platform, map[string]string{"TERM": term, "COLORTERM": colorterm})
@@ -56,7 +56,7 @@ func colorDetectionCases() []piColorCase {
 	addProbe := func(platform string, probe bool, env map[string]string) {
 		cases = append(cases, piColorCase{Env: env, Platform: platform, TmuxProbe: probe})
 	}
-	for _, platform := range []string{"linux", "win32"} {
+	for _, platform := range []string{"linux"} {
 		for _, probe := range []bool{false, true} {
 			for _, base := range []map[string]string{{}, {"TMUX": "/tmp/tmux-1/default,1,0"}, {"TERM": "tmux-256color"}, {"TERM": "TMUX"}, {"TERM": "screen"}, {"TERM": "SCREEN-256color"}, {"TERM_PROGRAM": "herdr"}, {"TERM_PROGRAM": "Herdr", "KITTY_WINDOW_ID": "1"}, {"TERM_PROGRAM": "rex"}, {"TERM_PROGRAM": "Rex", "KITTY_WINDOW_ID": "1"}, {"TERM_PROGRAM": "rex", "TERM": "xterm-direct"}, {"TERM_PROGRAM": "herdr", "TERM": "xterm-direct"}, {"TERM": "xterm-direct"}, {"TERM": "XTERM-DIRECT"}, {"WARP_SESSION_ID": "x"}, {"WARP_TERMINAL_SESSION_UUID": "x"}, {"TERM_PROGRAM": "warpterminal"}, {"TERM": "xterm-ghostty"}, {"TERM_PROGRAM": "GhosTTY"}, {"TERMINAL_EMULATOR": "jetbrains-jediterm", "WT_SESSION": "1"}, {"TERM_PROGRAM": "kitty", "TMUX": "1"}, {"TERM_PROGRAM": "iTerm.app", "TERM": "screen"}} {
 				for _, override := range []map[string]string{{}, {"PI_IMAGE_PROTOCOL": "kitty"}, {"PI_IMAGE_PROTOCOL": "KITTY"}, {"PI_IMAGE_PROTOCOL": "iterm2"}, {"PI_IMAGE_PROTOCOL": "iTerm2"}, {"PI_IMAGE_PROTOCOL": "none"}, {"PI_IMAGE_PROTOCOL": "NONE"}, {"PI_IMAGE_PROTOCOL": "0"}, {"PI_IMAGE_PROTOCOL": "1"}, {"PI_IMAGE_PROTOCOL": "sixel"}, {"PI_HYPERLINKS": "1"}, {"PI_HYPERLINKS": "0"}, {"PI_HYPERLINKS": "2"}, {"PI_HYPERLINKS": ""}, {"PI_TRUE_COLOR": "1"}, {"PI_TRUE_COLOR": "0"}, {"PI_TRUE_COLOR": "true"}, {"PI_IMAGE_PROTOCOL": "kitty", "PI_HYPERLINKS": "0", "PI_TRUE_COLOR": "0"}} {
@@ -89,16 +89,11 @@ func TestColorDetectionProbesDump(t *testing.T) {
 
 // TestColorDetectionProbesParity prints PiG's detected capabilities of each environment as one JSON line [images, trueColor, hyperlinks] for the tui-components/37 parity scenario.
 func TestColorDetectionProbesParity(t *testing.T) {
-	oldOS := capabilityDetectGOOS
-	t.Cleanup(func() { capabilityDetectGOOS = oldOS; ResetCapabilitiesCache() })
+	t.Cleanup(ResetCapabilitiesCache)
 	for _, tc := range colorDetectionCases() {
 		func() {
 			for _, key := range colorDetectionKeys {
 				t.Setenv(key, tc.Env[key])
-			}
-			capabilityDetectGOOS = tc.Platform
-			if tc.Platform == "win32" {
-				capabilityDetectGOOS = "windows"
 			}
 			caps := DetectCapabilities(func() bool { return tc.TmuxProbe })
 			var images any

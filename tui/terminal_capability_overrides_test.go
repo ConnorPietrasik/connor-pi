@@ -20,18 +20,6 @@ func isolateCapabilityEnv(t *testing.T) {
 	}
 	ResetCapabilitiesCache()
 	SetCapabilityOverrides(CapabilityOverrides{})
-	detectCapabilitiesAs(t, "linux")
-}
-
-// detectCapabilitiesAs makes DetectCapabilities treat goos as the platform.
-// On Windows an unknown terminal is a Windows console, which supports
-// truecolor as in upstream's win32 branch, so a case that expects the
-// unknown-terminal result names a platform instead of taking the host's.
-func detectCapabilitiesAs(t *testing.T, goos string) {
-	t.Helper()
-	saved := capabilityDetectGOOS
-	capabilityDetectGOOS = goos
-	t.Cleanup(func() { capabilityDetectGOOS = saved })
 }
 
 func setenvs(t *testing.T, pairs ...string) {
@@ -128,7 +116,6 @@ func TestDetectCapabilitiesFromEnvironmentMatchesPi(t *testing.T) {
 		name      string
 		env       []string
 		probe     bool
-		goos      string
 		want      TerminalCapabilities
 		wantProbe bool
 	}{
@@ -150,8 +137,6 @@ func TestDetectCapabilitiesFromEnvironmentMatchesPi(t *testing.T) {
 			want: TerminalCapabilities{TrueColor: true, Hyperlinks: true}},
 		{name: "jetbrains", env: []string{"TERMINAL_EMULATOR", "JetBrains-JediTerm"},
 			want: TerminalCapabilities{TrueColor: true}},
-		{name: "windows console without WT_SESSION", goos: "windows",
-			want: TerminalCapabilities{TrueColor: true}},
 		{name: "apple terminal follows the unknown-terminal truecolor hint", env: []string{"TERM_PROGRAM", "Apple_Terminal"},
 			want: TerminalCapabilities{}},
 		{name: "unknown terminal with truecolor hint", env: []string{"COLORTERM", "truecolor"},
@@ -162,11 +147,7 @@ func TestDetectCapabilitiesFromEnvironmentMatchesPi(t *testing.T) {
 			isolateCapabilityEnv(t)
 			setenvs(t, tc.env...)
 			probed := false
-			goos := tc.goos
-			if goos == "" {
-				goos = "linux"
-			}
-			got := detectCapabilitiesFromEnvironment(func() bool { probed = true; return tc.probe }, goos)
+			got := detectCapabilitiesFromEnvironment(func() bool { probed = true; return tc.probe })
 			if got != tc.want {
 				t.Fatalf("detectCapabilitiesFromEnvironment() = %+v, want %+v", got, tc.want)
 			}

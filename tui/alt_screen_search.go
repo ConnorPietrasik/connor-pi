@@ -16,7 +16,6 @@ import (
 // other, and the one place they become columns (linearColumns spans) holds
 // printable ASCII, where bytes, code units, and cells coincide.
 
-// Tests override it; production reads runtime.GOOS once.
 type searchSourceSpan struct {
 	textStart     int
 	textEnd       int

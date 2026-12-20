@@ -17,7 +17,7 @@ func BenchmarkSuspendLifecycle(b *testing.B) {
 			continued:       func(continued func() error, _ func()) func() { onContinue = continued; return func() {} },
 			stop:            func() {}, start: func() error { return nil }, requestRender: func() {}, kill: func(int) error { return nil }, foreground: func() (bool, error) { return true, nil },
 		}
-		if err := suspendTerminal(b.Context(), "unix", nil, ops); err != nil {
+		if err := suspendTerminal(b.Context(), ops); err != nil {
 			b.Fatal(err)
 		}
 		if err := onContinue(); err != nil {

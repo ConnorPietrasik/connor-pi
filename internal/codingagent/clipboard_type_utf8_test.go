@@ -11,11 +11,10 @@ import (
 // clipboard-image.ts:96 and :180 decode the type listing with Buffer.toString("utf-8"), which replaces each invalid UTF-8 sequence with U+FFFD, and the
 // image/* fallback then requests that decoded type. The Pi oracle passes listings through JSON, so it cannot send invalid bytes; this pins the decoding.
 func TestClipboardTypeListingDecodesInvalidUTF8LikeNode(t *testing.T) {
-	oldRun, oldEnv, oldPlatform, oldNative := clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard
+	oldRun, oldEnv, oldNative := clipboardRun, clipboardEnv, getNativeClipboard
 	t.Cleanup(func() {
-		clipboardRun, clipboardEnv, clipboardGOOS, getNativeClipboard = oldRun, oldEnv, oldPlatform, oldNative
+		clipboardRun, clipboardEnv, getNativeClipboard = oldRun, oldEnv, oldNative
 	})
-	clipboardGOOS = "linux"
 	getNativeClipboard = func() *tui.NativeClipboard { return nil }
 	for _, wayland := range []bool{true, false} {
 		env := map[string]string{"DISPLAY": ":0"}

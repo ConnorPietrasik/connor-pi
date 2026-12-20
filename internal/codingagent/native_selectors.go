@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/Pi-in-Go/PiG/internal/resolvepath"
 	"github.com/Pi-in-Go/PiG/tui"
 	"github.com/Pi-in-Go/PiG/tui/widthx"
 )
@@ -127,11 +126,7 @@ func (s *SessionSelectorComponent) isCurrentSession(path string) bool {
 	if path == s.currentPath {
 		return true
 	}
-	base, currentBase := filepath.Base(path), filepath.Base(s.currentPath)
-	if resolvepath.FoldsCase() {
-		base, currentBase = strings.ToLower(base), strings.ToLower(currentBase)
-	}
-	return base == currentBase && canonicalSessionPath(path) == s.currentPath
+	return filepath.Base(path) == filepath.Base(s.currentPath) && canonicalSessionPath(path) == s.currentPath
 }
 
 // NativeNode reports the levels as a selector whose item ids are the levels;

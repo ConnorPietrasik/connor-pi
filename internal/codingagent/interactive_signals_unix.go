@@ -124,7 +124,7 @@ func (m *InteractiveMode) handleSuspend() error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return suspendTerminal(ctx, "unix", m.showStatus, m.suspendOperations())
+	return suspendTerminal(ctx, m.suspendOperations())
 }
 
 func (m *InteractiveMode) suspendOperations() suspendOperations {

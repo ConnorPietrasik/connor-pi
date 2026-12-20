@@ -37,7 +37,6 @@ type archive struct {
 // archives are the platforms Pi-Bolt builds a compiler for. Other platforms stay on the runtimes PiG already has.
 var archives = []archive{
 	{"linux-x64", "pi-bolt-runtime-linux-x64.tar.gz", "7ac58dc777bbf07572c12dddd81f89e7ed8243ff840d89c91595581f2d9a24c2", "899a8faf69684dcdbb48e2cf32c40fec493f374f823e358b9292d58dcd42ddcc"},
-	{"darwin-arm64", "pi-bolt-runtime-darwin-arm64.tar.gz", "53114a7acffe181bcfc4b26a7274927d49f65e15c030dc03abb5e331307471f4", "f69729e684c5cee7da1c165947e75276d2d2f23f168bde629b80fe3bd95e9eb0"},
 }
 
 func archiveFor(platform string) (archive, bool) {

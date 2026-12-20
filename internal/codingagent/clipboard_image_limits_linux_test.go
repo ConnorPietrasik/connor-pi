@@ -87,9 +87,8 @@ func TestClipboardImageCommandsKeepUpstreamTimeouts(t *testing.T) {
 // readClipboardImage then tries to convert them to PNG and returns null when they do not decode. The bytes never reach the
 // caller labelled as an image.
 func TestClipboardImageNativeBytesOfUnknownFormatAreNotReturnedAsAnImage(t *testing.T) {
-	oldPlatform, oldNative := clipboardGOOS, getNativeClipboard
-	t.Cleanup(func() { clipboardGOOS, getNativeClipboard = oldPlatform, oldNative })
-	clipboardGOOS = "darwin"
+	oldNative := getNativeClipboard
+	t.Cleanup(func() { getNativeClipboard = oldNative })
 	getNativeClipboard = func() *tui.NativeClipboard {
 		return &tui.NativeClipboard{GetImage: func(context.Context) ([]byte, bool, error) {
 			return []byte("not an image at all"), true, nil

@@ -115,7 +115,7 @@ func runAction(ctx context.Context, args string, w *worker) (string, error) {
 		return w.status(ctx), nil
 	case "install":
 		if !supportedPlatform(w.platform) {
-			return "", fmt.Errorf("the Pi-Bolt runtime does not support %s: it builds for linux-x64 and darwin-arm64", w.platform)
+			return "", fmt.Errorf("the Pi-Bolt runtime does not support %s: it builds for linux-x64", w.platform)
 		}
 		exe, err := w.ensureToolchain(ctx)
 		if err != nil {
@@ -179,7 +179,7 @@ func (w *worker) status(ctx context.Context) string {
 	var b strings.Builder
 	b.WriteString("Pi-Bolt runtime (experimental; compiler Pi-Bolt " + toolchainVersion + ")\n")
 	if !supportedPlatform(w.platform) {
-		fmt.Fprintf(&b, "  platform: %s is not supported; it builds for linux-x64 and darwin-arm64, and other platforms run on the fallback runtime\n", w.platform)
+		fmt.Fprintf(&b, "  platform: %s is not supported; it builds for linux-x64, and other platforms run on the fallback runtime\n", w.platform)
 		return b.String()
 	}
 	fmt.Fprintf(&b, "  platform: %s (%s code)\n", w.platform, cpuVariant(w.platform))

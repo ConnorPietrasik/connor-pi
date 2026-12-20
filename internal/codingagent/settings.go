@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -3194,14 +3193,14 @@ func (sm *SettingsManager) GetEditorPaddingX() int {
 // GetOutputPad returns horizontal chat output padding.
 func (sm *SettingsManager) GetOutputPad() OutputPad { return readMerged(sm, (*Settings).GetOutputPad) }
 
-// GetExternalEditorCommand resolves a nonblank configured command, VISUAL, EDITOR, then the platform default, without trimming the selected command.
+// GetExternalEditorCommand resolves a nonblank configured command, VISUAL, EDITOR, then nano, without trimming the selected command.
 func (sm *SettingsManager) GetExternalEditorCommand() string {
 	configured := readMerged(sm, func(s *Settings) string { return s.ExternalEditor })
-	return resolveExternalEditorCommand(configured, visualEnv.get(), editorEnv.get(), runtime.GOOS)
+	return resolveExternalEditorCommand(configured, visualEnv.get(), editorEnv.get())
 }
 
 // upstream: packages/coding-agent/src/core/settings-manager.ts:getExternalEditorCommand
-func resolveExternalEditorCommand(configured, visual, editor, goos string) string {
+func resolveExternalEditorCommand(configured, visual, editor string) string {
 	if jsTrim(configured) != "" {
 		return configured
 	}
@@ -3210,9 +3209,6 @@ func resolveExternalEditorCommand(configured, visual, editor, goos string) strin
 	}
 	if editor != "" {
 		return editor
-	}
-	if goos == "windows" {
-		return "notepad"
 	}
 	return "nano"
 }

@@ -14,12 +14,8 @@ import (
 func TestClipboardBMPConversionUpstream(t *testing.T) {
 	for _, platform := range []string{"linux", "win32"} {
 		t.Run(platform+": converts command/native BMP to PNG", func(t *testing.T) {
-			oldPlatform, oldRun, oldNative := clipboardGOOS, clipboardRun, getNativeClipboard
-			t.Cleanup(func() { clipboardGOOS, clipboardRun, getNativeClipboard = oldPlatform, oldRun, oldNative })
-			clipboardGOOS = platform
-			if platform == "win32" {
-				clipboardGOOS = "windows"
-			}
+			oldRun, oldNative := clipboardRun, getNativeClipboard
+			t.Cleanup(func() { clipboardRun, getNativeClipboard = oldRun, oldNative })
 			withEnv(t, map[string]string{"WAYLAND_DISPLAY": "wayland-0"})
 			clipboardRun = func(_ context.Context, command string, args ...string) ([]byte, error) {
 				if command == "wl-paste" && slices.Contains(args, "--list-types") {

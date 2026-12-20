@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 	"syscall"
 
@@ -151,12 +150,7 @@ func LookPath(file, cwd string, env []string) (string, error) {
 // (src/unix/process.c, libuv 1.52.1) calls after it replaces environ with
 // options->env, or _PATH_DEFPATH, which uv__spawn_resolve_and_spawn uses on
 // macOS.
-var defaultPath = func() string {
-	if runtime.GOOS == "linux" {
-		return "/bin:/usr/bin"
-	}
-	return "/usr/bin:/bin"
-}()
+const defaultPath = "/bin:/usr/bin"
 
 // search is execvp's search for a file without a slash in the environment env,
 // run after the child changes to cwd: the PATH of env, or defaultPath when it
@@ -259,9 +253,6 @@ func execveErrno(path, cwd string, depth int) syscall.Errno {
 func execveLevelErrno(path, cwd string, depth int, execfd bool) syscall.Errno {
 	if errno := executableErrno(path); errno != 0 {
 		return errno
-	}
-	if runtime.GOOS != "linux" {
-		return 0
 	}
 	if depth > maxInterpreterDepth {
 		return syscall.ELOOP

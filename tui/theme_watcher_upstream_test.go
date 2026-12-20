@@ -249,7 +249,7 @@ func TestThemeWatcherKeepsLastGoodAndCoalescesBurst(t *testing.T) {
 
 // upstream: packages/coding-agent/src/modes/interactive/theme/theme.ts:startThemeWatcher — an overflowed native buffer loses events but leaves the watch armed, so the watcher reloads the file and keeps watching.
 func TestThemeWatcherOverflowReloadsAndKeepsWatching(t *testing.T) {
-	for _, overflow := range []error{fsnotify.ErrEventOverflow, errors.New(windowsOverflowMessage)} {
+	for _, overflow := range []error{fsnotify.ErrEventOverflow} {
 		t.Run(overflow.Error(), func(t *testing.T) {
 			dir, watcher := watchedThemeFixture(t)
 			reloaded := make(chan struct{}, 1)

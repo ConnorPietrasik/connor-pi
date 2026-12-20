@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	sourceref "github.com/Pi-in-Go/PiG/coding/source"
@@ -177,7 +176,7 @@ func refreshTemporaryGitSource(sm *codingagent.SettingsManager, ref sourceref.Re
 // Ports .upstream/v0.99.1/packages/coding-agent/src/core/package-manager.ts:2153-2183 (getGitInstallPath, getTemporaryDir).
 func TemporaryGitCheckoutPath(agentDir string, ref sourceref.Ref) (string, error) {
 	root := filepath.Join(agentDir, "tmp", "extensions")
-	relative, err := GitCheckoutRelative(runtime.GOOS, root, ref)
+	relative, err := GitCheckoutRelative(root, ref)
 	if err != nil {
 		return "", err
 	}

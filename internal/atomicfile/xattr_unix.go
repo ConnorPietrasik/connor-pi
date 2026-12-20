@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -38,7 +37,7 @@ func carryAttributes(temp *os.File, from string) error {
 	}
 	// A default ACL on the directory gives the temporary file an access ACL at creation: its named entries, once chmod sets the mask to the group bits,
 	// grant what the replaced file never granted. A file without an access ACL has none to keep, so the replacement must have none either.
-	if runtime.GOOS == "linux" && !slices.Contains(names, accessACL) {
+	if !slices.Contains(names, accessACL) {
 		if err := unix.Removexattr(temp.Name(), accessACL); err != nil && !errors.Is(err, unix.ENODATA) && !unsupported(err) {
 			return fmt.Errorf("%s: %w", accessACL, err)
 		}

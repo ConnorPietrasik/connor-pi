@@ -395,7 +395,7 @@ import { delimiter, join } from "node:path";
   let found;
   for (const dir of (process.env.PATH ?? "").split(delimiter)) {
     if (!dir) continue;
-    const candidate = join(dir, process.platform === "win32" ? "node.exe" : "node");
+    const candidate = join(dir, "node");
     try {
       if (statSync(candidate).isFile()) { accessSync(candidate, constants.X_OK); found = candidate; break; }
     } catch {}

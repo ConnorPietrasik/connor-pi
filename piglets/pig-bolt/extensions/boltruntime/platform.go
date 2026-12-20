@@ -19,7 +19,7 @@ func platformName() string {
 	return goos + "-" + arch
 }
 
-// supportedPlatform reports whether Pi-Bolt builds a compiler for platform: linux-x64 and darwin-arm64.
+// supportedPlatform reports whether Pi-Bolt builds a compiler for platform: linux-x64.
 func supportedPlatform(platform string) bool {
 	_, ok := archiveFor(platform)
 	return ok

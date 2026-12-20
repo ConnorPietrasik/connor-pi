@@ -24,11 +24,7 @@ var errSuspendParked = errors.New("suspended session resumed in the background")
 
 // suspendTerminal registers continuation before stopping the UI and returns when signal delivery returns. Only the later SIGCONT callback restarts the UI; cancellation and failure release temporary ownership without restarting it.
 // Ports packages/coding-agent/src/modes/interactive/interactive-mode.ts: handleCtrlZ.
-func suspendTerminal(ctx context.Context, platform string, showStatus func(string), ops suspendOperations) error {
-	if platform == "windows" {
-		showStatus("Suspend to background is not supported on Windows")
-		return nil
-	}
+func suspendTerminal(ctx context.Context, ops suspendOperations) error {
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}

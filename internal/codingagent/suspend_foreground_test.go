@@ -33,7 +33,7 @@ func TestSuspendedSessionResumedInTheBackgroundStaysParkedUntilFg(t *testing.T) 
 	var onContinue func() error
 	owned := false
 	ops := suspendForegroundOps(&calls, func() (bool, error) { return owned, nil }, &onContinue)
-	if err := suspendTerminal(t.Context(), "linux", nil, ops); err != nil {
+	if err := suspendTerminal(t.Context(), ops); err != nil {
 		t.Fatal(err)
 	}
 	// bg: SIGCONT reaches a group the shell's terminal does not belong to.
@@ -59,7 +59,7 @@ func TestSuspendedSessionWhoseTerminalIsGoneDoesNotRestart(t *testing.T) {
 	var calls []string
 	var onContinue func() error
 	ops := suspendForegroundOps(&calls, func() (bool, error) { return false, syscall.EIO }, &onContinue)
-	if err := suspendTerminal(t.Context(), "linux", nil, ops); err != nil {
+	if err := suspendTerminal(t.Context(), ops); err != nil {
 		t.Fatal(err)
 	}
 	calls = calls[:0]

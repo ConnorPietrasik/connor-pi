@@ -18,7 +18,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 )
 
@@ -35,17 +34,7 @@ func ManagedGoRoot(configRoot string) string {
 	return filepath.Join(configRoot, "toolchains", "go")
 }
 
-func exeName(name string) string {
-	return exeNameFor(runtime.GOOS, name)
-}
-
-// exeNameFor is the file name of executable name on goos.
-func exeNameFor(goos, name string) string {
-	if goos == "windows" {
-		return name + ".exe"
-	}
-	return name
-}
+func exeName(name string) string { return name }
 
 // Go returns the go command to run: the one on PATH, else the PiG-managed
 // toolchain. The error names both places it looked and the setup command. A
@@ -127,7 +116,7 @@ func InstallGo(ctx context.Context, client *http.Client, base, version, goos, go
 		return "", fmt.Errorf("extract %s: %w", file.Filename, err)
 	}
 	extracted := filepath.Join(staging, "go")
-	goBinary := exeNameFor(goos, "go")
+	goBinary := "go"
 	if _, err := os.Stat(filepath.Join(extracted, "bin", goBinary)); err != nil {
 		return "", fmt.Errorf("archive %s has no go/bin/%s", file.Filename, goBinary)
 	}

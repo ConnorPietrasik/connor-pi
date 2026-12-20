@@ -24,9 +24,8 @@ func BenchmarkClipboardBMPNormalization(b *testing.B) {
 	if err := bmp.Encode(&encoded, img); err != nil {
 		b.Fatal(err)
 	}
-	oldRun, oldOS, oldEnv := clipboardRun, clipboardGOOS, clipboardEnv
-	b.Cleanup(func() { clipboardRun, clipboardGOOS, clipboardEnv = oldRun, oldOS, oldEnv })
-	clipboardGOOS = "linux"
+	oldRun, oldEnv := clipboardRun, clipboardEnv
+	b.Cleanup(func() { clipboardRun, clipboardEnv = oldRun, oldEnv })
 	clipboardEnv = func(key string) string {
 		if key == "WAYLAND_DISPLAY" {
 			return "wayland-0"
@@ -89,9 +88,8 @@ func TestClipboardImageNormalization(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			withEnv(t, map[string]string{"WAYLAND_DISPLAY": "wayland-0"})
-			oldRun, oldOS := clipboardRun, clipboardGOOS
-			t.Cleanup(func() { clipboardRun, clipboardGOOS = oldRun, oldOS })
-			clipboardGOOS = "linux"
+			oldRun := clipboardRun
+			t.Cleanup(func() { clipboardRun = oldRun })
 			clipboardRun = func(_ context.Context, name string, args ...string) ([]byte, error) {
 				if name != "wl-paste" {
 					t.Errorf("unexpected backend %s after conversion", name)

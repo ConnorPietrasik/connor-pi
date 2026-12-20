@@ -36,7 +36,7 @@ func TestEnsureToolUpstream(t *testing.T) {
 			t.Setenv("PI_OFFLINE", "")
 			t.Setenv("PATH", t.TempDir())
 			manager := NewToolsManager(t.TempDir())
-			manager.platformOverride, manager.archOverride = "linux", architecture
+			manager.archOverride = architecture
 			requests := 0
 			manager.httpClient.Transport = toolsRoundTrip(func(req *http.Request) (*http.Response, error) {
 				requests++
@@ -46,7 +46,7 @@ func TestEnsureToolUpstream(t *testing.T) {
 			if result := manager.EnsureTool(t.Context(), "rg", func(status ToolStatus) { statuses = append(statuses, status) }); result != "" {
 				t.Fatalf("result=%q, want unavailable", result)
 			}
-			want := []ToolStatus{{Type: "warning", Message: "ripgrep not found. Automatic download is not supported on linux/" + architecture + ". Install ripgrep with your system package manager."}}
+			want := []ToolStatus{{Type: "warning", Message: "ripgrep not found. Automatic download is not supported on " + architecture + ". Install ripgrep with your system package manager."}}
 			if requests != 0 || !reflect.DeepEqual(statuses, want) {
 				t.Fatalf("requests=%d statuses=%+v, want 0 requests and %+v", requests, statuses, want)
 			}
@@ -58,7 +58,7 @@ func TestEnsureToolUpstream(t *testing.T) {
 		t.Setenv("PI_OFFLINE", "")
 		t.Setenv("PATH", t.TempDir())
 		manager := NewToolsManager(t.TempDir())
-		manager.platformOverride, manager.archOverride = "linux", "arm64"
+		manager.archOverride = "arm64"
 		cause := &statusCauseError{message: "fetch failed", cause: errors.New("connect ETIMEDOUT 140.82.113.3:443")}
 		manager.httpClient.Transport = toolsRoundTrip(func(req *http.Request) (*http.Response, error) {
 			if strings.HasSuffix(req.URL.Path, "/releases/latest") {

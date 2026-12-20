@@ -48,7 +48,7 @@ func noticeLayout(t *testing.T, show func(*InteractiveMode), width int) []string
 func TestPackageUpdateNotificationPadsLikePi(t *testing.T) {
 	const rule = "────────────────────────────────────────────────────────────"
 	got := noticeLayout(t, func(m *InteractiveMode) {
-		m.finishPackageUpdateCheck("linux", []string{"alpha", "beta"})
+		m.finishPackageUpdateCheck([]string{"alpha", "beta"})
 	}, 60)
 	want := []string{
 		"",
@@ -93,7 +93,7 @@ func renderNoticeBytes(t *testing.T, show func(*InteractiveMode), width int) []s
 // above.
 func TestPackageUpdateNotificationBytesMatchPi(t *testing.T) {
 	got := renderNoticeBytes(t, func(m *InteractiveMode) {
-		m.finishPackageUpdateCheck("linux", []string{"alpha", "beta"})
+		m.finishPackageUpdateCheck([]string{"alpha", "beta"})
 	}, 60)
 	want := []string{
 		"",

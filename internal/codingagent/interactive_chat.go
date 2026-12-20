@@ -354,16 +354,10 @@ func (m *InteractiveMode) ShowPackageUpdateNotification(packages []string) {
 	m.appendBorderedNotice(tui.NewThemedText(func() string { return packageUpdateNoticeBody(tui.ActiveTheme(), packages) }, 1, 0))
 }
 
-// finishPackageUpdateCheck shows the startup package update notice. On Windows
-// it then restores pig's title, because npm can overwrite the shared console
-// title while it checks package versions. Mirrors upstream run(), which
-// restores the title in the check's finally on win32.
-func (m *InteractiveMode) finishPackageUpdateCheck(goos string, updates []string) {
+// finishPackageUpdateCheck shows the startup package update notice.
+func (m *InteractiveMode) finishPackageUpdateCheck(updates []string) {
 	if len(updates) > 0 {
 		m.ShowPackageUpdateNotification(updates)
-	}
-	if goos == "windows" {
-		m.updateTerminalTitle()
 	}
 }
 

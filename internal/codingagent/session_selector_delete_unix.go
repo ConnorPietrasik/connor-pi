@@ -7,21 +7,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 
 	"golang.org/x/sys/unix"
 )
 
-// runTrash follows libuv's PATH search, including relative/empty PATH entries and retry after EACCES/ENOENT/ENOTDIR. On Linux libuv calls glibc execvp, which defaults PATH to CS_PATH, also retries after ESTALE/ENODEV/ETIMEDOUT, and runs executable text without a shebang through /bin/sh. On Darwin libuv emulates execvp with posix_spawn (src/unix/process.c uv__spawn_and_init_child_posix_spawn): PATH defaults to _PATH_DEFPATH and ENOEXEC is returned without a shell fallback.
+// runTrash follows libuv's PATH search, including relative/empty PATH entries and retry after EACCES/ENOENT/ENOTDIR. libuv calls glibc execvp, which defaults PATH to CS_PATH, also retries after ESTALE/ENODEV/ETIMEDOUT, and runs executable text without a shebang through /bin/sh.
 func runTrash(ctx context.Context, args []string, output *trashOutput) (*exec.Cmd, error) {
 	path, set := os.LookupEnv("PATH")
 	if !set {
-		path = "/usr/bin:/bin"
-		if runtime.GOOS == "linux" {
-			path = "/bin:/usr/bin"
-		}
+		path = "/bin:/usr/bin"
 	}
 	var denied error
 	for dir := range strings.SplitSeq(path, string(os.PathListSeparator)) {
@@ -34,12 +30,12 @@ func runTrash(ctx context.Context, args []string, output *trashOutput) (*exec.Cm
 			return cmd, err
 		}
 		switch {
-		case errors.Is(err, syscall.ENOEXEC) && runtime.GOOS != "darwin":
+		case errors.Is(err, syscall.ENOEXEC):
 			return runTrashCommand(ctx, "/bin/sh", append([]string{candidate}, args...), output)
 		case errors.Is(err, syscall.EACCES):
 			denied = err
 		case errors.Is(err, syscall.ENOENT), errors.Is(err, syscall.ENOTDIR):
-		case runtime.GOOS == "linux" && (errors.Is(err, syscall.ESTALE) || errors.Is(err, syscall.ENODEV) || errors.Is(err, syscall.ETIMEDOUT)):
+		case errors.Is(err, syscall.ESTALE) || errors.Is(err, syscall.ENODEV) || errors.Is(err, syscall.ETIMEDOUT):
 		default:
 			return cmd, err
 		}

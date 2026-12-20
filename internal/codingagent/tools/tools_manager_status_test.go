@@ -46,7 +46,7 @@ func TestEnsureToolReportsDownloadFailure(t *testing.T) {
 	defer srv.Close()
 	tm := NewToolsManager(t.TempDir())
 	tm.releaseBaseURL = srv.URL
-	tm.platformOverride = "darwin"
+
 	tm.archOverride = "arm64"
 	var statuses []ToolStatus
 	stderr := captureStderr(t, func() {
@@ -120,7 +120,7 @@ func TestEnsureToolFailureCauseChain(t *testing.T) {
 			t.Setenv("PI_OFFLINE", "")
 			t.Setenv("PATH", t.TempDir())
 			tm := NewToolsManager(t.TempDir())
-			tm.platformOverride, tm.archOverride = "linux", "arm64"
+			tm.archOverride = "arm64"
 			tm.httpClient.Transport = toolsRoundTrip(func(req *http.Request) (*http.Response, error) {
 				if strings.HasSuffix(req.URL.Path, "/releases/latest") {
 					return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {"/sharkdp/fd/releases/tag/test"}}, Body: http.NoBody}, nil
@@ -146,10 +146,10 @@ func TestEnsureToolSuccessfulStatusAndSilentReuse(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("PIG_OFFLINE", "")
 	t.Setenv("PI_OFFLINE", "")
-	assetName := toolsTable["fd"].GetAssetName("test", releaseTarget("linux", "arm64"))
+	assetName := toolsTable["fd"].GetAssetName("test", releaseTarget("arm64"))
 	asset := buildTarGz(t, "fd", []byte("fake binary"))
 	srv := newFakeReleaseServer(t, "sharkdp/fd", "vtest", assetName, asset)
-	tm := makeTestManager(t, srv, "linux", "arm64")
+	tm := makeTestManager(t, srv, "arm64")
 	var statuses []ToolStatus
 	stderr := captureStderr(t, func() {
 		path := tm.EnsureTool(t.Context(), "fd", func(s ToolStatus) { statuses = append(statuses, s) })
@@ -211,7 +211,7 @@ func TestManagedToolCallbacksProbe(t *testing.T) {
 	var traces []trace
 	for _, tc := range toolStatusFailureCases() {
 		tm := NewToolsManager(t.TempDir())
-		tm.platformOverride, tm.archOverride = "linux", "arm64"
+		tm.archOverride = "arm64"
 		tm.httpClient.Transport = toolsRoundTrip(func(req *http.Request) (*http.Response, error) {
 			if strings.HasSuffix(req.URL.Path, "/releases/latest") {
 				return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {"/sharkdp/fd/releases/tag/test"}}, Body: http.NoBody}, nil
@@ -230,9 +230,9 @@ func TestManagedToolCallbacksProbe(t *testing.T) {
 	}
 	t.Setenv("PI_OFFLINE", "")
 	for _, tool := range []string{"fd", "rg"} {
-		assetName := toolsTable[tool].GetAssetName("test", releaseTarget("linux", "arm64"))
+		assetName := toolsTable[tool].GetAssetName("test", releaseTarget("arm64"))
 		srv := newFakeReleaseServer(t, toolsTable[tool].Repo, "vtest", assetName, buildTarGz(t, tool, []byte("complete binary")))
-		tm := makeTestManager(t, srv, "linux", "arm64")
+		tm := makeTestManager(t, srv, "arm64")
 		result := trace{Name: "installed reuse " + tool}
 		want := filepath.Join(tm.BinDir(), tool)
 		for range 2 {

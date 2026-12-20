@@ -15,7 +15,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/resolvepath"
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
@@ -297,7 +296,6 @@ func TestFormatTreeRow_AllEntryTypes(t *testing.T) {
 }
 
 func TestFormatToolCall_PerToolFormatters(t *testing.T) {
-	t.Cleanup(resolvepath.OverridePlatform("linux")) // the fixture home is POSIX; a Windows host writes the rest of a shortened path with backslashes
 	f := newTreeRowFormatter(nil)
 	f.home = "/home/me" // deterministic shortenPath fixture
 	muted := tui.ActiveTheme().Muted

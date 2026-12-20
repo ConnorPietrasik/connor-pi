@@ -2,7 +2,6 @@ package toolchain
 
 import (
 	"archive/tar"
-	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -96,38 +95,6 @@ func TestInstallGoVerifiesAndReplacesTheManagedToolchain(t *testing.T) {
 	}
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatal("the previous managed toolchain was not replaced")
-	}
-}
-
-// The Windows release is a zip whose go command is go/bin/go.exe; the go
-// command InstallGo returns follows the archive's goos, not the host's.
-func TestInstallGoInstallsAWindowsZip(t *testing.T) {
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for name, body := range map[string]string{"go/bin/go.exe": "MZ", "go/VERSION": "go1.99.1\n"} {
-		w, err := zw.Create(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.Write([]byte(body)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	site := goSiteFor(t, "go1.99.1.windows-amd64.zip", "windows", buf.Bytes(), "")
-	defer site.Close()
-	root := t.TempDir()
-	goCommand, err := InstallGo(context.Background(), site.Client(), site.URL+"/", "go1.99.1", "windows", "amd64", root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(ManagedGoRoot(root), "bin", "go.exe"); goCommand != want {
-		t.Fatalf("go command = %q, want %q", goCommand, want)
-	}
-	if data, err := os.ReadFile(goCommand); err != nil || string(data) != "MZ" {
-		t.Fatalf("installed go.exe = %q, %v", data, err)
 	}
 }
 

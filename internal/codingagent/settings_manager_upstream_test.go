@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -412,18 +411,10 @@ func TestUpstreamSettingsManager(t *testing.T) {
 				t.Fatalf("EDITOR = %q", got)
 			}
 		})
-		t.Run("should fall back to platform defaults", func(t *testing.T) {
+		t.Run("should fall back to nano", func(t *testing.T) {
 			setEditorEnv(t, "", "")
-			// Node overrides process.platform; Go's GOOS is fixed, so the platform is the resolver's parameter.
-			// The production method passes runtime.GOOS, which the last row checks on the host.
-			for _, tc := range []struct{ goos, want string }{{"windows", "notepad"}, {"darwin", "nano"}, {"linux", "nano"}} {
-				if got := resolveExternalEditorCommand("", "", "", tc.goos); got != tc.want {
-					t.Errorf("%s = %q, want %q", tc.goos, got, tc.want)
-				}
-			}
-			want := resolveExternalEditorCommand("", "", "", runtime.GOOS)
-			if got := NewInMemorySettingsManager(Settings{}).GetExternalEditorCommand(); got != want {
-				t.Errorf("host = %q, want %q", got, want)
+			if got := NewInMemorySettingsManager(Settings{}).GetExternalEditorCommand(); got != "nano" {
+				t.Errorf("host = %q, want %q", got, "nano")
 			}
 		})
 	})

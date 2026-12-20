@@ -229,14 +229,7 @@ func optionalEnv(getenv func(string) string, name string) *string {
 	return nil
 }
 
-// nodePlatform and nodeArch report the same names as Pi's process.platform
-// and process.arch, so PiG and Pi reports describe a machine identically.
-func nodePlatform(goos string) string {
-	if goos == "windows" {
-		return "win32"
-	}
-	return goos
-}
+// nodeArch reports the same name as Pi's process.arch, so PiG and Pi reports describe a machine identically.
 
 func nodeArch(goarch string) string {
 	switch goarch {
@@ -266,9 +259,9 @@ func collectBugReportEnvironment(version string, getenv func(string) string, env
 	}
 	env := BugReportEnvironment{
 		Version:   version,
-		UserAgent: codingAgentUserAgent(version, nodePlatform(runtime.GOOS), release, nodeArch(runtime.GOARCH)),
+		UserAgent: codingAgentUserAgent(version, runtime.GOOS, release, nodeArch(runtime.GOARCH)),
 		Runtime:   "go/" + strings.TrimPrefix(runtime.Version(), "go"),
-		Platform:  nodePlatform(runtime.GOOS),
+		Platform:  runtime.GOOS,
 		Arch:      nodeArch(runtime.GOARCH),
 		OSRelease: release,
 		OSVersion: osVersion,

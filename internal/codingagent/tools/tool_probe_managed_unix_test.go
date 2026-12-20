@@ -18,10 +18,10 @@ func TestImpostorOnPathFallsThroughToTheManagedDownload(t *testing.T) {
 		archive                func(t *testing.T) []byte
 		impostors              []string
 	}{
-		{"fd", "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-apple-darwin.tar.gz", func(t *testing.T) []byte {
-			return buildTarGz(t, "fd-v9.0.0-aarch64-apple-darwin/fd", []byte("#!/bin/sh\necho 'fd 9.0.0'\n"))
+		{"fd", "sharkdp/fd", "v9.0.0", "fd-v9.0.0-aarch64-unknown-linux-musl.tar.gz", func(t *testing.T) []byte {
+			return buildTarGz(t, "fd-v9.0.0-aarch64-unknown-linux-musl/fd", []byte("#!/bin/sh\necho 'fd 9.0.0'\n"))
 		}, []string{"fd", "fdfind"}},
-		{"rg", "BurntSushi/ripgrep", "14.0.0", "ripgrep-14.0.0-aarch64-apple-darwin.tar.gz", func(t *testing.T) []byte {
+		{"rg", "BurntSushi/ripgrep", "14.0.0", "ripgrep-14.0.0-aarch64-unknown-linux-musl.tar.gz", func(t *testing.T) []byte {
 			return buildTarGz(t, "rg", []byte("#!/bin/sh\necho 'ripgrep 14.0.0'\n"))
 		}, []string{"rg"}},
 	} {
@@ -33,7 +33,7 @@ func TestImpostorOnPathFallsThroughToTheManagedDownload(t *testing.T) {
 			t.Setenv("PATH", pathDir)
 			t.Setenv("PI_OFFLINE", "")
 			srv := newFakeReleaseServer(t, tc.repo, tc.tag, tc.asset, tc.archive(t))
-			tm := makeTestManager(t, srv, "darwin", "arm64")
+			tm := makeTestManager(t, srv, "arm64")
 			if got := tm.GetToolPath(tc.tool); got != "" {
 				t.Fatalf("GetToolPath(%s) = %q, want none: the impostor on PATH is not the tool", tc.tool, got)
 			}

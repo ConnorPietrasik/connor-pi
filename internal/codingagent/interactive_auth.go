@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -313,27 +312,10 @@ func OpenBrowser(target string) { _ = openBrowser(target) }
 
 // browserCommand is the launcher command of upstream's openBrowser: no shell, the target as one argument, and Node's
 // spawn option `detached: true` (see detachLauncher) with the standard files on the NUL device (`stdio: "ignore"`).
-// On Windows cmd /c start would re-parse &, |, ^ in the URL, truncating OAuth URLs and running commands carried by a
-// server-supplied device-code URI, so rundll32 receives the URL as one argument.
 // Ports packages/coding-agent/src/utils/open-browser.ts
 func browserCommand(target string) *exec.Cmd {
-	var cmd string
-	var args []string
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = "open"
-		args = []string{target}
-	case "windows":
-		cmd = "rundll32"
-		args = []string{"url.dll,FileProtocolHandler", target}
-	default: // linux, freebsd, etc.
-		cmd = "xdg-open"
-		args = []string{target}
-	}
-
-	command := exec.Command(cmd, args...)
+	command := exec.Command("xdg-open", target)
 	command.Dir = "/"
-	// Upstream's spawn finds the launcher with libuv's search on Windows.
 	nodespawn.SetProgram(command)
 	detachLauncher(command)
 	return command

@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -84,7 +83,7 @@ func TestPackageGitInstallRootTraversalUpstream(t *testing.T) {
 				if scope == "project" {
 					root = filepath.Join(codingagent.ProjectConfigDir(f.cwd), "git")
 				}
-				_, err = packagemanager.GitCheckoutRelative(runtime.GOOS, root, ref)
+				_, err = packagemanager.GitCheckoutRelative(root, ref)
 			}
 			if err == nil || !strings.Contains(err.Error(), "outside package install root") {
 				t.Fatalf("error=%v, want outside package install root", err)

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
@@ -66,36 +65,3 @@ func packageCommand(ctx context.Context, dir, name string, args ...string) *exec
 	return crossspawn.Command(ctx, dir, name, args...)
 }
 
-// GitLongPathsEnv is env with git's core.longpaths enabled for one process on
-// Windows, which limits a path to MAX_PATH (260) unless told otherwise; a local
-// file:// Git source's checkout path embeds the whole source path and can pass
-// it. Git reads the setting from GIT_CONFIG_COUNT/KEY_n/VALUE_n (git 2.31+), so
-// the command line stays Pi's and no config file is written; it is appended
-// after any entries the environment already carries, and elsewhere env is
-// returned unchanged.
-// pig additive (D18): upstream rejects file:// sources.
-func GitLongPathsEnv(goos string, env []string) []string {
-	if goos != "windows" {
-		return env
-	}
-	// Windows names environment variables case-insensitively.
-	count, at := 0, -1
-	for i, entry := range env {
-		if name, value, ok := strings.Cut(entry, "="); ok && strings.EqualFold(name, "GIT_CONFIG_COUNT") {
-			if n, err := strconv.Atoi(value); err == nil && n >= 0 { //portlint:allow numbers git itself, not Node or Pi, defines GIT_CONFIG_COUNT as an unsigned decimal; this appends to the count the child will read
-				count, at = n, i
-			}
-		}
-	}
-	out := make([]string, 0, len(env)+3)
-	for i, entry := range env {
-		if i != at {
-			out = append(out, entry)
-		}
-	}
-	return append(out,
-		fmt.Sprintf("GIT_CONFIG_KEY_%d=core.longpaths", count),
-		fmt.Sprintf("GIT_CONFIG_VALUE_%d=true", count),
-		fmt.Sprintf("GIT_CONFIG_COUNT=%d", count+1),
-	)
-}
