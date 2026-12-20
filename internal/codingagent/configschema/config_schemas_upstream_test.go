@@ -150,7 +150,9 @@ func TestModelAndSettingsSchemasPreserveMovedGuidance(t *testing.T) {
 	settings := renderedJSON(t, "schemas/settings.schema.json")
 	contains(t, settings, "hide all startup output", "properties", "quietStartup", "description")
 	contains(t, settings, "+name and -name", "properties", "defaultTools", "description")
-	contains(t, settings, "1 to 100", "properties", "fullscreenWheelScrollLines", "description")
+	if _, ok := settings["properties"].(map[string]any)["fullscreenWheelScrollLines"]; ok {
+		t.Fatal("settings schema still documents fullscreenWheelScrollLines")
+	}
 }
 
 // "describes legacy settings migrations accurately"

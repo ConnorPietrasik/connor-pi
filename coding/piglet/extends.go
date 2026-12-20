@@ -975,9 +975,6 @@ func mergeSettingsDefaults(base, child *SettingsDefaults) *SettingsDefaults {
 	if child.QuietStartup != nil {
 		out.QuietStartup = child.QuietStartup
 	}
-	if child.TuiMode != "" {
-		out.TuiMode = child.TuiMode
-	}
 	if child.Theme != "" {
 		out.Theme = child.Theme
 	}

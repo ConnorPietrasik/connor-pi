@@ -1090,15 +1090,8 @@ func TestSettings_084DisplaySettingsRoundTripAndDefaults(t *testing.T) {
 	if got := defaultManager.GetMermaidRenderingMode(); got != "streaming" {
 		t.Fatalf("default Mermaid mode = %q, want streaming", got)
 	}
-	// settings-manager.ts:1348-1350 (Pi 1.0.0): fullscreen is the default.
-	if got := defaultManager.GetTuiMode(); got != "fullscreen" {
-		t.Fatalf("default TUI mode = %q, want fullscreen", got)
-	}
-	if got := defaultManager.GetFullscreenScrollbar(); got != "auto" {
-		t.Fatalf("default fullscreen scrollbar = %q, want auto", got)
-	}
 
-	input := []byte(`{"markdown":{"mermaid":"final"},"tuiMode":"regular","fullscreenScrollbar":"always"}`)
+	input := []byte(`{"markdown":{"mermaid":"final"}}`)
 	var settings Settings
 	if err := json.Unmarshal(input, &settings); err != nil {
 		t.Fatal(err)
@@ -1107,109 +1100,21 @@ func TestSettings_084DisplaySettingsRoundTripAndDefaults(t *testing.T) {
 	if got := manager.GetMermaidRenderingMode(); got != "final" {
 		t.Fatalf("Mermaid mode = %q, want final", got)
 	}
-	if got := manager.GetTuiMode(); got != "regular" {
-		t.Fatalf("TUI mode = %q, want regular", got)
-	}
-	if got := manager.GetFullscreenScrollbar(); got != "always" {
-		t.Fatalf("fullscreen scrollbar = %q, want always", got)
-	}
 	encoded, err := json.Marshal(settings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"mermaid":"final"`, `"tuiMode":"regular"`, `"fullscreenScrollbar":"always"`} {
+	for _, want := range []string{`"mermaid":"final"`} {
 		if !strings.Contains(string(encoded), want) {
 			t.Fatalf("encoded settings missing %s: %s", want, encoded)
 		}
 	}
 
 	merged := mergeSettings(settings, Settings{
-		Markdown:            &MarkdownSettings{Mermaid: "off"},
-		TuiMode:             "regular",
-		FullscreenScrollbar: "hidden",
+		Markdown: &MarkdownSettings{Mermaid: "off"},
 	})
-	if merged.Markdown == nil || merged.Markdown.Mermaid != "off" || merged.TuiMode != "regular" || merged.FullscreenScrollbar != "hidden" {
+	if merged.Markdown == nil || merged.Markdown.Mermaid != "off" {
 		t.Fatalf("merged display settings = %+v", merged)
-	}
-}
-
-func TestSettingsManagerFullscreenExitOutput(t *testing.T) {
-	defaults := &SettingsManager{merged: Settings{}}
-	if got := defaults.GetFullscreenExitOutput(); got != "transcript" {
-		t.Fatalf("default fullscreen exit output = %q, want transcript", got)
-	}
-	invalid := &SettingsManager{merged: Settings{FullscreenExitOutput: "invalid"}}
-	if got := invalid.GetFullscreenExitOutput(); got != "transcript" {
-		t.Fatalf("invalid fullscreen exit output = %q, want transcript", got)
-	}
-
-	var decoded Settings
-	if err := json.Unmarshal([]byte(`{"fullscreenExitOutput":"resume-hint"}`), &decoded); err != nil {
-		t.Fatal(err)
-	}
-	if got := (&SettingsManager{merged: decoded}).GetFullscreenExitOutput(); got != "resume-hint" {
-		t.Fatalf("decoded fullscreen exit output = %q, want resume-hint", got)
-	}
-	encoded, err := json.Marshal(decoded)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(encoded), `"fullscreenExitOutput":"resume-hint"`) {
-		t.Fatalf("encoded settings omit fullscreen exit output: %s", encoded)
-	}
-	if got := mergeSettings(Settings{}, decoded).FullscreenExitOutput; got != "resume-hint" {
-		t.Fatalf("merged fullscreen exit output = %q, want resume-hint", got)
-	}
-
-	dir := t.TempDir()
-	manager := NewSettingsManager(t.TempDir(), dir)
-	if err := manager.SetFullscreenExitOutput("resume-hint"); err != nil {
-		t.Fatal(err)
-	}
-	if got := NewSettingsManager(t.TempDir(), dir).GetFullscreenExitOutput(); got != "resume-hint" {
-		t.Fatalf("persisted fullscreen exit output = %q, want resume-hint", got)
-	}
-}
-
-func TestSettingsManagerFullscreenCopyOnSelect(t *testing.T) {
-	defaults := &SettingsManager{merged: Settings{}}
-	if !defaults.GetFullscreenCopyOnSelect() {
-		t.Fatal("fullscreen copy on select should default true")
-	}
-
-	var decoded Settings
-	if err := json.Unmarshal([]byte(`{"fullscreenCopyOnSelect":false}`), &decoded); err != nil {
-		t.Fatal(err)
-	}
-	if (&SettingsManager{merged: decoded}).GetFullscreenCopyOnSelect() {
-		t.Fatal("decoded fullscreen copy on select = true, want false")
-	}
-	encoded, err := json.Marshal(decoded)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(encoded), `"fullscreenCopyOnSelect":false`) {
-		t.Fatalf("encoded settings omit fullscreen copy on select: %s", encoded)
-	}
-	if got := mergeSettings(Settings{}, decoded).FullscreenCopyOnSelect; got == nil || *got {
-		t.Fatalf("merged fullscreen copy on select = %v, want false", got)
-	}
-	cloned := cloneSettings(decoded)
-	if cloned.FullscreenCopyOnSelect == nil || *cloned.FullscreenCopyOnSelect {
-		t.Fatalf("cloned fullscreen copy on select = %v, want false", cloned.FullscreenCopyOnSelect)
-	}
-	*decoded.FullscreenCopyOnSelect = true
-	if *cloned.FullscreenCopyOnSelect {
-		t.Fatal("clone aliases fullscreen copy on select")
-	}
-
-	dir := t.TempDir()
-	manager := NewSettingsManager(t.TempDir(), dir)
-	if err := manager.SetFullscreenCopyOnSelect(false); err != nil {
-		t.Fatal(err)
-	}
-	if NewSettingsManager(t.TempDir(), dir).GetFullscreenCopyOnSelect() {
-		t.Fatal("persisted fullscreen copy on select = true, want false")
 	}
 }
 
@@ -1219,28 +1124,14 @@ func TestSettingsManager_084DisplaySettingsPersist(t *testing.T) {
 	if err := sm.SetMermaidRenderingMode("final"); err != nil {
 		t.Fatal(err)
 	}
-	if err := sm.SetTuiMode("fullscreen"); err != nil {
-		t.Fatal(err)
-	}
-	if err := sm.SetFullscreenScrollbar("always"); err != nil {
-		t.Fatal(err)
-	}
 
 	reloaded := NewSettingsManager(t.TempDir(), dir)
 	if got := reloaded.GetMermaidRenderingMode(); got != "final" {
 		t.Fatalf("reloaded Mermaid mode = %q, want final", got)
 	}
-	if got := reloaded.GetTuiMode(); got != "fullscreen" {
-		t.Fatalf("reloaded TUI mode = %q, want fullscreen", got)
-	}
-	if got := reloaded.GetFullscreenScrollbar(); got != "always" {
-		t.Fatalf("reloaded fullscreen scrollbar = %q, want always", got)
-	}
 	writeSettingsClosureTrace(t,
 		settingsClosureTraceEvent{kind: "persist", subject: "mermaid-rendering", value: "final"},
-		settingsClosureTraceEvent{kind: "persist", subject: "tui-mode", value: "fullscreen"},
-		settingsClosureTraceEvent{kind: "persist", subject: "fullscreen-scrollbar", value: "always"},
-		settingsClosureTraceEvent{kind: "reload", subject: "display-settings", value: "final|fullscreen|always"},
+		settingsClosureTraceEvent{kind: "reload", subject: "display-settings", value: "final"},
 	)
 }
 
@@ -1591,11 +1482,10 @@ func TestPackageSource_ObjectFormWithoutFilters_IsFiltered(t *testing.T) {
 }
 
 // The closed literal unions of SettingsConfig/SettingsCallbacks are typed values, each with the getter default Pi gives it:
-// FullscreenExitOutput = "transcript" | "resume-hint" (settings-manager.ts:55,1358-1365), MermaidRenderingMode =
+// MermaidRenderingMode =
 // "off" | "final" | "streaming" (settings-manager.ts:79,1512-1519), outputPad 0 | 1 (settings-manager.ts:173,1488-1494).
 func TestSettingsClosedUnionsAreTypedAndKeepTheirDefaults(t *testing.T) {
-	if FullscreenExitOutputTranscript != "transcript" || FullscreenExitOutputResumeHint != "resume-hint" ||
-		MermaidRenderingOff != "off" || MermaidRenderingFinal != "final" || MermaidRenderingStreaming != "streaming" ||
+	if MermaidRenderingOff != "off" || MermaidRenderingFinal != "final" || MermaidRenderingStreaming != "streaming" ||
 		OutputPadNone != 0 || OutputPadOne != 1 {
 		t.Fatal("a union constant lost its Pi literal")
 	}
@@ -1606,9 +1496,6 @@ func TestSettingsClosedUnionsAreTypedAndKeepTheirDefaults(t *testing.T) {
 		def  any
 		want any
 	}{
-		{"fullscreenExitOutput", func(m *SettingsManager) any { return m.GetFullscreenExitOutput() },
-			func(m *SettingsManager) error { return m.SetFullscreenExitOutput(FullscreenExitOutputResumeHint) },
-			FullscreenExitOutputTranscript, FullscreenExitOutputResumeHint},
 		{"mermaid", func(m *SettingsManager) any { return m.GetMermaidRenderingMode() },
 			func(m *SettingsManager) error { return m.SetMermaidRenderingMode(MermaidRenderingOff) },
 			MermaidRenderingStreaming, MermaidRenderingOff},

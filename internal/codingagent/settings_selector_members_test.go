@@ -29,7 +29,7 @@ func TestSettingsSelectorReportsEveryCyclingRowThroughItsCallback(t *testing.T) 
 		HideThinkingBlock: false, CollapseChangelog: false,
 		DoubleEscapeAction: "tree", TreeFilterMode: "default", ShowHardwareCursor: false, EditorPaddingX: 0,
 		AutocompleteMaxVisible: 5, DefaultProjectTrust: "ask", ClearOnShrink: false, ShowTerminalProgress: false,
-		TuiMode: "regular", DefaultModel: "not set",
+		DefaultModel: "not set",
 	}
 	callbacks := SettingsCallbacks{
 		OnAutoCompactChange:            func(v bool) { record("AutoCompact")(v) },
@@ -52,7 +52,6 @@ func TestSettingsSelectorReportsEveryCyclingRowThroughItsCallback(t *testing.T) 
 		OnDefaultProjectTrustChange:    func(v string) { record("DefaultProjectTrust")(v) },
 		OnClearOnShrinkChange:          func(v bool) { record("ClearOnShrink")(v) },
 		OnShowTerminalProgressChange:   func(v bool) { record("ShowTerminalProgress")(v) },
-		OnTuiModeChange:                func(v string) { record("TuiMode")(v) },
 	}
 	list := NewSettingsSelectorComponent(config, callbacks).GetSettingsList()
 	for _, item := range list.Items() {
@@ -68,7 +67,7 @@ func TestSettingsSelectorReportsEveryCyclingRowThroughItsCallback(t *testing.T) 
 		"EditorPaddingX": "1", "EnableSkillCommands": "false", "FollowUpMode": "all",
 		"HideThinkingBlock": "true", "HttpIdleTimeoutMs": "120000", "ImageWidthCells": "80",
 		"ShowHardwareCursor": "true", "ShowImages": "false", "ShowTerminalProgress": "true", "SteeringMode": "all",
-		"Transport": "websocket", "TreeFilterMode": "no-tools", "TuiMode": "fullscreen",
+		"Transport": "websocket", "TreeFilterMode": "no-tools",
 	}
 	if settingStripped("collapse-changelog") { // a build that strips the changelog does not offer this row
 		delete(want, "CollapseChangelog")
@@ -86,7 +85,7 @@ func TestSettingsSelectorReportsEveryCyclingRowThroughItsCallback(t *testing.T) 
 // A selection change in the settings list reaches the screen through every container above the selector. A parent container consumes the selector's dirty flag before it renders the selector, so the flag must not take the list's invalidation with it: the selector's own container still has to see the list dirty and render it again.
 func TestSettingsSelectorInAContainerRedrawsAfterInput(t *testing.T) {
 	initSettingsSelectorTheme(t)
-	selector := NewSettingsSelectorComponent(SettingsConfig{AutoCompact: true, ShowImages: true, SteeringMode: "all", FollowUpMode: "all", Transport: "sse", DoubleEscapeAction: "tree", TreeFilterMode: "default", DefaultProjectTrust: "ask", TuiMode: "regular"}, SettingsCallbacks{})
+	selector := NewSettingsSelectorComponent(SettingsConfig{AutoCompact: true, ShowImages: true, SteeringMode: "all", FollowUpMode: "all", Transport: "sse", DoubleEscapeAction: "tree", TreeFilterMode: "default", DefaultProjectTrust: "ask"}, SettingsCallbacks{})
 	parent := tui.NewContainer(selector)
 	before := slices.Clone(parent.Render(80))
 	selector.GetSettingsList().HandleInput("\x1b[B")
@@ -103,7 +102,7 @@ func TestSettingsSelectorInAContainerRedrawsAfterInput(t *testing.T) {
 func TestSettingsSelectorNeedsRedrawReportsTheListWithoutClearingIt(t *testing.T) {
 	initSettingsSelectorTheme(t)
 	build := func() *SettingsSelectorComponent {
-		return NewSettingsSelectorComponent(SettingsConfig{AutoCompact: true, ShowImages: true, SteeringMode: "all", FollowUpMode: "all", Transport: "sse", DoubleEscapeAction: "tree", TreeFilterMode: "default", DefaultProjectTrust: "ask", TuiMode: "regular"}, SettingsCallbacks{})
+		return NewSettingsSelectorComponent(SettingsConfig{AutoCompact: true, ShowImages: true, SteeringMode: "all", FollowUpMode: "all", Transport: "sse", DoubleEscapeAction: "tree", TreeFilterMode: "default", DefaultProjectTrust: "ask"}, SettingsCallbacks{})
 	}
 	selector := build()
 	if !selector.SurfaceLive() {

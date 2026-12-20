@@ -270,10 +270,6 @@ type SlashContext struct {
 	SummarizeForBugReport func(modelName, hint string) (summary string, aborted bool, err error)
 	// UpstreamVersion returns the pinned Pi version. May be nil.
 	UpstreamVersion func() string
-	// CurrentTuiMode returns the running renderer's mode, independent of the saved default. Nil outside the interactive UI.
-	CurrentTuiMode func() string
-	// SwitchTuiMode switches the running renderer before the settings list saves a TUI mode, and returns false when the switch is refused. Nil outside the interactive UI.
-	SwitchTuiMode func(mode string) bool
 	// ShowSettingsSelector builds the settings selector with done and presents it, blocking until done runs. Upstream's showSelector((done) => ...) does the same.
 	ShowSettingsSelector func(build func(done func()) *SettingsSelectorComponent)
 	// PreviewTheme applies a theme setting without saving it. Used by the selector's theme submenu.

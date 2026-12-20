@@ -29,9 +29,7 @@ func TestInteractiveRendererClearOnShrinkComesFromSettings(t *testing.T) {
 			t.Setenv("PI_CLEAR_ON_SHRINK", tc.env)
 			m := newSwitchTuiProbe(t)
 			m.opts.Settings.ClearOnShrink = tc.setting
-			if !m.switchTuiMode("fullscreen", false, true) || !m.switchTuiMode("regular", false, true) {
-				t.Fatal("renderer swap refused")
-			}
+			m.tuiInst.SetClearOnShrink(m.opts.Settings.GetClearOnShrink())
 			regular, ok := m.tuiInst.(*tui.TuiMainScreen)
 			if !ok {
 				t.Fatalf("regular renderer = %T", m.tuiInst)

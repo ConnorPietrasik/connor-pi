@@ -657,52 +657,43 @@ func settingsConfig(sc *SlashContext) (SettingsConfig, error) {
 	} else if setting := sm.GetThemeSetting(); setting != nil && *setting != "" {
 		currentTheme = *setting
 	}
-	tuiMode := sm.GetTuiMode()
-	if sc.CurrentTuiMode != nil {
-		tuiMode = tui.TuiMode(sc.CurrentTuiMode())
-	}
 	return SettingsConfig{
-		AutoCompact:                sm.GetCompactionEnabled(),
-		DefaultModel:               defaultModel,
-		CurrentModel:               current,
-		AvailableDefaultModels:     available,
-		ShowImages:                 sm.GetShowImages(),
-		ImageWidthCells:            sm.GetImageWidthCells(),
-		AutoResizeImages:           sm.GetImageAutoResize(),
-		BlockImages:                sm.GetBlockImages(),
-		EnableSkillCommands:        sm.GetEnableSkillCommands(),
-		SteeringMode:               sm.GetSteeringMode(),
-		FollowUpMode:               sm.GetFollowUpMode(),
-		Transport:                  sm.GetTransport(),
-		HttpIdleTimeoutMs:          httpIdleTimeoutMs,
-		CacheWarmingMode:           sm.GetCacheWarmingMode(),
-		ThinkingLevel:              string(thinkingLevel),
-		AvailableThinkingLevels:    thinkingLevels,
-		ModelThinkingLevels:        maps.Clone(settings.ModelThinkingLevels),
-		CurrentTheme:               currentTheme,
-		TerminalTheme:              tui.GetTerminalTheme(),
-		AvailableThemes:            tui.ActiveThemeRegistry().Names(),
-		HideThinkingBlock:          sm.GetHideThinkingBlock(),
-		MermaidRenderingMode:       sm.GetMermaidRenderingMode(),
-		CollapseChangelog:          sm.GetCollapseChangelog(),
-		DoubleEscapeAction:         sm.GetDoubleEscapeAction(),
-		TreeFilterMode:             sm.GetTreeFilterMode(),
-		ShowHardwareCursor:         sm.GetShowHardwareCursor(),
-		EditorPaddingX:             sm.GetEditorPaddingX(),
-		OutputPad:                  sm.GetOutputPad(),
-		AutocompleteMaxVisible:     sm.GetAutocompleteMaxVisible(),
-		QuietStartup:               sm.GetQuietStartup(),
-		DefaultProjectTrust:        string(sm.GetDefaultProjectTrust()),
-		ClearOnShrink:              sm.GetClearOnShrink(),
-		ShowTerminalProgress:       sm.GetShowTerminalProgress(),
-		TuiMode:                    string(tuiMode),
-		FullscreenExitOutput:       sm.GetFullscreenExitOutput(),
-		FullscreenScrollbar:        sm.GetFullscreenScrollbar(),
-		FullscreenCopyOnSelect:     sm.GetFullscreenCopyOnSelect(),
-		FullscreenWheelScrollLines: sm.GetFullscreenWheelScrollLines(),
-		Warnings:                   sm.GetWarnings(),
-		Notices:                    sm.GetNotices(),
-		MaskSecretInput:            settings.GetMaskSecretInput(),
+		AutoCompact:             sm.GetCompactionEnabled(),
+		DefaultModel:            defaultModel,
+		CurrentModel:            current,
+		AvailableDefaultModels:  available,
+		ShowImages:              sm.GetShowImages(),
+		ImageWidthCells:         sm.GetImageWidthCells(),
+		AutoResizeImages:        sm.GetImageAutoResize(),
+		BlockImages:             sm.GetBlockImages(),
+		EnableSkillCommands:     sm.GetEnableSkillCommands(),
+		SteeringMode:            sm.GetSteeringMode(),
+		FollowUpMode:            sm.GetFollowUpMode(),
+		Transport:               sm.GetTransport(),
+		HttpIdleTimeoutMs:       httpIdleTimeoutMs,
+		CacheWarmingMode:        sm.GetCacheWarmingMode(),
+		ThinkingLevel:           string(thinkingLevel),
+		AvailableThinkingLevels: thinkingLevels,
+		ModelThinkingLevels:     maps.Clone(settings.ModelThinkingLevels),
+		CurrentTheme:            currentTheme,
+		TerminalTheme:           tui.GetTerminalTheme(),
+		AvailableThemes:         tui.ActiveThemeRegistry().Names(),
+		HideThinkingBlock:       sm.GetHideThinkingBlock(),
+		MermaidRenderingMode:    sm.GetMermaidRenderingMode(),
+		CollapseChangelog:       sm.GetCollapseChangelog(),
+		DoubleEscapeAction:      sm.GetDoubleEscapeAction(),
+		TreeFilterMode:          sm.GetTreeFilterMode(),
+		ShowHardwareCursor:      sm.GetShowHardwareCursor(),
+		EditorPaddingX:          sm.GetEditorPaddingX(),
+		OutputPad:               sm.GetOutputPad(),
+		AutocompleteMaxVisible:  sm.GetAutocompleteMaxVisible(),
+		QuietStartup:            sm.GetQuietStartup(),
+		DefaultProjectTrust:     string(sm.GetDefaultProjectTrust()),
+		ClearOnShrink:           sm.GetClearOnShrink(),
+		ShowTerminalProgress:    sm.GetShowTerminalProgress(),
+		Warnings:                sm.GetWarnings(),
+		Notices:                 sm.GetNotices(),
+		MaskSecretInput:         settings.GetMaskSecretInput(),
 	}, nil
 }
 
@@ -850,30 +841,6 @@ func settingsHandlerTUI(sc *SlashContext, config SettingsConfig) error {
 			},
 			OnShowTerminalProgressChange: func(enabled bool) {
 				applied("terminal-progress", boolSettingValue(enabled), sm.SetShowTerminalProgress(enabled))
-			},
-			OnTuiModeChange: func(mode string) {
-				// Pi's onTuiModeChange saves the mode only after the renderer switches; a refused switch keeps the running mode and the saved default.
-				if sc.SwitchTuiMode != nil && !sc.SwitchTuiMode(mode) {
-					if sc.CurrentTuiMode != nil {
-						selector.GetSettingsList().UpdateValue("tui-mode", sc.CurrentTuiMode())
-					}
-					return
-				}
-				if applied("tui-mode", mode, sm.SetTuiMode(tui.TuiMode(mode))) && sc.CurrentTuiMode != nil {
-					selector.GetSettingsList().UpdateValue("tui-mode", sc.CurrentTuiMode())
-				}
-			},
-			OnFullscreenExitOutputChange: func(output FullscreenExitOutput) {
-				applied("fullscreen-exit-output", string(output), sm.SetFullscreenExitOutput(output))
-			},
-			OnFullscreenScrollbarChange: func(mode string) {
-				applied("fullscreen-scrollbar", mode, sm.SetFullscreenScrollbar(mode))
-			},
-			OnFullscreenCopyOnSelectChange: func(enabled bool) {
-				applied("fullscreen-copy-on-select", boolSettingValue(enabled), sm.SetFullscreenCopyOnSelect(enabled))
-			},
-			OnFullscreenWheelScrollLinesChange: func(lines WheelScrollLines) {
-				applied("fullscreen-wheel-scroll-lines", wheelScrollLinesLabel(lines), sm.SetFullscreenWheelScrollLines(lines))
 			},
 			OnWarningsChange: func(warnings WarningSettings) {
 				applied("warnings", "configure", sm.SetWarnings(warnings))

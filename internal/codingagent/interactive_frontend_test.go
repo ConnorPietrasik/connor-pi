@@ -111,10 +111,10 @@ func (s *fakeFrontendSession) toolOps() []frontend.Op {
 	return ops
 }
 
-func newFrontendProbe(t *testing.T, fe frontend.Frontend, tuiMode string) (*InteractiveMode, *bytes.Buffer) {
+func newFrontendProbe(t *testing.T, fe frontend.Frontend) (*InteractiveMode, *bytes.Buffer) {
 	t.Helper()
 	var out bytes.Buffer
-	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe, TuiMode: tuiMode}, &out)
+	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe}, &out)
 	m.openFrontend()
 	m.mountInteractiveTui(true)
 	t.Cleanup(func() { m.teardownCurrentTui(); m.stopInteractiveTui(); m.backgroundTasks.Wait() })
@@ -123,8 +123,8 @@ func newFrontendProbe(t *testing.T, fe frontend.Frontend, tuiMode string) (*Inte
 
 func TestFrontendSessionDrawsTheRunInsteadOfTheTerminal(t *testing.T) {
 	session := &fakeFrontendSession{}
-	m, out := newFrontendProbe(t, &fakeFrontend{session: session}, "fullscreen")
-	if m.surface == nil || m.tuiInst != tui.TUI(m.surface) || m.altScreen != nil {
+	m, out := newFrontendProbe(t, &fakeFrontend{session: session})
+	if m.surface == nil || m.tuiInst != tui.TUI(m.surface) {
 		t.Fatalf("renderer = %T, want the surface renderer", m.tuiInst)
 	}
 	card := tui.NewToolExecutionComponent("bash", "expr 20 + 22", nil, tui.ToolExecutionOptions{}, nil, nil, "")
@@ -169,7 +169,7 @@ func TestFrontendToolCardCarriesTheResultsImages(t *testing.T) {
 			session := &fakeFrontendSession{}
 			var out bytes.Buffer
 			manager := NewInMemorySettingsManager(Settings{ShowImages: &show, ImageWidthCells: 24})
-			m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: &fakeFrontend{session: session}, TuiMode: "fullscreen", SettingsManager: manager}, &out)
+			m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: &fakeFrontend{session: session}, SettingsManager: manager}, &out)
 			m.openFrontend()
 			m.mountInteractiveTui(true)
 			t.Cleanup(func() { m.teardownCurrentTui(); m.stopInteractiveTui(); m.backgroundTasks.Wait() })
@@ -211,7 +211,7 @@ func TestFrontendUserMessageCarriesItsImages(t *testing.T) {
 	}
 	data := base64.StdEncoding.EncodeToString(pngBytes.Bytes())
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "fullscreen")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	userText := func() []frontend.MarkdownText {
 		var out []frontend.MarkdownText
 		for _, frame := range session.frames {
@@ -259,7 +259,7 @@ func TestFrontendUserMessageCarriesItsImages(t *testing.T) {
 // streaming, and no other message.
 func TestFrontendMarksOnlyTheGeneratingMessageAsStreaming(t *testing.T) {
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "fullscreen")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	done, live := m.newAssistantMessageBlock(messageMeta{}), m.newAssistantMessageBlock(messageMeta{})
 	done.SetTextDelta("earlier")
 	live.SetTextDelta("now")
@@ -298,7 +298,7 @@ func TestFrontendThatDeclinesLeavesTheANSIRenderer(t *testing.T) {
 		{name: "failed", fe: &fakeFrontend{err: errors.New("no tty")}, warning: "Native rendering is unavailable: no tty"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m, out := newFrontendProbe(t, tc.fe, "regular")
+			m, out := newFrontendProbe(t, tc.fe)
 			if m.surface != nil {
 				t.Fatal("a frontend without a session installed the surface renderer")
 			}
@@ -316,11 +316,11 @@ func TestFrontendThatDeclinesLeavesTheANSIRenderer(t *testing.T) {
 }
 
 func TestFrontendFallbackRepaintsWithTheConfiguredRenderer(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
-		t.Run(mode, func(t *testing.T) {
+	{
+		t.Run("regular", func(t *testing.T) {
 			session := &fakeFrontendSession{}
 			fe := &fakeFrontend{session: session}
-			m, out := newFrontendProbe(t, fe, mode)
+			m, out := newFrontendProbe(t, fe)
 			m.chatContainer.Add(tui.NewText("before fallback"))
 			m.tuiInst.Render()
 			if out.Len() != 0 {
@@ -337,8 +337,8 @@ func TestFrontendFallbackRepaintsWithTheConfiguredRenderer(t *testing.T) {
 			if m.surface != nil || session.closed != 1 {
 				t.Fatalf("surface = %v, closed = %d", m.surface, session.closed)
 			}
-			if (m.altScreen != nil) != (mode == "fullscreen") {
-				t.Fatalf("renderer after fallback = %T, want %s", m.tuiInst, mode)
+			if _, ok := m.tuiInst.(*tui.TuiMainScreen); !ok {
+				t.Fatalf("renderer after fallback = %T, want the main-screen renderer", m.tuiInst)
 			}
 			if !strings.Contains(stripANSITest(out.String()), "before fallback") {
 				t.Fatalf("fallback did not repaint the transcript: %q", out.String())
@@ -360,7 +360,7 @@ func TestFrontendFallbackRepaintsWithTheConfiguredRenderer(t *testing.T) {
 func TestFrontendSessionIsReportedToExtensions(t *testing.T) {
 	probe := func(t *testing.T, fe *fakeFrontend) (*InteractiveMode, *subprocess.UIBridge, chan bool) {
 		var out bytes.Buffer
-		m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe, TuiMode: "regular"}, &out)
+		m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe}, &out)
 		bridge := subprocess.NewUIBridge(func() {})
 		pushed := make(chan bool, 4)
 		bridge.OnStateChanged = func() { pushed <- bridge.Snapshot(nil, 0, false).Frontend }
@@ -409,16 +409,6 @@ func TestFrontendSessionIsReportedToExtensions(t *testing.T) {
 	})
 }
 
-func TestFrontendKeepsTheScreenAgainstATuiModeSwitch(t *testing.T) {
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: &fakeFrontendSession{}}, "regular")
-	if m.switchTuiMode("fullscreen", false, true) {
-		t.Fatal("switch replaced the frontend renderer")
-	}
-	if m.surface == nil || m.tuiInst != tui.TUI(m.surface) {
-		t.Fatalf("renderer = %T", m.tuiInst)
-	}
-}
-
 // Tern answers the hello while PiG is still starting, when input goes to the
 // startup editor, and sends events once the input loop runs. Neither reaches
 // the editor.
@@ -426,7 +416,7 @@ func TestFrontendInputNeverReachesTheEditor(t *testing.T) {
 	for _, path := range []string{"startup", "loop"} {
 		t.Run(path, func(t *testing.T) {
 			session := &fakeFrontendSession{}
-			m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "regular")
+			m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 			send := func(data string) {
 				if path == "startup" {
 					m.handleStartupInput(inputChunk{data: []byte(data)}, false)
@@ -451,7 +441,7 @@ func TestFrontendInputNeverReachesTheEditor(t *testing.T) {
 
 func TestFrontendSessionClosesOnceAtTeardown(t *testing.T) {
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "regular")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	m.stopInteractiveTui()
 	m.stopInteractiveTui()
 	if session.closed != 1 {
@@ -466,7 +456,7 @@ func TestFrontendFramesCarryTheThemeAcrossSwitches(t *testing.T) {
 	restoreStartupTheme(t)
 	tui.SetTheme("dark")
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "regular")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	themes := func(from int) []string {
 		var names []string
 		for _, frame := range session.frames[from:] {
@@ -535,7 +525,7 @@ func TestFrontendThemeFollowsTheTerminalAppearance(t *testing.T) {
 			manager := NewInMemorySettingsManager(Settings{Theme: tc.setting})
 			session := &fakeFrontendSession{}
 			out := new(syncedBuffer)
-			m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: &fakeFrontend{session: session}, TuiMode: "regular", Settings: manager.Get(), SettingsManager: manager}, out)
+			m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: &fakeFrontend{session: session}, Settings: manager.Get(), SettingsManager: manager}, out)
 			m.openFrontend()
 			m.mountInteractiveTui(true)
 			ctx := t.Context()
@@ -605,7 +595,7 @@ func (term *turnTerminal) Write(data []byte) (int, error) {
 func TestFrontendTerminalWritesTakeTurns(t *testing.T) {
 	term := &turnTerminal{entered: make(chan struct{}, 1), release: make(chan struct{})}
 	fe := &fakeFrontend{session: &fakeFrontendSession{}}
-	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe, TuiMode: "regular"}, term)
+	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe}, term)
 	m.openFrontend()
 	t.Cleanup(func() { m.teardownCurrentTui(); m.stopInteractiveTui(); m.backgroundTasks.Wait() })
 	frame := "\x1b_tsp;f;{\"sf\":\"pig\",\"s\":1,\"ops\":[]}\x1b\\"
@@ -748,7 +738,7 @@ func newFrontendEditorProbe(t *testing.T) (*InteractiveMode, *fakeFrontend, *fak
 	t.Helper()
 	session := &fakeFrontendSession{}
 	fe := &fakeFrontend{session: session}
-	m, _ := newFrontendProbe(t, fe, "regular")
+	m, _ := newFrontendProbe(t, fe)
 	m.tuiInst.SetFocus(m.editor)
 	m.setupEditorSubmitHandler(t.Context())
 	return m, fe, session

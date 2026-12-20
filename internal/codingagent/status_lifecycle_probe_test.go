@@ -27,7 +27,7 @@ func TestStatusLifecycleProbe(t *testing.T) {
 		Phases        []phase `json:"phases"`
 	}
 	var traces []trace
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		for _, editorMode := range []string{"standalone", "embedded", "custom"} {
 			embedded := editorMode == "embedded"
 			remote := editorMode == "custom"
@@ -37,7 +37,6 @@ func TestStatusLifecycleProbe(t *testing.T) {
 					if remote {
 						m.setRemoteEditor(&fakeRemoteEditor{})
 					}
-					m.opts.TuiMode = mode
 					m.tuiInst.SetClearOnShrink(clearOnShrink)
 					t.Cleanup(func() { m.clearStatusIndicator("") })
 					result := trace{Mode: mode, Embedded: embedded, Remote: remote, ClearOnShrink: clearOnShrink}

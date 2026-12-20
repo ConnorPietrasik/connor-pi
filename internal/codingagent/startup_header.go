@@ -34,9 +34,6 @@ func (m *InteractiveMode) fillHeaderContainer(box *tui.Container) {
 		box.Add(m.extHeader)
 		box.Add(tui.NewSpacer(1))
 	}
-	if m.altScreen != nil {
-		m.showFullscreenModelScopeNotice(box)
-	}
 }
 
 // mountStartupHeader builds the built-in header and adds it to the header container. Startup calls it once the terminal's colors were reported or the query timed out, because the header bakes theme colors into its text (interactive-mode.ts init(), after waitForTerminalColors).

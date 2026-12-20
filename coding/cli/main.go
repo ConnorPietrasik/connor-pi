@@ -1686,8 +1686,7 @@ func Main(cliArgs []string, options *MainOptions) {
 			return pigsdk.EnsureSynced(codingagent.ConfigRoot())
 		}
 	}
-	// Pi main.ts:943-944 forwards parsed.tuiMode and parsed.useTheme, including an empty theme name.
-	iopts.TuiMode = flags.TuiMode
+	// Pi main.ts:943-944 forwards parsed.useTheme, including an empty theme name.
 	iopts.InitialThemeSetting = flags.UseTheme
 	iopts.ProgramResumeToken = programResumeToken
 	iopts.ProgramResumeFlags = flags.ResumeFlags
@@ -1729,7 +1728,7 @@ func Main(cliArgs []string, options *MainOptions) {
 // startupBenchmarkMode is the part of interactive mode the startup benchmark drives.
 type startupBenchmarkMode interface {
 	Init(ctx context.Context) error
-	Stop(fullscreenExitOutput ...codingagent.FullscreenExitOutput) error
+	Stop() error
 }
 
 // runStartupBenchmark initializes interactive mode, gives the terminal input reader 150 ms to consume the terminal's query

@@ -60,7 +60,7 @@ func TestExitFrameRequestedByTheExitIsPaintedInsideTheDrain(t *testing.T) {
 		{"ctrl+d after a run", true, true, 0, keys("\x04")},
 		{"SIGTERM", false, false, 0, signalChild(syscall.SIGTERM)},
 	}
-	for _, tuiMode := range []string{"regular", "fullscreen"} {
+	for _, tuiMode := range []string{"regular"} {
 		for _, end := range ends {
 			t.Run(fmt.Sprintf("%s in %s", end.name, tuiMode), func(t *testing.T) {
 				child := startExitBytesChild(t, true, end.run, exitBytesTuiModeEnv+"="+tuiMode)
@@ -102,7 +102,7 @@ func TestExitSignalDisposeFrameIsPaintedInsideTheDrain(t *testing.T) {
 		colorSchemeOff = "\x1b[?2031l"
 		progressClear  = "\x1b]9;4;0\x07"
 	)
-	for _, tuiMode := range []string{"regular", "fullscreen"} {
+	for _, tuiMode := range []string{"regular"} {
 		for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
 			t.Run(fmt.Sprintf("%v in %s", sig, tuiMode), func(t *testing.T) {
 				child := startExitBytesChild(t, true, false, exitBytesTuiModeEnv+"="+tuiMode, exitBytesRuntimeEnv+"=true", exitBytesSlowDisposeEnv+"=true")

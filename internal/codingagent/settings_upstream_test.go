@@ -229,42 +229,6 @@ func TestSettingsManagerOriginalValues(t *testing.T) {
 		settingsEqual(t, string(NewSettingsManager(sm.CWD(), sm.AgentDir()).GetCacheWarmingMode()), "off")
 		assertSettingsFileJSON(t, sm.GlobalPath(), `{"cacheWarming":"off"}`)
 	})
-	// .upstream/v1.0.0/packages/coding-agent/test/settings-manager.test.ts:481
-	t.Run("defaults to fullscreen and persists regular mode", func(t *testing.T) {
-		sm := writeSettingsLayers(t, `{}`, `{}`)
-		settingsEqual(t, sm.GetTuiMode(), tui.TuiModeFullscreen)
-		settingsOK(t, sm.SetTuiMode("regular"))
-		settingsOK(t, sm.Flush())
-		settingsEqual(t, sm.GetTuiMode(), tui.TuiModeRegular)
-		assertSettingsFileJSON(t, sm.GlobalPath(), `{"tuiMode":"regular"}`)
-	})
-	for _, tc := range []struct{ name, initial string }{
-		// .upstream/v1.0.0/packages/coding-agent/test/settings-manager.test.ts:494
-		{"falls back to fullscreen for unsupported values", `{"tuiMode":"other"}`},
-		// .upstream/v1.0.0/packages/coding-agent/test/settings-manager.test.ts:502
-		{"does not recognize the old uiMode setting", `{"uiMode":"regular"}`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			settingsEqual(t, writeSettingsLayers(t, tc.initial, `{}`).GetTuiMode(), tui.TuiModeFullscreen)
-		})
-	}
-	// .upstream/v0.99.1/packages/coding-agent/test/settings-manager.test.ts:511
-	t.Run("validates and persists fullscreen settings", func(t *testing.T) {
-		sm := writeSettingsLayers(t, `{}`, `{}`)
-		settingsEqual(t, sm.GetFullscreenExitOutput(), FullscreenExitOutputTranscript)
-		settingsEqual(t, sm.GetFullscreenScrollbar(), "auto")
-		settingsEqual(t, sm.GetFullscreenCopyOnSelect(), true)
-		settingsOK(t, sm.SetFullscreenExitOutput("resume-hint"))
-		settingsOK(t, sm.SetFullscreenScrollbar("hidden"))
-		settingsOK(t, sm.SetFullscreenCopyOnSelect(false))
-		settingsOK(t, sm.Flush())
-		assertSettingsFileJSON(t, sm.GlobalPath(), `{"fullscreenExitOutput":"resume-hint","fullscreenScrollbar":"hidden","fullscreenCopyOnSelect":false}`)
-		writeSettingsFixture(t, sm.GlobalPath(), `{"fullscreenExitOutput":"nothing","fullscreenScrollbar":"sometimes"}`)
-		sm = NewSettingsManager(sm.CWD(), sm.AgentDir())
-		settingsEqual(t, sm.GetFullscreenExitOutput(), FullscreenExitOutputTranscript)
-		settingsEqual(t, sm.GetFullscreenScrollbar(), "auto")
-		settingsEqual(t, sm.GetFullscreenCopyOnSelect(), true)
-	})
 	// .upstream/v0.99.1/packages/coding-agent/test/settings-manager.test.ts:558
 	t.Run("should default to 1 and persist binary values", func(t *testing.T) {
 		sm := writeSettingsLayers(t, `{}`, `{}`)

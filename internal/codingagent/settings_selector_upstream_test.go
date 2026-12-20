@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -29,51 +28,6 @@ func initSettingsSelectorTheme(t *testing.T) {
 func TestSettingsSelectorUpstream(t *testing.T) {
 	initSettingsSelectorTheme(t)
 
-	// packages/coding-agent/test/settings-selector.test.ts:24
-	t.Run("cycles through fullscreen settings", func(t *testing.T) {
-		var exitOutput, scrollbar, copyOnSelect, wheelScrollLines []string
-		config := SettingsConfig{
-			FullscreenExitOutput:       "transcript",
-			FullscreenScrollbar:        "auto",
-			FullscreenCopyOnSelect:     true,
-			FullscreenWheelScrollLines: WheelScrollLines{Lines: 7},
-			DefaultModel:               "not set",
-		}
-		callbacks := SettingsCallbacks{
-			OnFullscreenExitOutputChange:   func(output FullscreenExitOutput) { exitOutput = append(exitOutput, string(output)) },
-			OnFullscreenScrollbarChange:    func(mode string) { scrollbar = append(scrollbar, mode) },
-			OnFullscreenCopyOnSelectChange: func(enabled bool) { copyOnSelect = append(copyOnSelect, fmt.Sprint(enabled)) },
-			OnFullscreenWheelScrollLinesChange: func(lines WheelScrollLines) {
-				wheelScrollLines = append(wheelScrollLines, wheelScrollLinesLabel(lines))
-			},
-		}
-		cycle := func(label string, count int) {
-			list := NewSettingsSelectorComponent(config, callbacks).GetSettingsList()
-			for _, char := range label {
-				list.HandleInput(string(char))
-			}
-			for range count {
-				list.HandleInput("\r")
-			}
-		}
-		cycle("Fullscreen exit output", 2)
-		if want := []string{"resume-hint", "transcript"}; !slices.Equal(exitOutput, want) {
-			t.Fatalf("exit output changes = %v, want %v", exitOutput, want)
-		}
-		cycle("Fullscreen scrollbar", 3)
-		if want := []string{"always", "hidden", "auto"}; !slices.Equal(scrollbar, want) {
-			t.Fatalf("scrollbar changes = %v, want %v", scrollbar, want)
-		}
-		cycle("Fullscreen copy on select", 2)
-		if want := []string{"false", "true"}; !slices.Equal(copyOnSelect, want) {
-			t.Fatalf("copy on select changes = %v, want %v", copyOnSelect, want)
-		}
-		// #9758: custom values from settings.json stay in the cycle.
-		cycle("Fullscreen wheel scrolling", 3)
-		if want := []string{"10", "auto", "1"}; !slices.Equal(wheelScrollLines, want) {
-			t.Fatalf("wheel scroll lines changes = %v, want %v", wheelScrollLines, want)
-		}
-	})
 	// packages/coding-agent/test/settings-selector.test.ts:65: the system theme comes first, then automatic.
 	t.Run("keeps the configured fixed theme marked while browsing", func(t *testing.T) {
 		config := SettingsConfig{DefaultModel: "not set", CurrentTheme: "dark", TerminalTheme: "dark", AvailableThemes: []string{"system", "dark", "light"}}

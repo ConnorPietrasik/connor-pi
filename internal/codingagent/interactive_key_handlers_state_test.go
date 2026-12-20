@@ -389,10 +389,9 @@ func TestSetupKeyHandlersBashModeFollowsTheEditorText(t *testing.T) {
 	}
 }
 
-// app.message.copy runs handleCopyCommand({ flashConfirmation: true, preferSelection: true }) (interactive-mode.ts:3090-3093): the fullscreen renderer flashes
-// "Copied!" and the status line stays empty, and every other renderer shows the status line.
-func TestSetupKeyHandlersCopyConfirmsWithAFlashOnlyInFullscreen(t *testing.T) {
-	for _, fullscreen := range []bool{false, true} {
+// app.message.copy runs handleCopyCommand({ flashConfirmation: true, preferSelection: true }) (interactive-mode.ts:3090-3093) and shows the status line.
+func TestSetupKeyHandlersCopyConfirmsWithAStatusLine(t *testing.T) {
+	for range 1 {
 		mode := &InteractiveMode{
 			editor:        tui.NewEditor(),
 			keybindings:   DefaultKeybindingsManager(),
@@ -401,22 +400,12 @@ func TestSetupKeyHandlersCopyConfirmsWithAFlashOnlyInFullscreen(t *testing.T) {
 			chatContainer: tui.NewContainer(),
 			copyClipboard: func(string) error { return nil },
 		}
-		if fullscreen {
-			renderer := tui.NewTuiAltScreenWithOutput(io.Discard, 40, 6, tui.TuiAltScreenOptions{})
-			renderer.SetCopyOnSelect(false)
-			mode.tuiInst, mode.altScreen = renderer, renderer
-		} else {
-			mode.tuiInst = tui.NewWithOutput(io.Discard, 40, 6)
-		}
+		mode.tuiInst = tui.NewWithOutput(io.Discard, 40, 6)
 		if err := mode.dispatchKey(context.Background(), "\x18"); err != nil {
 			t.Fatal(err)
 		}
-		want := "Copied last agent message to clipboard"
-		if fullscreen {
-			want = ""
-		}
-		if mode.lastStatusMessage != want {
-			t.Errorf("fullscreen %v: status %q, want %q", fullscreen, mode.lastStatusMessage, want)
+		if mode.lastStatusMessage != "Copied last agent message to clipboard" {
+			t.Errorf("status %q, want %q", mode.lastStatusMessage, "Copied last agent message to clipboard")
 		}
 	}
 }

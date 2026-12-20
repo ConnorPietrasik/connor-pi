@@ -16,12 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/coding/extension"
 
 	"github.com/Pi-in-Go/PiG/coding/piglogin"
-	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/tui"
-	"github.com/Pi-in-Go/PiG/tui/widthx"
 )
 
 // logoTestClock is a manual clock for the animation.
@@ -110,7 +107,6 @@ func newLogoClickMode(t *testing.T, width, height int) (*InteractiveMode, *tui.T
 		keybindings:   km,
 		extHeader:     newSpecialLinesComponent(nil),
 		tuiInst:       alt,
-		altScreen:     alt,
 		editor:        tui.NewEditor(),
 		isIdle:        true,
 		chatContainer: tui.NewContainer(),
@@ -175,228 +171,17 @@ func clickCell(t *testing.T, m *InteractiveMode, column, row int) {
 	}
 }
 
-// interactive-mode.ts BuiltInHeader.handleMouse and pi-logo-animation(.lazy).ts: a click on the header logo opens the
-// fullscreen animation, escape plays the exit, and the overlay closes and returns focus once the pig has landed.
-func TestClickingTheHeaderPigPlaysTheAnimation(t *testing.T) {
-	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	m, alt := newLogoClickMode(t, 100, 30)
-	// The header starts on the second screen row (after the spacer); the pig head is its cells 1 to HeadCells on its first
-	// HeadRows lines.
-	clickCell(t, m, 1+piglogin.HeadCells, 1)
-	if m.logoAnimationPlaying {
-		t.Fatal("a click on the version started the animation")
-	}
-	clickCell(t, m, 3, 2)
-	if !m.logoAnimationPlaying {
-		t.Fatal("a click on the pig did not start the animation")
-	}
-	runOwnerTasks(t, m, func() bool { return m.logoAnimation != nil })
-	if !alt.HasOverlay() || alt.GetFocusedComponent() != tui.Component(m.logoAnimation) {
-		t.Fatal("the animation is not a focused overlay")
-	}
-	animation := m.logoAnimation
-	if o := animation.options; o.logoColumn != 1 || o.logoRow != 1 || o.clearColumns != piglogin.HeadCells || o.clearRows != piglogin.HeadRows {
-		t.Fatalf("logo = (%d, %d) %dx%d, want the head at (1, 1)", o.logoColumn, o.logoRow, o.clearColumns, o.clearRows)
-	}
-	head := piglogin.HeadLines(piglogin.Default(), tui.TerminalColorModeTrueColor)
-	if len(animation.options.screen) != 30 || !strings.HasPrefix(stripANSITest(animation.options.screen[1]), " "+stripANSITest(head[0])) {
-		t.Fatalf("the captured screen is not the rendered frame: %q", animation.options.screen[:3])
-	}
-	// A second click on the header while it plays does nothing: the drawn overlay takes the mouse.
-	alt.Render()
-	clickCell(t, m, 3, 2)
-	if m.logoAnimation != animation || animation.exit == nil {
-		t.Fatal("a click on the overlay did not start the exit")
-	}
-	if err := m.dispatchKey(t.Context(), "\x1b"); err != nil {
-		t.Fatal(err)
-	}
-	runOwnerTasks(t, m, func() bool { return !m.logoAnimationPlaying })
-	if alt.HasOverlay() || m.logoAnimation != nil {
-		t.Fatal("skipping the exit left the overlay open")
-	}
-	select {
-	case <-animation.timerDone:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the frame timer kept running")
-	}
-}
 
-// interactive-mode.ts BuiltInHeader.handleMouse accepts a click on every cell of the logo's two lines after the padding
-// column (x 1 to 4 of Pi's 4-cell logo). D87 widens that to every cell of PiG's pig head (x 1 to piglogin.HeadCells on its
-// piglogin.HeadRows lines), so each of its cells plays the animation and the padding column, the gap before the text, the
-// spacer above and the line below do not.
-func TestEveryCellOfTheHeaderPigPlaysTheAnimation(t *testing.T) {
-	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	m, alt := newLogoClickMode(t, 100, 30)
-	below := 1 + piglogin.HeadRows
-	for _, cell := range [][2]int{{0, 1}, {0, below - 1}, {1 + piglogin.HeadCells, 1}, {1 + piglogin.HeadCells, below - 1}, {1, below}, {piglogin.HeadCells, below}, {1, 0}} {
-		clickCell(t, m, cell[0], cell[1])
-		if m.logoAnimationPlaying {
-			t.Fatalf("a click on screen cell %v outside the pig played the animation", cell)
-		}
-	}
-	for row := 1; row < below; row++ {
-		for column := 1; column <= piglogin.HeadCells; column++ {
-			// A quick second press on the same word selects it (tui-alt-screen.ts getClickCount); a press on the blank
-			// spacer line between keeps each click a single click.
-			clickCell(t, m, 99, 0)
-			clickCell(t, m, column, row)
-			if !m.logoAnimationPlaying {
-				t.Fatalf("a click on screen cell (%d, %d) of the pig did not play the animation", column, row)
-			}
-			runOwnerTasks(t, m, func() bool { return m.logoAnimation != nil })
-			// Close twice: the second close skips the exit, so the overlay hides and the next click can play.
-			m.logoAnimation.close()
-			m.logoAnimation.close()
-			if m.logoAnimationPlaying || alt.HasOverlay() {
-				t.Fatal("skipping the exit left the animation playing")
-			}
-			alt.Render()
-		}
-	}
-}
 
-// Pi sets onLogoClick only on its built-in header when it draws the logo (interactive-mode.ts:1058), and an extension's
-// setHeader replaces that component. PiG's pig is clickable only while the built-in header draws the sprite.
-func TestHeaderPigClickNeedsTheBuiltInSprite(t *testing.T) {
-	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	t.Run("extension header", func(t *testing.T) {
-		m, _ := newLogoClickMode(t, 100, 30)
-		ui := &ExtUIContext{m: m}
-		ui.SetHeader(extension.FrameHeader([]string{"custom header", "second line"}, 0))
-		m.tuiInst.Render()
-		clickCell(t, m, 3, 2)
-		if m.logoAnimationPlaying {
-			t.Fatal("a replaced header played the animation")
-		}
-		// setHeader(undefined) restores the built-in header and its pig.
-		ui.SetHeader(nil)
-		m.tuiInst.Render()
-		clickCell(t, m, 3, 2)
-		if !m.logoAnimationPlaying {
-			t.Fatal("the restored built-in header did not play the animation")
-		}
-	})
-	// Pi draws no logo in Apple Terminal (supportsPiLogo) and sets no onLogoClick there; the text mark stands in for its
-	// wordmark.
-	t.Run("text mark in Apple Terminal", func(t *testing.T) {
-		previous := supportsHalfBlockMark
-		supportsHalfBlockMark = func() bool { return false }
-		t.Cleanup(func() { supportsHalfBlockMark = previous })
-		m, _ := newLogoClickMode(t, 100, 30)
-		for column := 1; column <= piglogin.HeadCells; column++ {
-			for row := 1; row <= piglogin.HeadRows; row++ {
-				clickCell(t, m, column, row)
-			}
-		}
-		if m.logoAnimationPlaying {
-			t.Fatal("the Apple Terminal text mark played the animation")
-		}
-	})
-	t.Run("regular mode", func(t *testing.T) {
-		m := newHeaderMode(t)
-		m.handleBuiltInHeaderMouse(tui.TuiMouseEvent{Type: tui.MouseClick, X: 2, Y: 0, ScreenX: 3, ScreenY: 1})
-		if m.logoAnimationPlaying {
-			t.Fatal("the main-screen renderer played the animation")
-		}
-	})
-	t.Run("press and other buttons' events", func(t *testing.T) {
-		m, _ := newLogoClickMode(t, 100, 30)
-		for _, event := range []tui.TuiMouseEventType{tui.MousePress, tui.MouseRelease, tui.MouseMove, tui.MouseWheel} {
-			if result := m.handleBuiltInHeaderMouse(tui.TuiMouseEvent{Type: event, X: 2, Y: 0, ScreenX: 3, ScreenY: 1}); result != nil || m.logoAnimationPlaying {
-				t.Fatalf("%s on the pig was handled", event)
-			}
-		}
-		for _, cell := range [][2]int{{0, 0}, {piglogin.HeadCells + 1, 0}, {2, piglogin.HeadRows}} {
-			if result := m.handleBuiltInHeaderMouse(tui.TuiMouseEvent{Type: tui.MouseClick, X: cell[0], Y: cell[1]}); result != nil {
-				t.Fatalf("a click at %v outside the pig was handled", cell)
-			}
-		}
-	})
-}
 
-// Pi draws its logo in every color mode and width, so it is clickable there. PiG's text mark stands in for it where the
-// head cannot be drawn (no truecolor, or too narrow), and a click on its 4 cells, and only there, plays the animation.
-func TestClickingTheTextMarkPlaysTheAnimation(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		width int
-		mode  tui.TerminalColorMode
-	}{{"256 colors", 100, tui.TerminalColorMode256}, {"narrow", widthx.VisibleWidth(" PiG. v"+pigversion.Version) + 2, tui.TerminalColorModeTrueColor}} {
-		t.Run(tc.name, func(t *testing.T) {
-			pinHeaderTerminal(t, tc.mode)
-			m, alt := newLogoClickMode(t, tc.width, 30)
-			if line := stripANSITest(alt.GetScreenLines()[1]); !strings.HasPrefix(line, " PiG. v") {
-				t.Fatalf("the header does not draw the text mark: %q", line)
-			}
-			for _, cell := range [][2]int{{0, 1}, {1 + piglogin.TextMarkWidth, 1}, {1, 2}} {
-				clickCell(t, m, cell[0], cell[1])
-				if m.logoAnimationPlaying {
-					t.Fatalf("a click on %v outside the text mark played the animation", cell)
-				}
-			}
-			for column := 1; column <= piglogin.TextMarkWidth; column++ {
-				// A quick second press on the same word selects it (tui-alt-screen.ts getClickCount); a press on the blank
-				// spacer line between keeps each click a single click.
-				clickCell(t, m, tc.width-1, 0)
-				clickCell(t, m, column, 1)
-				if !m.logoAnimationPlaying {
-					t.Fatalf("a click on cell %d of the text mark did not play the animation", column)
-				}
-				runOwnerTasks(t, m, func() bool { return m.logoAnimation != nil })
-				if o := m.logoAnimation.options; o.logoColumn != 1 || o.logoRow != 1 || o.clearColumns != piglogin.TextMarkWidth || o.clearRows != 1 {
-					t.Fatalf("logo = (%d, %d) %dx%d, want the text mark at (1, 1)", o.logoColumn, o.logoRow, o.clearColumns, o.clearRows)
-				}
-				m.logoAnimation.close()
-				m.logoAnimation.close()
-				alt.Render()
-			}
-		})
-	}
-}
 
-// pi-logo-animation.lazy.ts returns while an overlay is open, playPiLogoAnimation while one plays, and it shows nothing
-// when an overlay opened while it waited for the terminal's colors.
-func TestHeaderPigClickIgnoredWhileAnOverlayOrTheAnimationIsOpen(t *testing.T) {
-	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	m, alt := newLogoClickMode(t, 100, 30)
-	other := alt.ShowOverlay(tui.NewText("dialog"), tui.OverlaySpec{Anchor: "center"}.Options())
-	m.playPigLogoAnimation(1, 1, piglogin.HeadCells, piglogin.HeadRows)
-	if m.logoAnimationPlaying {
-		t.Fatal("played over an open overlay")
-	}
-	other.Hide()
-
-	m.playPigLogoAnimation(1, 1, piglogin.HeadCells, piglogin.HeadRows)
-	m.playPigLogoAnimation(1, 1, piglogin.HeadCells, piglogin.HeadRows)
-	runOwnerTasks(t, m, func() bool { return m.logoAnimation != nil })
-	first := m.logoAnimation
-	select {
-	case task := <-m.uiTaskCh:
-		task()
-		if m.logoAnimation != first {
-			t.Fatal("a second play replaced the animation")
-		}
-	case <-time.After(300 * time.Millisecond):
-	}
-
-	m2, alt2 := newLogoClickMode(t, 100, 30)
-	m2.playPigLogoAnimation(1, 1, piglogin.HeadCells, piglogin.HeadRows)
-	dialog := alt2.ShowOverlay(tui.NewText("dialog"), tui.OverlaySpec{Anchor: "center"}.Options())
-	runOwnerTasks(t, m2, func() bool { return !m2.logoAnimationPlaying })
-	if m2.logoAnimation != nil || alt2.GetFocusedComponent() == nil {
-		t.Fatal("the animation opened over a newer overlay")
-	}
-	dialog.Hide()
-}
 
 // playPiLogoAnimation fades toward the terminal's reported default colors, and falls back to the theme's text color and
 // black or white by the theme's appearance.
 func TestPigLogoAnimationColors(t *testing.T) {
 	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
 	m, _ := newLogoClickMode(t, 100, 30)
-	screen := m.altScreen.GetScreenLines()
+	screen := m.tuiInst.(*tui.TuiAltScreen).GetScreenLines()
 	m.logoAnimationPlaying = true
 	m.showPigLogoAnimation(m.tuiInst, screen, headLogoBuild(), tui.TerminalColorsResult{Colors: tui.TerminalColors{
 		Foreground: &tui.RgbColor{R: 1, G: 2, B: 3}, Background: &tui.RgbColor{R: 4, G: 5, B: 6},

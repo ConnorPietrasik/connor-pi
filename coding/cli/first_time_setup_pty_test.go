@@ -44,7 +44,7 @@ func firstTimeSetupSession(t *testing.T, keys []string) string {
 	defer func() { _ = slave.Close() }()
 	ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "--offline", "--no-session", "--model", "test-faux/faux-1", "--tui-mode", "regular")
+	cmd := exec.CommandContext(ctx, binary, "--offline", "--no-session", "--model", "test-faux/faux-1")
 	cmd.Dir, cmd.Env = cwd, env
 	output, diagnostics := &ptyOutput{}, &ptyOutput{}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, diagnostics

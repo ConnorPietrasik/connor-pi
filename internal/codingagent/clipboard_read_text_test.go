@@ -392,8 +392,8 @@ func TestClipboardTextCtrlVSharesOwnedReader(t *testing.T) {
 			})
 		},
 	)
-	m := newFullscreenProbe(t)
-	m.altScreen.SetFocus(m.editor)
+	m := newSwitchTuiProbe(t)
+	m.tuiInst.SetFocus(m.editor)
 	m.editor.SetText("before ")
 	m.handleClipboardImagePaste()
 

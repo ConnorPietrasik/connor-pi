@@ -8,28 +8,12 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// TestEditorSlotSelectorPageKeyMovesSelectionInEveryMode: model-selector.ts is shown in the editor slot, not as an overlay. In fullscreen
-// the alternate screen's listener (tui-alt-screen.ts handleViewportInput) would take PageDown for the transcript. Pi PR #7680 (Pi #7629)
-// lets a focused selection that captures the selection page keys keep them, so PageDown moves the selection a page in fullscreen as it
-// does in regular mode (before the change, regular mode refiltered the search and fullscreen scrolled).
-func TestEditorSlotSelectorPageKeyMovesSelectionInEveryMode(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		fullscreen bool
-	}{
-		{name: "fullscreen", fullscreen: true},
-		{name: "regular", fullscreen: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var m *InteractiveMode
-			if tc.fullscreen {
-				m = newFullscreenProbe(t)
-			} else {
-				m = newSwitchTuiProbe(t)
-				if m.altScreen != nil {
-					t.Fatal("regular probe has an alternate screen")
-				}
-			}
+// TestEditorSlotSelectorPageKeyMovesSelection: model-selector.ts is shown in the editor slot, not as an overlay. A focused
+// selection that captures the selection page keys keeps them, so PageDown moves the selection a page.
+func TestEditorSlotSelectorPageKeyMovesSelection(t *testing.T) {
+	{
+		t.Run("regular", func(t *testing.T) {
+			m := newSwitchTuiProbe(t)
 			items := make([]tui.ModelSelectorItem, 14)
 			for i := range items {
 				items[i] = tui.ModelSelectorItem{Provider: "fixture", ID: fmt.Sprintf("model-%02d", i)}

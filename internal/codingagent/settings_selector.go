@@ -47,14 +47,8 @@ type SettingsConfig struct {
 	DefaultProjectTrust     string
 	ClearOnShrink           bool
 	ShowTerminalProgress    bool
-	TuiMode                 string
-	FullscreenExitOutput    FullscreenExitOutput
-	FullscreenScrollbar     string
-	FullscreenCopyOnSelect  bool
-	// FullscreenWheelScrollLines is upstream's WheelScrollLines: "auto" or a line count.
-	FullscreenWheelScrollLines WheelScrollLines
-	Warnings                   WarningSettings
-	Notices                    NoticeSettings
+	Warnings                WarningSettings
+	Notices                 NoticeSettings
 	// MaskSecretInput feeds the PiG-only "Mask secret input" row.
 	// pig divergence (D80): configurable input privacy leaves the upstream setting order intact.
 	MaskSecretInput bool
@@ -62,41 +56,36 @@ type SettingsConfig struct {
 
 // SettingsCallbacks is upstream's SettingsCallbacks. The selector skips a callback that is nil; upstream's TypeScript callers always supply every one.
 type SettingsCallbacks struct {
-	OnAutoCompactChange                func(enabled bool)
-	OnShowImagesChange                 func(enabled bool)
-	OnImageWidthCellsChange            func(width int)
-	OnAutoResizeImagesChange           func(enabled bool)
-	OnBlockImagesChange                func(blocked bool)
-	OnEnableSkillCommandsChange        func(enabled bool)
-	OnSteeringModeChange               func(mode string)
-	OnFollowUpModeChange               func(mode string)
-	OnTransportChange                  func(transport string)
-	OnHttpIdleTimeoutMsChange          func(timeoutMs int)
-	OnCacheWarmingModeChange           func(mode CacheWarmingMode)
-	OnModelThinkingLevelChange         func(provider, modelID, level string)
-	OnModelThinkingLevelRemove         func(provider, modelID string)
-	OnThemeChange                      func(theme string)
-	OnThemePreview                     func(theme string)
-	OnHideThinkingBlockChange          func(hidden bool)
-	OnMermaidRenderingModeChange       func(mode MermaidRenderingMode)
-	OnCollapseChangelogChange          func(collapsed bool)
-	OnDoubleEscapeActionChange         func(action string)
-	OnTreeFilterModeChange             func(mode string)
-	OnShowHardwareCursorChange         func(enabled bool)
-	OnEditorPaddingXChange             func(padding int)
-	OnOutputPadChange                  func(padding OutputPad)
-	OnAutocompleteMaxVisibleChange     func(maxVisible int)
-	OnQuietStartupChange               func(quiet QuietStartup)
-	OnDefaultProjectTrustChange        func(defaultProjectTrust string)
-	OnClearOnShrinkChange              func(enabled bool)
-	OnShowTerminalProgressChange       func(enabled bool)
-	OnTuiModeChange                    func(mode string)
-	OnFullscreenExitOutputChange       func(output FullscreenExitOutput)
-	OnFullscreenScrollbarChange        func(mode string)
-	OnFullscreenCopyOnSelectChange     func(enabled bool)
-	OnFullscreenWheelScrollLinesChange func(lines WheelScrollLines)
-	OnWarningsChange                   func(warnings WarningSettings)
-	OnNoticeChange                     func(key NoticeKey, shown bool)
+	OnAutoCompactChange            func(enabled bool)
+	OnShowImagesChange             func(enabled bool)
+	OnImageWidthCellsChange        func(width int)
+	OnAutoResizeImagesChange       func(enabled bool)
+	OnBlockImagesChange            func(blocked bool)
+	OnEnableSkillCommandsChange    func(enabled bool)
+	OnSteeringModeChange           func(mode string)
+	OnFollowUpModeChange           func(mode string)
+	OnTransportChange              func(transport string)
+	OnHttpIdleTimeoutMsChange      func(timeoutMs int)
+	OnCacheWarmingModeChange       func(mode CacheWarmingMode)
+	OnModelThinkingLevelChange     func(provider, modelID, level string)
+	OnModelThinkingLevelRemove     func(provider, modelID string)
+	OnThemeChange                  func(theme string)
+	OnThemePreview                 func(theme string)
+	OnHideThinkingBlockChange      func(hidden bool)
+	OnMermaidRenderingModeChange   func(mode MermaidRenderingMode)
+	OnCollapseChangelogChange      func(collapsed bool)
+	OnDoubleEscapeActionChange     func(action string)
+	OnTreeFilterModeChange         func(mode string)
+	OnShowHardwareCursorChange     func(enabled bool)
+	OnEditorPaddingXChange         func(padding int)
+	OnOutputPadChange              func(padding OutputPad)
+	OnAutocompleteMaxVisibleChange func(maxVisible int)
+	OnQuietStartupChange           func(quiet QuietStartup)
+	OnDefaultProjectTrustChange    func(defaultProjectTrust string)
+	OnClearOnShrinkChange          func(enabled bool)
+	OnShowTerminalProgressChange   func(enabled bool)
+	OnWarningsChange               func(warnings WarningSettings)
+	OnNoticeChange                 func(key NoticeKey, shown bool)
 	// OnMaskSecretInputChange handles the PiG-only "Mask secret input" row.
 	// pig divergence (D80): configurable input privacy leaves the upstream setting order intact.
 	OnMaskSecretInputChange func(enabled bool)
@@ -671,11 +660,6 @@ func NewSettingsSelectorComponent(config SettingsConfig, callbacks SettingsCallb
 				})
 			},
 		},
-		cycle("tui-mode", "TUI mode", "Interface layout; regular mode uses the terminal's normal scrollback", config.TuiMode, "regular", "fullscreen"),
-		cycle("fullscreen-exit-output", "Fullscreen exit output", "Print the transcript or only a session resume hint when exiting fullscreen mode", string(config.FullscreenExitOutput), string(FullscreenExitOutputTranscript), string(FullscreenExitOutputResumeHint)),
-		cycle("fullscreen-scrollbar", "Fullscreen scrollbar", "Scrollbar behavior in fullscreen mode; has no effect in regular mode", config.FullscreenScrollbar, "auto", "always", "hidden"),
-		toggle("fullscreen-copy-on-select", "Fullscreen copy on select", "Automatically copy selected text in fullscreen mode; disable to copy selections with "+tui.ActionKeyDisplayTextOr("app.message.copy", "ctrl+x"), config.FullscreenCopyOnSelect),
-		cycle("fullscreen-wheel-scroll-lines", "Fullscreen wheel scrolling", "Lines per mouse-wheel event in fullscreen mode; 'auto' speeds up fast wheel spins where the terminal does not", wheelScrollLinesLabel(config.FullscreenWheelScrollLines), wheelScrollLinesValues(config.FullscreenWheelScrollLines)...),
 		tui.SettingItem{
 			ID: "theme", Label: "Theme", Description: "Color theme for the interface", CurrentValue: config.CurrentTheme,
 			Submenu: func(currentValue string, doneWithOptions func(*string, *tui.SubmenuDoneOptions)) tui.Component {
@@ -826,26 +810,6 @@ func (s *SettingsSelectorComponent) dispatch(callbacks SettingsCallbacks, id, ne
 	case "terminal-progress":
 		if callbacks.OnShowTerminalProgressChange != nil {
 			callbacks.OnShowTerminalProgressChange(newValue == "true")
-		}
-	case "tui-mode":
-		if callbacks.OnTuiModeChange != nil {
-			callbacks.OnTuiModeChange(newValue)
-		}
-	case "fullscreen-exit-output":
-		if callbacks.OnFullscreenExitOutputChange != nil {
-			callbacks.OnFullscreenExitOutputChange(FullscreenExitOutput(newValue))
-		}
-	case "fullscreen-scrollbar":
-		if callbacks.OnFullscreenScrollbarChange != nil {
-			callbacks.OnFullscreenScrollbarChange(newValue)
-		}
-	case "fullscreen-copy-on-select":
-		if callbacks.OnFullscreenCopyOnSelectChange != nil {
-			callbacks.OnFullscreenCopyOnSelectChange(newValue == "true")
-		}
-	case "fullscreen-wheel-scroll-lines":
-		if callbacks.OnFullscreenWheelScrollLinesChange != nil {
-			callbacks.OnFullscreenWheelScrollLinesChange(parseWheelScrollLines(newValue))
 		}
 	case "theme":
 		if callbacks.OnThemeChange != nil {

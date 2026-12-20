@@ -96,7 +96,6 @@ func newScrollFrameRigOutput(tb testing.TB, turns, columns, rows int, out io.Wri
 		opts:          InteractiveModeOptions{SessionHandle: &recordingCompactHandle{inner: sess}},
 		chatContainer: tui.NewContainer(),
 		tuiInst:       ui,
-		altScreen:     ui,
 		toolByID:      make(map[string]*tui.ToolExecutionComponent),
 		toolStarts:    make(map[string]time.Time),
 		outputPad:     1,

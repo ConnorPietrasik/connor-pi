@@ -573,7 +573,7 @@ func TestStartupNoticeWhenAdaptivePacingLacksTheScreenWriter(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(framePacingEnv, tc.pacingEnv)
-			r := startScreenWriterRun(t, tc.writerEnv, tc.terminal, "fullscreen", nil)
+			r := startScreenWriterRun(t, tc.writerEnv, tc.terminal, nil)
 			r.mode.showInitNotices()
 			// The notices ask for a frame, as Pi's showWarning does (interactive-mode.ts:4818); the frame draws them when the owner loop runs it.
 			r.mode.runRequestedFrame()

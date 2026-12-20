@@ -55,7 +55,6 @@ func requireRestoresTheProcessTheme(t *testing.T, name string, run func(*testing
 // themeRestoringTests is the list above by name. A test whose file a strip build tag excludes is added from an init in a file of the same build
 // constraint (startup_ui_theme_export_html_test.go, startup_ui_theme_mermaid_test.go), so a build that strips the code still runs every test it links.
 var themeRestoringTests = map[string]func(*testing.T){
-	"TestBuildChatViewportWiresLiveThemedScrollbar":                         TestBuildChatViewportWiresLiveThemedScrollbar,
 	"TestBuiltInHeaderKeptLinesMatchAFirstDraw":                             TestBuiltInHeaderKeptLinesMatchAFirstDraw,
 	"TestBuiltInHeaderRedrawsWhenAnInputChanges":                            TestBuiltInHeaderRedrawsWhenAnInputChanges,
 	"TestCompactionBillingRenderProbe":                                      TestCompactionBillingRenderProbe,

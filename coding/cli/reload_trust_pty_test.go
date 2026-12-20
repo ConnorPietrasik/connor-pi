@@ -54,7 +54,7 @@ func reloadTrustSession(t *testing.T, extraArgs ...string) (startup, reload, age
 	defer func() { _ = slave.Close() }()
 	ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
 	defer cancel()
-	args := append([]string{"--offline", "--no-session", "--no-extensions", "--model", "test-faux/faux-1", "--tui-mode", "regular"}, extraArgs...)
+	args := append([]string{"--offline", "--no-session", "--no-extensions", "--model", "test-faux/faux-1"}, extraArgs...)
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir, cmd.Env = cwd, env
 	output, diagnostics := &ptyOutput{}, &ptyOutput{}

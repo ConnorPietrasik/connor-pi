@@ -26,7 +26,7 @@ const exitDrainOrderChildEnv = "PIG_TEST_EXIT_DRAIN_ORDER_CHILD"
 // (interactive-mode.ts:7283-7300): so on the terminal, color scheme reports off, keyboard protocol pop, progress clear, then the renderer's cursor show,
 // bracketed paste off and, fullscreen, the alternate screen left. Pig wrote the progress clear first of all.
 func TestStopInteractiveTuiWritesTheProgressClearAfterTheDrainAsPiDoes(t *testing.T) {
-	for _, tuiMode := range []string{"regular", "fullscreen"} {
+	for _, tuiMode := range []string{"regular"} {
 		t.Run(tuiMode, func(t *testing.T) {
 			master, slave := openTestPTY(t)
 			ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
@@ -102,9 +102,8 @@ func TestStopInteractiveTuiDrainOrderChild(t *testing.T) {
 	opts := InteractiveModeOptions{
 		CWD: t.TempDir(), AgentDir: t.TempDir(),
 		Model:    &ai.Model{ID: "m", DisplayName: "m", Capabilities: ai.ModelCapabilities{ContextWindow: 8000}},
-		Settings: Settings{TuiMode: tuiMode, FullscreenExitOutput: FullscreenExitOutput("resume-hint"), ShowTerminalProgress: &progress},
+		Settings: Settings{ShowTerminalProgress: &progress},
 	}
-	opts.TuiMode = tuiMode
 	m := newUnmountedSwitchTuiProbe(t, opts, os.Stdout)
 	restore, drain, err := tui.EnterRawModeWithDrain()
 	if err != nil {

@@ -510,7 +510,7 @@ const viewProbeBound = `{"key":"day","slot":"panel","view":{"root":{"kind":"text
 // drawn, the key raises the intent and never reaches the editor; the key that interrupts returns the focus and the
 // hint row goes. The gesture is in the extension's diagnostics once.
 func TestTerminalViewClientFiresBindingsFromTheFocusedMount(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newViewModeProbe(t, mode, true)
@@ -572,7 +572,7 @@ func TestTerminalViewClientFiresBindingsFromTheFocusedMount(t *testing.T) {
 // pig additive (D614): a mount whose bindings have no name is written to the terminal byte for byte as the same mount
 // without bindings: when it is mounted, when F6 enters it and for a key its list takes.
 func TestTerminalViewClientUnnamedBindingsDrawAsNone(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				run := func(extra string) []string {
@@ -618,7 +618,7 @@ const viewProbeUserKeys = `{"key":"day","slot":"panel","view":{"root":{"kind":"t
 // for each binding. Escape, no longer the key that interrupts, stays a row of the reserved table: the host refuses a
 // mount that binds it, and in the focused mount it raises nothing. With the defaults back the keys are the mount's.
 func TestTerminalViewClientGivesNoBindingAKeyOfAReservedAction(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newViewModeProbe(t, mode, true)

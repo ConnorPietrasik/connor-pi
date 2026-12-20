@@ -155,9 +155,8 @@ type Args struct {
 	UnknownFlags map[string]any
 	// UnknownFlagOrder lists the UnknownFlags names in command-line order, the insertion order of upstream's unknownFlags Map.
 	UnknownFlagOrder []string
-	// UseTheme and TuiMode override the theme and TUI mode for this run. UseTheme is nil when omitted; an explicitly empty name is a selection.
+	// UseTheme overrides the theme for this run. UseTheme is nil when omitted; an explicitly empty name is a selection.
 	UseTheme *string
-	TuiMode  string
 	// Diagnostics mirrors Pi parseArgs diagnostics. Any error exits before
 	// version or mode handling.
 	// ResumeFlags holds restriction and resource flags with their values, as typed and in order (OSC 7577).
@@ -393,17 +392,6 @@ func parseArgs(args []string) Args {
 			} else {
 				i++
 				flags.UseTheme = new(args[i])
-			}
-		case arg == "--tui-mode":
-			switch {
-			case i+1 < len(args) && (args[i+1] == "regular" || args[i+1] == "fullscreen"):
-				i++
-				flags.TuiMode = args[i]
-			case i+1 >= len(args) || strings.HasPrefix(args[i+1], "-"):
-				flags.Diagnostics = append(flags.Diagnostics, argDiagnostic{Type: "error", Message: "--tui-mode requires regular or fullscreen"})
-			default:
-				i++
-				flags.Diagnostics = append(flags.Diagnostics, argDiagnostic{Type: "error", Message: fmt.Sprintf("Invalid TUI mode \"%s\". Valid values: regular, fullscreen", args[i])})
 			}
 		case arg == "--mode":
 			switch {

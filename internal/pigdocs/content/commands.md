@@ -103,7 +103,6 @@ These options apply to `pig [options] [prompt]`. Run `pig --help` for the full l
 | `--no-context-files`, `-nc` | Do not load `AGENTS.md` or `CLAUDE.md` files. |
 | `--export <file> [output]` | Export a session file to HTML and exit. |
 | `--list-models [search]` | List available models, with optional fuzzy search. |
-| `--tui-mode <mode>` | Set the TUI mode for this run: `fullscreen` (the default) or `regular`. |
 | `--verbose` | Force verbose startup, overriding `quietStartup`. |
 | `--approve`, `-a` | Trust project-local files for this run. |
 | `--no-approve`, `-na` | Ignore project-local files for this run. |

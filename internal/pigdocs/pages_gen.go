@@ -67,7 +67,7 @@ var pageSizes = [...]int{
 	3844,
 	2849,
 	8379,
-	21961,
+	21863,
 	9955,
 	5413,
 	12380,
@@ -106,17 +106,17 @@ var pageSizes = [...]int{
 	19704,
 	11767,
 	6228,
-	14547,
+	13548,
 	3865,
 	7686,
 	6777,
 	9554,
 	6154,
-	9813,
+	9161,
 	43471,
 	5861,
 	9246,
 }
 
 // contentDigest is the digest of the pages: sha256 over "name\x00size\x00contents" of each page in name order, in hex.
-const contentDigest = "a9a6e37bd03ef0e145784fc369ea10ef52b5151c05fa9517e2564e50bcf637d3"
+const contentDigest = "9b8d3e181bd4487f64fd128103273832bed4e39898724b440fb45d983fe24a54"

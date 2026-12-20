@@ -4,8 +4,6 @@ import (
 	"context"
 	"slices"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 type benchmarkModeRecorder struct{ calls *[]string }
@@ -15,7 +13,7 @@ func (m benchmarkModeRecorder) Init(context.Context) error {
 	return nil
 }
 
-func (m benchmarkModeRecorder) Stop(...codingagent.FullscreenExitOutput) error {
+func (m benchmarkModeRecorder) Stop() error {
 	*m.calls = append(*m.calls, "stop")
 	return nil
 }

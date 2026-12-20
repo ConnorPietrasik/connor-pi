@@ -51,7 +51,7 @@ func TestExitModeResetsFollowPiStopOrder(t *testing.T) {
 			}
 		}},
 	}
-	for _, tuiMode := range []string{"regular", "fullscreen"} {
+	for _, tuiMode := range []string{"regular"} {
 		want := []string{"\x1b[?25h", "\x1b[?2004l"}
 		if tuiMode == "fullscreen" {
 			want = []string{"\x1b[?25h", "\x1b[?2004l", "\x1b[?1049l", "\x1b[?25h", "\x1b[?25h", "\x1b[?2004l"}

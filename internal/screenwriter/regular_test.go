@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// Regular mode, which a setting or --tui-mode regular selects, writes on the main screen and never enters the alternate one: the
+// Regular mode, the only interactive layout, writes on the main screen and never enters the alternate one: the
 // writer sends every byte of it as it came. The log is a run of the benchmark's write step (50 lines) in regular mode with the
 // writer under the terminal: every write of the run and what was sent for it. The run holds synchronized updates, which in the
 // alternate screen the writer would translate; here each of them, and every other write, is sent unchanged, by the writer of the

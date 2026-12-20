@@ -229,7 +229,7 @@ func TestInteractiveSameSizeResizeKeepsScrollback(t *testing.T) {
 	defer func() { _ = master.Close() }()
 
 	// The case observes the main-screen renderer, so it selects the regular mode; fullscreen is the default since Pi 1.0.0 (settings-manager.ts:1348-1350).
-	cmd := exec.Command(binary, "--model", "test-faux/faux-1", "--session", session, "--tui-mode", "regular")
+	cmd := exec.Command(binary, "--model", "test-faux/faux-1", "--session", session)
 	cmd.Dir = t.TempDir()
 	pigHome := t.TempDir()
 	// An existing settings.json skips the first-time setup dialog (D88).

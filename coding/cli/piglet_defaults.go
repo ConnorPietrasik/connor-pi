@@ -32,10 +32,6 @@ func pigletBaseSettingsDefaults(p *piglet.Piglet) *codingagent.Settings {
 			}
 		}
 	}
-	if sd.TuiMode != "" {
-		out.TuiMode = sd.TuiMode
-		changed = true
-	}
 	if sd.Theme != "" {
 		out.Theme = sd.Theme
 		changed = true

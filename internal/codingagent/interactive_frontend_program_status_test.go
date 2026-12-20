@@ -106,7 +106,7 @@ func TestFrontendProgramStatusChild(t *testing.T) {
 		fe = &statusFrontend{session: statusFrontendSession{session}}
 	}
 	var out bytes.Buffer
-	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe, TuiMode: "regular", CWD: t.TempDir()}, &out)
+	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe, CWD: t.TempDir()}, &out)
 	m.agent = mustNewAgent(agent.AgentOptions{})
 	// The session draws on the process terminal, the pty, as in a run.
 	m.rendererOut = nil
@@ -206,7 +206,7 @@ func TestFrontendProgramStatusChild(t *testing.T) {
 // replaces it.
 func TestFrontendFallbackHandsTheProgramStatusBack(t *testing.T) {
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &statusFrontend{session: statusFrontendSession{session}}, "regular")
+	m, _ := newFrontendProbe(t, &statusFrontend{session: statusFrontendSession{session}})
 	process := &programStatusTerminal{}
 	m.programStatus = NewProgramStatusReporter(func() tui.Terminal {
 		if m.surface != nil {
@@ -324,7 +324,7 @@ func TestProcessTerminalProgramStatusReleaseChild(t *testing.T) {
 		fe.session = &fakeFrontendSession{}
 	}
 	var out bytes.Buffer
-	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe, TuiMode: "regular", CWD: t.TempDir()}, &out)
+	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{Frontend: fe, CWD: t.TempDir()}, &out)
 	m.agent = mustNewAgent(agent.AgentOptions{})
 	// The renderer that replaces a session draws on the process terminal,
 	// the pty, as in a run.

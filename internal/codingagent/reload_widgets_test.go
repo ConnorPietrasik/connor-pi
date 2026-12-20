@@ -14,7 +14,7 @@ import (
 // set before the reload and does not set again is gone. The widget of a host-process extension and the widget of an extension process
 // both go.
 func TestReloadClearsTheExtensionWidgets(t *testing.T) {
-	m := newFullscreenProbe(t)
+	m := newSwitchTuiProbe(t)
 	bridge := subprocess.NewUIBridge(func() {})
 	m.opts.SubprocessUIBridge = bridge
 	m.attachSubprocess()

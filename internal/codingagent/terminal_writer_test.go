@@ -142,7 +142,7 @@ func TestProgressIsWrittenOnTheTerminalOption(t *testing.T) {
 // On a frontend's surface (D91) the title and the progress go to the surface's terminal. This test only drives the writes; the
 // process's stdout, which must not receive them, is read by TestTitleAndProgressStayOffTheProcessStdout.
 func TestTitleAndProgressOnAFrontendSurface(t *testing.T) {
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: &fakeFrontendSession{}}, "regular")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: &fakeFrontendSession{}})
 	if m.surface == nil || m.tuiInst != tui.TUI(m.surface) {
 		t.Fatalf("renderer = %T, want the surface renderer", m.tuiInst)
 	}

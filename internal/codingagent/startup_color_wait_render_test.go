@@ -19,7 +19,7 @@ import (
 func TestEarlyInputIsPaintedWhileStartupWaitsForTheTerminalColors(t *testing.T) {
 	model := &ai.Model{ID: "m", DisplayName: "m", Capabilities: ai.ModelCapabilities{ContextWindow: 8000}}
 	var out bytes.Buffer
-	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{CWD: t.TempDir(), Model: model, AgentDir: t.TempDir(), Settings: Settings{TuiMode: "regular"}}, &out)
+	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{CWD: t.TempDir(), Model: model, AgentDir: t.TempDir(), Settings: Settings{}}, &out)
 	m.mountInteractiveTui(true)
 	if strings.Contains(out.String(), "zq") {
 		t.Fatal("the first paint already shows the text typed later")
@@ -52,7 +52,7 @@ func TestEarlyInputIsPaintedWhileStartupWaitsForTheTerminalColors(t *testing.T) 
 // terminal's colors runs during the wait: Pi's deferred first frame (tui.js start() requests it) and a throttled frame after a change
 // alike. A terminal that answers nothing holds the wait for terminalColorQueryTimeout; the requested frame must paint before that ends.
 func TestRenderRequestedWhileStartupWaitsForTheTerminalColorsPaints(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m, term := newTickRenderProbe(t, mode)
@@ -88,10 +88,10 @@ func TestRenderRequestedWhileStartupWaitsForTheTerminalColorsPaints(t *testing.T
 // Init does not serve the owner loop again until it returns, so the first frame would otherwise wait for the rest of startup.
 func TestStartupColorWaitPaintsTheRequestedFirstFrameBeforeItReturns(t *testing.T) {
 	model := &ai.Model{ID: "m", DisplayName: "m", Capabilities: ai.ModelCapabilities{ContextWindow: 8000}}
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			var out bytes.Buffer
-			m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{CWD: t.TempDir(), Model: model, AgentDir: t.TempDir(), Settings: Settings{TuiMode: mode}}, &out)
+			m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{CWD: t.TempDir(), Model: model, AgentDir: t.TempDir(), Settings: Settings{}}, &out)
 			t.Cleanup(m.teardownCurrentTui)
 			m.mountInteractiveTui(false)
 			m.startInteractiveTui()
@@ -114,7 +114,7 @@ func TestStartupColorWaitPaintsTheRequestedFirstFrameBeforeItReturns(t *testing.
 // (:1162), never between the apply and the header: a frame painted there writes a frame or, with no row changed, a bare cursor placement outside one. Only a frame
 // that was due before the reply was run by Pi's loop already (TestStartupColorWaitPaintsTheRequestedFirstFrameBeforeItReturns pins that one).
 func TestFrameTheColorApplyRequestsIsNotPaintedBeforeTheWaitReturns(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m, term := newTickRenderProbe(t, mode)

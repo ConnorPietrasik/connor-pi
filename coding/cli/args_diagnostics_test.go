@@ -30,8 +30,6 @@ func TestParseFlagsDiagnosticsMatchPi(t *testing.T) {
 		{name: "unknown short option", args: []string{"-x"}, want: []argDiagnostic{{"error", "Unknown option: -x"}}},
 		{name: "name missing", args: []string{"--name"}, want: []argDiagnostic{{"error", "--name requires a value"}}},
 		{name: "use-theme missing", args: []string{"--use-theme", "--print"}, print: true, want: []argDiagnostic{{"error", "--use-theme requires a theme name"}}},
-		{name: "tui-mode missing", args: []string{"--tui-mode"}, want: []argDiagnostic{{"error", "--tui-mode requires regular or fullscreen"}}},
-		{name: "tui-mode invalid", args: []string{"--tui-mode", "compact"}, want: []argDiagnostic{{"error", `Invalid TUI mode "compact". Valid values: regular, fullscreen`}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,10 +70,9 @@ func TestReportArgDiagnosticsMatchesPiMainOutput(t *testing.T) {
 	}
 }
 
-// Pi: packages/coding-agent/src/cli/args.ts:51 (Args.tuiMode).
-func TestTuiModeAndUseThemeParseForThisRun(t *testing.T) {
-	flags := parseArgs([]string{"--tui-mode", "fullscreen", "--use-theme", "light"})
-	if flags.TuiMode != "fullscreen" || flags.UseTheme == nil || *flags.UseTheme != "light" || len(flags.Diagnostics) != 0 {
+func TestUseThemeParseForThisRun(t *testing.T) {
+	flags := parseArgs([]string{"--use-theme", "light"})
+	if flags.UseTheme == nil || *flags.UseTheme != "light" || len(flags.Diagnostics) != 0 {
 		t.Fatalf("flags = %+v", flags)
 	}
 }
@@ -101,7 +98,7 @@ func TestUseThemeExplicitEmptyIsNotOmitted(t *testing.T) {
 // ignores would be a false claim.
 func TestHelpListsOnlyOptionsPiGParses(t *testing.T) {
 	option := regexp.MustCompile(`(?m)^  (--[a-z][a-z-]*)(?:, (-[a-z]+))?(?: <[^>]+>)?`)
-	values := map[string]string{"--mode": "json", "--tui-mode": "regular", "--thinking": "low"}
+	values := map[string]string{"--mode": "json", "--thinking": "low"}
 	for _, match := range option.FindAllStringSubmatch(upstreamHelp, -1) {
 		name := match[1]
 		if name == "--help" || name == "--version" || name == "--agent-dir" {

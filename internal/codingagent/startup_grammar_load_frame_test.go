@@ -75,7 +75,7 @@ func heldLoad(t *testing.T, after func()) (end func()) {
 }
 
 func TestAFrameDueWhileTheGrammarLoadRunsWaitsForTheLoadsContinuation(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			// A first frame fast enough that the notice's frame is not yet due when the load ends: the order Pi's blocked loop gives in every start.
 			piBefore, piAfter := startupWritesAroundGrammarLoad(t, mode, false)

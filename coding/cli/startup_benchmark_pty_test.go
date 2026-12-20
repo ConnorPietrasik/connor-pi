@@ -18,27 +18,22 @@ import (
 )
 
 // upstream: packages/coding-agent/src/main.ts:964-978. PI_STARTUP_BENCHMARK runs interactiveMode.init(), waits 150 ms and
-// calls interactiveMode.stop() with no argument, so the fullscreenExitOutput setting decides whether the fullscreen exit
-// prints the transcript (interactive-mode.ts:7090, stopInteractiveTui :881-887). The process exits by itself: init
-// rendered the session's messages (interactive-mode.ts:1110) and no input loop ran.
+// calls interactiveMode.stop(). The process exits by itself: init rendered the session's messages
+// (interactive-mode.ts:1110) and no input loop ran.
 func TestStartupBenchmarkInitsAndStopsInteractiveMode(t *testing.T) {
 	t.Parallel()
 	binary := buildPigBinaryForSignalTest(t)
-	const leaveAlternateScreen = "\x1b[?1049l"
 	for _, tc := range []struct {
-		name, tuiMode, settings string
-		transcriptAfterExit     bool
+		name, settings string
 	}{
-		{"regular", "regular", `{}`, false},
-		{"fullscreen-transcript", "fullscreen", `{"fullscreenExitOutput":"transcript"}`, true},
-		{"fullscreen-resume-hint", "fullscreen", `{"fullscreenExitOutput":"resume-hint"}`, false},
+		{"regular", `{}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			session := writeResizeTestSession(t, 2)
 			master, slave := openPTY(t, 30, 100)
 			defer func() { _ = master.Close() }()
-			cmd := exec.CommandContext(t.Context(), binary, "--model", "test-faux/faux-1", "--session", session, "--tui-mode", tc.tuiMode)
+			cmd := exec.CommandContext(t.Context(), binary, "--model", "test-faux/faux-1", "--session", session)
 			cmd.Dir = t.TempDir()
 			pigHome := t.TempDir()
 			// An existing settings.json skips the first-time setup dialog (D88).
@@ -81,15 +76,6 @@ func TestStartupBenchmarkInitsAndStopsInteractiveMode(t *testing.T) {
 			}
 			if i := strings.LastIndex(got, "\x1b[?25h"); i < strings.LastIndex(got, "Answer marker 1.") {
 				t.Errorf("stop did not show the cursor after the last render: %q", got)
-			}
-			if tc.tuiMode == "fullscreen" {
-				exit := strings.LastIndex(got, leaveAlternateScreen)
-				if exit < 0 {
-					t.Fatalf("stop did not leave the alternate screen: %q", got)
-				}
-				if after := strings.Contains(got[exit:], "Answer marker 1."); after != tc.transcriptAfterExit {
-					t.Errorf("transcript printed after the fullscreen exit = %v, want %v: %q", after, tc.transcriptAfterExit, got[exit:])
-				}
 			}
 		})
 	}

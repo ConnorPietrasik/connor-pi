@@ -427,15 +427,9 @@ func (m *InteractiveMode) lastAssistantMessageText() string {
 }
 
 // handleCopyCommand copies to the clipboard and confirms it. Ports upstream
-// handleCopyCommand (interactive-mode.ts): with preferSelection, an active
-// fullscreen selection is copied when automatic copy-on-select is off;
-// otherwise the last assistant message is copied. flashConfirmation flashes
-// "Copied!" in fullscreen, otherwise a status line.
+// handleCopyCommand (interactive-mode.ts): it copies the last assistant
+// message and confirms with a status line.
 func (m *InteractiveMode) handleCopyCommand(flashConfirmation, preferSelection bool) {
-	if preferSelection && m.altScreen != nil && !m.altScreen.GetCopyOnSelect() && m.altScreen.HasActiveSelection() {
-		m.altScreen.CopyActiveSelectionToClipboard()
-		return
-	}
 	text := m.lastAssistantMessageText()
 	if text == "" {
 		m.showError("No agent messages to copy yet.")
@@ -489,16 +483,8 @@ func (m *InteractiveMode) showErrorFrom(msg, source string) {
 	m.maybeShowInstallChangeWarning()
 }
 
-// confirmMessageCopied surfaces the copy confirmation. In fullscreen with
-// flashConfirmation set it flashes "Copied!" on the alt-screen renderer;
-// otherwise it appends the status line. Mirrors the
-// `flashConfirmation && ui instanceof TuiAltScreen` branch upstream.
+// confirmMessageCopied surfaces the copy confirmation as a status line.
 func (m *InteractiveMode) confirmMessageCopied(flashConfirmation bool) {
-	if flashConfirmation && m.altScreen != nil {
-		// Go has no optional method argument, so pass upstream's default.
-		m.altScreen.Flash("Copied!", 1000)
-		return
-	}
 	m.showStatus("Copied last agent message to clipboard")
 }
 

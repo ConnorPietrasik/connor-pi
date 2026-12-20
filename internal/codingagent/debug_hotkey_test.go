@@ -15,11 +15,10 @@ import (
 // TUI's global debug key. It reaches handleDebugCommand whatever has focus and is consumed before the focused component sees it.
 func TestShiftCtrlDWritesTheDebugLogThroughTheTuisDebugKey(t *testing.T) {
 	// Each start mode builds its own renderer in createInteractiveTui, and each one carries the callback.
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			m, ctx := newCustomEditorDispatchMode(t)
 			m.opts.AgentDir = t.TempDir()
-			m.opts.TuiMode = mode
 			m.agent = mustNewAgent(agent.AgentOptions{})
 			m.rendererOut = io.Discard
 			m.createInteractiveTui(ctx)
@@ -49,7 +48,7 @@ func TestShiftCtrlDWritesTheDebugLogThroughTheTuisDebugKey(t *testing.T) {
 // working on the surface. setupKeyHandlers does not register it, so nothing else sets it there.
 func TestShiftCtrlDWritesTheDebugLogUnderAFrontendSession(t *testing.T) {
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "regular")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	if m.surface == nil || m.tuiInst != tui.TUI(m.surface) {
 		t.Fatalf("renderer = %T, want the surface renderer", m.tuiInst)
 	}

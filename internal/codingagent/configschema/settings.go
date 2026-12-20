@@ -25,9 +25,7 @@ var settingsDefaults = struct {
 	markdownCodeBlockIndent, markdownMermaid                                               string
 	warningsAnthropicExtraUsage                                                            bool
 	noticesCacheMisses, noticesCacheWarming, noticesCompactionCosts, noticesReasoningDrops bool
-	cacheWarming, tuiMode, fullscreenExitOutput, fullscreenScrollbar                       string
-	fullscreenCopyOnSelect                                                                 bool
-	fullscreenWheelScrollLines                                                             string
+	cacheWarming                                                                           string
 }{
 	transport: "auto", sessionShareDestination: "auto", steeringMode: "one-at-a-time", followUpMode: "one-at-a-time",
 	compactionEnabled: true, compactionReserveTokens: 16384, compactionKeepRecentTokens: 20000,
@@ -40,8 +38,7 @@ var settingsDefaults = struct {
 	outputPad: 1, autocompleteMaxVisible: 5,
 	markdownCodeBlockIndent: "  ", markdownMermaid: "streaming",
 	warningsAnthropicExtraUsage: true,
-	cacheWarming:                "idle", tuiMode: "fullscreen", fullscreenExitOutput: "transcript", fullscreenScrollbar: "auto",
-	fullscreenCopyOnSelect: true, fullscreenWheelScrollLines: "auto",
+	cacheWarming:                "idle",
 }
 
 // nonNegativeSafeInteger is Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }).
@@ -177,11 +174,6 @@ func settingsSchema() *Schema {
 		Optional("httpIdleTimeoutMs", timeoutSetting(D(`HTTP header or body idle timeout in milliseconds; 0 or "disabled" disables it.`))),
 		Optional("cacheWarming", Union(literals("off", "streaming", "idle"), D(`Cache-warming profile. "idle" also warms between agent runs. Global only because each refresh costs money.`), Default(d.cacheWarming))),
 		Optional("websocketConnectTimeoutMs", timeoutSetting(D(`WebSocket connect or open handshake timeout in milliseconds; 0 or "disabled" disables it.`))),
-		Optional("tuiMode", Union(literals("regular", "fullscreen"), Default(d.tuiMode))),
-		Optional("fullscreenExitOutput", Union(literals("transcript", "resume-hint"), D("No effect in regular TUI mode."), Default(d.fullscreenExitOutput))),
-		Optional("fullscreenScrollbar", Union(literals("auto", "always", "hidden"), D("No effect in regular TUI mode."), Default(d.fullscreenScrollbar))),
-		Optional("fullscreenCopyOnSelect", Boolean(D("No effect in regular TUI mode."), Default(d.fullscreenCopyOnSelect))),
-		Optional("fullscreenWheelScrollLines", Union([]*Schema{Number(), Literal("auto")}, D("Lines scrolled per wheel event in fullscreen mode; numeric values are clamped from 1 to 100."), Default(d.fullscreenWheelScrollLines))),
 		Optional("queueMode", Union(literals("all", "one-at-a-time"), D("Legacy setting migrated to steeringMode."), Opt{"deprecated", true})),
 		Optional("websockets", Boolean(D("Legacy setting migrated to transport."), Opt{"deprecated", true})),
 		Optional("showCacheMissNotices", Boolean(D("Legacy setting migrated to notices."), Opt{"deprecated", true})),

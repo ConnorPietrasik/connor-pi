@@ -17,7 +17,7 @@ import (
 // (tui.ts:1033-1084). A tool that starts and ends in one turn of the owner loop therefore writes nothing while its events are handled,
 // and one frame afterwards.
 func TestToolExecutionStartAndEndShareOneThrottledFrame(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m, term := newTickRenderProbe(t, mode)

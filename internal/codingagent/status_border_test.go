@@ -110,10 +110,9 @@ func TestStatusBorderIdleCompactionAndMatchingEnd(t *testing.T) {
 }
 
 func TestStatusBorderFallbackAndIdleRows(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		for _, embedded := range []bool{false, true} {
 			m := statusBorderMode(t, embedded)
-			m.opts.TuiMode = mode
 			m.opts.Settings.ClearOnShrink = new(true)
 			m.tuiInst.SetClearOnShrink(true)
 			m.startWorkingLoader()

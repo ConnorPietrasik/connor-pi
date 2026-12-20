@@ -120,7 +120,7 @@ func TestFrontendFramesCarryTheActiveSpritesMark(t *testing.T) {
 	}
 	piglogin.Refresh()
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "regular")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	ui := &ExtUIContext{m: m}
 	vader, _ := piglogin.ByID("darth-vader")
 
@@ -191,7 +191,7 @@ func TestFrontendFramesCarryTheActiveSpritesMark(t *testing.T) {
 func TestAnsiRunBuildsNoMark(t *testing.T) {
 	isolatePigHome(t)
 	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	m, out := newFrontendProbe(t, nil, "regular")
+	m, out := newFrontendProbe(t, nil)
 	m.editor.SetText("x")
 	m.tuiInst.Render()
 	if m.surface != nil || out.Len() == 0 || m.frontendMark.built {

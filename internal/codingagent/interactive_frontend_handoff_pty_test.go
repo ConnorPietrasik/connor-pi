@@ -76,7 +76,7 @@ func TestFrontendHandoffChild(t *testing.T) {
 	}
 	marker := os.Getenv(frontendHandoffMarkerEnv)
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "regular")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	if m.surface == nil {
 		t.Fatal("no surface renderer")
 	}

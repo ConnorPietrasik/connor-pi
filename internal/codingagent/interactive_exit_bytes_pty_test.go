@@ -337,7 +337,7 @@ func TestExitBytesChild(t *testing.T) {
 		defer host.close()
 	}
 	mode = icodingagent.NewInteractiveMode(runtimeHost, icodingagent.InteractiveModeOptions{
-		CWD: cwd, AgentDir: agentDir, Model: model, SessionHandle: session, NoThemes: true, TuiMode: os.Getenv(exitBytesTuiModeEnv),
+		CWD: cwd, AgentDir: agentDir, Model: model, SessionHandle: session, NoThemes: true,
 		SettingsManager: services.SettingsManager(), Settings: services.SettingsManager().Get(), Terminal: terminal,
 		// The child is ready once the mode reads input and the start's last repaint has been requested: the grammar load requests one after the start, as
 		// Pi's does, and a child that was ready before it would have its frame fall into the bytes the tests count from the ready marker, whenever it

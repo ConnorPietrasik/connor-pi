@@ -17,17 +17,5 @@ func TestSettingsNumberTextIsString(t *testing.T) {
 		if got := compactionNumberText(c.value); got != c.want {
 			t.Errorf("compactionNumberText(%v) = %q, want %q", c.value, got, c.want)
 		}
-		if c.value >= 0 && !math.IsNaN(c.value) && !math.IsInf(c.value, 0) {
-			if got := wheelScrollLinesLabel(WheelScrollLines{Lines: c.value}); got != c.want {
-				t.Errorf("wheelScrollLinesLabel(%v) = %q, want %q", c.value, got, c.want)
-			}
-		}
-	}
-	if got := wheelScrollLinesLabel(WheelScrollLines{Lines: math.Copysign(0, -1)}); got != "0" {
-		t.Errorf("wheelScrollLinesLabel(-0) = %q, want 0", got)
-	}
-	values := wheelScrollLinesValues(WheelScrollLines{Lines: 1e21})
-	if values[len(values)-1] != "1e+21" {
-		t.Errorf("wheelScrollLinesValues(1e21) = %v, want the count as 1e+21", values)
 	}
 }

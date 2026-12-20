@@ -27,7 +27,7 @@ func (m *InteractiveMode) readModalInputFor(focus tui.Component, input <-chan []
 	return waitModalValue(m, input, func(buf []byte) bool { return m.consumeModalHostInputFor(focus, string(buf)) })
 }
 
-// consumeModalHostInput runs the input stages that precede a selector's own handler: a frontend session's replies and events (pig additive, D91), terminal theme replies, then, in fullscreen, the alternate screen's viewport listener and the focused transcript search. Upstream TUI runs input listeners, including the alternate screen's handleViewportInput, before the focused component (tui-alt-screen.ts handleViewportInput; tui.ts handleInput), so PageUp, PageDown, ctrl+home, ctrl+end, the wheel and ctrl+shift+f move the viewport while an editor-slot selector has focus.
+// consumeModalHostInput runs the input stages that precede a selector's own handler: a frontend session's replies and events (pig additive, D91) and terminal theme replies.
 func (m *InteractiveMode) consumeModalHostInput(data string) bool {
 	return m.consumeModalHostInputFor(nil, data)
 }
@@ -45,13 +45,7 @@ func (m *InteractiveMode) consumeModalHostInputFor(focus tui.Component, data str
 	if globalShortcut != nil && !isTextInputModalFocus(focus) && globalShortcut(data) {
 		return true
 	}
-	if m.altScreen == nil {
-		return false
-	}
-	if tui.CapturesViewportInput(focus) {
-		return m.altScreen.HandleFocusedSearchInput(data)
-	}
-	return m.altScreen.HandleViewportInput(data) || m.altScreen.HandleFocusedSearchInput(data)
+	return false
 }
 
 // Ports packages/coding-agent/src/modes/interactive/components/session-selector.ts (confirmRename await).

@@ -18,7 +18,6 @@ func TestPigletSettingsThemesKeybindingsAndBake(t *testing.T) {
 	raw := `name: omp-test
 settings:
   quietStartup: true
-  tuiMode: regular
   theme: titanium
   markdown:
     codeBlockIndent: ""
@@ -38,7 +37,7 @@ keybindings:
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if p.Settings == nil || p.Settings.TuiMode != "regular" || p.Settings.Theme != "titanium" {
+	if p.Settings == nil || p.Settings.Theme != "titanium" {
 		t.Fatalf("Settings = %+v", p.Settings)
 	}
 	if p.Settings.Markdown == nil || p.Settings.Markdown.CodeBlockIndent == nil || *p.Settings.Markdown.CodeBlockIndent != "" {
@@ -71,7 +70,7 @@ extends:
     themes:
       - titanium
 settings:
-  tuiMode: fullscreen
+  theme: titanium
 keybindings:
   todo.toggle:
     - alt+t
@@ -87,7 +86,7 @@ keybindings:
 	if len(eff.Piglet.Themes) != 0 {
 		t.Fatalf("removed theme still present: %+v", eff.Piglet.Themes)
 	}
-	if eff.Piglet.Settings == nil || eff.Piglet.Settings.TuiMode != "fullscreen" || eff.Piglet.Settings.Theme != "titanium" {
+	if eff.Piglet.Settings == nil || eff.Piglet.Settings.Theme != "titanium" {
 		t.Fatalf("merged settings = %+v", eff.Piglet.Settings)
 	}
 	if !slices.Equal(eff.Piglet.Keybindings["todo.toggle"], []string{"alt+t"}) {

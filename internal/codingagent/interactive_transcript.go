@@ -227,10 +227,6 @@ func (m *InteractiveMode) renderSessionEntryListWithHistory(entries []SessionEnt
 // is liveID, which a live event just appended: Pi draws it with addMessageToChat and no messageId or timestamp, where a restored
 // entry's summary gets them (renderSessionEntries).
 func (m *InteractiveMode) renderSessionEntryListWithLive(entries []SessionEntry, trim, populateHistory bool, liveID string) {
-	// Selection coordinates point into the transcript being replaced (upstream interactive-mode.ts renderSessionEntries, #9311).
-	if m.altScreen != nil {
-		m.altScreen.ResetTextSelection()
-	}
 	m.previousDroppedReasoning = droppedReasoningState{}
 	m.disposeMarkdownBlocks()
 	defer m.refreshFooterContextUsage()

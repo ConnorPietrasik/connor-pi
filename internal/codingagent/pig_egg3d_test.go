@@ -27,54 +27,15 @@ func pig3dOraclePixels(model egg3dModel) [][]any {
 	return pixels
 }
 
-// Pi's handleArminSaysHi plays the 3D Armin when playArmin3d can (fullscreen mode only) and otherwise shows the inline
-// image (interactive-mode.ts, easter-egg-3d.lazy.ts playEasterEgg3d). PiG plays the 3D pig in fullscreen mode for
-// /arminsayshi and /pigsayhi, does nothing while another overlay is open, and keeps the inline pig head inline.
-func TestPig3dPlaysOnlyInFullscreen(t *testing.T) {
-	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
-	t.Run("fullscreen plays the 3D pig", func(t *testing.T) {
-		m, alt := newLogoClickMode(t, 100, 30)
-		m.chatContainer = tui.NewContainer()
-		m.handleArminSaysHi()
-		if len(m.arminComponents) != 0 || len(m.chatContainer.Children()) != 0 {
-			t.Fatal("fullscreen /pigsayhi drew the inline pig head")
-		}
-		runOwnerTasks(t, m, func() bool { return m.logoAnimation != nil })
-		a := m.logoAnimation
-		if a.model.puzzleMoves == nil || a.model.origin || a.model.cameraDistance != 80 || !alt.HasOverlay() {
-			t.Fatalf("fullscreen /pigsayhi played %+v, want the 3D pig growing out of the center", a.model)
-		}
-		// A second command while it plays starts nothing else.
-		m.handleArminSaysHi()
-		if len(m.arminComponents) != 0 || m.logoAnimation != a {
-			t.Fatal("a second /pigsayhi while the 3D pig plays changed what plays")
-		}
-		a.close()
-		a.close()
-		if m.logoAnimationPlaying || alt.HasOverlay() {
-			t.Fatal("the 3D pig did not close")
-		}
-		m.disposeLogoAnimation()
-	})
-	t.Run("an open overlay plays nothing", func(t *testing.T) {
-		m, alt := newLogoClickMode(t, 100, 30)
-		m.chatContainer = tui.NewContainer()
-		dialog := alt.ShowOverlay(tui.NewText("dialog"), tui.OverlaySpec{Anchor: "center"}.Options())
-		m.handleArminSaysHi()
-		if m.logoAnimationPlaying || len(m.arminComponents) != 0 || len(m.chatContainer.Children()) != 0 {
-			t.Fatal("/pigsayhi over an open overlay played or drew something")
-		}
-		dialog.Hide()
-	})
-	t.Run("inline keeps the flat pig head", func(t *testing.T) {
-		m := newPendingDisplayHarness(t)
-		m.chatContainer = tui.NewContainer()
-		m.handleArminSaysHi()
-		if len(m.arminComponents) != 1 || m.logoAnimationPlaying {
-			t.Fatal("inline /pigsayhi did not draw the inline pig head")
-		}
-		m.disposeArminComponents()
-	})
+// /pigsayhi draws the inline pig head; the 3D pig plays only on a frontend surface.
+func TestPig3dDrawsTheInlinePigHead(t *testing.T) {
+	m := newPendingDisplayHarness(t)
+	m.chatContainer = tui.NewContainer()
+	m.handleArminSaysHi()
+	if len(m.arminComponents) != 1 || m.logoAnimationPlaying {
+		t.Fatal("inline /pigsayhi did not draw the inline pig head")
+	}
+	m.disposeArminComponents()
 }
 
 // TestPig3dFramesAreBoundedAndAnimate renders the default sprite's 3D pig at the growing, spinning, mid-shuffle, flying-home and

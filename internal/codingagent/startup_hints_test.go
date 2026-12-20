@@ -61,31 +61,3 @@ func TestModelScopeLineMatchesPiInit(t *testing.T) {
 		t.Errorf("unscoped line = %q, want none", got)
 	}
 }
-
-// interactive-mode-model-scope.test.ts "renders the model scope inside the fullscreen header instead of printing it": the notice is a themed header line followed by a spacer, rendered at width 120.
-func TestFullscreenModelScopeNoticeRendersInHeader(t *testing.T) {
-	model := func(id string) *ai.Model { return &ai.Model{ID: id} }
-	handle := &recordingCompactHandle{scopedModels: []extension.ScopedModel{{Model: model("model-a"), ThinkingLevel: "high"}, {Model: model("model-b")}}}
-	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), Model: model("model-a"), SessionHandle: handle, Verbose: true})
-	header := tui.NewContainer()
-	m.showFullscreenModelScopeNotice(header)
-	if got := len(header.Children()); got != 2 {
-		t.Fatalf("header children = %d, want the notice and a spacer", got)
-	}
-	rendered := stripANSI(strings.Join(header.Render(120), "\n"))
-	if !strings.Contains(rendered, "Model scope: model-a:high, model-b (Ctrl+P to cycle)") {
-		t.Errorf("header = %q, want the model scope notice", rendered)
-	}
-}
-
-// interactive-mode-model-scope.test.ts "adds nothing when startup details are hidden".
-func TestFullscreenModelScopeNoticeHiddenWithStartupDetails(t *testing.T) {
-	model := func(id string) *ai.Model { return &ai.Model{ID: id} }
-	handle := &recordingCompactHandle{scopedModels: []extension.ScopedModel{{Model: model("model-a"), ThinkingLevel: "high"}, {Model: model("model-b")}}}
-	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), Model: model("model-a"), SessionHandle: handle, Settings: Settings{QuietStartup: QuietStartupTrue}})
-	header := tui.NewContainer()
-	m.showFullscreenModelScopeNotice(header)
-	if got := len(header.Children()); got != 0 {
-		t.Errorf("header children = %d, want none", got)
-	}
-}

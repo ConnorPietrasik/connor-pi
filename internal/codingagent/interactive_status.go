@@ -66,7 +66,7 @@ func (m *InteractiveMode) clearStatusIndicator(kind string) {
 	m.setEditorWorkingStatusIndicator(nil)
 	if m.statusContainer != nil {
 		m.statusContainer.Clear()
-		if previous != nil && !embedded && m.opts.TuiMode != "fullscreen" && m.tuiInst != nil && m.statusClearOnShrink() {
+		if previous != nil && !embedded && m.tuiInst != nil && m.statusClearOnShrink() {
 			m.statusContainer.Add(&tui.IdleStatus{})
 		}
 	}

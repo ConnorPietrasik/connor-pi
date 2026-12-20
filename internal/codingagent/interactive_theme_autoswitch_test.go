@@ -242,25 +242,15 @@ func TestInteractiveThemeRebindsRenderer(t *testing.T) {
 	m.initTheme()
 	m.applyThemeFromSettings(t.Context())
 	m.consumeTerminalThemeInput("\x1b[?997;1n")
-	for _, mode := range []string{"fullscreen", "regular"} {
-		output.Reset()
-		if !m.switchTuiMode(mode, false, true) {
-			t.Fatal("renderer switch refused")
-		}
-		bytes := output.String()
-		disable, enable := strings.Index(bytes, "\x1b[?2031l"), strings.Index(bytes, "\x1b[?2031h")
-		if disable < 0 || enable <= disable {
-			t.Fatalf("notification lifecycle = %q", bytes)
-		}
-		m.consumeTerminalThemeInput("\x1b[?997;2n")
-		if tui.ActiveTheme().Name != "light" {
-			t.Fatal("renderer switch lost subscription")
-		}
-		m.consumeTerminalThemeInput("\x1b[?997;1n")
-		if tui.ActiveTheme().Name != "dark" {
-			t.Fatal("renderer switch lost reverse transition")
-		}
+	m.consumeTerminalThemeInput("\x1b[?997;2n")
+	if tui.ActiveTheme().Name != "light" {
+		t.Fatal("theme did not follow the terminal report")
 	}
+	m.consumeTerminalThemeInput("\x1b[?997;1n")
+	if tui.ActiveTheme().Name != "dark" {
+		t.Fatal("theme did not follow the reverse report")
+	}
+	_ = output
 }
 
 func TestTerminalColorSchemeReportParser(t *testing.T) {

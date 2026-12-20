@@ -13,16 +13,11 @@ func (m *InteractiveMode) onStop(teardown func() error) {
 }
 
 // Stop is upstream's stop(): it releases everything Init and Run registered, in reverse order, and marks the mode uninitialized. It is safe to
-// call more than once, and after a failed Init it releases what that Init built. The optional fullscreenExitOutput replaces the setting for this
-// stop, as upstream's parameter does. The returned error joins the teardown failures.
-func (m *InteractiveMode) Stop(fullscreenExitOutput ...FullscreenExitOutput) error {
+// call more than once, and after a failed Init it releases what that Init built. The returned error joins the teardown failures.
+func (m *InteractiveMode) Stop() error {
 	m.stopMu.Lock()
 	teardowns := m.teardowns
 	m.teardowns = nil
-	m.exitOutputOverride = nil
-	if len(fullscreenExitOutput) > 0 {
-		m.exitOutputOverride = &fullscreenExitOutput[0]
-	}
 	m.stopMu.Unlock()
 	var err error
 	for _, teardown := range slices.Backward(teardowns) {
@@ -34,22 +29,7 @@ func (m *InteractiveMode) Stop(fullscreenExitOutput ...FullscreenExitOutput) err
 	return err
 }
 
-// fullscreenExitOutput is the output a fullscreen exit prints: the argument of the running Stop, else the setting.
-func (m *InteractiveMode) fullscreenExitOutput() FullscreenExitOutput {
-	m.stopMu.Lock()
-	override := m.exitOutputOverride
-	m.stopMu.Unlock()
-	if override != nil {
-		return *override
-	}
-	return (&SettingsManager{merged: m.opts.Settings}).GetFullscreenExitOutput()
-}
-
-// stopRun is the Stop that ends Run. After a fatal runtime error it passes "transcript", as upstream's handleFatalRuntimeError calls
-// stop("transcript") so a fullscreen exit prints the transcript with the error whatever the setting (interactive-mode.ts:2118-2131).
+// stopRun is the Stop that ends Run.
 func (m *InteractiveMode) stopRun() error {
-	if m.fatalRuntime.Load() {
-		return m.Stop(FullscreenExitOutputTranscript)
-	}
 	return m.Stop()
 }

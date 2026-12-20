@@ -11,7 +11,7 @@ import (
 // Exercise status replacement and countdown disposal on the production renderer
 // with retained transcript history. Every iteration joins the countdown worker.
 func BenchmarkStatusLifecycle(b *testing.B) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		for _, editor := range []string{"default", "standalone", "embedded"} {
 			b.Run(fmt.Sprintf("%s/editor=%s", mode, editor), func(b *testing.B) {
 				m, terminal := newTickRenderProbe(b, mode)

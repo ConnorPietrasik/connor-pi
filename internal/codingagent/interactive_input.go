@@ -897,11 +897,6 @@ func (m *InteractiveMode) handleKey(ctx context.Context, data string) error {
 	if m.tuiInst != nil && m.tuiInst.ConsumeDebugKey(data) {
 		return nil
 	}
-	// While fullscreen transcript search has focus it is upstream's focused
-	// component, so the remaining keys edit its query instead of the editor.
-	if m.altScreen != nil && m.altScreen.HandleFocusedSearchInput(data) {
-		return nil
-	}
 
 	// Refresh overlay visibility and eligible focus restoration before choosing the input target. An active replacement keeps input until it changes focus. The application editor uses the driver-owned action routing below; other focused components receive input directly.
 	if m.tuiInst != nil {

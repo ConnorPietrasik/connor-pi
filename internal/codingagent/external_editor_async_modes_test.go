@@ -99,7 +99,7 @@ func TestExternalEditorHandoffChild(t *testing.T) {
 		t.Skip("runs only as the pty child of TestExternalEditorHandoffOrdering")
 	}
 	log := &editorOutputLog{marker: os.Getenv(editorHandoffMarkerEnv)}
-	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{TuiMode: "regular"}, log)
+	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{}, log)
 	m.mountInteractiveTui(true)
 	t.Cleanup(func() { m.teardownCurrentTui(); m.stopInteractiveTui(); m.backgroundTasks.Wait() })
 	m.editor.SetText("draft")

@@ -290,7 +290,7 @@ func assertRequestUserContent(t *testing.T, request capturedStreamRequest, wantT
 // goroutine mirrors the host dispatch.
 func TestSubprocessShutdownHostActionRequestsExitViaOwnerLoop(t *testing.T) {
 	freshEnding(t)
-	spy := &stopSpyRenderer{TuiAltScreen: tui.NewTuiAltScreenWithOutput(io.Discard, 80, 24, tui.TuiAltScreenOptions{})}
+	spy := &stopSpyRenderer{TuiMainScreen: tui.NewWithOutput(io.Discard, 80, 24)}
 	model := &ai.Model{ID: "m", DisplayName: "m", Capabilities: ai.ModelCapabilities{ContextWindow: 8000}}
 	agentDir := t.TempDir()
 	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: agentDir, Model: model})

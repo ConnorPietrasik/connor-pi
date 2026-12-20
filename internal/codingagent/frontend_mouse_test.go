@@ -12,23 +12,18 @@ import (
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// A frontend session's click on an extension's ui.custom overlay (D91)
-// reaches the extension through the production hooks and overlay only in the
-// mode where Pi's terminal reports the mouse: fullscreen hands the component
-// the terminal's press, release and click at the clicked cell
-// (tui-alt-screen.ts handleMouseEvent), regular mode hands it nothing, as a
-// terminal outside fullscreen sends no mouse.
-func TestFrontendClickReachesAnExtensionOverlayOnlyInFullscreen(t *testing.T) {
+// A frontend session's click on an extension's ui.custom overlay (D91) reaches
+// the extension through the production hooks and overlay only when the terminal
+// reports the mouse; the regular terminal does not, so it hands it nothing.
+func TestFrontendClickReachesAnExtensionOverlayOnlyWithMouse(t *testing.T) {
 	for _, tc := range []struct {
-		mode string
 		want []string
 	}{
-		{"fullscreen", []string{"press 2,1 c0", "release 2,1 c0", "click 2,1 c1"}},
-		{"regular", nil},
+		{nil},
 	} {
-		t.Run(tc.mode, func(t *testing.T) {
+		t.Run("regular", func(t *testing.T) {
 			session := &fakeFrontendSession{}
-			m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, tc.mode)
+			m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 			overlay := newCustomOverlay(nil)
 			overlay.UpdateLines([]string{"probe 0", "probe 1", "probe 2"})
 			var got []string
@@ -56,30 +51,26 @@ func TestFrontendClickReachesAnExtensionOverlayOnlyInFullscreen(t *testing.T) {
 			}
 			m.surface.Click(frontend.Click{Node: node, Row: 1, Column: 2})
 			if !slices.Equal(got, tc.want) {
-				t.Fatalf("%s: the overlay got %q, want %q", tc.mode, got, tc.want)
+				t.Fatalf("the overlay got %q, want %q", got, tc.want)
 			}
 		})
 	}
 }
 
 // A frontend session's Env.Wheel over an extension's ui.custom overlay (D91)
-// reaches the extension through the production hooks and the owner loop, and
-// only in the mode where Pi's terminal reports the mouse: fullscreen hands the
-// component the one wheel event a terminal's report gives it, with the cell
-// and wheelDelta (tui-alt-screen.ts:719-733), regular mode hands it nothing.
-// The test calls Env.Wheel as Open received it.
-func TestFrontendWheelReachesAnExtensionOverlayOnlyInFullscreen(t *testing.T) {
+// reaches the extension through the production hooks and the owner loop only
+// when the terminal reports the mouse; the regular terminal does not. The test
+// calls Env.Wheel as Open received it.
+func TestFrontendWheelReachesAnExtensionOverlayOnlyWithMouse(t *testing.T) {
 	for _, tc := range []struct {
-		mode string
 		want []string
 	}{
-		{"fullscreen", []string{"wheel 2,1 d-3"}},
-		{"regular", nil},
+		{nil},
 	} {
-		t.Run(tc.mode, func(t *testing.T) {
+		t.Run("regular", func(t *testing.T) {
 			session := &fakeFrontendSession{}
 			fe := &fakeFrontend{session: session}
-			m, _ := newFrontendProbe(t, fe, tc.mode)
+			m, _ := newFrontendProbe(t, fe)
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(cancel)
 			m.backgroundCtx = ctx
@@ -111,7 +102,7 @@ func TestFrontendWheelReachesAnExtensionOverlayOnlyInFullscreen(t *testing.T) {
 			fe.env.Wheel(frontend.Wheel{Node: node, Row: 1, Column: 2, Delta: -3})
 			runPostedTasks(t, m)
 			if !slices.Equal(got, tc.want) {
-				t.Fatalf("%s: the overlay got %q, want %q", tc.mode, got, tc.want)
+				t.Fatalf("the overlay got %q, want %q", got, tc.want)
 			}
 		})
 	}

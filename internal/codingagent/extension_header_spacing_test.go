@@ -25,7 +25,7 @@ func TestExtensionHeaderKeepsHostSpacers(t *testing.T) {
 	for _, visible := range []bool{true, false} {
 		// The layout is mounted once: a header component installed in two mounted layouts is drawn by the one that consumes its dirty flag first.
 		model := &ai.Model{ID: "m", DisplayName: "m", Capabilities: ai.ModelCapabilities{ContextWindow: 8000}}
-		m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{CWD: t.TempDir(), Model: model, AgentDir: t.TempDir(), Settings: Settings{TuiMode: "regular"}}, &bytes.Buffer{})
+		m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{CWD: t.TempDir(), Model: model, AgentDir: t.TempDir(), Settings: Settings{}}, &bytes.Buffer{})
 		m.opts.LoginVisible = visible
 		after := newSpecialLinesComponent(nil)
 		after.SetLines([]string{"after-header"})

@@ -56,7 +56,7 @@ func newTickRenderProbe(t testing.TB, mode string) (*InteractiveMode, *terminalR
 func newTickRenderProbeIn(t testing.TB, mode, cwd string) (*InteractiveMode, *terminalRecorder) {
 	t.Helper()
 	model := &ai.Model{ID: "m", DisplayName: "m", Capabilities: ai.ModelCapabilities{ContextWindow: 8000}}
-	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: cwd, Model: model, Settings: Settings{TuiMode: mode}})
+	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: cwd, Model: model, Settings: Settings{}})
 	term := &terminalRecorder{}
 	m.rendererOut = term
 	m.runCtx = t.Context()
@@ -85,7 +85,7 @@ func newTickRenderProbeIn(t testing.TB, mode, cwd string) (*InteractiveMode, *te
 // Pi starts the UI before the optional welcome header and extension initialization.
 // An empty chat (quietStartup) must still paint the editor and footer without input.
 func TestInteractiveMountPaintsBeforeInput(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m, term := newTickRenderProbe(t, mode)
@@ -115,7 +115,7 @@ func TestInteractiveMountPaintsBeforeInput(t *testing.T) {
 // only moves when a key invalidates the editor makes a working session look
 // hung.
 func TestTimerDrivenFramesReachTerminalWithoutInput(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m, term := newTickRenderProbe(t, mode)
@@ -174,7 +174,7 @@ func TestTimerDrivenFramesReachTerminalWithoutInput(t *testing.T) {
 // Loader.restartAnimation uses Node's setInterval, which rearms from callback entry.
 // A late UI dispatch must not leave the Go ticker on its earlier deadline grid.
 func TestSpinnerCadenceSurvivesDispatchJitter(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m, term := newTickRenderProbe(t, mode)
@@ -248,7 +248,7 @@ func TestSpinnerReplacementKeepsItsFirstDeadline(t *testing.T) {
 // These updates may not advance a spinner frame (a hidden or single-frame
 // indicator never ticks), so the relabel itself must dirty the status.
 func TestStatusIndicatorRelabelsReachTerminalWithoutInput(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m, term := newTickRenderProbe(t, mode)

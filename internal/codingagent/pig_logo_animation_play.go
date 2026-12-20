@@ -20,8 +20,8 @@ var logoOverlaySpec = tui.OverlaySpec{
 	MaxHeight: &tui.OverlayValue{Value: 100, Percent: true},
 }
 
-// playPigLogoAnimation plays the logo easter egg. Only fullscreen mode, or a frontend session that shows fullscreen
-// overlays (D91), can show it, because it dissolves the rendered screen, which it captures first. It then waits off the
+// playPigLogoAnimation plays the logo easter egg. Only a frontend session that shows fullscreen
+// overlays (D91) can show it, because it dissolves the rendered screen, which it captures first. It then waits off the
 // owner loop for the terminal's default colors, which fading
 // needs (the theme only knows its own), and shows the animation as a fullscreen overlay that takes focus and mouse input
 // and returns focus when hidden, so the rest of the UI keeps running underneath untouched. Pi loads the module on the
@@ -33,8 +33,8 @@ func (m *InteractiveMode) playPigLogoAnimation(logoColumn, logoRow, logoColumns,
 }
 
 // playPig3d plays the 3D pig of /arminsayshi and /pigsayhi (Pi's playArmin3d). It reports false when it cannot play, so
-// the caller can fall back to the inline pig head: only fullscreen mode, or a frontend session that shows fullscreen
-// overlays (D91), can show it.
+// the caller can fall back to the inline pig head: only a frontend session that shows fullscreen
+// overlays (D91) can show it.
 func (m *InteractiveMode) playPig3d() bool {
 	return m.playEgg3d(func(rows func() int, screen []string, variant piglogin.Variant, foreground, background logoRgb, onDone func()) *pigLogoAnimation {
 		return newPig3dAnimation(rows, screen, variant, foreground, background, time.Now, onDone)
@@ -44,23 +44,17 @@ func (m *InteractiveMode) playPig3d() bool {
 // egg3dFactory builds an easter egg's animation once the colors are known.
 type egg3dFactory func(rows func() int, screen []string, variant piglogin.Variant, foreground, background logoRgb, onDone func()) *pigLogoAnimation
 
-// playEgg3d is Pi's lazy playEasterEgg3d: false outside fullscreen mode, true without playing while an overlay is shown.
-// pig additive (D91): a frontend session that shows fullscreen overlays plays it as fullscreen mode does, from the screen
-// as the session shows it.
+// playEgg3d is Pi's lazy playEasterEgg3d: false without a frontend surface, true without playing while an overlay is shown.
+// pig additive (D91): a frontend session that shows fullscreen overlays plays it from the screen as the session shows it.
 func (m *InteractiveMode) playEgg3d(build egg3dFactory) bool {
 	surface := m.eggSurface()
-	if m.altScreen == nil && surface == nil {
+	if surface == nil {
 		return false
 	}
 	if m.tuiInst.HasOverlay() {
 		return true
 	}
-	var screen []string
-	if surface != nil {
-		screen = surface.ScreenLines()
-	} else {
-		screen = m.altScreen.GetScreenLines()
-	}
+	screen := surface.ScreenLines()
 	if m.logoAnimationPlaying {
 		return true
 	}
@@ -147,7 +141,7 @@ func (m *InteractiveMode) showPigLogoAnimation(ui tui.TUI, screen []string, buil
 // eggSurface is the frontend renderer while it draws this run and its session shows fullscreen overlays, unless the user
 // asked for reduced motion.
 func (m *InteractiveMode) eggSurface() *tui.TuiSurface {
-	if m.altScreen != nil || m.surface == nil || m.tuiInst != tui.TUI(m.surface) {
+	if m.surface == nil || m.tuiInst != tui.TUI(m.surface) {
 		return nil
 	}
 	if screen, ok := m.surface.Screen(); !ok || screen.ReduceMotion {

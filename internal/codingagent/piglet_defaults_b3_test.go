@@ -19,23 +19,21 @@ func TestSettingsManagerBaseDefaultsPrecedenceAndNonPersistence(t *testing.T) {
 	sm := NewSettingsManager(cwd, agentDir)
 	empty := ""
 	sm.SetBaseDefaults(&Settings{
-		QuietStartup: QuietStartupTrue,
-		TuiMode:      "regular",
-		Theme:        "titanium",
-		Markdown:     &MarkdownSettings{CodeBlockIndent: &empty},
+		QuietStartup: QuietStartupTrue, Theme: "titanium",
+		Markdown: &MarkdownSettings{CodeBlockIndent: &empty},
 	})
 	got := sm.Get()
-	if got.GetQuietStartup() != QuietStartupTrue || got.TuiMode != "regular" || got.Theme != "titanium" || got.Markdown == nil || got.Markdown.CodeBlockIndent == nil || *got.Markdown.CodeBlockIndent != "" {
+	if got.GetQuietStartup() != QuietStartupTrue || got.Theme != "titanium" || got.Markdown == nil || got.Markdown.CodeBlockIndent == nil || *got.Markdown.CodeBlockIndent != "" {
 		t.Fatalf("base defaults not applied: %+v", got)
 	}
 
 	// Global settings.json overrides base defaults.
-	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(`{"tuiMode":"fullscreen","theme":"dark"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(`{"theme":"dark"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	sm.Reload()
 	got = sm.Get()
-	if got.TuiMode != "fullscreen" || got.Theme != "dark" || got.GetQuietStartup() != QuietStartupTrue {
+	if got.Theme != "dark" || got.GetQuietStartup() != QuietStartupTrue {
 		t.Fatalf("global override failed: %+v", got)
 	}
 	// Base defaults must never be written into global settings.json.

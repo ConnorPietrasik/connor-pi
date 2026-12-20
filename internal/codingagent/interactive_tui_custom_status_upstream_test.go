@@ -17,10 +17,9 @@ func TestInteractiveTuiCustomEditorStandaloneStatusUpstream(t *testing.T) {
 	for _, tc := range []struct {
 		mode     string
 		children int
-	}{{"regular", 1}, {"fullscreen", 0}} {
+	}{{"regular", 1}} {
 		t.Run(tc.mode, func(t *testing.T) {
 			mode, _ := newCustomEditorDispatchMode(t)
-			mode.opts.TuiMode = tc.mode
 			mode.opts.Settings.ClearOnShrink = new(true)
 			mode.tuiInst.SetClearOnShrink(true)
 			mode.editor.EmbedWorkingStatus = true
@@ -49,10 +48,9 @@ func TestInteractiveTuiCustomEditorStandaloneStatusUpstream(t *testing.T) {
 
 // Pi checks the custom editor's own embedWorkingStatus flag.
 func TestCustomEditorEmbeddedStatusEventPlacement(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			m := statusBorderMode(t, true)
-			m.opts.TuiMode = mode
 			m.tuiInst.SetClearOnShrink(true)
 			custom := &fakeRemoteEditor{embedWorkingStatus: true}
 			m.setRemoteEditor(custom)
@@ -151,7 +149,7 @@ func TestCustomEditorStatusUpdatesAndReplacement(t *testing.T) {
 
 // Pi interactive-mode.ts:3528-3529,3553,3615-3651 sends every operation through showStatusIndicator, which checks the active editor at :2208-2225.
 func TestCustomEditorStatusEventPlacement(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		for _, tc := range []struct {
 			kind  string
 			event agent.AgentEvent
@@ -166,7 +164,6 @@ func TestCustomEditorStatusEventPlacement(t *testing.T) {
 		} {
 			t.Run(mode+"/"+tc.label, func(t *testing.T) {
 				m := statusBorderMode(t, true)
-				m.opts.TuiMode = mode
 				m.tuiInst.SetClearOnShrink(true)
 				m.setRemoteEditor(&fakeRemoteEditor{})
 				m.editor.SetRemoteFrame([]string{"CUSTOM_EDITOR"}, 120, false)

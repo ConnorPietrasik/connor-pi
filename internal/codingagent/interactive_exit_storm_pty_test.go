@@ -57,7 +57,7 @@ func TestExitStopSequenceHoldsNoWriterOfAnotherGoroutine(t *testing.T) {
 			}
 		}},
 	}
-	for _, tuiMode := range []string{"regular", "fullscreen"} {
+	for _, tuiMode := range []string{"regular"} {
 		for _, end := range ends {
 			t.Run(fmt.Sprintf("%s %s", tuiMode, end.name), func(t *testing.T) {
 				// The child's terminal option shows the renderer's bytes; the clipboard and the storm's other writers use the process's stdout, so the

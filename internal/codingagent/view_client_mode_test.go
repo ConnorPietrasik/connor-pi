@@ -94,7 +94,7 @@ const viewProbeMount = `{"key":"probe","slot":"%SLOT%","view":{"root":{"kind":"t
 // pig additive (D614): Stock PiG attaches no view client, so a mount fails unsupported as it always did; with the client
 // a Piglet selects, the same mount is accepted and drawn.
 func TestTerminalViewClientIsSelectedNotDefault(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				mount := strings.Replace(viewProbeMount, "%SLOT%", "panel", 1)
@@ -124,7 +124,7 @@ func TestTerminalViewClientIsSelectedNotDefault(t *testing.T) {
 // same bytes, no goroutine runs for it and the widget containers hold the same children. The allocations of a frame are
 // compared in view_client_allocs_norace_test.go.
 func TestTerminalViewClientNeverMountedCostsNothing(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				run := func(selected bool) (written string, goroutines int, children int) {
@@ -169,7 +169,7 @@ func TestTerminalViewClientNeverMountedCostsNothing(t *testing.T) {
 // mounted draws: the same widget rows and the same bytes for the same keys, after a remove, after a finish, and with a
 // hide and a show in between.
 func TestTerminalViewClientMountThenUnmountLeavesNoTrace(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		for _, slot := range []string{"panel", "widget-above"} {
 			for _, end := range []string{"ui.view.remove", "ui.view.finish"} {
 				t.Run(mode+"/"+slot+"/"+end, func(t *testing.T) {
@@ -226,7 +226,7 @@ func TestTerminalViewClientMountThenUnmountLeavesNoTrace(t *testing.T) {
 // pig additive (D614): with a panel focused, the key that interrupts returns the focus to the editor and does not reach
 // the editor's interrupt; pressed again it interrupts, as it does in a session with no panel. F6 gives the focus back.
 func TestTerminalViewClientEscapeLeavesThePanelBeforeItInterrupts(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newViewModeProbe(t, mode, true)
@@ -334,7 +334,7 @@ func runViewAttach(t *testing.T, mode, slot string, selected, mounts bool) *view
 // mount is on the screen after the attach and no later frame draws it again. In both TUI modes and in a panel and a
 // widget slot.
 func TestTerminalViewClientDrawsAMountMadeAtTheAttachOnce(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		for _, slot := range []string{"panel", "widget-above"} {
 			t.Run(mode+"/"+slot, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
@@ -363,7 +363,7 @@ func TestTerminalViewClientDrawsAMountMadeAtTheAttachOnce(t *testing.T) {
 // pig additive (D614): an extension that takes the same push and does not mount leaves the session what it is without
 // the client: the terminal is written the same bytes before the attach, after it and while a line is typed.
 func TestTerminalViewClientAttachWithAListeningExtensionCostsNothing(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				off := runViewAttach(t, mode, "panel", false, false)
@@ -393,7 +393,7 @@ const viewProbeList = `{"root":{"kind":"select-list","id":"pick","maxVisible":4,
 // pig additive (D614): one live panel without a title is drawn as it was before panels were tabs: a client whose panel
 // slot has tabs and one whose panels are stacked write the same bytes for the mount, for F6 into it and for a key in it.
 func TestTerminalViewClientOneUntitledPanelDrawsAsWithoutTabs(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				run := func(tabs bool) []string {
@@ -437,7 +437,7 @@ func TestTerminalViewClientOneUntitledPanelDrawsAsWithoutTabs(t *testing.T) {
 // under it, F6 from tab to tab. A focus request moves the focus from an empty editor and leaves an editor that holds
 // text alone, and the extension reads why.
 func TestTerminalViewClientDrawsPanelsAsTabs(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newViewModeProbe(t, mode, true)

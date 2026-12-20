@@ -156,7 +156,7 @@ func (m *InteractiveMode) suspendOperations() suspendOperations {
 			endStop()
 		},
 		start: func() error {
-			restore, drain, err := m.startTerminal(m.altScreen != nil)
+			restore, drain, err := m.startTerminal()
 			if err != nil {
 				m.exitIfDeadTerminal(err)
 				return err
@@ -204,13 +204,7 @@ func (m *InteractiveMode) rearmOperations() suspendOperations {
 			endStop()
 		},
 		start: func() error {
-			if m.altScreen != nil {
-				m.altScreen.BeforeTerminalStart()
-			}
 			if err := tui.RearmRawMode(); err != nil {
-				if m.altScreen != nil {
-					m.altScreen.StopWithOptions(tui.StopOptions{PreserveScreen: true})
-				}
 				m.exitIfDeadTerminal(err)
 				return err
 			}

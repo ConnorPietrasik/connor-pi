@@ -151,10 +151,8 @@ type InteractiveMode struct {
 	teardowns []func() error
 	// thinkingTail closes when the latest thinking-level request has run; the next request waits for it.
 	thinkingTail chan struct{}
-	// exitOutputOverride is the fullscreenExitOutput argument of the Stop that is running.
-	exitOutputOverride *FullscreenExitOutput
-	extCtx             *ExtensionContext // shared state for slash commands
-	agent              *agent.Agent
+	extCtx       *ExtensionContext // shared state for slash commands
+	agent        *agent.Agent
 	// extensionAgent is the agent the extension host reads from its own goroutines; setAgent publishes it with agent. stopRunSignalReports ends the report of its runs to the host and belongs to the main loop.
 	extensionAgent       atomic.Pointer[agent.Agent]
 	stopRunSignalReports func()
@@ -329,43 +327,23 @@ type InteractiveMode struct {
 	clipboardReads            *sync.WaitGroup
 	// openURL opens a URL in the default browser for OSC 8 hyperlink activation.
 	// Injected so a test can supply a capturing opener; nil falls back to
-	// openBrowser. Mirrors upstream passing openBrowser to the fullscreen renderer.
+	// openBrowser.
 	openURL func(url string) error
 	// copyClipboard writes user-requested text to the host clipboard.
 	// Injected for deterministic tests; nil uses the platform helper.
 	copyClipboard func(text string) error
 	// rendererOut, when non-nil, is the fixed-size output the interactive renderer
-	// writes to instead of the process terminal (both regular and fullscreen). It
+	// writes to instead of the process terminal. It
 	// lets a test drive the real render/input path: including a live tui-mode
 	// switch: hermetically; production leaves it nil.
 	rendererOut io.Writer
 	// currentTuiCleanup tears down the currently-installed renderer's owner-scoped
-	// background work (the fullscreen auto-scroll tick context). InteractiveMode
+	// background work. InteractiveMode
 	// owns it across renderer swaps so teardown always runs the current cleanup,
 	// not an initially captured closure.
 	currentTuiCleanup func()
-	// rendererMu guards m.tuiInst/m.altScreen across a live tui-mode switch. The
-	// invalidation closures that resolve m.tuiInst dynamically can fire from
-	// subprocess/extension goroutines; switchTuiMode holds the write lock across
-	// stop+swap so no invalidation lands on a renderer after its preserve-screen
-	// stop. Owner-loop reads before any switch are safe without it (goroutine
-	// start happens-before), so only the dynamic invalidation paths take RLock.
-	//
-	// INVARIANT: this is a plain (non-reentrant) sync.RWMutex. No code reachable
-	// while switchTuiMode holds the write lock: teardownCurrentTui,
-	// createInteractiveTui, mountInteractiveTui, and the re-apply wiring: may call
-	// renderNow, requestRender, invalidate, or TUIUIContext.withRenderer, because
-	// those take RLock and would self-deadlock on the same goroutine. In
-	// particular, do not push extension header/footer lines via
-	// specialLinesComponent.SetLines under the write lock: its invalidate callback
-	// is m.repaintSpecialLines. Paint under the write lock only via the raw m.tuiInst.Render()
-	// call switchTuiMode makes at the end. TestSwitchTuiModeMountDoesNotReenterRendererLock
-	// fails fast if a future edit violates this.
+	// rendererMu guards m.tuiInst against concurrent invalidation from subprocess/extension goroutines.
 	rendererMu sync.RWMutex
-	// mainScreenRenderState persists the regular renderer's captured render state
-	// across switch calls so a fullscreen round trip restores scrollback position.
-	// Mirrors upstream InteractiveMode.mainScreenRenderState.
-	mainScreenRenderState *tui.TuiMainScreenRenderState
 	// surface is the frontend renderer while a Piglet frontend draws this run;
 	// m.tuiInst is the same object then. nil otherwise.
 	surface *tui.TuiSurface
@@ -721,15 +699,10 @@ type InteractiveMode struct {
 	// layout is the main-screen render root used for editor-slot swaps.
 	layout *tui.Container
 
-	// altScreen is the alternate-screen renderer, non-nil only when the TuiMode
-	// setting is "fullscreen"; it also backs tuiInst in that mode.
-	altScreen *tui.TuiAltScreen
 	// editorContainer wraps the editor so a selector/input/overlay can take the
-	// editor's slot via SetChildren in both the flat and fullscreen layouts.
+	// editor's slot via SetChildren.
 	// Mirrors upstream editorContainer.
 	editorContainer *tui.Container
-	// transcriptScrollView is the scrollable conversation view in fullscreen mode.
-	transcriptScrollView *tui.ScrollView
 	// tuiTornDown guards stopInteractiveTui so the renderer is stopped and the
 	// transcript view disposed exactly once across the explicit-quit, ctx.Done,
 	// and input-error exit paths. Mirrors upstream's single stopInteractiveTui().
@@ -1202,8 +1175,6 @@ type InteractiveModeOptions struct {
 	Settings Settings
 	// InitialThemeSetting selects a theme for this run without changing the SettingsManager. A non-nil empty name is a selection that fails and falls back to dark. Explicit selections replace it; absent selections follow the current manager.
 	InitialThemeSetting *string
-	// TuiMode selects "regular" or "fullscreen" for this run without changing the SettingsManager. Empty captures Settings.TuiMode at construction; only a live mode switch changes it afterwards.
-	TuiMode string
 	// Frontend is the Piglet frontend member that may draw this run in place
 	// of the ANSI renderer; nil in Stock PiG.
 	// pig additive (D91): Pi has no frontend member.
@@ -1613,14 +1584,9 @@ func NewInteractiveMode(runtimeHost InteractiveRuntime, options InteractiveModeO
 	// Mirrors the upstream InteractiveMode constructor's
 	// setCapabilityOverrides(settingsManager.getTerminalCapabilityOverrides()).
 	tui.SetCapabilityOverrides(opts.Settings.GetTerminalCapabilityOverrides())
-	// pig divergence (D624): terminal.screenWriter is applied here, once, before a renderer exists and so before the alternate screen is entered; a settings change or a reload acts at the next start. The merged settings carry the global file's value, because a project file cannot set the key.
+	// pig divergence (D624): terminal.screenWriter is applied here, once, before a renderer exists; a settings change or a reload acts at the next start. The merged settings carry the global file's value, because a project file cannot set the key.
 	tui.SetScreenWriter(opts.Settings.GetTerminalScreenWriter() == TerminalScreenWriterWriter)
 	ensurePngTranscoder(nil)
-	// Pi's constructor uses options.tuiMode ?? settingsManager.getTuiMode().
-	if opts.TuiMode == "" {
-		opts.TuiMode = string((&SettingsManager{merged: opts.Settings}).GetTuiMode())
-	}
-
 	m := &InteractiveMode{
 		autoTrustOnReloadCwd: opts.AutoTrustOnReloadCwd,
 		runtimeHost:          runtimeHost,
@@ -1910,19 +1876,13 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 	mark := m.startupMark()
 	m.initStartupTheme()
 	mark("theme-detected")
-	// Fullscreen renders on the alternate screen, so stdout text would stay in the shell after exit; its header shows the notice.
-	if m.opts.TuiMode != "fullscreen" {
-		if notice := m.getModelScopeNotice(); notice != "" {
-			tui.WriteToTerminal(os.Stdout, notice+"\n")
-		}
+	if notice := m.getModelScopeNotice(); notice != "" {
+		tui.WriteToTerminal(os.Stdout, notice+"\n")
 	}
 
-	// Set up TUI. Fullscreen mode uses the alternate-screen renderer; both
-	// satisfy tui.Renderer so the rest of the driver is renderer-agnostic.
-	// createInteractiveTui owns renderer construction plus the owner-loop-scoped
-	// lifetime of the fullscreen tick seam, storing the cleanup on m; teardown
-	// runs the current renderer's cleanup on every Run return (so a future live
-	// renderer swap tears down the replacement, not this initial closure).
+	// Set up TUI. createInteractiveTui owns renderer construction plus the
+	// owner-loop-scoped clipboard context, storing the cleanup on m; teardown
+	// runs the current renderer's cleanup on every Run return.
 	m.createInteractiveTui(ctx)
 	m.onStop(func() error { m.teardownCurrentTui(); return nil })
 	m.tuiInst.SetShowHardwareCursor(m.opts.Settings.GetShowHardwareCursor())
@@ -1940,8 +1900,7 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 	m.onStop(func() error { stopContinue(); return nil })
 	mark("pre-raw-mode")
 	m.holdProgramStatusForFrontend()
-	// A frontend may draw instead of the fullscreen renderer, on its own terminal: the alternate screen is entered once it declined (below).
-	restore, drain, err := m.startTerminal(m.altScreen != nil && m.opts.Frontend == nil)
+	restore, drain, err := m.startTerminal()
 	if err != nil {
 		// Entering raw mode on a terminal that went away (setRawMode EIO or ENOTTY) is not a crash.
 		m.exitIfDeadTerminal(err)
@@ -1960,12 +1919,6 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 		startupTerminalArmedHook()
 	}
 	m.openFrontend()
-	if m.opts.Frontend != nil && m.surface == nil && m.altScreen != nil {
-		// The frontend declined: the fullscreen renderer draws, and the terminal starts again on its screen.
-		if err := m.restartTerminal(); err != nil {
-			return fmt.Errorf("interactive: raw mode: %w", err)
-		}
-	}
 	m.tuiInst.HideCursor()
 	// Centralized, idempotent renderer teardown runs before the deferred cursor and cooked-mode restoration on normal quit or graceful signal shutdown. A dead-terminal emergency exits without unwinding these terminal writes.
 	m.onStop(func() error { m.stopInteractiveTui(); return nil })
@@ -1981,8 +1934,7 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 	// replace an already-mounted built-in identity.
 	// extHeader/extFooter invalidate through m.repaintSpecialLines: the owner
 	// loop paints through m.renderNow, which resolves m.tuiInst under
-	// rendererMu at call time. A live tui-mode switch (switchTuiMode)
-	// that replaces the renderer repaints through the new one, and the RLock keeps
+	// rendererMu at call time.
 	// an invalidation from racing the swap or hitting a stopped renderer. An
 	// extension host goroutine's invalidation only requests a frame (m.requestRender),
 	// because only the owner loop may render the component tree.

@@ -258,26 +258,3 @@ func TestExtensionSpriteRegistrationInPrintMode(t *testing.T) {
 		})
 	}
 }
-
-// D87: the real binary starts in fullscreen mode by default, as Pi 1.0 does (settings-manager.ts getTuiMode), so mouse
-// reporting is on, and a click inside the header's pig head plays the logo animation (its "to return" hint appears); a
-// click beside the head, on the version, does not. The owner's click did nothing while PiG still defaulted to regular mode,
-// which reports no mouse events.
-func TestFullscreenClickOnTheHeaderHeadPlaysTheAnimation(t *testing.T) {
-	binary := buildPigBinaryForSignalTest(t)
-	s := startSpriteSession(t, binary, t.TempDir(), t.TempDir())
-	s.await("starting in fullscreen", 0, "can explain")
-	if !bytes.Contains(s.output.since(0), []byte("\x1b[?1006h")) || !bytes.Contains(s.output.since(0), []byte("\x1b[?1000h")) {
-		t.Fatalf("fullscreen mode did not turn on SGR mouse reporting: %q", s.tail())
-	}
-	// The header starts on screen row 2 after the spacer; the head takes columns 2 to 17 after the one-cell padding, and
-	// the version starts at column 19.
-	// The hint fades in from 1.4 s to 1.9 s into the animation, so 3 s without it means no animation started.
-	mark := s.send("\x1b[<0;20;2M\x1b[<0;20;2m")
-	time.Sleep(3 * time.Second)
-	if bytes.Contains(s.output.since(mark), []byte("to return")) {
-		t.Fatal("a click on the version played the animation")
-	}
-	mark = s.send("\x1b[<0;4;3M\x1b[<0;4;3m")
-	s.await("clicking the head", mark, "to return")
-}

@@ -53,7 +53,7 @@ func (m *InteractiveMode) attachTerminalViewClient(bridge SubprocessUIBridge) {
 		reserved:    func(data string) string { return viewReservedAction(m.keybindings, data) },
 		notify:      (&ExtUIContext{m: m}).Notify,
 		size: func() viewSize {
-			return viewSize{columns: m.tuiInst.Width(), rows: m.tuiInst.Height(), pointer: m.altScreen != nil}
+			return viewSize{columns: m.tuiInst.Width(), rows: m.tuiInst.Height(), pointer: false}
 		},
 		write: func(data string) {
 			if writer, ok := m.tuiInst.(interface{ WriteRaw(string) }); ok {

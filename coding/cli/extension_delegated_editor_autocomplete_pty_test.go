@@ -92,7 +92,7 @@ func TestGoDelegatedEditorKeepsSlashAutocompleteDropdown(t *testing.T) {
 			if tc.wrap {
 				wrapEnv = "1"
 			}
-			cmd := exec.Command(binary, "--no-extensions", "--no-session", "--model", "test-faux/faux-1", "-e", extDir, "--tui-mode", "regular")
+			cmd := exec.Command(binary, "--no-extensions", "--no-session", "--model", "test-faux/faux-1", "-e", extDir)
 			cmd.Dir = t.TempDir()
 			cmd.Env = append(os.Environ(),
 				"PIG_HOME="+pigHome,

@@ -25,7 +25,7 @@ func (m *InteractiveMode) disposeArminComponents() {
 	m.arminComponents = nil
 }
 
-// currentRendererTUI is the ui handed to long-lived components: a renderer replacement (fullscreen switch) leaves the component requesting frames from the current renderer, as the single ui of Pi's InteractiveMode does.
+// currentRendererTUI is the ui handed to long-lived components: a renderer replacement leaves the component requesting frames from the current renderer, as the single ui of Pi's InteractiveMode does.
 type currentRendererTUI struct {
 	tui.TUI
 	m *InteractiveMode

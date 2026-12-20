@@ -70,7 +70,6 @@ func knownYAMLKeys(t reflect.Type) map[string]bool {
 // pig additive (D665): Piglet manifest UX/display defaults, bundled themes, and keybindings.
 type SettingsDefaults struct {
 	QuietStartup any               `yaml:"quietStartup,omitempty"` // bool | "header"
-	TuiMode      string            `yaml:"tuiMode,omitempty"`      // "regular" | "fullscreen"
 	Theme        string            `yaml:"theme,omitempty"`
 	Markdown     *MarkdownDefaults `yaml:"markdown,omitempty"`
 }
@@ -1116,9 +1115,6 @@ func validateSettingsDefaults(sd *SettingsDefaults) error {
 		default:
 			return fmt.Errorf(`settings.quietStartup: invalid type %T (must be bool or "header")`, sd.QuietStartup)
 		}
-	}
-	if sd.TuiMode != "" && sd.TuiMode != "regular" && sd.TuiMode != "fullscreen" {
-		return fmt.Errorf(`settings.tuiMode: invalid value %q (must be "regular" or "fullscreen")`, sd.TuiMode)
 	}
 	return nil
 }

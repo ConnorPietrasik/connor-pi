@@ -121,8 +121,6 @@ func (m *InteractiveMode) openFrontend() {
 	// The surface replaces the renderer and keeps its debug key, as a renderer switch carries onDebug (interactive-mode.ts:900, :920).
 	surface.SetOnDebug(m.tuiInst.OnDebug())
 	m.tuiInst = surface
-	// The fullscreen renderer built for this run never starts.
-	m.altScreen = nil
 	m.applyBaseRendererWiring()
 	m.reportFrontend()
 }
@@ -183,7 +181,7 @@ func (m *InteractiveMode) frontendSurfaceHooks() tui.SurfaceHooks {
 		Mark: m.frontendMark.read,
 		// pig additive (D91): a click on an extension's view reaches its
 		// component only in the mode where Pi's terminal reports the mouse.
-		Mouse: func() bool { return m.opts.TuiMode == "fullscreen" },
+		Mouse: func() bool { return false },
 	}
 }
 
@@ -518,12 +516,6 @@ func (m *InteractiveMode) leaveFrontend(reason string) {
 	m.teardownCurrentTui()
 	m.createInteractiveTui(m.runCtx)
 	m.rewireRenderer()
-	if m.altScreen != nil {
-		// The surface drew on the main screen's keyboard stack; the fullscreen renderer starts the terminal on its own screen.
-		if err := m.restartTerminal(); err != nil {
-			m.failInputLoop(err)
-		}
-	}
 	m.mountInteractiveTui(true)
 	m.tuiInst.Invalidate()
 	m.tuiInst.Render()

@@ -23,41 +23,6 @@ func (m *InteractiveMode) onTerminalResize() {
 	})
 }
 
-// themedScrollbarTrackStyle and themedScrollbarThumbStyle style the fullscreen
-// scrollbar with the live theme's scrollbarTrack and scrollbarThumb foregrounds
-// (the theme resolver falls back to muted and text when a theme omits them).
-// They read ActiveTheme() at call time: the layout invokes the styles on every
-// paint, so a live theme change repaints the scrollbar on the next render.
-// Mirrors upstream interactive-mode.ts scrollbarTrackStyle/scrollbarThumbStyle:
-// (text) => theme.fg("scrollbarTrack"/"scrollbarThumb", text).
-func themedScrollbarTrackStyle(text string) string {
-	return tui.ActiveTheme().Fg("scrollbarTrack", text)
-}
-
-func themedScrollbarThumbStyle(text string) string {
-	return tui.ActiveTheme().Fg("scrollbarThumb", text)
-}
-
-// buildChatViewport constructs the fullscreen transcript over the input dock.
-// Run() builds it at startup; live tui-mode switching (switchTuiMode) rebuilds
-// it as the second caller, which is why the construction lives here rather
-// than inline in Run. Mirrors upstream init's createChatViewport call.
-func (m *InteractiveMode) buildChatViewport() ChatViewport {
-	m.ensureLoadedResourcesContainer()
-	return CreateChatViewport(ChatViewportOptions{
-		Document:            tui.NewContainer(m.headerContainer(), m.loadedResourcesContainer, m.chatContainer),
-		PendingMessages:     m.pendingMessagesContainer,
-		Status:              m.statusContainer,
-		WidgetsAbove:        m.widgetContainer,
-		Editor:              m.editorContainer,
-		WidgetsBelow:        m.widgetContainerBelow,
-		Footer:              tui.NewContainer(m.extFooter, m.statusLine),
-		Scrollbar:           (&SettingsManager{merged: m.opts.Settings}).GetFullscreenScrollbar(),
-		ScrollbarTrackStyle: themedScrollbarTrackStyle,
-		ScrollbarThumbStyle: themedScrollbarThumbStyle,
-	})
-}
-
 // ensureLoadedResourcesContainer creates the loaded-resources container for a
 // mode assembled without Run.
 func (m *InteractiveMode) ensureLoadedResourcesContainer() {
@@ -66,7 +31,7 @@ func (m *InteractiveMode) ensureLoadedResourcesContainer() {
 	}
 }
 
-// mountInteractiveTui builds the mode-appropriate layout from the shared component tree and, when start is set, starts and paints the renderer at once, as a live tui-mode switch needs. Init starts the renderer with startInteractiveTui instead. Fullscreen arranges the transcript scroll view over the dock and enters the alt screen; regular adds the flat layout to the main screen. The initial paint does not depend on a welcome header or input. Run and live tui-mode switching reuse the same containers across renderer mounts.
+// mountInteractiveTui builds the flat layout from the shared component tree and adds it to the main-screen renderer, starting and painting it at once when start is set. Init starts the renderer with startInteractiveTui instead. The initial paint does not depend on a welcome header or input.
 func (m *InteractiveMode) mountInteractiveTui(start bool) {
 	m.ensureLoadedResourcesContainer()
 	if m.widgetContainerBelow == nil {
@@ -97,41 +62,18 @@ func (m *InteractiveMode) mountInteractiveTui(start bool) {
 		}
 		return
 	}
-	if m.altScreen == nil {
-		m.tuiInst.Add(m.layout)
-		if !start {
-			return
-		}
-		m.tuiInst.QueryCellSize()
-		// Pi's TUI.start paints even when quietStartup omits the header.
-		m.tuiInst.Render()
+	m.tuiInst.Add(m.layout)
+	if !start {
 		return
 	}
-	// Fullscreen: build the transcript/dock layout root and enter the alt screen.
-	// The flat m.layout is kept for the editor-slot swap helpers and the nil
-	// guards, but is not the render root in this mode.
-	viewport := m.buildChatViewport()
-	m.transcriptScrollView = viewport.Transcript
-	m.altScreen.SetLayoutRoot(viewport.Root)
-	if start {
-		m.altScreen.Start()
-	}
+	m.tuiInst.QueryCellSize()
+	// Pi's TUI.start paints even when quietStartup omits the header.
+	m.tuiInst.Render()
 }
 
-// startTerminal is the start of Pi's TuiBase.start() up to the renderer's own tail (tui.ts:956): beforeTerminalStart, which for the fullscreen
-// renderer enters the alternate screen, then terminal.start(): raw mode, bracketed paste, the Kitty keyboard push and the queries. The push lands
-// on the stack of the screen the renderer draws on, and terminal.stop() pops it there, so nothing moves a push across the screen switch.
-// enterAltScreen is false for a run whose frontend may draw instead of the fullscreen renderer.
-func (m *InteractiveMode) startTerminal(enterAltScreen bool) (restore func(), drain func() error, err error) {
-	if enterAltScreen {
-		m.altScreen.BeforeTerminalStart()
-	}
-	restore, drain, err = tui.EnterRawModeWithDrain()
-	if err != nil && enterAltScreen {
-		// The terminal did not start: leave the screen entered for it.
-		m.altScreen.StopWithOptions(tui.StopOptions{PreserveScreen: true})
-	}
-	return restore, drain, err
+// startTerminal starts the terminal for the main-screen renderer: raw mode, bracketed paste, the Kitty keyboard push and the queries.
+func (m *InteractiveMode) startTerminal() (restore func(), drain func() error, err error) {
+	return tui.EnterRawModeWithDrain()
 }
 
 // restartTerminal gives the terminal back and starts it again for the renderer that is current, as Pi's stop() and start() do around a renderer
@@ -145,7 +87,7 @@ func (m *InteractiveMode) restartTerminal() error {
 	m.rawRestore()
 	m.rawRestore = nil
 	m.rawDrain = nil
-	restore, drain, err := m.startTerminal(m.altScreen != nil)
+	restore, drain, err := m.startTerminal()
 	if err != nil {
 		m.exitIfDeadTerminal(err)
 		return err
@@ -155,142 +97,14 @@ func (m *InteractiveMode) restartTerminal() error {
 	return nil
 }
 
-// startInteractiveTui starts the renderer mountInteractiveTui(false) mounted as Pi's TUI.start does: fullscreen enters the alt screen, the renderer queries the cell size, and the first frame is requested, not painted (tui.ts start(): requestRender() defers the frame through process.nextTick and the render timer). The first frame has no earlier frame to throttle against, so the request reaches the owner loop at once, which paints it on its next turn; in Init that is the terminal color wait, after applyThemeFromSettings wrote the color query. Pi's TUI.start paints even when quietStartup omits the header.
+// startInteractiveTui starts the renderer mountInteractiveTui(false) mounted as Pi's TUI.start does: the renderer queries the cell size, and the first frame is requested, not painted (tui.ts start(): requestRender() defers the frame through process.nextTick and the render timer). The first frame has no earlier frame to throttle against, so the request reaches the owner loop at once, which paints it on its next turn; in Init that is the terminal color wait, after applyThemeFromSettings wrote the color query. Pi's TUI.start paints even when quietStartup omits the header.
 func (m *InteractiveMode) startInteractiveTui() {
-	switch {
-	case m.surface != nil:
-		m.surface.Start()
-	case m.altScreen != nil:
-		m.altScreen.StartRequestingRender()
-	default:
-		m.tuiInst.QueryCellSize()
-		m.tuiInst.RequestImmediateRender()
-	}
-}
-
-// switchTuiMode swaps the renderer on the owner loop while preserving the component tree and main-screen render state. The current mode is a no-op; an active overlay refuses a change. Renderer references resolve dynamically under rendererMu, and only a successful swap changes the run's mode. Without startRenderer the new renderer is mounted but neither started nor painted, as the exit path needs.
-// upstream: packages/coding-agent/src/modes/interactive/interactive-mode.ts:switchTuiMode
-func (m *InteractiveMode) switchTuiMode(mode string, restoreProgress, startRenderer bool) bool {
-	current := "regular"
-	if m.altScreen != nil {
-		current = "fullscreen"
-	}
-	if mode == current {
-		return true
-	}
-	// pig additive (D91): a frontend session owns the screen, so the run
-	// keeps it until the session falls back.
 	if m.surface != nil {
-		return false
+		m.surface.Start()
+		return
 	}
-	if m.tuiInst.HasOverlay() {
-		return false
-	}
-
-	// Hold the renderer write lock across the whole swap so a concurrent
-	// invalidation from a subprocess/extension goroutine (which takes RLock via
-	// renderNow/requestRender/invalidate) cannot land on a renderer after its
-	// preserve-screen stop: it either completes on the old renderer before the
-	// stop or waits and runs on the new one. The lock also serializes the
-	// component-tree rebuild below against concurrent renders. Non-reentrant: see
-	// the rendererMu invariant: nothing called under this lock may take RLock.
-	m.rendererMu.Lock()
-	defer m.rendererMu.Unlock()
-
-	// Capture main-screen render state when leaving regular and persist it on m
-	// so the return leg (fullscreen->regular) can restore it. Local-only state
-	// would be lost when this call returns. Mirrors upstream
-	// InteractiveMode.mainScreenRenderState.
-	if prev, ok := m.tuiInst.(*tui.TuiMainScreen); ok {
-		state := prev.CaptureRenderState()
-		m.mainScreenRenderState = &state
-	}
-
-	// Tear down the outgoing renderer: cancel its owner-scoped tick context,
-	// dispose the fullscreen transcript timer (owned here, not by the renderer),
-	// then stop it with PreserveScreen so the swap emits no end-of-session output
-	// (no regular cursor-park newline; the alt screen leaves without dumping the
-	// transcript into scrollback). m.tuiInst and m.altScreen are the same object
-	// in fullscreen.
-	// interactive-mode.ts switchTuiMode: const onDebug = previousUi.onDebug, carried to the next renderer.
-	onDebug := m.tuiInst.OnDebug()
-	m.teardownCurrentTui()
-	if current == "fullscreen" && m.transcriptScrollView != nil {
-		m.transcriptScrollView.Dispose()
-		m.transcriptScrollView = nil
-	}
-	m.tuiInst.StopWithOptions(tui.StopOptions{PreserveScreen: true, ExitTerminal: true})
-	if viewport, ok := m.tuiInst.(tui.ViewportTUI); ok && tui.IsViewportTUI(m.tuiInst) {
-		viewport.SetLayoutRoot(nil) // interactive-mode.ts:908: the outgoing viewport renderer lets go of the fullscreen layout
-	}
-	m.altScreen = nil
-
-	// Build the incoming renderer from the run's mode, independently of the settings snapshot that reload and unrelated settings changes replace.
-	m.opts.TuiMode = mode
-	m.createInteractiveTui(m.runCtx)
-	m.tuiInst.SetOnDebug(onDebug)
-
-	// Restore persisted main-screen render state when entering regular.
-	if next, ok := m.tuiInst.(*tui.TuiMainScreen); ok && m.mainScreenRenderState != nil {
-		next.RestoreRenderState(*m.mainScreenRenderState)
-	}
-
-	// Re-apply Run's renderer-level wiring to the new renderer.
-	m.rewireRenderer()
-
-	// Pi's nextUi.start() starts the terminal again: the keyboard flags the old renderer's stop popped are pushed on the screen the new one draws on.
-	if startRenderer {
-		if err := m.restartTerminal(); err != nil {
-			m.failInputLoop(err)
-		}
-	}
-
-	// Remount the complete shared component tree into the new renderer, mirroring
-	// upstream remounting every previous child.
-	m.mountInteractiveTui(startRenderer)
-	if !startRenderer {
-		m.tuiInst.Invalidate()
-		return true
-	}
-	if m.themeState.autoSyncEnabled.Load() {
-		m.writeThemeNotifications(true)
-	}
-	m.tuiInst.Invalidate()
-
-	// Restore terminal progress if a turn is in flight and progress is enabled
-	// (mirrors upstream restoreProgress + session.isStreaming/isCompacting).
-	if restoreProgress && m.opts.Settings.GetShowTerminalProgress() &&
-		((m.agent != nil && m.agent.IsStreaming()) || m.isCompacting) {
-		m.setTerminalProgress(true)
-	}
-	m.tuiInst.Render()
-	return true
-}
-
-// createInteractiveTui constructs the interactive renderer for this Run and
-// returns a cleanup that MUST run on every Run return. Fullscreen mode uses the
-// alternate-screen renderer and installs the selection auto-scroll tick seam;
-// regular mode uses the main-screen renderer and needs no cleanup.
-//
-// The auto-scroll tick is an owned state-machine tick, not a cosmetic render: it
-// must reach the owner loop while the loop is alive, or the fired one-shot timer
-// wedges (never re-arms). It binds a context whose lifetime is exactly THIS Run
-// (the owner loop), not the turn-scoped m.abortCtx, which is canceled and
-// replaced on every abort and new turn: reading m.abortCtx from the timer
-// goroutine both races the owner-loop writes and can drop a tick against a
-// canceled turn context. The returned cleanup cancels uiCtx on every Run return
-// (including input-read errors), so a tick goroutine blocked on a saturated
-// uiTaskCh unblocks at shutdown instead of outliving the session.
-//
-// interactiveTuiHandle is createInteractiveTui's result. cleanup tears down the
-// renderer's owner-scoped background work (the fullscreen auto-scroll tick
-// context) and is also stored on InteractiveMode as the current renderer's
-// cleanup. tickDispatch is the owner-loop tick seam bound onto a fullscreen
-// renderer (nil in regular mode); it is the private construction result an
-// in-package test drives to verify the production owner-loop context binding.
-type interactiveTuiHandle struct {
-	cleanup      func()
-	tickDispatch func(func())
+	m.tuiInst.QueryCellSize()
+	m.tuiInst.RequestImmediateRender()
 }
 
 // effectiveOpenURL returns the injected OSC 8 opener, defaulting to openBrowser.
@@ -308,10 +122,7 @@ func (m *InteractiveMode) effectiveCopyClipboard() func(text string) error {
 	return copyToClipboard
 }
 
-// renderNow paints the current renderer race-safely against a tui-mode swap: it
-// holds rendererMu.RLock across the call so a concurrent switchTuiMode (which
-// holds the write lock across stop+swap) cannot let this land on a renderer
-// after its preserve-screen stop. It renders on the calling goroutine, so only
+// renderNow paints the current renderer under rendererMu.RLock. It renders on the calling goroutine, so only
 // the owner loop calls it; other goroutines use requestRender.
 func (m *InteractiveMode) renderNow() {
 	defer func() {
@@ -350,63 +161,36 @@ func (m *InteractiveMode) requestRender() {
 	m.tuiInst.RequestRender()
 }
 
-// teardownCurrentTui runs the current renderer's cleanup (owner-loop tick context
-// cancel). Idempotent and nil-safe; reads the field at call time so a renderer
-// swap's replacement cleanup is the one that runs at teardown.
+// teardownCurrentTui runs the current renderer's cleanup. Idempotent and nil-safe.
 func (m *InteractiveMode) teardownCurrentTui() {
 	if m.currentTuiCleanup != nil {
 		m.currentTuiCleanup()
 	}
 }
 
+// createInteractiveTui constructs the main-screen renderer for this Run and
+// returns a cleanup that MUST run on every Run return. The cleanup cancels the
+// owner-loop-scoped clipboard context bound to this Run.
+type interactiveTuiHandle struct {
+	cleanup func()
+}
+
 func (m *InteractiveMode) createInteractiveTui(ctx context.Context) interactiveTuiHandle {
 	uiCtx, cancelUI := context.WithCancel(ctx)
 	reads := &sync.WaitGroup{}
 	m.clipboardCtx, m.clipboardReads = uiCtx, reads
-	// The first renderer draws on options.terminal (interactive-mode.ts:626); a renderer switch draws on the previous renderer's terminal (:897 `terminal = previousUi.terminal`).
 	terminal := m.opts.Terminal
 	// pig additive (D91): a frontend's surface draws on the frontend's terminal, not the process terminal, so the ANSI renderer that replaces it
 	// when the frontend falls back draws on the options terminal.
 	if _, isSurface := m.tuiInst.(*tui.TuiSurface); m.tuiInst != nil && !isSurface {
 		terminal = m.tuiInst.Terminal()
 	}
-	if m.opts.TuiMode != "fullscreen" {
-		m.tuiInst = CreateInteractiveTui(InteractiveTuiOptions{TuiMode: "regular", Output: m.rendererOut, Terminal: terminal, LogDirectory: m.opts.AgentDir})
-		m.altScreen = nil
-		m.rememberDrawTerminal()
-		m.tuiInst.SetOnDebug(m.handleDebugCommand)
-		m.theme().attach()
-		m.currentTuiCleanup = func() { cancelUI(); reads.Wait() }
-		return interactiveTuiHandle{cleanup: m.currentTuiCleanup}
-	}
-	settings := &SettingsManager{merged: m.opts.Settings}
-	copyOnSelect, wheelScrollLines := settings.GetFullscreenCopyOnSelect(), tuiWheelScrollLines(settings.GetFullscreenWheelScrollLines())
-	m.tuiInst = CreateInteractiveTui(InteractiveTuiOptions{
-		TuiMode: "fullscreen", Output: m.rendererOut, Terminal: terminal, LogDirectory: m.opts.AgentDir,
-		FullscreenCopyOnSelect: &copyOnSelect, FullscreenWheelScrollLines: &wheelScrollLines, CopySelection: m.effectiveCopyClipboard(),
-		OpenURL: func(url string) error { return m.effectiveOpenURL()(url) },
-	})
-	m.altScreen = m.tuiInst.(*tui.TuiAltScreen)
+	m.tuiInst = CreateInteractiveTui(InteractiveTuiOptions{Output: m.rendererOut, Terminal: terminal, LogDirectory: m.opts.AgentDir})
 	m.rememberDrawTerminal()
 	m.tuiInst.SetOnDebug(m.handleDebugCommand)
 	m.theme().attach()
-	dispatch := m.autoScrollTickDispatcher(uiCtx)
-	m.altScreen.SetTickDispatcher(dispatch)
 	m.currentTuiCleanup = func() { cancelUI(); reads.Wait() }
-	return interactiveTuiHandle{cleanup: m.currentTuiCleanup, tickDispatch: dispatch}
-}
-
-// autoScrollTickDispatcher returns the owner-loop dispatcher for the selection
-// auto-scroll tick, bound to a STABLE owner-loop-scoped context (uiCtx), not the
-// turn-scoped m.abortCtx. Delivery blocks on the owner loop's uiTaskCh while
-// uiCtx is live and unblocks when uiCtx is canceled (Run return), so the tick is
-// serialized with rendering as upstream's single event loop does and no dispatch
-// goroutine outlives the owner loop. Extracted so the context binding is testable
-// without driving Run().
-func (m *InteractiveMode) autoScrollTickDispatcher(uiCtx context.Context) func(func()) {
-	return func(fn func()) {
-		m.runOnMain(uiCtx, fn)
-	}
+	return interactiveTuiHandle{cleanup: m.currentTuiCleanup}
 }
 
 // requestShutdown asks the input loop to exit from any goroutine. Extension
@@ -498,21 +282,8 @@ func (m *InteractiveMode) stopInteractiveTui() {
 		m.programResume.Clear()
 		m.quitDisposing.Store(true)
 	}
-	// A fullscreen exit that prints the transcript switches to the main-screen renderer without starting it, renders there, and stops it as a regular run stops: parked below the last line, then CRLF. The resume hint keeps the alternate screen's own preserve-screen exit.
-	// upstream: packages/coding-agent/src/modes/interactive/interactive-mode.ts:stopInteractiveTui
-	if m.altScreen != nil && m.fullscreenExitOutput() == FullscreenExitOutputTranscript {
-		for m.altScreen.HasOverlay() {
-			m.altScreen.HideOverlay()
-		}
-		m.exitingTui = true
-		m.switchTuiMode("regular", false, false)
-		m.renderNow()
-	}
-	// Pi's stop() writes the cursor show and terminal.stop()'s mode resets inside each ui.stop(), the swap's included (interactive-mode.ts:928-936); the exit's stops are marked so the restore below does not write them again.
 	m.exitingTui = true
-	if m.altScreen != nil {
-		m.altScreen.StopWithOptions(tui.StopOptions{PreserveScreen: true, ExitTerminal: true})
-	} else if m.tuiInst != nil {
+	if m.tuiInst != nil {
 		m.tuiInst.StopWithOptions(tui.StopOptions{ExitTerminal: true})
 	}
 	// The resume hint and extension shutdown run only after cooked output is
@@ -524,12 +295,6 @@ func (m *InteractiveMode) stopInteractiveTui() {
 	m.endTerminalStop(stopTx, m.exitEndsAtStop())
 	if m.frontendCloseErr != nil {
 		fmt.Fprintf(os.Stderr, "Closing native rendering failed: %v\n", m.frontendCloseErr)
-	}
-	// The fullscreen transcript view is owned here, not by the renderer's
-	// implicitScrollView, so its scrollbar-hide timer must be disposed by the
-	// owner or it can outlive the session and request a render after stop.
-	if m.transcriptScrollView != nil {
-		m.transcriptScrollView.Dispose()
 	}
 }
 

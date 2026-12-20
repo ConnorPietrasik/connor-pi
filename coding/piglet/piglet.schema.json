@@ -762,13 +762,6 @@
             }
           ]
         },
-        "tuiMode": {
-          "type": "string",
-          "enum": [
-            "regular",
-            "fullscreen"
-          ]
-        },
         "theme": {
           "type": "string"
         },

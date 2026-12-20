@@ -492,12 +492,7 @@ type settingsWire struct {
 	SessionShareDestination    SessionShareDestination `json:"sessionShareDestination,omitempty"`
 	SteeringMode               string                  `json:"steeringMode,omitempty"`
 	FollowUpMode               string                  `json:"followUpMode,omitempty"`
-	TuiMode                    string                  `json:"tuiMode,omitempty"`
-	FullscreenExitOutput       FullscreenExitOutput    `json:"fullscreenExitOutput,omitempty"`
-	FullscreenScrollbar        string                  `json:"fullscreenScrollbar,omitempty"`
-	FullscreenCopyOnSelect     *bool                   `json:"fullscreenCopyOnSelect,omitempty"`
-	// FullscreenWheelScrollLines keeps the authored JSON value, including null.
-	FullscreenWheelScrollLines  json.RawMessage         `json:"fullscreenWheelScrollLines,omitempty"`
+
 	DeviceID                    string                  `json:"deviceId,omitempty"`
 	MaskSecretInput             *bool                   `json:"maskSecretInput,omitempty"`
 	ExtensionsAutoUpgrade       *bool                   `json:"extensionsAutoUpgrade,omitempty"`
@@ -549,12 +544,6 @@ type settingsWire struct {
 }
 
 const defaultHTTPIdleTimeoutMs = 300_000
-
-// WheelScrollLines is the number of lines a wheel event scrolls, or Auto for velocity-based acceleration (upstream `WheelScrollLines = number | "auto"`). Lines is 1 to 100 when read from settings.
-type WheelScrollLines struct {
-	Auto  bool
-	Lines float64
-}
 
 // CacheWarmingMode selects when prompt caches are kept warm. Mirrors upstream
 // settings-manager.ts CacheWarmingMode.
@@ -752,24 +741,6 @@ type Settings struct {
 	// Values: "all" | "one-at-a-time". Default: "one-at-a-time".
 	// Mirrors upstream settings.followUpMode (settings-manager.ts:72).
 	FollowUpMode string `json:"followUpMode,omitempty"`
-
-	// TuiMode selects the regular or fullscreen terminal layout. Default: fullscreen.
-	TuiMode string `json:"tuiMode,omitempty"`
-
-	// FullscreenExitOutput controls whether fullscreen exit prints the transcript
-	// or restores the previous screen. Values: transcript, resume-hint. Default: transcript.
-	FullscreenExitOutput FullscreenExitOutput `json:"fullscreenExitOutput,omitempty"`
-
-	// FullscreenScrollbar controls fullscreen scrollbars. Values: auto, always,
-	// hidden. Default: auto; it has no effect in regular mode.
-	FullscreenScrollbar string `json:"fullscreenScrollbar,omitempty"`
-
-	// FullscreenCopyOnSelect controls automatic clipboard copy when a fullscreen
-	// text selection completes. Default: true; it has no effect in regular mode.
-	FullscreenCopyOnSelect *bool `json:"fullscreenCopyOnSelect,omitempty"`
-
-	// FullscreenWheelScrollLines holds the authored `fullscreenWheelScrollLines` JSON value, a line count or "auto". GetFullscreenWheelScrollLines validates it. A present JSON null is kept because it overrides a lower layer.
-	FullscreenWheelScrollLines json.RawMessage `json:"fullscreenWheelScrollLines,omitempty"`
 
 	// DeviceID is the stable UUID of this installation. Only the global layer is read for it: GetOrCreateDeviceID ignores project settings.
 	// Mirrors upstream settings.deviceId (settings-manager.ts:156).
@@ -1142,48 +1113,44 @@ func cloneSettings(s Settings) Settings {
 		DefaultProjectTrust:            s.DefaultProjectTrust,
 		SteeringMode:                   s.SteeringMode,
 		FollowUpMode:                   s.FollowUpMode,
-		TuiMode:                        s.TuiMode,
-		FullscreenExitOutput:           s.FullscreenExitOutput,
-		FullscreenScrollbar:            s.FullscreenScrollbar,
-		FullscreenCopyOnSelect:         cloneBoolPtr(s.FullscreenCopyOnSelect),
-		FullscreenWheelScrollLines:     slices.Clone(s.FullscreenWheelScrollLines),
-		DeviceID:                       s.DeviceID,
-		MaskSecretInput:                cloneBoolPtr(s.MaskSecretInput),
-		ExtensionsAutoUpgrade:          cloneBoolPtr(s.ExtensionsAutoUpgrade),
-		ExtensionsTypescriptRuntime:    cloneStringPtr(s.ExtensionsTypescriptRuntime),
-		CollapseChangelog:              s.CollapseChangelog,
-		collapseChangelogSet:           s.collapseChangelogSet,
-		ShowCacheMissNotices:           s.ShowCacheMissNotices,
-		EnableSkillCommands:            cloneBoolPtr(s.EnableSkillCommands),
-		EnableAnalytics:                cloneBoolPtr(s.EnableAnalytics),
-		TrackingID:                     s.TrackingID,
-		Retry:                          cloneRetrySettings(s.Retry),
-		ShowImages:                     cloneBoolPtr(s.ShowImages),
-		ImageWidthCells:                s.ImageWidthCells,
-		imageWidthCellsSet:             s.imageWidthCellsSet,
-		BlockImages:                    s.BlockImages,
-		blockImagesSet:                 s.blockImagesSet,
-		ImageAutoResize:                cloneBoolPtr(s.ImageAutoResize),
-		Transport:                      s.Transport,
-		SessionShareDestination:        s.SessionShareDestination,
-		ShowHardwareCursor:             cloneBoolPtr(s.ShowHardwareCursor),
-		EditorPaddingX:                 cloneIntPtr(s.EditorPaddingX),
-		OutputPad:                      cloneIntPtr(s.OutputPad),
-		ExternalEditor:                 s.ExternalEditor,
-		AutocompleteMaxVisible:         cloneIntPtr(s.AutocompleteMaxVisible),
-		ClearOnShrink:                  cloneBoolPtr(s.ClearOnShrink),
-		ShowTerminalProgress:           cloneBoolPtr(s.ShowTerminalProgress),
-		TerminalScreenWriter:           s.TerminalScreenWriter,
-		TerminalFramePacing:            s.TerminalFramePacing,
-		terminalHyperlinks:             slices.Clone(s.terminalHyperlinks),
-		terminalImages:                 slices.Clone(s.terminalImages),
-		terminalTrueColor:              slices.Clone(s.terminalTrueColor),
-		ThinkingBudgets:                cloneThinkingBudgets(s.ThinkingBudgets),
-		NpmCommand:                     slices.Clone(s.NpmCommand),
-		SelfUpdateCommand:              slices.Clone(s.SelfUpdateCommand),
-		Markdown:                       cloneMarkdownSettings(s.Markdown),
-		Warnings:                       cloneWarningSettings(s.Warnings),
-		Notices:                        cloneNoticeSettings(s.Notices),
+
+		DeviceID:                    s.DeviceID,
+		MaskSecretInput:             cloneBoolPtr(s.MaskSecretInput),
+		ExtensionsAutoUpgrade:       cloneBoolPtr(s.ExtensionsAutoUpgrade),
+		ExtensionsTypescriptRuntime: cloneStringPtr(s.ExtensionsTypescriptRuntime),
+		CollapseChangelog:           s.CollapseChangelog,
+		collapseChangelogSet:        s.collapseChangelogSet,
+		ShowCacheMissNotices:        s.ShowCacheMissNotices,
+		EnableSkillCommands:         cloneBoolPtr(s.EnableSkillCommands),
+		EnableAnalytics:             cloneBoolPtr(s.EnableAnalytics),
+		TrackingID:                  s.TrackingID,
+		Retry:                       cloneRetrySettings(s.Retry),
+		ShowImages:                  cloneBoolPtr(s.ShowImages),
+		ImageWidthCells:             s.ImageWidthCells,
+		imageWidthCellsSet:          s.imageWidthCellsSet,
+		BlockImages:                 s.BlockImages,
+		blockImagesSet:              s.blockImagesSet,
+		ImageAutoResize:             cloneBoolPtr(s.ImageAutoResize),
+		Transport:                   s.Transport,
+		SessionShareDestination:     s.SessionShareDestination,
+		ShowHardwareCursor:          cloneBoolPtr(s.ShowHardwareCursor),
+		EditorPaddingX:              cloneIntPtr(s.EditorPaddingX),
+		OutputPad:                   cloneIntPtr(s.OutputPad),
+		ExternalEditor:              s.ExternalEditor,
+		AutocompleteMaxVisible:      cloneIntPtr(s.AutocompleteMaxVisible),
+		ClearOnShrink:               cloneBoolPtr(s.ClearOnShrink),
+		ShowTerminalProgress:        cloneBoolPtr(s.ShowTerminalProgress),
+		TerminalScreenWriter:        s.TerminalScreenWriter,
+		TerminalFramePacing:         s.TerminalFramePacing,
+		terminalHyperlinks:          slices.Clone(s.terminalHyperlinks),
+		terminalImages:              slices.Clone(s.terminalImages),
+		terminalTrueColor:           slices.Clone(s.terminalTrueColor),
+		ThinkingBudgets:             cloneThinkingBudgets(s.ThinkingBudgets),
+		NpmCommand:                  slices.Clone(s.NpmCommand),
+		SelfUpdateCommand:           slices.Clone(s.SelfUpdateCommand),
+		Markdown:                    cloneMarkdownSettings(s.Markdown),
+		Warnings:                    cloneWarningSettings(s.Warnings),
+		Notices:                     cloneNoticeSettings(s.Notices),
 	}
 }
 
@@ -1198,19 +1165,15 @@ func (s Settings) themeSetting() *string {
 // internal flattened representation.
 func (s Settings) MarshalJSON() ([]byte, error) {
 	w := settingsWire{
-		LastChangelogVersion:        s.LastChangelogVersion,
-		DefaultProvider:             optionalString(s.DefaultProvider, s.emptyStrings.defaultProvider),
-		DefaultModel:                optionalString(s.DefaultModel, s.emptyStrings.defaultModel),
-		DefaultThinkingLevel:        s.DefaultThinkingLevel,
-		Transport:                   s.Transport,
-		SessionShareDestination:     s.SessionShareDestination,
-		SteeringMode:                s.SteeringMode,
-		FollowUpMode:                s.FollowUpMode,
-		TuiMode:                     s.TuiMode,
-		FullscreenExitOutput:        s.FullscreenExitOutput,
-		FullscreenScrollbar:         s.FullscreenScrollbar,
-		FullscreenCopyOnSelect:      s.FullscreenCopyOnSelect,
-		FullscreenWheelScrollLines:  s.FullscreenWheelScrollLines,
+		LastChangelogVersion:    s.LastChangelogVersion,
+		DefaultProvider:         optionalString(s.DefaultProvider, s.emptyStrings.defaultProvider),
+		DefaultModel:            optionalString(s.DefaultModel, s.emptyStrings.defaultModel),
+		DefaultThinkingLevel:    s.DefaultThinkingLevel,
+		Transport:               s.Transport,
+		SessionShareDestination: s.SessionShareDestination,
+		SteeringMode:            s.SteeringMode,
+		FollowUpMode:            s.FollowUpMode,
+
 		DeviceID:                    s.DeviceID,
 		MaskSecretInput:             s.MaskSecretInput,
 		ExtensionsAutoUpgrade:       s.ExtensionsAutoUpgrade,
@@ -1382,11 +1345,7 @@ func (s *Settings) UnmarshalJSON(data []byte) error {
 	s.SessionShareDestination = w.SessionShareDestination
 	s.SteeringMode = w.SteeringMode
 	s.FollowUpMode = w.FollowUpMode
-	s.TuiMode = w.TuiMode
-	s.FullscreenExitOutput = w.FullscreenExitOutput
-	s.FullscreenScrollbar = w.FullscreenScrollbar
-	s.FullscreenCopyOnSelect = w.FullscreenCopyOnSelect
-	s.FullscreenWheelScrollLines = w.FullscreenWheelScrollLines
+
 	s.DeviceID = w.DeviceID
 	s.MaskSecretInput = w.MaskSecretInput
 	s.ExtensionsAutoUpgrade = w.ExtensionsAutoUpgrade
@@ -2591,70 +2550,6 @@ func (sm *SettingsManager) GetFollowUpMode() string {
 	return m
 }
 
-// GetTuiMode returns the terminal UI mode: "regular" only when the setting says so, otherwise "fullscreen" (settings-manager.ts:1348-1350).
-func (sm *SettingsManager) GetTuiMode() tui.TuiMode {
-	if readMerged(sm, func(s *Settings) string { return s.TuiMode }) == string(tui.TuiModeRegular) {
-		return tui.TuiModeRegular
-	}
-	return tui.TuiModeFullscreen
-}
-
-func (sm *SettingsManager) GetFullscreenExitOutput() FullscreenExitOutput {
-	if readMerged(sm, func(s *Settings) FullscreenExitOutput { return s.FullscreenExitOutput }) == "resume-hint" {
-		return "resume-hint"
-	}
-	return "transcript"
-}
-
-func (sm *SettingsManager) GetFullscreenCopyOnSelect() bool {
-	return readMerged(sm, func(s *Settings) bool { return s.FullscreenCopyOnSelect == nil || *s.FullscreenCopyOnSelect })
-}
-
-func (sm *SettingsManager) GetFullscreenScrollbar() string {
-	mode := readMerged(sm, func(s *Settings) string { return s.FullscreenScrollbar })
-	if mode == "always" || mode == "hidden" {
-		return mode
-	}
-	return "auto"
-}
-
-// GetFullscreenWheelScrollLines returns the wheel line setting: a finite number floored and clamped to 1-100, otherwise auto.
-// Mirrors upstream getFullscreenWheelScrollLines (settings-manager.ts:1386-1391).
-func (sm *SettingsManager) GetFullscreenWheelScrollLines() WheelScrollLines {
-	return readMerged(sm, func(s *Settings) WheelScrollLines {
-		raw := s.FullscreenWheelScrollLines
-		if len(raw) == 0 || string(raw) == "null" {
-			return WheelScrollLines{Auto: true}
-		}
-		var lines float64
-		if json.Unmarshal(raw, &lines) != nil || math.IsNaN(lines) || math.IsInf(lines, 0) {
-			return WheelScrollLines{Auto: true}
-		}
-		return WheelScrollLines{Lines: clampWheelScrollLines(lines)}
-	})
-}
-
-// clampWheelScrollLines is Math.max(1, Math.min(100, Math.floor(lines))).
-func clampWheelScrollLines(lines float64) float64 {
-	return math.Max(1, math.Min(100, math.Floor(lines)))
-}
-
-// SetFullscreenWheelScrollLines saves the wheel line setting to global settings: auto, or a count floored and clamped to 1-100.
-// Mirrors upstream setFullscreenWheelScrollLines (settings-manager.ts:1394-1399).
-func (sm *SettingsManager) SetFullscreenWheelScrollLines(lines WheelScrollLines) error {
-	value := []byte(`"auto"`)
-	if !lines.Auto {
-		clamped := clampWheelScrollLines(lines.Lines)
-		if math.IsNaN(clamped) {
-			// JSON.stringify writes NaN as null, which reads back as auto.
-			value = []byte("null")
-		} else {
-			value = strconv.AppendFloat(nil, clamped, 'f', -1, 64)
-		}
-	}
-	return sm.UpdateGlobal(func(s *Settings) { s.FullscreenWheelScrollLines = value })
-}
-
 // GetOrCreateDeviceID returns the stable ID of this installation, e.g. sent to OpenAI as its agent host ID, and creates it on first use.
 // Project settings are ignored so a committed project settings file cannot give every clone the same ID.
 // A global file that does not parse keeps the new ID in memory only, as upstream's save() returns before writing then.
@@ -3370,23 +3265,6 @@ func (sm *SettingsManager) SetSteeringMode(mode string) error {
 // SetFollowUpMode sets the follow-up queue dispatch mode.
 func (sm *SettingsManager) SetFollowUpMode(mode string) error {
 	return sm.UpdateGlobal(func(s *Settings) { s.FollowUpMode = mode })
-}
-
-// SetTuiMode sets the terminal UI mode.
-func (sm *SettingsManager) SetTuiMode(mode tui.TuiMode) error {
-	return sm.UpdateGlobal(func(s *Settings) { s.TuiMode = string(mode) })
-}
-
-func (sm *SettingsManager) SetFullscreenExitOutput(output FullscreenExitOutput) error {
-	return sm.UpdateGlobal(func(s *Settings) { s.FullscreenExitOutput = output })
-}
-
-func (sm *SettingsManager) SetFullscreenCopyOnSelect(enabled bool) error {
-	return sm.UpdateGlobal(func(s *Settings) { s.FullscreenCopyOnSelect = &enabled })
-}
-
-func (sm *SettingsManager) SetFullscreenScrollbar(mode string) error {
-	return sm.UpdateGlobal(func(s *Settings) { s.FullscreenScrollbar = mode })
 }
 
 func (sm *SettingsManager) SetMermaidRenderingMode(mode MermaidRenderingMode) error {
@@ -4460,26 +4338,11 @@ func mergeSettings(global, project Settings) Settings {
 	if project.FollowUpMode != "" {
 		m.FollowUpMode = project.FollowUpMode
 	}
-	if project.TuiMode != "" {
-		m.TuiMode = project.TuiMode
-	}
-	if project.FullscreenExitOutput != "" {
-		m.FullscreenExitOutput = project.FullscreenExitOutput
-	}
-	if project.FullscreenScrollbar != "" {
-		m.FullscreenScrollbar = project.FullscreenScrollbar
-	}
 	if project.MaskSecretInput != nil {
 		m.MaskSecretInput = cloneBoolPtr(project.MaskSecretInput)
 	}
-	if project.FullscreenWheelScrollLines != nil {
-		m.FullscreenWheelScrollLines = slices.Clone(project.FullscreenWheelScrollLines)
-	}
 	if project.DeviceID != "" {
 		m.DeviceID = project.DeviceID
-	}
-	if project.FullscreenCopyOnSelect != nil {
-		m.FullscreenCopyOnSelect = cloneBoolPtr(project.FullscreenCopyOnSelect)
 	}
 	if project.collapseChangelogSet {
 		m.CollapseChangelog = project.CollapseChangelog
@@ -4628,14 +4491,6 @@ func mergeSettings(global, project Settings) Settings {
 	}
 	return m
 }
-
-// FullscreenExitOutput selects what a fullscreen exit prints (settings-manager.ts:55).
-type FullscreenExitOutput string
-
-const (
-	FullscreenExitOutputTranscript FullscreenExitOutput = "transcript"
-	FullscreenExitOutputResumeHint FullscreenExitOutput = "resume-hint"
-)
 
 // SessionShareDestination selects where /share uploads (settings-schema.ts SessionShareDestination).
 type SessionShareDestination string

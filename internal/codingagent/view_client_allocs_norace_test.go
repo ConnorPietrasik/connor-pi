@@ -10,7 +10,7 @@ import (
 // pig additive (D614): with the terminal view client selected and no mount, a frame allocates what it allocates
 // without the client. The race detector changes allocation counts, so the comparison runs without it.
 func TestTerminalViewClientNeverMountedAllocatesNothingPerFrame(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				frame := func(selected bool) float64 {

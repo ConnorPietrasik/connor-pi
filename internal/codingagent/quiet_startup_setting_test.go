@@ -41,9 +41,9 @@ func TestQuietStartupSettingReadsAsPi(t *testing.T) {
 // An unrelated setting change leaves an authored quietStartup value as written, as Pi's save writes only modified fields (settings-manager.ts markModified).
 func TestQuietStartupUnmodifiedValueSurvivesAnotherSave(t *testing.T) {
 	sm := writeSettingsLayers(t, `{"quietStartup":"foo"}`, `{}`)
-	settingsOK(t, sm.SetTuiMode("regular"))
+	settingsOK(t, sm.SetMermaidRenderingMode("final"))
 	settingsOK(t, sm.Flush())
-	assertSettingsFileJSON(t, sm.GlobalPath(), `{"quietStartup":"foo","tuiMode":"regular"}`)
+	assertSettingsFileJSON(t, sm.GlobalPath(), `{"markdown":{"mermaid":"final"},"quietStartup":"foo"}`)
 }
 
 // The JSON value and the /settings spelling are upstream's: false, true and "header" (settings-selector.ts:557-559, 923-925).
@@ -90,21 +90,6 @@ func TestQuietStartupValueSpelling(t *testing.T) {
 		settingsEqual(t, sm.Get().quietStartupSet, true)
 		settingsEqual(t, sm.GetQuietStartup().String(), next)
 	}
-}
-
-// settings-selector.ts:705-711 (Pi 1.0.0): the TUI mode item describes the regular mode, now that fullscreen is the default, and reads an unset value as fullscreen.
-func TestTuiModeSettingItemUpstream(t *testing.T) {
-	item := settingsSelectorRow(t, SettingsConfig{TuiMode: "fullscreen"}, "tui-mode")
-	settingsEqual(t, item.Label, "TUI mode")
-	settingsEqual(t, item.Description, "Interface layout; regular mode uses the terminal's normal scrollback")
-	settingsEqual(t, item.Values, []string{"regular", "fullscreen"})
-	settingsEqual(t, item.CurrentValue, "fullscreen")
-	settingsEqual(t, settingsSelectorRow(t, SettingsConfig{TuiMode: "regular"}, "tui-mode").CurrentValue, "regular")
-	// An unset saved mode reads as fullscreen when the config is built from the settings.
-	sc := &SlashContext{SettingsManager: NewSettingsManager(t.TempDir(), t.TempDir())}
-	config, err := settingsConfig(sc)
-	settingsOK(t, err)
-	settingsEqual(t, config.TuiMode, "fullscreen")
 }
 
 // settingsSelectorRow returns the selector's row with the given id.

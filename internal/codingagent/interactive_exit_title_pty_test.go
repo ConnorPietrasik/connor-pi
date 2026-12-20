@@ -37,7 +37,7 @@ func TestExitTitleIsWrittenInTheDisposeAtPisPlace(t *testing.T) {
 		run  bool
 		sig  syscall.Signal
 	}{{"SIGTERM", false, syscall.SIGTERM}, {"SIGHUP", false, syscall.SIGHUP}, {"SIGTERM after a run", true, syscall.SIGTERM}}
-	for _, tuiMode := range []string{"regular", "fullscreen"} {
+	for _, tuiMode := range []string{"regular"} {
 		for _, progress := range []bool{false, true} {
 			for _, quit := range quits {
 				t.Run(fmt.Sprintf("%s %s progress %v", tuiMode, quit.name, progress), func(t *testing.T) {

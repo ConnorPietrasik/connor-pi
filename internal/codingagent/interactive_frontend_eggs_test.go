@@ -235,7 +235,7 @@ func TestFrontendClickAfterCloseDoesNothing(t *testing.T) {
 	pinHeaderTerminal(t, tui.TerminalColorModeTrueColor)
 	session := newScreenSession(frontend.Screen{})
 	fe := &fakeFrontend{session: session.fakeFrontendSession, screen: session}
-	m, _ := newFrontendProbe(t, fe, "regular")
+	m, _ := newFrontendProbe(t, fe)
 	m.opts.LoginVisible = true
 	m.restoreBuiltInHeader()
 	m.tuiInst.Render()

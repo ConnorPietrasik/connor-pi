@@ -167,7 +167,7 @@ func runFooterProbe(t *testing.T, binary string, tc footerProbeCase) {
 		widget = "1"
 	}
 	// The probe observes the regular renderer's resize redraw ("\x1b[3J"), so it selects the regular mode; fullscreen is the default since Pi 1.0.0 (settings-manager.ts:1348-1350).
-	cmd := exec.Command(binary, "--no-extensions", "-e", extension, "--model", "test-faux/faux-1", "--tui-mode", "regular")
+	cmd := exec.Command(binary, "--no-extensions", "-e", extension, "--model", "test-faux/faux-1")
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(), "PIG_HOME="+pigHome, "PIG_CODING_AGENT_DIR="+seededAgentDir(t), "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "F104_MODE="+tc.mode, "F104_WIDGET="+widget, "TERM=xterm-256color")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave

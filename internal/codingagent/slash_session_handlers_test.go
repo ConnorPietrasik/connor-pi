@@ -419,11 +419,6 @@ func TestSettingsItems_UpstreamCoreRosterPresentAndOrdered(t *testing.T) {
 		"warnings",
 		"notices",
 		"model-thinking",
-		"tui-mode",
-		"fullscreen-exit-output",
-		"fullscreen-scrollbar",
-		"fullscreen-copy-on-select",
-		"fullscreen-wheel-scroll-lines",
 		"theme",
 	} {
 		if settingStripped(id) { // a build that strips a built-in does not offer its row
@@ -434,7 +429,7 @@ func TestSettingsItems_UpstreamCoreRosterPresentAndOrdered(t *testing.T) {
 		}
 	}
 
-	wantSuffix := []string{"warnings", "notices", "model-thinking", "tui-mode", "fullscreen-exit-output", "fullscreen-scrollbar", "fullscreen-copy-on-select", "fullscreen-wheel-scroll-lines", "theme"}
+	wantSuffix := []string{"warnings", "notices", "model-thinking", "theme"}
 	if len(ids) < len(wantSuffix) || !slices.Equal(ids[len(ids)-len(wantSuffix):], wantSuffix) {
 		t.Fatalf("settings rows suffix = %v, want %v", ids, wantSuffix)
 	}
@@ -444,10 +439,6 @@ func TestSettingsItems_UpstreamDefaults(t *testing.T) {
 	lookup, _ := settingsRowsFor(t, NewSettingsManager(t.TempDir(), t.TempDir()))
 	for id, want := range map[string]string{
 		"mermaid-rendering":         "streaming",
-		"tui-mode":                  "fullscreen",
-		"fullscreen-exit-output":    "transcript",
-		"fullscreen-scrollbar":      "auto",
-		"fullscreen-copy-on-select": "true",
 		"transport":                 "auto",
 		"auto-resize-images":        "true",
 		"show-hardware-cursor":      "false",

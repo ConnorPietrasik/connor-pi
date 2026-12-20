@@ -118,8 +118,8 @@ func firstTimeStartupShowsSetup(t *testing.T, binary string, experimental, custo
 	defer slave.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), testbudget.Wait(t))
 	defer cancel()
-	// The reply is found as an output line, which the regular renderer writes; fullscreen is the default since Pi 1.0.0 (settings-manager.ts:1348-1350) and positions rows instead.
-	cmd := exec.CommandContext(ctx, binary, "--offline", "--no-extensions", "--no-session", "--model", "test-faux/faux-1", "--tui-mode", "regular")
+	// The reply is found as an output line, which the regular renderer writes.
+	cmd := exec.CommandContext(ctx, binary, "--offline", "--no-extensions", "--no-session", "--model", "test-faux/faux-1")
 	cmd.Dir, cmd.Env = cwd, env
 	output, diagnostics := &ptyOutput{}, &ptyOutput{}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, diagnostics

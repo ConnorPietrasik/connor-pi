@@ -196,7 +196,7 @@ func TestViewClientGridAgainstTheTerminalsLimits(t *testing.T) {
 // pig additive (D614): in both modes a grid mounted through the bridge is accepted, drawn, and a grid one past a bound or
 // with a member the record lacks is refused with code invalid and draws nothing.
 func TestTerminalViewClientGridMountAndRefusal(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newViewModeProbe(t, mode, true)

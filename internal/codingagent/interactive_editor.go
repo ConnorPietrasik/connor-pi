@@ -48,7 +48,7 @@ func (m *InteractiveMode) openExternalEditorBuffer(ctx context.Context, command,
 			if ownerCtx.Err() != nil {
 				return
 			}
-			restore, drain, rawErr := m.startTerminal(m.altScreen != nil)
+			restore, drain, rawErr := m.startTerminal()
 			if rawErr != nil {
 				m.exitIfDeadTerminal(rawErr)
 				m.failInputLoop(rawErr)

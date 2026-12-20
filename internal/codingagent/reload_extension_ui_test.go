@@ -50,7 +50,7 @@ type extensionUIProbe struct {
 func eachExtensionUIReset(t *testing.T, probe func(t *testing.T, p *extensionUIProbe, reset func())) {
 	for _, by := range extensionUIResets {
 		t.Run(by.name, func(t *testing.T) {
-			m := newFullscreenProbe(t)
+			m := newSwitchTuiProbe(t)
 			bridge := subprocess.NewUIBridge(func() {})
 			m.opts.SubprocessUIBridge = bridge
 			m.attachSubprocess()

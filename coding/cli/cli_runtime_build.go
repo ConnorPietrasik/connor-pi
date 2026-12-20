@@ -232,8 +232,7 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 	trace.Mark("services-created")
 	// pig additive (D19): the TypeScript extension runtime this process requests; PIG_TS_RUNTIME overrides it.
 	subprocess.SetTypeScriptRuntimeSetting(services.SettingsManager().GetExtensionsTypescriptRuntime())
-	// --use-theme and --tui-mode reach only InteractiveMode (InitialThemeSetting
-	// and TuiMode), so the runtime settings keep the saved values as Pi's do.
+	// --use-theme reaches only InteractiveMode (InitialThemeSetting), so the runtime settings keep the saved values as Pi's do.
 	settings := services.Settings()
 
 	if extensionset.HasInline(b.extensionFactories) {

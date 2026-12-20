@@ -33,7 +33,7 @@ func TestStartModeWritesFollowPiStartOrder(t *testing.T) {
 		{"device attributes only", da1Reply, true},
 		{"no reply", "", false},
 	}
-	for _, tuiMode := range []string{"fullscreen", "regular"} {
+	for _, tuiMode := range []string{"regular"} {
 		want := []string{"\x1b[?2004h", "\x1b[>7u", "\x1b[?u", "\x1b[c"}
 		if tuiMode == "fullscreen" {
 			want = append([]string{"\x1b[?1049h"}, want...)

@@ -106,7 +106,7 @@ func TestInitInstallsContinueHandlerBeforeTerminalStartChild(t *testing.T) {
 // not later at startInteractiveTui(). A SIGTSTP+fg landing between startTerminal and startInteractiveTui re-arms raw mode and writes
 // bracketed-paste enable instead of leaving the TUI running in cooked mode on the alternate screen.
 func TestInitOwnsTerminalForSIGCONTAsSoonAsStartTerminalArmsIt(t *testing.T) {
-	for _, mode := range []string{"fullscreen", "regular"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("PIG_TEST_STARTUP_TUI_MODE", mode)
 			captured := runInitPTYChild(t, "TestInitOwnsTerminalForSIGCONTAsSoonAsStartTerminalArmsItChild", startupArmedContinueChildEnv)
@@ -133,7 +133,7 @@ func TestInitOwnsTerminalForSIGCONTAsSoonAsStartTerminalArmsItChild(t *testing.T
 		}
 	})
 	tuiMode := os.Getenv("PIG_TEST_STARTUP_TUI_MODE")
-	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), NoThemes: true, TuiMode: tuiMode})
+	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), NoThemes: true})
 	t.Cleanup(func() { _ = m.Stop() })
 
 	prev := startupTerminalArmedHook
@@ -181,12 +181,8 @@ func TestSIGCONTUnderRawTermiosRestoringShellRearmsAndRedraws(t *testing.T) {
 	if !bytes.Contains(after, []byte("\x1b[?2004h")) {
 		t.Fatalf("SIGCONT with raw termios already restored did not re-enable bracketed paste: %q", tailBytes(after, 400))
 	}
-	if !bytes.Contains(after, []byte("\x1b[?1049h")) {
-		t.Fatalf("SIGCONT with raw termios already restored did not re-enter alternate screen: %q", tailBytes(after, 400))
-	}
-	enterIdx := bytes.LastIndex(after, []byte("\x1b[?1049h"))
-	if !bytes.Contains(after[enterIdx:], []byte("RAW-SHELL-FRAME-NEEDLE")) {
-		t.Fatalf("SIGCONT with raw termios already restored did not redraw the frame after ?1049h: %q", tailBytes(after[enterIdx:], 600))
+	if !bytes.Contains(after, []byte("RAW-SHELL-FRAME-NEEDLE")) {
+		t.Fatalf("SIGCONT with raw termios already restored did not redraw the frame: %q", tailBytes(after, 600))
 	}
 }
 
@@ -200,7 +196,7 @@ func TestSIGCONTUnderRawTermiosRestoringShellRearmsAndRedrawsChild(t *testing.T)
 			_ = os.WriteFile(report, []byte(childFailure), 0o600)
 		}
 	})
-	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), NoThemes: true, TuiMode: "fullscreen"})
+	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), NoThemes: true})
 	t.Cleanup(func() { _ = m.Stop() })
 
 	prev := startupWindowPauseHook
@@ -292,7 +288,7 @@ func TestFrontendSurfaceRearmBalancesKittyStackChild(t *testing.T) {
 		t.Skip("runs only as the pty child of TestFrontendSurfaceRearmBalancesKittyStack")
 	}
 	session := &fakeFrontendSession{}
-	m, _ := newFrontendProbe(t, &fakeFrontend{session: session}, "regular")
+	m, _ := newFrontendProbe(t, &fakeFrontend{session: session})
 	if m.surface == nil {
 		t.Fatal("no surface renderer")
 	}

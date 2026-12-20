@@ -195,15 +195,6 @@ func setWarnings(args GraphArgs, i int, fn func(WarningSettings) error) error {
 	return fn(value)
 }
 
-// setWheelScrollLines is Pi's `number | "auto"`: a JSON number is the lines, and anything else is "auto".
-func setWheelScrollLines(args GraphArgs, i int, fn func(WheelScrollLines) error) error {
-	var lines float64
-	if raw := args.Raw(i); raw != nil && json.Unmarshal(raw, &lines) == nil {
-		return fn(WheelScrollLines{Lines: lines})
-	}
-	return fn(WheelScrollLines{Auto: true})
-}
-
 // optStr is a Pi `string | undefined` the runtime holds as a string: empty is undefined.
 func optStr(value string) any {
 	if value == "" {
@@ -294,14 +285,6 @@ func terminalCapabilityOverrides(sm *SettingsManager) map[string]any {
 		out["hyperlinks"] = *overrides.Hyperlinks
 	}
 	return out
-}
-
-// wheelScrollLines is Pi's WheelScrollLines: "auto" or a number.
-func wheelScrollLines(lines WheelScrollLines) any {
-	if lines.Auto {
-		return "auto"
-	}
-	return lines.Lines
 }
 
 // Call runs a SettingsManager method.
@@ -579,26 +562,6 @@ func (g *GraphSettingsManager) Call(_ context.Context, method string, raw json.R
 		return sm.GetShowTerminalProgress(), nil
 	case "setShowTerminalProgress":
 		return nil, setBool(args, 0, sm.SetShowTerminalProgress)
-	case "getTuiMode":
-		return sm.GetTuiMode(), nil
-	case "setTuiMode":
-		return nil, setString(args, 0, sm.SetTuiMode)
-	case "getFullscreenExitOutput":
-		return sm.GetFullscreenExitOutput(), nil
-	case "setFullscreenExitOutput":
-		return nil, setString(args, 0, sm.SetFullscreenExitOutput)
-	case "getFullscreenScrollbar":
-		return sm.GetFullscreenScrollbar(), nil
-	case "setFullscreenScrollbar":
-		return nil, setString(args, 0, sm.SetFullscreenScrollbar)
-	case "getFullscreenCopyOnSelect":
-		return sm.GetFullscreenCopyOnSelect(), nil
-	case "setFullscreenCopyOnSelect":
-		return nil, setBool(args, 0, sm.SetFullscreenCopyOnSelect)
-	case "getFullscreenWheelScrollLines":
-		return wheelScrollLines(sm.GetFullscreenWheelScrollLines()), nil
-	case "setFullscreenWheelScrollLines":
-		return nil, setWheelScrollLines(args, 0, sm.SetFullscreenWheelScrollLines)
 	case "getImageAutoResize":
 		return sm.GetImageAutoResize(), nil
 	case "setImageAutoResize":

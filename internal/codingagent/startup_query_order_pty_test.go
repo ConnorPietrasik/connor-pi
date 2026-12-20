@@ -21,7 +21,7 @@ const (
 // query. Measured on a pty, Pi writes the query and then the frame's `\x1b[?2026h`; a client that types once the first frame shows
 // therefore finds the color round trip already requested. Init runs for real on a pseudo-terminal that answers nothing.
 func TestStartupWritesTheTerminalColorQueryBeforeTheFirstFrame(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv(startupQueryOrderModeEnv, mode)
 			out := string(runInitPTYChild(t, "TestStartupWritesTheTerminalColorQueryBeforeTheFirstFrameChild", startupQueryOrderChildEnv))
@@ -54,7 +54,7 @@ func TestStartupWritesTheTerminalColorQueryBeforeTheFirstFrameChild(t *testing.T
 			_ = os.WriteFile(report, []byte(childFailure), 0o600)
 		}
 	})
-	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), NoThemes: true, Settings: Settings{TuiMode: os.Getenv(startupQueryOrderModeEnv)}})
+	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: t.TempDir(), AgentDir: t.TempDir(), NoThemes: true, Settings: Settings{}})
 	// Without a Session, Init fails at the Session bind, after the color wait.
 	if err := m.Init(t.Context()); err == nil {
 		childFatalf(t, "Init without a SessionHandle succeeded")

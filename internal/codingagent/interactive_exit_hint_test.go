@@ -123,7 +123,7 @@ func TestFrontendExitWritesNoResumeHint(t *testing.T) {
 	}
 	fe := &fakeFrontend{session: &fakeFrontendSession{}}
 	m := newUnmountedSwitchTuiProbe(t, InteractiveModeOptions{
-		Frontend: &exitScreenFrontend{fakeFrontend: fe}, TuiMode: "regular", CWD: t.TempDir(),
+		Frontend: &exitScreenFrontend{fakeFrontend: fe}, CWD: t.TempDir(),
 		SessionHandle: &recordingCompactHandle{inner: session},
 	}, io.Discard)
 	m.rendererOut = nil

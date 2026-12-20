@@ -25,7 +25,7 @@ func (r *overlayInputRecorder) HandleInput(data string) {
 
 // Pi tui.ts:1042-1079 restores an eligible overlay before dispatching input, but retains an active blocked replacement until that replacement changes focus.
 func TestInteractiveOverlayInputParity(t *testing.T) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			var renderer tui.TUI
 			if mode == "regular" {

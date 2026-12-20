@@ -139,44 +139,6 @@ func TestGetOrCreateDeviceIDWithUnparsableGlobalFile(t *testing.T) {
 	}
 }
 
-// The wheel setter clamps and floors, and stores auto as the string (settings-manager.ts:1394-1400).
-func TestSetFullscreenWheelScrollLinesClampsAndPersists(t *testing.T) {
-	for _, tc := range []struct {
-		in   WheelScrollLines
-		want any
-	}{
-		{WheelScrollLines{Auto: true}, "auto"},
-		{WheelScrollLines{Lines: 2.9}, float64(2)},
-		{WheelScrollLines{Lines: 0}, float64(1)},
-		{WheelScrollLines{Lines: -5}, float64(1)},
-		{WheelScrollLines{Lines: 101}, float64(100)},
-	} {
-		f := newUpstreamSettingsFixture(t)
-		manager := f.create()
-		mustNoError(t, manager.SetFullscreenWheelScrollLines(tc.in))
-		if got := f.readJSON(f.global())["fullscreenWheelScrollLines"]; got != tc.want {
-			t.Fatalf("set %#v: saved %#v, want %#v", tc.in, got, tc.want)
-		}
-	}
-}
-
-// A project value overrides the global one, and a JSON null overrides it too and reads as auto (deepMergeObjects skips only undefined).
-func TestFullscreenWheelScrollLinesLayers(t *testing.T) {
-	f := newUpstreamSettingsFixture(t)
-	f.write(f.global(), map[string]any{"fullscreenWheelScrollLines": 4})
-	if got := f.create().GetFullscreenWheelScrollLines(); got != (WheelScrollLines{Lines: 4}) {
-		t.Fatalf("global = %#v", got)
-	}
-	f.write(f.project(), map[string]any{"fullscreenWheelScrollLines": 9})
-	if got := f.create().GetFullscreenWheelScrollLines(); got != (WheelScrollLines{Lines: 9}) {
-		t.Fatalf("project = %#v", got)
-	}
-	f.write(f.project(), `{"fullscreenWheelScrollLines": null}`)
-	if got := f.create().GetFullscreenWheelScrollLines(); got != (WheelScrollLines{Auto: true}) {
-		t.Fatalf("project null = %#v", got)
-	}
-}
-
 // Upstream bug-report.ts:62 drops both trackingId and deviceId from the reported settings.
 func TestBugReportOmitsDeviceID(t *testing.T) {
 	metadata, err := CollectBugReportMetadata(BugReportInputs{GlobalSettings: Settings{DeviceID: "device-secret", TrackingID: "tracking-secret"}}, BugReportOptions{}, false, fixedBugReportTime())

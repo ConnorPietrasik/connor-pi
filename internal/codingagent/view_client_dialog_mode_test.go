@@ -55,7 +55,7 @@ func (p *viewModeProbe) key(data string) {
 }
 
 func viewDialogModes(t *testing.T, run func(t *testing.T, p *viewModeProbe)) {
-	for _, mode := range []string{"regular", "fullscreen"} {
+	for _, mode := range []string{"regular"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) { run(t, newViewModeProbe(t, mode, true)) })
 		})

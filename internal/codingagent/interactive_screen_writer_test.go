@@ -38,7 +38,7 @@ type screenWriterRun struct {
 
 // startScreenWriterRun starts interactive mode in tuiMode with the global settings file holding terminal ("" for no terminal object)
 // and the environment variable set to env. prepare runs before the first renderer is mounted.
-func startScreenWriterRun(t *testing.T, env, terminal, tuiMode string, prepare func(m *InteractiveMode)) *screenWriterRun {
+func startScreenWriterRun(t *testing.T, env, terminal string, prepare func(m *InteractiveMode)) *screenWriterRun {
 	t.Helper()
 	// The choice is the process's, and a terminal gets its screen writer when it is built: the terminal of this run is built with
 	// one, whatever the default is, and the start of interactive mode then keeps or drops it as the setting says. The tests after
@@ -56,9 +56,9 @@ func startScreenWriterRun(t *testing.T, env, terminal, tuiMode string, prepare f
 	}
 	t.Cleanup(func() { _ = file.Close() })
 	processTerminal := screenWriterTestTerminal{tui.NewProcessTerminalWithOutput(nil, nil, file)}
-	settings := `{"tuiMode":"` + tuiMode + `"}`
+	settings := "{}"
 	if terminal != "" {
-		settings = `{"tuiMode":"` + tuiMode + `","terminal":` + terminal + `}`
+		settings = `{"terminal":` + terminal + `}`
 	}
 	writeSettingsFixture(t, filepath.Join(r.agentDir, "settings.json"), settings)
 	cwd := t.TempDir()
@@ -71,12 +71,7 @@ func startScreenWriterRun(t *testing.T, env, terminal, tuiMode string, prepare f
 		prepare(r.mode)
 	}
 	r.mode.mountInteractiveTui(true)
-	t.Cleanup(func() {
-		r.mode.teardownCurrentTui()
-		if r.mode.altScreen != nil {
-			r.mode.altScreen.StopWithOptions(tui.StopOptions{PreserveScreen: true})
-		}
-	})
+	t.Cleanup(func() { r.mode.teardownCurrentTui() })
 	return r
 }
 
@@ -89,13 +84,6 @@ func (r *screenWriterRun) frames(label string) {
 	for _, more := range []string{" two", " three", " three"} {
 		text.SetText(label + " one" + more)
 		r.mode.tuiInst.Render()
-	}
-}
-
-func (r *screenWriterRun) switchTo(mode string) {
-	r.t.Helper()
-	if !r.mode.switchTuiMode(mode, false, true) {
-		r.t.Fatalf("the mode did not switch to %s", mode)
 	}
 }
 
@@ -165,104 +153,7 @@ func (r *screenWriterRun) check(writer bool) {
 	}
 }
 
-// The choice between the screen writer and Pi's bytes is made before the first byte of the first alternate-screen frame on every
-// way into the alternate screen, and holds for every frame after it: the environment decides when it is set, else the setting, and
-// an invalid or missing setting is the default.
-func TestScreenWriterChoiceIsMadeBeforeTheFirstFrame(t *testing.T) {
-	choices := []struct {
-		name, env, terminal string
-		writer              bool
-	}{
-		{"setting writer", "", `{"screenWriter":"writer"}`, true},
-		{"setting pi", "", `{"screenWriter":"pi"}`, false},
-		{"no setting", "", ``, screenWriterByDefault},
-		{"invalid setting", "", `{"screenWriter":"fast"}`, screenWriterByDefault},
-		{"environment pi over setting writer", "pi", `{"screenWriter":"writer"}`, false},
-		{"environment 0 over setting writer", "0", `{"screenWriter":"writer"}`, false},
-		{"environment 1 over setting pi", "1", `{"screenWriter":"pi"}`, true},
-		{"unknown environment value over setting pi", "on", `{"screenWriter":"pi"}`, true},
-	}
-	paths := []struct {
-		name string
-		run  func(t *testing.T, env, terminal string) *screenWriterRun
-	}{
-		{"fresh start in fullscreen", func(t *testing.T, env, terminal string) *screenWriterRun {
-			r := startScreenWriterRun(t, env, terminal, "fullscreen", nil)
-			r.frames("fresh")
-			return r
-		}},
-		{"start with a restored transcript (resume, continue)", func(t *testing.T, env, terminal string) *screenWriterRun {
-			r := startScreenWriterRun(t, env, terminal, "fullscreen", func(m *InteractiveMode) {
-				for _, line := range []string{"user: earlier question", "assistant: earlier answer"} {
-					m.chatContainer.Add(tui.NewText(line))
-				}
-			})
-			r.frames("resumed")
-			return r
-		}},
-		{"fullscreen entered after a regular start", func(t *testing.T, env, terminal string) *screenWriterRun {
-			r := startScreenWriterRun(t, env, terminal, "regular", nil)
-			r.frames("regular")
-			r.switchTo("fullscreen")
-			r.frames("fullscreen")
-			return r
-		}},
-		{"mode switched at run time", func(t *testing.T, env, terminal string) *screenWriterRun {
-			r := startScreenWriterRun(t, env, terminal, "fullscreen", nil)
-			r.frames("first")
-			r.switchTo("regular")
-			r.frames("regular")
-			r.switchTo("fullscreen")
-			r.frames("second")
-			return r
-		}},
-	}
-	for _, path := range paths {
-		for _, choice := range choices {
-			t.Run(path.name+"/"+choice.name, func(t *testing.T) {
-				path.run(t, choice.env, choice.terminal).check(choice.writer)
-			})
-		}
-	}
-}
 
-// The setting is read once, at the start. Changed under a running session and then refreshed by the two handlers that refresh
-// the session's settings, /reload and a change applied in /settings, it leaves the frames of the live screen, and of a renderer
-// mounted afterwards, in the mode the session started in. Both handlers are the real ones (buildSlashContext).
-func TestScreenWriterSettingChangeWaitsForTheNextStart(t *testing.T) {
-	for _, tc := range []struct{ start, change string }{{"writer", "pi"}, {"pi", "writer"}} {
-		for _, refresh := range []string{"reload", "settings"} {
-			t.Run(tc.start+" to "+tc.change+"/"+refresh, func(t *testing.T) {
-				restoreStartupTheme(t)
-				r := startScreenWriterRun(t, "", `{"screenWriter":"`+tc.start+`"}`, "fullscreen", nil)
-				t.Cleanup(func() {
-					r.mode.stopInteractiveTui()
-					r.mode.backgroundTasks.Wait()
-				})
-				r.frames("before")
-				if refresh == "reload" {
-					writeSettingsFixture(t, filepath.Join(r.agentDir, "settings.json"), `{"tuiMode":"fullscreen","terminal":{"screenWriter":"`+tc.change+`"}}`)
-					if err := r.mode.buildSlashContext(t.Context()).Reload(); err != nil {
-						t.Fatal(err)
-					}
-				} else {
-					if err := r.manager.UpdateGlobal(func(s *Settings) { s.TerminalScreenWriter = tc.change }); err != nil {
-						t.Fatal(err)
-					}
-					r.mode.buildSlashContext(t.Context()).OnSettingApplied("clear-on-shrink", "true")
-				}
-				if got := r.mode.opts.Settings.GetTerminalScreenWriter(); got != tc.change {
-					t.Fatalf("after the %s refresh the session's setting is %q, want %q: the refresh did not happen", refresh, got, tc.change)
-				}
-				r.frames("after the refresh")
-				r.switchTo("regular")
-				r.switchTo("fullscreen")
-				r.frames("after a switch")
-				r.check(tc.start == "writer")
-			})
-		}
-	}
-}
 
 // screenWriterByDefault is whether the default of terminal.screenWriter is the screen writer. The tests of this file say "the
 // default" through it and through TerminalScreenWriterDefault, so they hold for either value of that one constant.

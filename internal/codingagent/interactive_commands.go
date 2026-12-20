@@ -527,16 +527,8 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 		BugReportProviderName: m.bugReportProviderName,
 		SummarizeForBugReport: m.summarizeForBugReport,
 		UpstreamVersion:       func() string { return m.opts.AppVersion },
-		CurrentTuiMode:        func() string { return m.opts.TuiMode },
-		SwitchTuiMode: func(mode string) bool {
-			if m.switchTuiMode(mode, true, true) {
-				return true
-			}
-			m.showStatus("Close active overlays before changing TUI mode")
-			return false
-		},
-		ShowSettingsSelector: m.runModalSettingsSelector,
-		PreviewTheme:         m.previewTheme,
+		ShowSettingsSelector:  m.runModalSettingsSelector,
+		PreviewTheme:          m.previewTheme,
 		ThemeSelection: func() string {
 			if selection := m.getThemeSelection(); selection != nil {
 				return *selection
@@ -1117,41 +1109,6 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 				m.applyThemeFromSettings(ctx)
 			case "show-hardware-cursor":
 				m.tuiInst.SetShowHardwareCursor(value == "true")
-			case "tui-mode":
-				// The settings list switched through SwitchTuiMode before saving, so this switch is a no-op there.
-				// The fallback selector saves first; on refusal it restores the mode still in effect.
-				if !m.switchTuiMode(value, true, true) {
-					reverted := "regular"
-					if m.altScreen != nil {
-						reverted = "fullscreen"
-					}
-					if m.opts.SettingsManager != nil {
-						_ = m.opts.SettingsManager.SetTuiMode(tui.TuiMode(reverted))
-					}
-					m.showStatus("Close active overlays before changing TUI mode")
-					break
-				}
-				// upstream: packages/coding-agent/src/modes/interactive/interactive-mode.ts:onTuiModeChange
-				if m.activeStatusIndicator == nil {
-					m.statusContainer.Clear()
-				}
-				m.showStatus("TUI mode: " + value)
-			case "fullscreen-scrollbar":
-				// Apply the scrollbar mode live to the fullscreen transcript view;
-				// nil in regular mode (no-op). Mirrors upstream
-				// applyFullscreenScrollbarSetting() (interactive-mode.ts:1877).
-				if m.transcriptScrollView != nil {
-					m.transcriptScrollView.SetScrollbar(tui.ScrollViewScrollbar(value))
-				}
-			case "fullscreen-copy-on-select":
-				if m.altScreen != nil {
-					m.altScreen.SetCopyOnSelect(value == "true")
-				}
-			case "fullscreen-wheel-scroll-lines":
-				// interactive-mode.ts:5006-5008 (onFullscreenWheelScrollLinesChange).
-				if m.altScreen != nil {
-					m.altScreen.SetWheelScrollLines(tuiWheelScrollLines(parseWheelScrollLines(value)))
-				}
 			case "clear-on-shrink":
 				enabled := value == "true"
 				m.tuiInst.SetClearOnShrink(enabled)

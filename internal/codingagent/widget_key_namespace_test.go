@@ -14,7 +14,7 @@ import (
 // then sets it), whichever extension calls it: a host-process extension and an extension process that set the same key replace each
 // other's widget, and clearing the key clears it whoever set it.
 func TestHostAndProcessExtensionsShareOneWidgetKeyNamespace(t *testing.T) {
-	m := newFullscreenProbe(t)
+	m := newSwitchTuiProbe(t)
 	bridge := subprocess.NewUIBridge(func() {})
 	m.opts.SubprocessUIBridge = bridge
 	m.attachSubprocess()
