@@ -51,19 +51,6 @@ func (m *InteractiveMode) getLogoutProviderOptions() ([]tui.OAuthProvider, error
 		}
 		providers = append(providers, tui.OAuthProvider{ID: id, Name: name, AuthType: string(credential.Type), Status: &ai.AuthCheck{Type: credential.Type, Source: "stored credential"}})
 	}
-	for _, provider := range m.oauthProviders() {
-		if slices.ContainsFunc(providers, func(p tui.OAuthProvider) bool { return p.ID == provider.ID() }) {
-			continue
-		}
-		if store, ok := provider.(ai.OAuthCredentialStore); ok {
-			if status, ok := store.OAuthCredentialStatus(); ok {
-				providers = append(providers, tui.OAuthProvider{ID: provider.ID(), Name: provider.Name(), AuthType: status.AuthType, Status: &ai.AuthCheck{Type: ai.CredentialType(status.AuthType), Source: "stored credential"}})
-			}
-		}
-	}
-	for i := range providers {
-		providers[i].Subscription = m.loginProviderSubscription(providers[i].ID)
-	}
 	sortAuthProviders(providers)
 	return providers, nil
 }
@@ -85,62 +72,7 @@ func sortAuthProviders(providers []tui.OAuthProvider) {
 }
 
 func (m *InteractiveMode) getLoginProviderOptions(includeStatus ...bool) []tui.OAuthProvider {
-	providers := append(m.oauthProviderList("login-oauth", includeStatus...), m.oauthProviderList("login-api-key", includeStatus...)...)
-	if registry := m.opts.ModelRegistry; registry != nil {
-		ids := registry.GetRegisteredProviderIDs()
-		registry.mu.RLock()
-		if registry.config != nil {
-			for id := range registry.config.Providers {
-				if !slices.Contains(ids, id) {
-					ids = append(ids, id)
-				}
-			}
-		}
-		registry.mu.RUnlock()
-		for _, id := range ids {
-			auth := m.providerAuth(id)
-			name := registry.GetProviderDisplayName(id)
-			for _, kind := range []string{"oauth", "api_key"} {
-				index := slices.IndexFunc(providers, func(p tui.OAuthProvider) bool { return p.ID == id && p.AuthType == kind })
-				option := tui.OAuthProvider{ID: id, Name: name, AuthType: kind}
-				if index >= 0 {
-					option = providers[index]
-				}
-				option.Name = name
-				switch {
-				case kind == "oauth" && auth.OAuth != nil:
-					option.Method = auth.OAuth
-				case kind == "api_key" && auth.APIKey != nil:
-					option.Method = auth.APIKey
-				default:
-					if index >= 0 {
-						providers = slices.Delete(providers, index, index+1)
-					}
-					continue
-				}
-				if len(includeStatus) == 0 || includeStatus[0] {
-					status := registry.GetProviderAuthStatus(id)
-					usingOAuth := false
-					if status.Configured && status.Source == ai.AuthSourceStored {
-						if store, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json")); err == nil {
-							if credential, exists, err := store.GetRaw(id); err == nil && exists {
-								usingOAuth = credential.Type == ai.CredentialOAuth
-							}
-						}
-					}
-					option.Status = authSelectorStatus(status, usingOAuth)
-				}
-				if index >= 0 {
-					providers[index] = option
-				} else {
-					providers = append(providers, option)
-				}
-			}
-		}
-	}
-	for i := range providers {
-		providers[i].Subscription = m.loginProviderSubscription(providers[i].ID)
-	}
+	providers := m.oauthProviderList("login", includeStatus...)
 	sortAuthProviders(providers)
 	return providers
 }
@@ -195,22 +127,14 @@ func (m *InteractiveMode) loginArgCompletions(prefix string) []tui.AutocompleteI
 	return out
 }
 
-// showLoginAuthTypeSelector mirrors Pi's showLoginAuthTypeSelector (interactive-mode.ts:5809-5883).
+// showLoginAuthTypeSelector offers the API-key login, the only method.
 func (m *InteractiveMode) showLoginAuthTypeSelector(providers []tui.OAuthProvider) (string, bool) {
-	title, oauthLabel := "Select authentication method:", "Sign in with an account"
+	title := "Select authentication method:"
 	if len(providers) > 0 {
 		title = "Select authentication method for " + providers[0].Name + ":"
-		for _, provider := range providers {
-			if oauth, ok := provider.Method.(*ai.OAuthAuth); ok && provider.AuthType == "oauth" && oauth.LoginLabel != "" {
-				oauthLabel = oauth.LoginLabel
-			}
-		}
 	}
-	index, ok := m.runEditorSlotExtensionSelector(tui.NewExtensionSelectorComponent(title, []string{oauthLabel, "Sign in with an API key"}, nil, nil))
-	if index == 1 {
-		return "api_key", ok
-	}
-	return "oauth", ok
+	_, ok := m.runEditorSlotExtensionSelector(tui.NewExtensionSelectorComponent(title, []string{"Sign in with an API key"}, nil, nil))
+	return "api_key", ok
 }
 
 // loginContext retains the owning interactive lifetime for all login work.

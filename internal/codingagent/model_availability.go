@@ -85,12 +85,8 @@ func (r *ModelRegistry) syncRegistration(providerID string, provisional *ai.Auth
 
 // registrationAuth is the provisional check a legacy registration publishes until its refresh lands.
 // upstream: packages/coding-agent/src/core/model-runtime.ts:registerProvider
-func registrationAuth(oauth bool, apiKey string) *ai.AuthCheck {
-	kind := ai.CredentialAPIKey
-	if oauth && apiKey == "" {
-		kind = ai.CredentialOAuth
-	}
-	return &ai.AuthCheck{Type: kind, Source: "configured provider"}
+func registrationAuth(_ bool, _ string) *ai.AuthCheck {
+	return &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "configured provider"}
 }
 
 func (r *ModelRegistry) reconcileAvailability(ctx context.Context, providers []string, result ai.ModelsRefreshResult) ai.ModelsRefreshResult {
@@ -111,14 +107,9 @@ func (r *ModelRegistry) reconcileAvailability(ctx context.Context, providers []s
 	return result
 }
 
-// ProviderIsSubscription reads the currently composed provider's OAuth capability without reading credentials.
-func (r *ModelRegistry) ProviderIsSubscription(providerID string) bool {
-	if provider := r.GetProvider(providerID); provider != nil {
-		return provider.Auth.OAuth != nil && provider.Auth.OAuth.IsSubscription
-	}
-	auth, _, _ := r.registryAuthConfig(providerID)
-	return auth.OAuth != nil && auth.OAuth.IsSubscription
-}
+// ProviderIsSubscription reports subscription-backed auth. No provider
+// authenticates by OAuth any more, so no provider is subscription-backed.
+func (r *ModelRegistry) ProviderIsSubscription(string) bool { return false }
 
 // ListCredentials enumerates the runtime overlay and shared credential storage.
 func (r *ModelRegistry) ListCredentials(ctx context.Context) ([]ai.CredentialInfo, error) {

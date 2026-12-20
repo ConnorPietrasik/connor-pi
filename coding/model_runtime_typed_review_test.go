@@ -2,12 +2,9 @@ package coding
 
 import (
 	"context"
-	"errors"
 	"reflect"
 	"strings"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
@@ -61,62 +58,8 @@ func TestModelRuntimeExtensionImageComposesUnderItsProviderBaseURL(t *testing.T)
 }
 
 // provider-composer.ts getAllModels: with an OAuth credential, modifyModels projects the chat models and the other model types follow them, so a chat model modifyModels adds is listed by getAllModels and getModelOfType("chat").
-func TestModelRuntimeModifyModelsProjectionReachesTypedLists(t *testing.T) {
-	services, _ := nativeCompatServices(t, "", map[string]ai.Credential{"extension-oauth": {Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
-	runtime := services.ModelRuntime()
-	model := nativeCompatModel("base", "extension-oauth", "https://example.test/v1")
-	image := imagesTestImageModel("extension-oauth", "flux")
-	if err := runtime.RegisterProvider("extension-oauth", ProviderConfigInput{BaseURL: model.ProviderMeta.BaseURL, API: model.ProviderMeta.API, Models: []ai.AnyModel{image, model}, Images: ai.ProviderImageAPIMap{"test-images": {GenerateImages: func(_ context.Context, model *ai.ImageModel, _ ai.ImagesContext, _ ai.ImagesOptions) (ai.AssistantImages, error) {
-		return imagesTestOKResult(model), nil
-	}}}, OAuth: &ExtensionOAuthConfig{Name: "Extension OAuth", RefreshToken: func(_ context.Context, credential ai.Credential) (ai.Credential, error) { return credential, nil }, GetAPIKey: func(credential ai.Credential) string { return credential.Access }, ModifyModels: func(models []*ai.Model, credential ai.Credential) ([]*ai.Model, error) {
-		if credential.Access == "access" {
-			return append(models, nativeCompatModel("credential-model", "extension-oauth", "https://example.test/v1")), nil
-		}
-		return models, nil
-	}}}); err != nil {
-		t.Fatal(err)
-	}
-	if result := runtime.Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(false)}); result.Aborted || len(result.Errors) > 0 {
-		t.Fatalf("refresh=%+v", result)
-	}
-	if got, want := typedModelIDs(runtime.GetAllModels("extension-oauth")), []string{"chat:base", "chat:credential-model", "image:flux"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("GetAllModels = %v, want %v", got, want)
-	}
-	if runtime.GetModelOfType(ai.ModelTypeChat, "extension-oauth", "credential-model") == nil {
-		t.Fatal("GetModelOfType misses the modifyModels projection")
-	}
-}
 
-// provider-composer.ts:566-575: modifyModels is synchronous and the composer does not catch it, so an exception of the hook reaches the caller of the model listing. Here the hook's error is the listing's error, from getModels and getAllModels alike, and the listing recovers once the hook stops failing.
-func TestModelRuntimeModifyModelsErrorIsTheListingsError(t *testing.T) {
-	services, _ := nativeCompatServices(t, "", map[string]ai.Credential{"extension-oauth": {Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
-	runtime := services.ModelRuntime()
-	model := nativeCompatModel("base", "extension-oauth", "https://example.test/v1")
-	var failing atomic.Bool
-	failing.Store(true)
-	if err := runtime.RegisterProvider("extension-oauth", ProviderConfigInput{BaseURL: model.ProviderMeta.BaseURL, API: model.ProviderMeta.API, Models: []ai.AnyModel{model}, OAuth: &ExtensionOAuthConfig{Name: "Extension OAuth", RefreshToken: func(_ context.Context, credential ai.Credential) (ai.Credential, error) { return credential, nil }, GetAPIKey: func(credential ai.Credential) string { return credential.Access }, ModifyModels: func(models []*ai.Model, _ ai.Credential) ([]*ai.Model, error) {
-		if failing.Load() {
-			return nil, errors.New("modify exploded")
-		}
-		return models, nil
-	}}}); err != nil {
-		t.Fatal(err)
-	}
-	runtime.Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(false)})
-	provider := runtime.GetProvider("extension-oauth")
-	if _, err := provider.GetModels(); err == nil || err.Error() != "modify exploded" {
-		t.Fatalf("GetModels error = %v, want the hook's error", err)
-	}
-	if _, err := provider.GetAllModels(); err == nil || err.Error() != "modify exploded" {
-		t.Fatalf("GetAllModels error = %v, want the hook's error", err)
-	}
-	failing.Store(false)
-	if models, err := provider.GetModels(); err != nil || len(models) != 1 || models[0].ID != "base" {
-		t.Fatalf("GetModels after the hook recovered = %v, %v", models, err)
-	}
-}
 
-// provider-composer.ts composeModelProvider: a composed provider whose extension lacks the model's image API resolves an error result instead of rejecting.
 func TestComposedProviderMissingImageImplementationResolvesAnErrorResult(t *testing.T) {
 	services, _ := nativeCompatServices(t, "", nil)
 	runtime := services.ModelRuntime()

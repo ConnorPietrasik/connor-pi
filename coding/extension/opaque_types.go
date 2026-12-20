@@ -55,12 +55,6 @@ type AssistantMessageEvent = any
 // ToolResultMessage mirrors @earendil-works/pi-ai ToolResultMessage.
 type ToolResultMessage = agent.ToolResultMessage
 
-// OAuthCredentials mirrors @earendil-works/pi-ai OAuthCredentials.
-type OAuthCredentials = ai.OAuthCredentials
-
-// OAuthLoginCallbacks mirrors @earendil-works/pi-ai OAuthLoginCallbacks.
-type OAuthLoginCallbacks = ai.OAuthLoginCallbacks
-
 // SimpleStreamOptions mirrors @earendil-works/pi-ai SimpleStreamOptions.
 type SimpleStreamOptions = ai.StreamOptions
 

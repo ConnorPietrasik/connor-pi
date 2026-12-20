@@ -274,9 +274,6 @@ func TestUpstreamLiteralConstants(t *testing.T) {
 		{"DEFAULT_MAX_AGENT_RETRY_DELAY_MS (utils/retry.ts)", DefaultMaxAgentRetryDelayMs, 60000},
 		{"OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH (api/openai-prompt-cache.ts)", openAIPromptCacheKeyMaxLength, 64},
 		{"UNSUPPORTED_PROXY_PROTOCOL_MESSAGE (utils/node-http-proxy.ts)", UnsupportedProxyProtocolMessage, "Unsupported proxy protocol. SOCKS and PAC proxy URLs are not supported; use an HTTP or HTTPS proxy URL."},
-		{"ANTHROPIC_AUTH_TOKEN_ENV (env-api-keys.ts)", AnthropicAuthTokenEnv, "ANTHROPIC_AUTH_TOKEN"},
-		{"ANTHROPIC_OAUTH_TOKEN_ENV (env-api-keys.ts)", AnthropicOAuthTokenEnv, "ANTHROPIC_OAUTH_TOKEN"},
-		{"ANTHROPIC_API_KEY_ENV (env-api-keys.ts)", AnthropicAPIKeyEnv, "ANTHROPIC_API_KEY"},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s = %v, want %v", tc.name, tc.got, tc.want)

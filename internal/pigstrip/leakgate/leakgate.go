@@ -46,7 +46,6 @@ var FeatureNames = map[string][]string{
 
 // ExtensionNames are names a built-in extension shows besides its own: its commands and providers.
 var ExtensionNames = map[string][]string{
-	"pig-login": {`/sprite\b`, `(?i)\bpick a sprite\b`},
 	"llama.cpp": {`/llama\b`},
 	"mcp":       {`(?i)\bmcp\b`},
 }

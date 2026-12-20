@@ -67,13 +67,10 @@ func TestFreshHomeLoginListInspectsScaffoldedExtension(t *testing.T) {
 	}
 	output := runFreshHomePig(t, binary, toolchainEnv, loadHome, work, "login", "--list", "--json")
 	var listed struct {
-		Diagnostics []authInspectionDiagnostic `json:"diagnostics"`
+		Targets []authTargetItem `json:"targets"`
 	}
 	if err := json.Unmarshal([]byte(output), &listed); err != nil {
 		t.Fatalf("decode login --list output: %v\n%s", err, output)
-	}
-	if len(listed.Diagnostics) != 0 {
-		t.Fatalf("fresh HOME login --list could not inspect the extension: %+v", listed.Diagnostics)
 	}
 }
 

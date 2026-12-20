@@ -40,28 +40,19 @@ func registerFor(t *testing.T, owner string, definition extension.ValidatedSprit
 	t.Cleanup(func() { piglogin.Unregister(owner) })
 }
 
-// A registered sprite follows the built-in sprites in /sprite list, the picker and the IDs, and draws its own head.
+// A registered sprite follows the built-in sprites in the catalogue and the IDs, and draws its own head.
 func TestRegisteredSpriteJoinsTheCatalogue(t *testing.T) {
-	h := newSpriteHarness(t)
+	isolate(t)
 	registerFor(t, "piglet-a", blueSprite(t, "blue-pig", "Blue PiG"))
 	all := piglogin.All()
 	if len(all) != len(wantIDs)+1 || all[len(all)-1].ID != "blue-pig" {
 		t.Fatalf("catalogue = %d sprites ending in %q", len(all), all[len(all)-1].ID)
 	}
-	if err := h.run("list"); err != nil {
+	if !strings.Contains(piglogin.IDs(), "blue-pig") {
+		t.Fatalf("IDs() = %q, want blue-pig", piglogin.IDs())
+	}
+	if err := piglogin.Activate("blue-pig"); err != nil {
 		t.Fatal(err)
-	}
-	lines := strings.Split(h.ui.notes[0].message, "\n")
-	if got := lines[len(lines)-1]; got != "blue-pig: Blue PiG: Registered by an extension." {
-		t.Fatalf("last /sprite list line = %q", got)
-	}
-	h.ui.answer = "Blue PiG: Registered by an extension."
-	if err := h.run(""); err != nil {
-		t.Fatal(err)
-	}
-	// The registered sprite is the last sprite, before "Create your own...".
-	if got := h.ui.asked[0][len(h.ui.asked[0])-2]; got != h.ui.answer {
-		t.Fatalf("picker's last sprite = %q", got)
 	}
 	if got := piglogin.Active(); got.ID != "blue-pig" || got.Sprite[2] != "...OeeO..OeeO..." {
 		t.Fatalf("active = %q", got.ID)
@@ -90,12 +81,14 @@ func TestRegisterRejectsTakenIDsAndReplacesItsOwn(t *testing.T) {
 	}
 }
 
-// /sprite set saves a registered sprite like a built-in one. Without its extension the header draws the default sprite
+// Activate saves a registered sprite like a built-in one. Without its extension the header draws the default sprite
 // and the saved choice stays, so it returns when the extension registers the sprite again (a restart with the extension).
 func TestSavedRegisteredSpriteFallsBackAndReturnsWithItsExtension(t *testing.T) {
-	h := newSpriteHarness(t)
+	root := t.TempDir()
+	t.Setenv("PIG_HOME", root)
+	piglogin.Refresh()
 	registerFor(t, "piglet-a", blueSprite(t, "blue-pig", "Blue PiG"))
-	if err := h.run("set blue-pig"); err != nil {
+	if err := piglogin.Activate("blue-pig"); err != nil {
 		t.Fatal(err)
 	}
 	piglogin.Unregister("piglet-a")
@@ -103,12 +96,12 @@ func TestSavedRegisteredSpriteFallsBackAndReturnsWithItsExtension(t *testing.T) 
 	if got := piglogin.Active(); got.ID != piglogin.DefaultID {
 		t.Fatalf("without its extension the header draws %q, want the default", got.ID)
 	}
-	data, err := os.ReadFile(piglogin.StatePath(h.root))
+	data, err := os.ReadFile(piglogin.StatePath(root))
 	if err != nil || !strings.Contains(string(data), `"blue-pig"`) {
 		t.Fatalf("the saved choice was lost: %q %v", data, err)
 	}
-	if err := h.run("set blue-pig"); err == nil {
-		t.Fatal("/sprite set accepted a sprite no extension registered")
+	if err := piglogin.Activate("blue-pig"); err == nil {
+		t.Fatal("Activate accepted a sprite no extension registered")
 	}
 	registerFor(t, "piglet-a", blueSprite(t, "blue-pig", "Blue PiG"))
 	if got := piglogin.Active(); got.ID != "blue-pig" {

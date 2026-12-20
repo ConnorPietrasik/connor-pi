@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"sync"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -373,16 +372,6 @@ func (h *Host) publishNativeProvider(p *nativeProviderProxy) {
 	}
 	notifySuperseded = h.transferProviderOwnershipLocked(me, p.conn, declaration.ID, p.retired...)
 	p.retired = nil
-	if declaration.OAuth != nil {
-		ai.RegisterOAuthProvider(declaration.ID, &nativeOAuthProxy{proxy: p, host: h, owner: me.config.Name})
-		if !slices.Contains(me.oauthProviderNames, declaration.ID) {
-			me.oauthProviderNames = append(me.oauthProviderNames, declaration.ID)
-		}
-	} else if slices.Contains(me.oauthProviderNames, declaration.ID) {
-		// Pi's registerNativeProvider deletes the configuration registration and its oauth (model-runtime.ts:744-751).
-		ai.UnregisterOAuthProvider(declaration.ID)
-		me.oauthProviderNames = slices.DeleteFunc(me.oauthProviderNames, func(name string) bool { return name == declaration.ID })
-	}
 	if h.uiBridge != nil {
 		h.uiBridge.recordNativeProviderRegistration(declaration.ID, *declaration)
 	}

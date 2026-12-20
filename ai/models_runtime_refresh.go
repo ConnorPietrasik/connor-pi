@@ -267,19 +267,8 @@ func (m *Models) releasePublication(providerID string, done chan struct{}) {
 
 func (m *Models) resolveRefreshCredential(ctx context.Context, provider *ModelsProvider, stored *Credential) (*Credential, error) {
 	if stored != nil && stored.Type == CredentialOAuth {
-		oauth := provider.Auth.OAuth
-		if oauth == nil {
-			return nil, nil
-		}
-		if float64(nowMillis()) < stored.ExpiresMillis() {
-			return stored, nil
-		}
-		if ctx.Err() != nil {
-			return nil, nil
-		}
-		// A refresh that has started survives cancellation or a superseding model refresh, so a rotated refresh token is always persisted. A newer refresh then sees the fresh credential.
-		// upstream: packages/ai/src/models.ts:resolveRefreshCredential
-		return refreshStoredOAuthCredential(ctx, m.credentials, provider.ID, oauth, func(current Credential) bool { return float64(nowMillis()) >= current.ExpiresMillis() }, m.goOwned)
+		// A stored OAuth credential has no handler any more: it is unconfigured.
+		return nil, nil
 	}
 	apiKey := provider.Auth.APIKey
 	if apiKey == nil {

@@ -412,12 +412,6 @@ type Host struct {
 	nativeProviders       map[*Conn]map[string]*nativeProviderProxy
 	nativeProviderHandles map[string]*nativeProviderProxy
 
-	// oauthLoginSessions holds the in-flight OAuth login callbacks per extension
-	// name so the oauth.cb.* calls an extension issues during login route back
-	// to the host UI callbacks the bridged provider published.
-	oauthLoginMu       sync.Mutex
-	oauthLoginSessions map[string]oauthLoginSession
-
 	// toolRenderersResolved is the mode's callback for an answered tool renderer resolution; toolRendererResolutions
 	// drains the resolution requests at Shutdown. toolRendererResolutionsClosed, guarded by toolRendererResolutionsMu,
 	// stops new requests once Shutdown waits for them.
@@ -727,7 +721,6 @@ type managedExt struct {
 	providerNames      []string
 	mcpServerNames     []string          // MCP servers this extension registered, guarded by Host.mu
 	virtualModels      []VirtualModelRef // virtual models this extension registered, guarded by Host.mu
-	oauthProviderNames []string          // subset of providerNames that also registered a bridged OAuth provider
 	stderrLogPath      string
 	stderrLog          *processStderrLog
 	sockPath           string               // This generation's own socket path, listened on at its start and removed by its stop; no other generation holds it
@@ -2042,17 +2035,6 @@ func (h *Host) ProviderNames(extName string) []string {
 	return append([]string(nil), me.providerNames...)
 }
 
-// OAuthProviderNames returns runtime-registered OAuth provider IDs owned by an extension.
-func (h *Host) OAuthProviderNames(extName string) []string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	me, ok := h.exts[extName]
-	if !ok {
-		return nil
-	}
-	return append([]string(nil), me.oauthProviderNames...)
-}
-
 // extensionPathOf is the path the named extension was selected from, which ExtensionError shows; an unknown name is its own path.
 func (h *Host) extensionPathOf(name string) string {
 	h.mu.Lock()
@@ -3149,7 +3131,6 @@ func (h *Host) stopManagedSkippingProviders(me *managedExt, reason string, keepP
 			h.uiBridge.ForgetProviderRegistration(name)
 		}
 	}
-	h.unregisterOAuthProviders(me, keepProviders)
 	if h.providerRuntime != nil {
 		h.mu.Lock()
 		successor := h.exts[me.config.Name]
@@ -5589,10 +5570,6 @@ func (h *Host) handleIncoming(me *managedExt, conn *Conn) {
 				})
 				continue
 			}
-			if env.Notify.Method == notifyOAuthSignalRelease {
-				conn.handleOAuthSignalRelease(env.Notify.Args)
-				continue
-			}
 			if h.uiBridge != nil && env.Notify.Method == "ui.autocomplete.release" {
 				h.uiBridge.releaseAutocompleteReference(conn, env.Notify.Args)
 				continue
@@ -5831,7 +5808,6 @@ func (h *Host) disablePackedMember(me *managedExt, reason string) {
 			h.uiBridge.ForgetProviderRegistration(name)
 		}
 	}
-	h.unregisterOAuthProviders(me, nil)
 	if h.providerRuntime != nil {
 		h.releaseExtensionAPI(me, nil)
 	}

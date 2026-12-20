@@ -202,21 +202,6 @@ func TestRegisterProviderPublishesProvisionalConfiguredAuth(t *testing.T) {
 			available:   []string{"one", "two"},
 		},
 		{
-			// storedProviders.has(providerId) admits an OAuth-only registration; its provisional type is oauth because effective.apiKey is absent (model-runtime.ts:769,777).
-			name:   "stored OAuth credential",
-			stored: &ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: 1 << 50},
-			register: func(services *AgentSessionServices, id string) error {
-				input := registryInput(url, "openai-completions", "one")
-				input.APIKey = ""
-				input.OAuth = &ExtensionOAuthConfig{Name: "Provisional OAuth", Login: func(context.Context, ai.OAuthLoginCallbacks) (ai.Credential, error) {
-					return ai.Credential{}, errors.New("unused")
-				}, RefreshToken: func(_ context.Context, credential ai.Credential) (ai.Credential, error) { return credential, nil }, GetAPIKey: func(credential ai.Credential) string { return credential.Access }}
-				return services.ModelRuntime().RegisterProvider(id, input)
-			},
-			provisional: &ai.AuthCheck{Type: ai.CredentialOAuth, Source: "configured provider"},
-			available:   []string{"one"},
-		},
-		{
 			name: "unconfigured registration stays unavailable",
 			register: func(services *AgentSessionServices, id string) error {
 				input := registryInput(url, "openai-completions", "one")
@@ -731,8 +716,6 @@ func TestExtensionNativeRegistrationPublishesProvisionalConfiguredAuth(t *testin
 		provisional *ai.AuthCheck
 	}{
 		{"api key", ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "key"}}, &ai.Credential{Type: ai.CredentialAPIKey, Key: "stored"}, &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "configured provider"}},
-		{"oauth only", ai.ProviderAuth{OAuth: &ai.OAuthAuth{Name: "oauth"}}, &ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: 1 << 50}, &ai.AuthCheck{Type: ai.CredentialOAuth, Source: "configured provider"}},
-		{"oauth and api key", ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "key"}, OAuth: &ai.OAuthAuth{Name: "oauth"}}, &ai.Credential{Type: ai.CredentialAPIKey, Key: "stored"}, &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "configured provider"}},
 		{"no stored credential", ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "key"}}, nil, nil},
 	}
 	for _, tc := range cases {

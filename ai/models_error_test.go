@@ -31,7 +31,7 @@ func TestNewModelsErrorCauseDetail(t *testing.T) {
 		})
 	}
 	// :3 the six upstream codes.
-	for code, want := range map[ModelsErrorCode]string{ModelsErrorModelSource: "model_source", ModelsErrorModelValidation: "model_validation", ModelsErrorProvider: "provider", ModelsErrorStream: "stream", ModelsErrorAuth: "auth", ModelsErrorOAuth: "oauth"} {
+	for code, want := range map[ModelsErrorCode]string{ModelsErrorModelSource: "model_source", ModelsErrorModelValidation: "model_validation", ModelsErrorProvider: "provider", ModelsErrorStream: "stream", ModelsErrorAuth: "auth"} {
 		if string(code) != want {
 			t.Errorf("code %q want %q", code, want)
 		}

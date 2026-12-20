@@ -103,24 +103,7 @@ func (h *Host) attachProviderOperations(me *managedExt, provider ProviderDecl, c
 	if provider.RefreshModels {
 		cfg.RefreshModels = h.providerRefreshModels(me, provider.Name)
 	}
-	if cfg.OAuth != nil {
-		if oauthCfg, ok := decodeProviderOAuthConfig(provider.Config); ok {
-			proxy := &oauthProxy{host: h, me: me, name: provider.Name, cfg: oauthCfg}
-			if oauthCfg.HasLogin {
-				cfg.OAuth.Login = proxy.Login
-			}
-			if oauthCfg.HasRefresh {
-				cfg.OAuth.RefreshToken = proxy.RefreshTokenContext
-			}
-			if oauthCfg.HasGetAPIKey {
-				cfg.OAuth.GetAPIKey = proxy.GetAPIKey
-				cfg.OAuth.GetAPIKeyContext = proxy.GetAPIKeyContext
-			}
-			if oauthCfg.HasModifyModels {
-				cfg.OAuth.ModifyModels = providerModifyModels(me, provider.Name)
-			}
-		}
-	}
+
 }
 
 func remoteOperation[T any](ctx context.Context, me *managedExt, provider, kind, api string, model extension.ModelValue, request any, options map[string]any) (T, error) {
@@ -247,56 +230,6 @@ func (h *Host) providerRefreshModels(me *managedExt, provider string) func(exten
 	}
 }
 
-// decodeProviderOAuthConfig decodes the oauth capability descriptor from a provider config's raw JSON.
-func decodeProviderOAuthConfig(config json.RawMessage) (ProviderOAuthConfig, bool) {
-	var probe struct {
-		OAuth *ProviderOAuthConfig `json:"oauth"`
-	}
-	if json.Unmarshal(config, &probe) != nil || probe.OAuth == nil {
-		return ProviderOAuthConfig{}, false
-	}
-	return *probe.OAuth, true
-}
-
-// providerModifyModels is oauth.modifyModels of a provider config registered by an extension (types.ts:2034): the callback runs in the extension with the chat models
-// and the stored OAuth credential, and the models it returns are the result. Pi's callback is synchronous and its exception reaches the caller of the model listing,
-// so a failed request is the error of the composer's model listing. The callback has no AbortSignal in Pi (types.ts:2034 takes (models, credentials); provider-composer.ts:566-575
-// calls it inside the synchronous getAllModels), so no caller can cancel it and the request runs under the context its connection owns: it ends with the extension's connection.
-func providerModifyModels(me *managedExt, provider string) func([]extension.Model, extension.OAuthCredentials) ([]extension.Model, error) {
-	return func(models []extension.Model, creds extension.OAuthCredentials) ([]extension.Model, error) {
-		conn := me.connection()
-		if conn == nil {
-			return nil, errors.New("extension not connected")
-		}
-		encoded, err := extension.MarshalModelObjects(models)
-		if err != nil {
-			return nil, err
-		}
-		credential, err := storedOAuthCredential(creds)
-		if err != nil {
-			return nil, err
-		}
-		args, err := json.Marshal(OAuthModifyModelsArgs{Models: encoded, Credentials: credential})
-		if err != nil {
-			return nil, err
-		}
-		raw, err := providerRequest(conn.lifetime, conn, provider, &Envelope{Type: MsgRequest, Request: &RequestPayload{Method: MethodOAuthModifyModels, Tool: provider, Args: args}})
-		err = connectionEnded(conn, err)
-		if err != nil {
-			return nil, err
-		}
-		var result OAuthModifyModelsResult
-		if err := json.Unmarshal(raw, &result); err != nil {
-			return nil, err
-		}
-		decoded, err := decodeProviderModels(provider, result.Models)
-		if err != nil {
-			return nil, err
-		}
-		return chatModels(decoded), nil
-	}
-}
-
 // generateImages runs the provider object's generateImages in its extension.
 func (p *nativeProviderProxy) generateImages(ctx context.Context, model *ai.ImageModel, request ai.ImagesContext, options ai.ImagesOptions) (ai.AssistantImages, error) {
 	return nativeObjectValue[ai.AssistantImages](p, ctx, "generateImages", map[string]any{"model": extension.ModelValue{Model: model}, "context": request, "options": encodeImagesOptions(options)}, nil)
@@ -336,8 +269,7 @@ func (p *nativeProviderProxy) operations(carrier *extension.NativeProvider) {
 //
 // upstream: loader.ts:217-218, agent-session-services.ts:157-169
 func (h *Host) queueLoadedProvider(me *managedExt, conn *Conn, provider ProviderDecl, cfg extension.ProviderConfig) error {
-	// Model-provider registration and OAuth registration are independent concerns: an extension may contribute an OAuth login with no model-provider callback wired on the host, so gate only the model-provider hook, never the OAuth registration.
-	h.attachProviderOperations(me, provider, &cfg)
+		h.attachProviderOperations(me, provider, &cfg)
 	var withdrawRecord func()
 	if h.uiBridge != nil {
 		withdrawRecord = h.uiBridge.RecordProviderRegistration(provider.Name, provider.Config)
@@ -345,25 +277,14 @@ func (h *Host) queueLoadedProvider(me *managedExt, conn *Conn, provider Provider
 	h.mu.Lock()
 	notifySuperseded, releaseClaim := h.claimProviderOwnershipLocked(me, conn, provider.Name)
 	h.mu.Unlock()
-	undoOAuth, err := h.registerOAuthProviderUndoable(me, provider.Name, provider.Config)
-	if err != nil {
-		return err
-	}
 	// Pi's registry keeps nothing of a registration it refuses (model-runtime.ts registerProvider validates before it stores), so what the host recorded for this one is given back, and the providers this claim superseded are not told they were.
 	h.providerRuntime.QueueProviderRegistration(provider.Name, cfg, extConfigOrigin(me.config), func(err error) {
 		if err == nil {
 			notifySuperseded()
 			return
 		}
-		undoOAuth()
 		h.mu.Lock()
 		releaseClaim()
-		// A later claim may have inherited the login this registration made; with the login gone, no extension owns one.
-		if _, ok := ai.GetOAuthProvider(provider.Name); !ok {
-			for other := range h.generationsLocked() {
-				other.oauthProviderNames = slices.DeleteFunc(other.oauthProviderNames, func(name string) bool { return name == provider.Name })
-			}
-		}
 		h.mu.Unlock()
 		if withdrawRecord != nil {
 			withdrawRecord()

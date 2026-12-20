@@ -331,9 +331,6 @@ func (r *ModelRegistry) ExtensionProviderAuth(ctx context.Context, providerID st
 	if builtin, err := ai.BuiltinProviderAuth(providerID); err == nil {
 		auth = builtin
 	}
-	if oauth, ok := ai.OAuthProviderAuth(providerID); ok && auth.OAuth == nil {
-		auth.OAuth = oauth
-	}
 	if value != "" {
 		// A configured key replaces the provider's ambient resolution, as
 		// upstream composeApiKeyAuth resolves rawKey ahead of the inherited

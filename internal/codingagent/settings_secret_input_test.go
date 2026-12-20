@@ -86,7 +86,7 @@ func TestLoginMaskSettingReachesStandardDialog(t *testing.T) {
 	m.opts.SettingsManager.Reload()
 	done := make(chan error, 1)
 	go func() { done <- m.runAPIKeyLogin(tui.OAuthProvider{ID: "openai", Name: "OpenAI", AuthType: "api_key"}) }()
-	waitForRender(t, m.editorContainer, "Enter OpenAI API key")
+	waitForRender(t, m.editorContainer, "Enter openai API key")
 	const key = "visible-like-pi"
 	deliverModalInput(t, m, []byte(key))
 	deliverModalInput(t, m, []byte(""))

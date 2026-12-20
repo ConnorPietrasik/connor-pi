@@ -76,7 +76,6 @@ var restartReaders = []restartReader{
 	}},
 	{"status", func(r *restartReaderEnv) {
 		_ = r.h.ProviderNames(r.name)
-		_ = r.h.OAuthProviderNames(r.name)
 		_ = r.h.MemberProcessID(r.name)
 		_ = r.h.IsShuttingDown()
 		r.h.notifyReloadStarted()

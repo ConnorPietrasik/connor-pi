@@ -17,11 +17,6 @@ func (p *nativeProviderProxy) apiKeyLogin(ctx context.Context, interaction ai.Au
 	return nativeObjectValue[ai.Credential](p, ctx, "auth.apiKey.login", map[string]any{}, nativeAuthInteraction(ctx, interaction, ai.LoginOptions{}))
 }
 
-// oauthLogin runs the provider object's own auth.oauth.login with the login's AuthInteraction and LoginOptions, as Pi's Models.login calls oauth.login(interaction, options) (models.ts:776, auth/types.ts:231).
-func (p *nativeProviderProxy) oauthLogin(ctx context.Context, interaction ai.AuthInteraction, options ai.LoginOptions) (ai.Credential, error) {
-	return nativeObjectValue[ai.Credential](p, ctx, "auth.oauth.login", nativeLoginParams(options), nativeAuthInteraction(ctx, interaction, options))
-}
-
 // nativeLoginParams tells the provider object which LoginOptions the app supplies. getDeviceId stays a call back to the host, because Pi's app creates the device ID only when a flow calls it (auth/types.ts:202-208, settings-manager.ts:1198-1205).
 func nativeLoginParams(options ai.LoginOptions) map[string]any {
 	wire := map[string]any{}

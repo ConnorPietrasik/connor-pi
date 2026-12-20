@@ -36,7 +36,7 @@ func TestLoginCancelWhileCredentialStoreLocked(t *testing.T) {
 	m.opts.ModelRegistry.runtimeCredentials.Store(ai.NewRuntimeCredentials(observedLoginCredentialStore{CredentialStore: store, started: started}))
 	done := make(chan error, 1)
 	go func() { done <- m.runAPIKeyLogin(tui.OAuthProvider{ID: "openai", Name: "OpenAI", AuthType: "api_key"}) }()
-	waitForRender(t, m.editorContainer, "Enter OpenAI API key")
+	waitForRender(t, m.editorContainer, "Enter openai API key")
 	lockPath := authPath + ".lock"
 	if err := os.Mkdir(lockPath, 0o700); err != nil {
 		t.Fatal(err)

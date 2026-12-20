@@ -12,7 +12,6 @@ import (
 )
 
 type ProviderConfigInput = icodingagent.ProviderConfigInput
-type ExtensionOAuthConfig = icodingagent.ExtensionOAuthConfig
 
 // CredentialSynchronizationError reports a committed credential change whose local model/auth snapshot could not be synchronized.
 type CredentialSynchronizationError = icodingagent.CredentialSynchronizationError

@@ -2,7 +2,6 @@ package extension
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -18,7 +17,6 @@ import (
 // Field semantics (from upstream JSDoc):
 //   - If Models is provided: replaces all existing models for this provider.
 //   - If only BaseURL is provided: overrides the URL for existing models.
-//   - If OAuth is provided: registers OAuth provider for /login support.
 //   - If StreamSimple is provided: registers a custom API stream handler.
 type ProviderConfig struct {
 	Name         string               `json:"name,omitempty"`
@@ -40,7 +38,6 @@ type ProviderConfig struct {
 	headerEntries []providerHeaderEntry
 	AuthHeader    bool                  `json:"authHeader,omitempty"`
 	Models        []ProviderModelConfig `json:"models,omitempty"`
-	OAuth         *ProviderOAuth        `json:"oauth,omitempty"`
 	// Insecure skips TLS certificate verification for this provider's
 	// endpoint. Opt-in only, for self-signed/internal-CA on-prem gateways.
 	// pig additive (D36): additive optional field; no upstream per-provider TLS-skip. True is on; the zero value is the omitted value, so a
@@ -320,21 +317,4 @@ type ProviderModelCost struct {
 	CacheRead  float64       `json:"cacheRead"`
 	CacheWrite float64       `json:"cacheWrite"`
 	Tiers      []ai.CostTier `json:"tiers,omitzero"`
-}
-
-// ProviderOAuth mirrors upstream ProviderConfig.oauth.
-type ProviderOAuth struct {
-	Name string `json:"name"`
-	// IsSubscription marks access through this OAuth method as subscription-backed.
-	IsSubscription bool `json:"isSubscription,omitempty"`
-	// UsesCallbackServer is retained for source compatibility; canonical auth flows ignore it (types.ts:1937-1938).
-	UsesCallbackServer bool                                                          `json:"usesCallbackServer,omitempty"`
-	Login              func(callbacks OAuthLoginCallbacks) (OAuthCredentials, error) `json:"-"`
-	// RefreshToken refreshes expired credentials; ctx is the refresh's AbortSignal (types.ts:1944 refreshToken(credentials, signal)).
-	RefreshToken func(ctx context.Context, creds OAuthCredentials) (OAuthCredentials, error) `json:"-"`
-	GetAPIKey    func(creds OAuthCredentials) string                                         `json:"-"`
-	// GetAPIKeyContext is the error-returning form of GetAPIKey for callbacks that cross a process boundary and may fail. When set, it takes precedence over GetAPIKey.
-	GetAPIKeyContext func(ctx context.Context, creds OAuthCredentials) (string, error) `json:"-"`
-	// ModifyModels is the synchronous credential-dependent projection of the provider's chat models (types.ts:2034). Pi's callback may throw and the exception reaches the caller of the model listing; here the returned error is the listing's error.
-	ModifyModels func(models []Model, creds OAuthCredentials) ([]Model, error) `json:"-"`
 }

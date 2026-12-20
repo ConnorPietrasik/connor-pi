@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
@@ -109,7 +108,7 @@ func TestNativeProviderModelsJSONOverrideHeadersReachRequestUpstream(t *testing.
 // Pi model-runtime.ts:470-495,574-610 assembles model headers before the transform. Both OpenAI leaves see only the transformed request headers.
 func TestNativeExtensionHeaderDeletedByTransformIsNotResentUpstream(t *testing.T) {
 	for _, api := range []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses} {
-		for _, kind := range []ai.CredentialType{ai.CredentialAPIKey, ai.CredentialOAuth} {
+		for _, kind := range []ai.CredentialType{ai.CredentialAPIKey} {
 			for _, success := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%s/success=%v", api, kind, success), func(t *testing.T) {
 					var mu sync.Mutex
@@ -133,22 +132,6 @@ func TestNativeExtensionHeaderDeletedByTransformIsNotResentUpstream(t *testing.T
 					credential := ai.Credential{Type: kind, Key: "stored-key"}
 					wantKey := "stored-key"
 					config := ProviderConfigInput{BaseURL: server.URL, API: api, Models: []ai.AnyModel{headerTestModel(map[string]string{"x-model": "model"})}}
-					if kind == ai.CredentialOAuth {
-						credential = ai.Credential{Type: kind, Access: "expired-access", Refresh: "refresh"}
-						wantKey = "refreshed-access"
-						config.OAuth = &ExtensionOAuthConfig{
-							Name: "Injected OAuth",
-							Login: func(context.Context, ai.OAuthLoginCallbacks) (ai.Credential, error) {
-								return ai.Credential{}, errors.New("unused login")
-							},
-							RefreshToken: func(_ context.Context, current ai.Credential) (ai.Credential, error) {
-								current.Access = "refreshed-access"
-								current.Expires = time.Now().Add(time.Hour).UnixMilli()
-								return current, nil
-							},
-							GetAPIKey: func(current ai.Credential) string { return current.Access },
-						}
-					}
 					credentials := ai.NewInMemoryAuthStorage(map[string]ai.Credential{"header-provider": credential})
 					runtime := createRuntimeOnCredentials(t, credentials, t.TempDir())
 					if err := runtime.RegisterProvider("header-provider", config); err != nil {

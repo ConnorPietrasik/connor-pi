@@ -95,37 +95,24 @@ func TestNativeAuthInteractionAnswersTheLoginDialog(t *testing.T) {
 	}
 }
 
-// auth/types.ts ApiKeyAuth.login is optional (absent = ambient-only) and OAuthAuth.loginLabel names the account sign-in.
-// The carrier carries a login exactly when the provider object declares one, and the declared loginLabel.
+// The carrier carries an API-key login exactly when the provider object declares auth.apiKey.login.
 func TestNativeProviderCarrierCarriesDeclaredLogins(t *testing.T) {
-	label := "Sign in with Proxy"
 	for _, tc := range []struct {
 		name    string
 		methods []string
-		label   *string
+		want    bool
 	}{
-		{"declared", []string{"auth.apiKey.resolve", "auth.apiKey.login", "auth.oauth.login", "auth.oauth.refresh", "auth.oauth.toAuth"}, &label},
-		{"undeclared", []string{"auth.apiKey.resolve", "auth.oauth.login", "auth.oauth.refresh", "auth.oauth.toAuth"}, nil},
+		{"declared", []string{"auth.apiKey.resolve", "auth.apiKey.login"}, true},
+		{"undeclared", []string{"auth.apiKey.resolve"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			proxy := &nativeProviderProxy{declaration: NativeProviderDeclaration{ID: "p", Name: "P", Methods: tc.methods, Auth: &ProviderObjectAuthDeclaration{
 				APIKey: &ProviderObjectAuthMethodDeclaration{Name: "Key"},
-				OAuth:  &ProviderObjectAuthMethodDeclaration{Name: "Account", LoginLabel: tc.label},
 			}}}
-			auth := proxy.carrier().Auth
-			if declared := tc.label != nil; (auth.APIKey.Login != nil) != declared {
-				t.Fatalf("API-key login present = %v, want %v", auth.APIKey.Login != nil, declared)
-			}
-			if auth.OAuth.Login == nil {
-				t.Fatal("the OAuth method has no login")
-			}
-			want := ""
-			if tc.label != nil {
-				want = *tc.label
-			}
-			if auth.OAuth.LoginLabel != want {
-				t.Fatalf("loginLabel = %q, want %q", auth.OAuth.LoginLabel, want)
+			if (proxy.carrier().Auth.APIKey.Login != nil) != tc.want {
+				t.Fatalf("API-key login present = %v, want %v", proxy.carrier().Auth.APIKey.Login != nil, tc.want)
 			}
 		})
 	}
 }
+

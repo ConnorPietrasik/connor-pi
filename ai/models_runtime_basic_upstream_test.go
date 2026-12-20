@@ -78,12 +78,6 @@ func modelsRuntimeEnvKey(key string) *APIKeyAuth {
 	}}
 }
 
-func modelsRuntimeOAuth() *OAuthAuth {
-	return &OAuthAuth{Name: "Test OAuth", Login: func(context.Context, AuthInteraction, LoginOptions) (Credential, error) {
-		return Credential{}, errors.New("not used")
-	}, Refresh: func(_ context.Context, c Credential) (Credential, error) { return c, nil }, ToAuth: func(c Credential) (ModelAuth, error) { return ModelAuth{APIKey: c.Access}, nil }}
-}
-
 func modelsRuntimePut(t testing.TB, store CredentialStore, id string, credential Credential) {
 	t.Helper()
 	if _, err := store.Modify(t.Context(), id, func(*Credential) (*Credential, error) { return &credential, nil }); err != nil {

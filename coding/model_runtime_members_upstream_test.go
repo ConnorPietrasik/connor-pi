@@ -170,37 +170,6 @@ func TestModelRuntimeCompatibilityRequestConfigUpstream(t *testing.T) {
 	}
 }
 
-// Pi: packages/coding-agent/src/core/model-registry.ts:206 (ModelRegistry.isUsingOAuth).
-func TestModelRegistryIsUsingOAuthUpstream(t *testing.T) {
-	// model-registry.ts isUsingOAuth(model) → runtime.isUsingOAuth(model.provider).
-	services, _ := nativeCompatServices(t, "", nil)
-	runtime := services.ModelRuntime()
-	model := nativeCompatModel("native", "ext-native", "https://native.test/v1")
-	provider := nativeCompatProvider(model)
-	credential := ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: 4102444800000}
-	provider.Auth.OAuth = &ai.OAuthAuth{Login: func(context.Context, ai.AuthInteraction, ai.LoginOptions) (ai.Credential, error) {
-		return credential, nil
-	}, Refresh: func(_ context.Context, current ai.Credential) (ai.Credential, error) { return current, nil }, ToAuth: func(current ai.Credential) (ai.ModelAuth, error) {
-		return ai.ModelAuth{APIKey: current.Access}, nil
-	}}
-	if err := runtime.RegisterNativeProvider(provider); err != nil {
-		t.Fatal(err)
-	}
-	registry := services.Registry()
-	if registry.IsUsingOAuth(model) {
-		t.Fatal("OAuth reported before login")
-	}
-	if _, err := runtime.Login(t.Context(), provider.ID, ai.CredentialOAuth, ai.AuthInteraction{}); err != nil {
-		t.Fatal(err)
-	}
-	if !registry.IsUsingOAuth(model) {
-		t.Fatal("OAuth not reported after login")
-	}
-	if registry.IsUsingOAuth(nativeCompatModel("other", "other-provider", "https://other.test/v1")) {
-		t.Fatal("OAuth reported for another provider")
-	}
-}
-
 func TestModelRuntimeGetRegisteredProviderIdsOrderUpstream(t *testing.T) {
 	// model-runtime.ts:518-520 lists extensionProviders keys, then nativeExtensionProviders keys, each in Map insertion order. registerNativeProvider deletes the ID from extensionProviders (884-885), registerProvider deletes it from nativeExtensionProviders (923-931), and re-setting an existing key keeps its position. Expectations are the output of the same sequence against Pi's ModelRuntime.
 	services, _ := nativeCompatServices(t, "", nil)

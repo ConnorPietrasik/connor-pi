@@ -158,7 +158,6 @@ func TestProviderRegistrationUpdatesAvailabilityBeforeReturn(t *testing.T) {
 // Pi model-runtime.ts:766-787 marks a registration available before its refresh only when auth.json already stores the provider or its request auth is configured, without replacing a real check. Otherwise only the catalog changes. The provisional type is "oauth" only when the effective registration has oauth and no apiKey (model-runtime.ts:777-779).
 func TestProviderRegistrationProvisionalAvailabilityUpstream(t *testing.T) {
 	const id = "provisional-provider"
-	storedOAuth := map[string]ai.Credential{id: {Type: ai.CredentialOAuth, Access: "stored-access", Refresh: "stored-refresh", Expires: 1 << 50}}
 	cases := []struct {
 		name        string
 		credentials map[string]ai.Credential
@@ -173,9 +172,6 @@ func TestProviderRegistrationProvisionalAvailabilityUpstream(t *testing.T) {
 		{name: "configured environment", env: "configured", apiKey: "$PIG_REGISTRATION_TEST_KEY", available: true, authType: ai.CredentialAPIKey},
 		{name: "unset environment", apiKey: "$PIG_REGISTRATION_TEST_KEY"},
 		{name: "unconfigured"},
-		{name: "stored oauth without key", credentials: storedOAuth, oauth: true, available: true, authType: ai.CredentialOAuth},
-		{name: "stored oauth with key", credentials: storedOAuth, apiKey: "literal-key", oauth: true, available: true, authType: ai.CredentialAPIKey},
-		{name: "unstored oauth", oauth: true},
 	}
 	for _, entry := range []string{"extension-config", "core-input"} {
 		for _, tc := range cases {
@@ -189,21 +185,9 @@ func TestProviderRegistrationProvisionalAvailabilityUpstream(t *testing.T) {
 					var err error
 					if entry == "extension-config" {
 						config := snapshotRegistration(tc.apiKey)
-						if tc.oauth {
-							config.OAuth = &extension.ProviderOAuth{Name: "Registered OAuth", Login: func(extension.OAuthLoginCallbacks) (extension.OAuthCredentials, error) {
-								return extension.OAuthCredentials{Access: "unused"}, nil
-							}, RefreshToken: func(_ context.Context, credentials extension.OAuthCredentials) (extension.OAuthCredentials, error) {
-								return credentials, nil
-							}, GetAPIKey: func(extension.OAuthCredentials) string { return "" }}
-						}
 						err = services.Registry().RegisterExtensionProvider(id, config)
 					} else {
 						input := coreRegistration(id, tc.apiKey)
-						if tc.oauth {
-							input.OAuth = &ExtensionOAuthConfig{Name: "Registered OAuth", Login: func(context.Context, ai.OAuthLoginCallbacks) (ai.Credential, error) {
-								return ai.Credential{}, nil
-							}, RefreshToken: func(_ context.Context, credential ai.Credential) (ai.Credential, error) { return credential, nil }, GetAPIKey: func(credential ai.Credential) string { return credential.Access }}
-						}
 						err = runtime.RegisterProvider(id, input)
 					}
 					if err != nil {

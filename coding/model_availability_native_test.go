@@ -13,7 +13,7 @@ import (
 
 // Pi model-runtime.ts:286-312 queries the Models collection and every provider's auth, including providers without models. Models applies the provider's credential-dependent filter before publication.
 func TestAvailabilityUsesNativeAuthAndAccountFilters(t *testing.T) {
-	for _, shape := range []string{"api-key-custom-url", "oauth", "no-default-model"} {
+	for _, shape := range []string{"api-key-custom-url", "no-default-model"} {
 		t.Run(shape, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				session, services := newAvailabilitySession(t)
@@ -30,10 +30,6 @@ func TestAvailabilityUsesNativeAuthAndAccountFilters(t *testing.T) {
 					}
 					return &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "stored key"}, nil
 				}}}
-				if shape == "oauth" {
-					kind = ai.CredentialOAuth
-					auth = ai.ProviderAuth{OAuth: &ai.OAuthAuth{}}
-				}
 				if err := services.Auth().Set(id, ai.Credential{Type: kind, Key: "configured", Access: "access", Refresh: "refresh"}); err != nil {
 					t.Fatal(err)
 				}

@@ -125,7 +125,7 @@ func (m *Models) getAuth(ctx context.Context, spawn func(func()) bool, providerI
 		opts = overrides[0]
 	}
 	return awaitModelsOperation(ctx, spawn, func() (*AuthResult, error) {
-		return resolveProviderAuth(ctx, provider.ID, provider.Auth, m.credentials, m.authContext, opts, m.goOwned)
+		return ResolveProviderAuth(ctx, provider.ID, provider.Auth, m.credentials, m.authContext, opts)
 	})
 }
 
@@ -298,10 +298,8 @@ func providerAllModels(provider *ModelsProvider) ([]AnyModel, error) {
 
 func (m *Models) checkProviderAuth(ctx context.Context, provider *ModelsProvider, credential *Credential) (*AuthCheck, error) {
 	if credential != nil && credential.Type == CredentialOAuth {
-		if provider.Auth.OAuth == nil {
-			return nil, nil
-		}
-		return &AuthCheck{Source: "OAuth", Type: CredentialOAuth}, nil
+		// A stored OAuth credential has no handler any more: it is unconfigured.
+		return nil, nil
 	}
 	if provider.Auth.APIKey == nil {
 		return nil, nil
@@ -317,7 +315,7 @@ func (m *Models) checkProviderAuth(ctx context.Context, provider *ModelsProvider
 		}
 		return check, nil
 	}
-	resolution, err := resolveProviderAuth(ctx, provider.ID, provider.Auth, m.credentials, m.authContext, AuthResolutionOverrides{}, m.goOwned)
+	resolution, err := ResolveProviderAuth(ctx, provider.ID, provider.Auth, m.credentials, m.authContext, AuthResolutionOverrides{})
 	if err != nil || resolution == nil {
 		return nil, err
 	}
@@ -347,9 +345,7 @@ func (m *Models) LoginProvider(ctx context.Context, provider *ModelsProvider, au
 		return Credential{}, context.Cause(ctx)
 	}
 	var login func(context.Context, AuthInteraction, LoginOptions) (Credential, error)
-	if authType == CredentialOAuth && provider.Auth.OAuth != nil {
-		login = provider.Auth.OAuth.Login
-	} else if authType != CredentialOAuth && provider.Auth.APIKey != nil && provider.Auth.APIKey.Login != nil {
+	if authType != CredentialOAuth && provider.Auth.APIKey != nil && provider.Auth.APIKey.Login != nil {
 		apiKeyLogin := provider.Auth.APIKey.Login
 		login = func(ctx context.Context, interaction AuthInteraction, _ LoginOptions) (Credential, error) {
 			return apiKeyLogin(ctx, interaction)
@@ -361,17 +357,6 @@ func (m *Models) LoginProvider(ctx context.Context, provider *ModelsProvider, au
 	credential, err := awaitModelsOperation(ctx, m.goOperation, func() (Credential, error) { return login(ctx, interaction, loginOptions) })
 	if err != nil {
 		return Credential{}, err
-	}
-	if authType == CredentialOAuth && provider.Auth.OAuth.store != nil {
-		// pig additive (D40): an extension OAuth provider with its own credential store saves there, never in the core store, as /login and pig login do.
-		store := provider.Auth.OAuth.store
-		if _, err := awaitModelsOperation(ctx, m.goOperation, func() (string, error) { return store.StoreOAuthCredentials(credential.OAuthCredentials()) }); err != nil {
-			if ctx.Err() != nil {
-				return Credential{}, context.Cause(ctx)
-			}
-			return Credential{}, NewModelsError(ModelsErrorAuth, "Credential store modify failed for "+providerID, err)
-		}
-		return credential, nil
 	}
 	started := make(chan struct{})
 	mutation := make(chan error, 1)

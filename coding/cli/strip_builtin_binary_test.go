@@ -19,7 +19,7 @@ func TestStrippedBinaryPigMcpReportsStripped(t *testing.T) {
 // A Binary that compiled the built-in extensions out skips `-e builtin:<name>` of each silently, like upstream's `--no-mcp`;
 // a name that was never a built-in still fails with Pi's message.
 func TestStrippedBinarySkipsExplicitStrippedBuiltins(t *testing.T) {
-	args := []string{"-p", "--model", "test-faux/faux-1", "-e", "builtin:tool-search", "-e", "builtin:mcp", "-e", "builtin:pig-login", "reply with exactly: done"}
+	args := []string{"-p", "--model", "test-faux/faux-1", "-e", "builtin:tool-search", "-e", "builtin:mcp", "reply with exactly: done"}
 	stdout, stderr, code := runStrippedPig(t, "", args...)
 	if code != 0 || strings.TrimSpace(stdout) != "done" || strings.Contains(stderr, "extension") {
 		t.Fatalf("exit %d\nstdout: %q\nstderr: %q", code, stdout, stderr)

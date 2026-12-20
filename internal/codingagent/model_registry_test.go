@@ -7,7 +7,6 @@ package codingagent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -156,7 +155,8 @@ func TestModelRegistry_HasConfiguredAuth_EnvKey(t *testing.T) {
 
 func TestModelRegistry_ResolveAPIKeyFromEnv_AdditionalProviders(t *testing.T) {
 	t.Setenv("DEEPSEEK_API_KEY", "sk-deepseek")
-	t.Setenv("MOONSHOT_API_KEY", "sk-moonshot")
+	t.Setenv("MOONSHOTAI_API_KEY", "sk-moonshot")
+	t.Setenv("MOONSHOTAI_CN_API_KEY", "sk-moonshot")
 	t.Setenv("XIAOMI_API_KEY", "sk-xiaomi")
 	t.Setenv("TOGETHER_API_KEY", "sk-together")
 
@@ -177,29 +177,7 @@ func TestModelRegistry_ResolveAPIKeyFromEnv_AdditionalProviders(t *testing.T) {
 	}
 }
 
-func TestModelRegistry_HasConfiguredAuth_OAuth(t *testing.T) {
-	dir := t.TempDir()
-	authPath := filepath.Join(dir, "auth.json")
-	ai.RegisterOAuthProvider("fake-oauth", testOAuthProvider{})
-	defer ai.UnregisterOAuthProvider("fake-oauth")
-	_ = os.WriteFile(authPath, []byte(`{"fake-oauth":{"type":"oauth","access":"tok"}}`), 0o644)
-	auth, err := ai.NewAuthStorage(authPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := NewModelRegistry(dir)
-	r.SetAuthStorage(auth)
 
-	if !r.HasConfiguredAuth("fake-oauth") {
-		t.Fatal("expected HasConfiguredAuth=true for fake-oauth with stored oauth")
-	}
-}
-
-// D36: a registration with refreshModels is composed in the native collection (Pi provider-composer.ts:613), which must keep the provider's TLS
-// opt-in; the models a refresh publishes resolve to entries that carry it, and a later registration without the flag clears it.
-// Pi's registerProvider merges a re-registration's defined values over the previous registration and keeps the undefined ones (model-runtime.ts:921-933).
-// D36's insecure merges as its neighbouring fields do: Go's zero value is the omitted value, so a later registration that opts in sets it and one that omits it keeps the earlier opt-in.
-// Both registration paths follow the rule: the native composition a refreshModels registration takes, and the dynamic registry the others take.
 func TestModelRegistry_RegisterProvider_InsecureMergesAsPiMergesItsNeighbours(t *testing.T) {
 	for _, path := range []struct {
 		name    string
@@ -288,145 +266,12 @@ func TestModelRegistry_RegisterProvider_InsecureThreadsToEntry(t *testing.T) {
 	}
 }
 
-func TestModelRegistry_RegisterProvider_OAuthDetection(t *testing.T) {
-	dir := t.TempDir()
-	r := NewModelRegistry(dir)
-	if err := r.RegisterExtensionProvider("corp-ai", extension.ProviderConfig{
-		API:     ai.APIOpenAICompletions,
-		BaseURL: "https://corp.test",
-		OAuth:   &extension.ProviderOAuth{Name: "Corp AI SSO"},
-		Models: []extension.ProviderModelConfig{
-			{ID: "corp-m1", Name: "Corp M1"},
-		},
-	}); err != nil {
-		t.Error(err)
-	}
 
-	// Without auth storage, HasConfiguredAuth should be false for oauth-only provider.
-	if r.HasConfiguredAuth("corp-ai") {
-		t.Fatal("expected HasConfiguredAuth=false without stored credentials")
-	}
-
-	// Wire auth with stored credentials.
-	authPath := filepath.Join(dir, "auth.json")
-	_ = os.WriteFile(authPath, []byte(`{"corp-ai":{"type":"oauth","access":"tok"}}`), 0o644)
-	auth, _ := ai.NewAuthStorage(authPath)
-	r.SetAuthStorage(auth)
-
-	if !r.HasConfiguredAuth("corp-ai") {
-		t.Fatal("expected HasConfiguredAuth=true after wiring auth with stored oauth creds")
-	}
-}
-
-func TestModelRegistry_RegisterProvider_OAuthGetAPIKeyFallbackAndCallback(t *testing.T) {
-	t.Run("nil GetAPIKey falls back to credential access token", func(t *testing.T) {
-		dir := t.TempDir()
-		auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := auth.Set("corp-nil-key", ai.Credential{Type: ai.CredentialOAuth, Access: "fallback-access-token", Refresh: "r1", Expires: 4102444800000}); err != nil {
-			t.Fatal(err)
-		}
-		r := NewModelRegistry(dir)
-		r.SetAuthStorage(auth)
-		if err := r.RegisterExtensionProvider("corp-nil-key", extension.ProviderConfig{
-			API:           ai.APIOpenAICompletions,
-			BaseURL:       "https://corp.test",
-			OAuth:         &extension.ProviderOAuth{Name: "Corp Nil Key"},
-			Models:        []extension.ProviderModelConfig{{ID: "m1", Name: "M1"}},
-			RefreshModels: func(extension.RefreshModelsContext) ([]extension.ProviderModelConfig, error) { return nil, nil },
-		}); err != nil {
-			t.Fatal(err)
-		}
-		res, err := r.ResolveRegistryProviderAuth(t.Context(), "corp-nil-key")
-		if err != nil {
-			t.Fatalf("ResolveRegistryProviderAuth error: %v", err)
-		}
-		if res == nil || res.Auth.APIKey != "fallback-access-token" {
-			t.Fatalf("ResolveRegistryProviderAuth = %+v, want APIKey=%q", res, "fallback-access-token")
-		}
-	})
-
-	t.Run("GetAPIKey callback is invoked", func(t *testing.T) {
-		dir := t.TempDir()
-		auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := auth.Set("corp-cb-key", ai.Credential{Type: ai.CredentialOAuth, Access: "raw-access", Refresh: "r1", Expires: 4102444800000}); err != nil {
-			t.Fatal(err)
-		}
-		r := NewModelRegistry(dir)
-		r.SetAuthStorage(auth)
-		called := false
-		if err := r.RegisterExtensionProvider("corp-cb-key", extension.ProviderConfig{
-			API:     ai.APIOpenAICompletions,
-			BaseURL: "https://corp.test",
-			OAuth: &extension.ProviderOAuth{
-				Name: "Corp Callback Key",
-				GetAPIKey: func(creds extension.OAuthCredentials) string {
-					called = true
-					return "derived:" + creds.Access
-				},
-			},
-			Models:        []extension.ProviderModelConfig{{ID: "m1", Name: "M1"}},
-			RefreshModels: func(extension.RefreshModelsContext) ([]extension.ProviderModelConfig, error) { return nil, nil },
-		}); err != nil {
-			t.Fatal(err)
-		}
-		res, err := r.ResolveRegistryProviderAuth(t.Context(), "corp-cb-key")
-		if err != nil {
-			t.Fatalf("ResolveRegistryProviderAuth error: %v", err)
-		}
-		if !called {
-			t.Fatal("expected GetAPIKey callback to be invoked")
-		}
-		if res == nil || res.Auth.APIKey != "derived:raw-access" {
-			t.Fatalf("ResolveRegistryProviderAuth = %+v, want APIKey=%q", res, "derived:raw-access")
-		}
-	})
-
-	t.Run("GetAPIKeyContext error propagates from ResolveRegistryProviderAuth", func(t *testing.T) {
-		dir := t.TempDir()
-		auth, err := ai.NewAuthStorage(filepath.Join(dir, "auth.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := auth.Set("corp-err-key", ai.Credential{Type: ai.CredentialOAuth, Access: "raw-access", Refresh: "r1", Expires: 4102444800000}); err != nil {
-			t.Fatal(err)
-		}
-		r := NewModelRegistry(dir)
-		r.SetAuthStorage(auth)
-		wantErr := errors.New("extension getApiKey failed")
-		if err := r.RegisterExtensionProvider("corp-err-key", extension.ProviderConfig{
-			API:     ai.APIOpenAICompletions,
-			BaseURL: "https://corp.test",
-			OAuth: &extension.ProviderOAuth{
-				Name: "Corp Err Key",
-				GetAPIKey: func(extension.OAuthCredentials) string {
-					return ""
-				},
-				GetAPIKeyContext: func(context.Context, extension.OAuthCredentials) (string, error) {
-					return "", wantErr
-				},
-			},
-			Models:        []extension.ProviderModelConfig{{ID: "m1", Name: "M1"}},
-			RefreshModels: func(extension.RefreshModelsContext) ([]extension.ProviderModelConfig, error) { return nil, nil },
-		}); err != nil {
-			t.Fatal(err)
-		}
-		res, err := r.ResolveRegistryProviderAuth(t.Context(), "corp-err-key")
-		if !errors.Is(err, wantErr) {
-			t.Fatalf("ResolveRegistryProviderAuth = (%+v, %v), want error %v", res, err, wantErr)
-		}
-	})
-}
 
 func TestModelRegistry_GetAvailable(t *testing.T) {
 	dir := t.TempDir()
 	authPath := filepath.Join(dir, "auth.json")
-	_ = os.WriteFile(authPath, []byte(`{"authed-prov":{"type":"oauth","access":"tok"}}`), 0o644)
+	_ = os.WriteFile(authPath, []byte(`{"authed-prov":{"type":"api_key","key":"tok"}}`), 0o644)
 	auth, _ := ai.NewAuthStorage(authPath)
 
 	r := NewModelRegistry(dir)
@@ -436,7 +281,7 @@ func TestModelRegistry_GetAvailable(t *testing.T) {
 	if err := r.RegisterExtensionProvider("authed-prov", extension.ProviderConfig{
 		API:     ai.APIOpenAICompletions,
 		BaseURL: "https://authed.test",
-		OAuth:   &extension.ProviderOAuth{Name: "Authed"},
+		APIKey:  "tok",
 		Models: []extension.ProviderModelConfig{
 			{ID: "m1", Name: "M1"},
 		},
@@ -446,7 +291,6 @@ func TestModelRegistry_GetAvailable(t *testing.T) {
 	if err := r.RegisterExtensionProvider("no-auth-prov", extension.ProviderConfig{
 		API:     ai.APIOpenAICompletions,
 		BaseURL: "https://noauth.test",
-		OAuth:   &extension.ProviderOAuth{Name: "NoAuth"},
 		Models: []extension.ProviderModelConfig{
 			{ID: "m2", Name: "M2"},
 		},
@@ -692,6 +536,7 @@ func TestModelRegistryEnvDiscoveryUsesCurrentProviderTable(t *testing.T) {
 	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("QWEN_TOKEN_PLAN_API_KEY", "qwen-key")
+	t.Setenv("QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY", "qwen-key")
 	t.Setenv("META_API_KEY", "meta-key")
 	r := NewModelRegistry(t.TempDir())
 	for _, provider := range []string{"github-copilot", "anthropic"} {
@@ -933,16 +778,3 @@ func TestModelRegistryCustomModelsInheritAndOverridePromptCacheKeyMode(t *testin
 	}
 }
 
-// testOAuthProvider is a minimal OAuthProviderInterface for auth tests.
-type testOAuthProvider struct{}
-
-func (testOAuthProvider) ID() string               { return "fake-oauth" }
-func (testOAuthProvider) Name() string             { return "Fake OAuth" }
-func (testOAuthProvider) UsesCallbackServer() bool { return false }
-func (testOAuthProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
-	return ai.OAuthCredentials{}, nil
-}
-func (testOAuthProvider) RefreshToken(ai.OAuthCredentials) (ai.OAuthCredentials, error) {
-	return ai.OAuthCredentials{}, nil
-}
-func (testOAuthProvider) GetAPIKey(creds ai.OAuthCredentials) string { return creds.Access }

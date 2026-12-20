@@ -303,8 +303,6 @@ type Conn struct {
 	autocompleteMu      sync.Mutex
 	autocompleteUnholds map[string]func()
 
-	abortForwards abortForwards
-
 	// lastLargeSize/lastLargeAtNs record the most recent frame written to
 	// the peer above legacyFrameSize. A disconnect that follows can then be
 	// attributed to a binary built against an SDK whose receive cap is below
@@ -1324,7 +1322,6 @@ func (c *Conn) readLoop(ctx context.Context) {
 		// On reader exit, close inCh so the host knows we're done.
 		close(c.inCh)
 		c.settleAllAbandoned()
-		c.stopAbortForwards()
 		c.turns().leave(c)
 		if c.onClosed != nil {
 			c.onClosed()

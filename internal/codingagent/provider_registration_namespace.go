@@ -66,40 +66,6 @@ func legacyProviderInput(id string, config providerConfig) ProviderConfigInput {
 			return InvokeProviderStreamSimple(ctx, id, callback, model, transcript, options)
 		}
 	}
-	if callbacks := config.oauthCallbacks; callbacks != nil {
-		input.OAuth = &ExtensionOAuthConfig{Name: callbacks.Name, IsSubscription: callbacks.IsSubscription}
-		if callbacks.Login != nil {
-			input.OAuth.Login = func(_ context.Context, interaction ai.OAuthLoginCallbacks) (ai.Credential, error) {
-				value, err := callbacks.Login(interaction)
-				if err != nil {
-					return ai.Credential{}, err
-				}
-				return ai.CredentialFromOAuth(value)
-			}
-		}
-		if callbacks.RefreshToken != nil {
-			input.OAuth.RefreshToken = func(ctx context.Context, credential ai.Credential) (ai.Credential, error) {
-				value, err := callbacks.RefreshToken(ctx, credential.OAuthCredentials())
-				if err != nil {
-					return ai.Credential{}, err
-				}
-				return ai.CredentialFromOAuth(value)
-			}
-		}
-		if callbacks.GetAPIKey != nil {
-			input.OAuth.GetAPIKey = func(credential ai.Credential) string { return callbacks.GetAPIKey(credential.OAuthCredentials()) }
-		}
-		if callbacks.GetAPIKeyContext != nil {
-			input.OAuth.GetAPIKeyContext = func(ctx context.Context, credential ai.Credential) (string, error) {
-				return callbacks.GetAPIKeyContext(ctx, credential.OAuthCredentials())
-			}
-		}
-		if callbacks.ModifyModels != nil {
-			input.OAuth.ModifyModels = func(models []*ai.Model, credential ai.Credential) ([]*ai.Model, error) {
-				return callbacks.ModifyModels(models, credential.OAuthCredentials())
-			}
-		}
-	}
 	return input
 }
 

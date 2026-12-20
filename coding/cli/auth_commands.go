@@ -14,7 +14,6 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
-	"github.com/Pi-in-Go/PiG/internal/sortx"
 )
 
 type loginCommand string
@@ -100,71 +99,54 @@ func runLoginOptions(ctx context.Context, opts *loginCLIOptions) int {
 		printLoginCommandHelp(opts.command)
 		return 0
 	}
-	var contributions *authContributionRegistry
-	defer func() { closeAuthContributionRegistry(contributions) }()
 	if opts.command == authLogin && opts.list {
-		var err error
-		contributions, err = discoverAuthContributions(ctx)
-		if err != nil {
-			loginError(ctx, "pig login --list:", err)
-			return 1
-		}
-		return listAuthTargets(opts.json, contributions)
+		return listAuthTargets(opts.json, agentDirFromCwd())
 	}
 	if opts.noInput && opts.provider == "" {
 		fmt.Fprintf(os.Stderr, "pig %s: --no-input requires an explicit provider; use `pig login --list --json` to discover targets\n", opts.command)
 		return 2
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		printCLIError("%v", err)
-		return 1
 	}
 	agentDir := codingagent.AgentDir()
 	authPath := filepath.Join(agentDir, "auth.json")
 
 	switch opts.command {
 	case authLogin:
-		provider, err := resolveLoginProvider(ctx, opts.provider, &contributions)
+		providerID, err := resolveLoginProviderID(ctx, opts.provider, agentDir)
 		if err != nil {
 			loginError(ctx, "Error:", err)
 			return 1
 		}
-		// Pi passes the installation's device ID to every login (interactive-mode.ts:6297).
-		settings := codingagent.NewSettingsManager(cwd, agentDir)
-		cred, err := runOAuthProviderLogin(ctx, provider, opts.noInput, settings.GetOrCreateDeviceID)
+		if opts.noInput {
+			fmt.Fprintf(os.Stderr, "pig login: --no-input requires an API key from the environment or models.json; use `pig login %s` interactively to enter one\n", providerID)
+			return 2
+		}
+		fmt.Printf("Enter API key for %s: ", providerID)
+		key, err := readLineContext(ctx, os.Stdin)
 		if err != nil {
 			loginError(ctx, "Error:", err)
 			return 1
 		}
-		credentialPath := "auth.json"
-		// pig additive (D40): extension-owned credentials do not open core storage; failed logins do not create it.
-		if credentialStore, ok := provider.(ai.OAuthCredentialStore); ok {
-			credentialPath, err = credentialStore.StoreOAuthCredentials(cred)
-		} else {
-			// cli.ts saveAuth keeps OAuth tokens readable by their owner only: chmod covers a file an older version created.
-			if _, statErr := os.Stat(authPath); statErr == nil { //perf:ok once per interactive `pig login`, which waits on a browser or a pasted code
-				if err = os.Chmod(authPath, 0o600); err != nil {
-					loginError(ctx, "Error:", err)
-					return 1
-				}
-			}
-			store, openErr := ai.NewAuthStorage(authPath)
-			if openErr != nil {
-				printCLIError("%v", openErr)
+		if key == "" {
+			fmt.Fprintf(os.Stderr, "pig login: empty API key\n")
+			return 1
+		}
+		if _, statErr := os.Stat(authPath); statErr == nil {
+			if err = os.Chmod(authPath, 0o600); err != nil {
+				loginError(ctx, "Error:", err)
 				return 1
 			}
-			var credential ai.Credential
-			if credential, err = ai.CredentialFromOAuth(cred); err == nil {
-				// As interactive login does, store through the cancellable lock, which waits for another process's lock like Pi's credentials.modify.
-				_, err = store.Modify(ctx, provider.ID(), func(*ai.Credential) (*ai.Credential, error) { return &credential, nil })
-			}
 		}
-		if err != nil {
+		store, openErr := ai.NewAuthStorage(authPath)
+		if openErr != nil {
+			printCLIError("%v", openErr)
+			return 1
+		}
+		credential := ai.Credential{Type: ai.CredentialAPIKey, Key: key}
+		if _, err := store.Modify(ctx, providerID, func(*ai.Credential) (*ai.Credential, error) { return &credential, nil }); err != nil {
 			loginError(ctx, "Error:", err)
 			return 1
 		}
-		fmt.Printf("\nCredentials saved to %s\n", credentialPath)
+		fmt.Printf("\nCredentials saved to auth.json\n")
 		return 0
 	case authLogout:
 		store, err := ai.NewAuthStorage(authPath)
@@ -172,71 +154,58 @@ func runLoginOptions(ctx context.Context, opts *loginCLIOptions) int {
 			printCLIError("%v", err)
 			return 1
 		}
-		if opts.provider == "" {
-			contributions, err = discoverAuthContributions(ctx)
-			if err != nil {
-				loginError(ctx, "Error:", err)
-				return 1
-			}
-			if err := contributions.loadAll(); err != nil {
-				loginError(ctx, "Error:", err)
-				return 1
-			}
-		} else if err := loadDeclaredAuthProvider(ctx, opts.provider, &contributions); err != nil {
-			loginError(ctx, "Error:", err)
-			return 1
-		}
 		providerID, err := resolveLogoutProvider(ctx, store, opts.provider)
 		if err != nil {
 			loginError(ctx, err)
 			return 1
 		}
-		removedFromExtension := false
-		if provider, ok := ai.GetOAuthProvider(providerID); ok {
-			if credentialStore, ok := provider.(ai.OAuthCredentialStore); ok {
-				removedFromExtension, err = credentialStore.DeleteOAuthCredentials()
-				if err != nil {
-					loginError(ctx, "Error:", err)
-					return 1
-				}
-			}
-		}
 		if err := store.Delete(ctx, providerID); err != nil {
 			loginError(ctx, "Error:", err)
 			return 1
 		}
-		if removedFromExtension {
-			fmt.Printf("Logged out from %s. Credentials removed from extension store\n", providerID)
-		} else {
-			fmt.Printf("Logged out from %s. Credentials removed from auth.json\n", providerID)
-		}
+		fmt.Printf("Logged out from %s. Credentials removed from auth.json\n", providerID)
 		return 0
 	default:
 		return -1
 	}
 }
 
-type authTargetListOutput struct {
-	Targets     []authTargetItem           `json:"targets"`
-	Diagnostics []authInspectionDiagnostic `json:"diagnostics,omitempty"`
-}
-
+// authTargetItem is one provider a login can store an API key for.
 type authTargetItem struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	CallbackServer bool   `json:"callbackServer"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
-// pig additive (D40): Pig auth targets are discoverable through a generic,
-// current pre-session inventory shared with contributed providers.
-func listAuthTargets(jsonMode bool, registry *authContributionRegistry) int {
-	targets := registeredAuthTargetItems(registry)
+type authTargetListOutput struct {
+	Targets []authTargetItem `json:"targets"`
+}
+
+func agentDirFromCwd() string { return codingagent.AgentDir() }
+
+// loginProviderIDs lists the providers declared in models.json under agentDir.
+func loginProviderIDs(ctx context.Context, agentDir string) []string {
+	runtime, err := codingagent.NewRequestAuthRuntime(ctx, codingagent.RequestAuthRuntimeOptions{
+		AgentDir:    agentDir,
+		ModelsStore: ai.NewInMemoryModelsStore(),
+	})
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, provider := range runtime.GetProviders() {
+		ids = append(ids, provider.ID)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+func listAuthTargets(jsonMode bool, agentDir string) int {
+	targets := make([]authTargetItem, 0)
+	for _, id := range loginProviderIDs(context.Background(), agentDir) {
+		targets = append(targets, authTargetItem{ID: id, Name: id})
+	}
 	if jsonMode {
-		output := authTargetListOutput{Targets: targets}
-		if registry != nil {
-			output.Diagnostics = slices.Clone(registry.diagnostics)
-		}
-		data, err := json.Marshal(output)
+		data, err := json.Marshal(authTargetListOutput{Targets: targets})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "pig login --list: encode JSON:", err)
 			return 1
@@ -244,18 +213,13 @@ func listAuthTargets(jsonMode bool, registry *authContributionRegistry) int {
 		fmt.Println(string(data))
 		return 0
 	}
-	if registry != nil {
-		for _, diagnostic := range registry.diagnostics {
-			fmt.Fprintf(os.Stderr, "pig login --list: extension %q inspection failed: %s\n", diagnostic.Extension, diagnostic.Error)
-		}
-	}
 	if len(targets) == 0 {
-		fmt.Println("No authentication targets registered.")
+		fmt.Println("No providers declared in models.json.")
 		return 0
 	}
-	fmt.Println("Authentication targets:")
+	fmt.Println("Providers:")
 	for _, target := range targets {
-		fmt.Printf("  %s\t%s\n", target.ID, target.Name)
+		fmt.Printf("  %s\n", target.ID)
 	}
 	return 0
 }
@@ -263,40 +227,36 @@ func listAuthTargets(jsonMode bool, registry *authContributionRegistry) int {
 func printLoginCommandHelp(cmd loginCommand) {
 	switch cmd {
 	case authLogin:
-		fmt.Print("Usage:\n  pig login [provider] [--no-input]\n  pig login --list [--json]\n\nLogin to an OAuth provider or list registered auth targets.\n\nExamples:\n  pig login --list --json\n  pig login\n")
+		fmt.Print("Usage:\n  pig login [provider] [--no-input]\n  pig login --list [--json]\n\nStore an API key for a provider in auth.json.\n\nExamples:\n  pig login --list --json\n  pig login\n")
 	case authLogout:
-		fmt.Print("Usage:\n  pig logout [provider] [--no-input]\n\nRemove stored OAuth credentials from auth.json.\n\nExamples:\n  pig logout\n")
+		fmt.Print("Usage:\n  pig logout [provider]\n\nRemove stored credentials from auth.json.\n\nExamples:\n  pig logout\n")
 	}
 }
 
-func resolveLoginProvider(ctx context.Context, input string, registry **authContributionRegistry) (ai.OAuthProviderInterface, error) {
+func resolveLoginProviderID(ctx context.Context, input, agentDir string) (string, error) {
 	if input != "" {
-		return authProviderFromContribution(ctx, input, registry)
+		return input, nil
 	}
-	if *registry == nil {
-		discovered, err := discoverAuthContributions(ctx)
-		if err != nil {
-			return nil, err
-		}
-		*registry = discovered
+	targets := loginProviderIDs(ctx, agentDir)
+	if len(targets) == 0 {
+		return "", fmt.Errorf("no providers declared in models.json; declare one, then run `pig login <provider>`")
 	}
-	targets := registeredAuthTargetItems(*registry)
 	fmt.Println("Select a provider:")
 	fmt.Println()
-	for i, target := range targets {
-		fmt.Printf("  %d. %s\n", i+1, target.Name)
+	for i, id := range targets {
+		fmt.Printf("  %d. %s\n", i+1, id)
 	}
 	fmt.Println()
 	fmt.Printf("Enter number (1-%d): ", len(targets))
 	line, err := readLineContext(ctx, os.Stdin)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	idx, ok := menuChoice(line, len(targets))
 	if !ok {
-		return nil, fmt.Errorf("Invalid selection")
+		return "", fmt.Errorf("Invalid selection")
 	}
-	return authProviderFromContribution(ctx, targets[idx-1].ID, registry)
+	return targets[idx-1], nil
 }
 
 func resolveLogoutProvider(ctx context.Context, store *ai.AuthStorage, input string) (string, error) {
@@ -308,29 +268,12 @@ func resolveLogoutProvider(ctx context.Context, store *ai.AuthStorage, input str
 		return "", err
 	}
 	var providers []string
-	providersByID := make(map[string]struct{})
-	for id, cred := range creds {
-		if cred.Type == ai.CredentialOAuth {
-			providers = append(providers, id)
-			providersByID[id] = struct{}{}
-		}
-	}
-	for _, provider := range ai.GetOAuthProviders() {
-		if _, exists := providersByID[provider.ID()]; exists {
-			continue
-		}
-		credentialStore, ok := provider.(ai.OAuthCredentialStore)
-		if !ok {
-			continue
-		}
-		if _, present := credentialStore.OAuthCredentialStatus(); present {
-			providers = append(providers, provider.ID())
-			providersByID[provider.ID()] = struct{}{}
-		}
+	for id := range creds {
+		providers = append(providers, id)
 	}
 	slices.Sort(providers)
 	if len(providers) == 0 {
-		return "", fmt.Errorf("No OAuth providers logged in.")
+		return "", fmt.Errorf("No providers logged in.")
 	}
 	if len(providers) == 1 {
 		return providers[0], nil
@@ -351,84 +294,6 @@ func resolveLogoutProvider(ctx context.Context, store *ai.AuthStorage, input str
 		return "", fmt.Errorf("Invalid selection")
 	}
 	return providers[idx-1], nil
-}
-
-func runOAuthProviderLogin(ctx context.Context, provider ai.OAuthProviderInterface, noInput bool, getDeviceID func() string) (ai.OAuthCredentials, error) {
-	callbacks := ai.OAuthLoginCallbacks{
-		GetDeviceID: getDeviceID,
-		OnAuth: func(info ai.OAuthAuthInfo) {
-			fmt.Printf("\nOpen this URL in your browser:\n%s\n", info.URL)
-			if info.Instructions != "" {
-				fmt.Println(info.Instructions)
-			}
-		},
-		OnPrompt: func(prompt ai.OAuthPrompt) (string, error) {
-			if noInput {
-				return "", fmt.Errorf("provider %s requires interactive input; rerun without --no-input", provider.ID())
-			}
-			question := prompt.Message
-			if prompt.Placeholder != "" {
-				question += fmt.Sprintf(" (%s)", prompt.Placeholder)
-			}
-			question += ": "
-			fmt.Print(question)
-			return readLineContext(ctx, os.Stdin)
-		},
-		OnManualCodeInput: func() (string, error) {
-			if noInput {
-				return "", fmt.Errorf("provider %s requires a callback code; rerun without --no-input", provider.ID())
-			}
-			fmt.Print("Enter code or callback URL: ")
-			return readLineContext(ctx, os.Stdin)
-		},
-		OnProgress: func(message string) {
-			fmt.Println(message)
-		},
-		OnDeviceCode: func(info ai.OAuthDeviceCodeInfo) {
-			fmt.Printf("\nOpen this URL in your browser:\n%s\n", info.VerificationURI)
-			fmt.Printf("Enter code: %s\n", info.UserCode)
-		},
-		OnSelect: func(prompt ai.OAuthSelectPrompt) (string, error) {
-			if noInput {
-				return "", fmt.Errorf("provider %s requires a selection; rerun without --no-input", provider.ID())
-			}
-			fmt.Printf("\n%s\n", prompt.Message)
-			for i, opt := range prompt.Options {
-				fmt.Printf("  %d. %s\n", i+1, opt.Label)
-			}
-			fmt.Printf("Enter number (1-%d): ", len(prompt.Options))
-			line, err := readLineContext(ctx, os.Stdin)
-			if err != nil {
-				return "", err
-			}
-			// cli.ts answerPrompt: Number.parseInt(answer, 10) - 1 indexes the options; anything else is "Invalid selection".
-			n, ok := menuChoice(line, len(prompt.Options))
-			if !ok {
-				return "", fmt.Errorf("Invalid selection")
-			}
-			return prompt.Options[n-1].ID, nil
-		},
-	}
-	return loginWithContext(ctx, provider, callbacks)
-}
-
-func sortedOAuthProviders() []ai.OAuthProviderInterface {
-	providers := ai.GetOAuthProviders()
-	order := map[string]int{}
-	sortx.Func(providers, func(a, b ai.OAuthProviderInterface) int {
-		aiOrder, aok := order[a.ID()]
-		biOrder, bok := order[b.ID()]
-		switch {
-		case aok && bok && aiOrder != biOrder:
-			return aiOrder - biOrder
-		case aok && !bok:
-			return -1
-		case !aok && bok:
-			return 1
-		}
-		return strings.Compare(a.Name(), b.Name())
-	})
-	return providers
 }
 
 // menuChoice is the 1-based choice a numbered menu answer names, as Pi reads it: Number.parseInt(answer, 10) - 1 indexes the list (cli.ts), so
@@ -470,27 +335,3 @@ func readLineContext(ctx context.Context, r io.Reader) (string, error) {
 	}
 }
 
-// loginWithContext runs the provider's login under ctx. Every provider of PiG implements LoginContext; one that only has Login runs it in a goroutine that
-// ctx abandons, so a cancelled command is not held by it.
-func loginWithContext(ctx context.Context, provider ai.OAuthProviderInterface, callbacks ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
-	if contextual, ok := provider.(interface {
-		LoginContext(context.Context, ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error)
-	}); ok {
-		return contextual.LoginContext(ctx, callbacks)
-	}
-	type outcome struct {
-		credentials ai.OAuthCredentials
-		err         error
-	}
-	finished := make(chan outcome, 1)
-	go func() {
-		credentials, err := provider.Login(callbacks)
-		finished <- outcome{credentials, err}
-	}()
-	select {
-	case got := <-finished:
-		return got.credentials, got.err
-	case <-ctx.Done():
-		return ai.OAuthCredentials{}, context.Cause(ctx)
-	}
-}

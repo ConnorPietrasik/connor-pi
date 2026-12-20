@@ -2,7 +2,6 @@ package ai
 
 import (
 	"bytes"
-	"context"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -37,10 +36,6 @@ func TestCredentialWritesGoInPlaceThroughAHardLink(t *testing.T) {
 		return info.Sys().(*syscall.Stat_t).Ino
 	}
 	before := inode(path)
-	oauth := &OAuthAuth{Name: "probe", Refresh: func(_ context.Context, c Credential) (Credential, error) {
-		c.Access, c.Refresh, c.Expires = "access-refreshed", "refresh-refreshed", 4102444800000
-		return c, nil
-	}}
 	for _, target := range []string{path, control} {
 		store, err := NewAuthStorage(target)
 		if err != nil {
@@ -52,8 +47,8 @@ func TestCredentialWritesGoInPlaceThroughAHardLink(t *testing.T) {
 		if err := store.Set(fixtureAPIKeys[0], Credential{Type: CredentialAPIKey, Key: "key-login"}); err != nil {
 			t.Fatalf("API key login through %s: %v", target, err)
 		}
-		if _, err := RefreshStoredOAuth(context.Background(), store, fixtureExpiredOAuth, oauth, func(Credential) bool { return true }); err != nil {
-			t.Fatalf("refresh through %s: %v", target, err)
+		if err := store.Set(fixtureExpiredOAuth, Credential{Type: CredentialOAuth, Access: "access-refreshed", Refresh: "refresh-refreshed", Expires: 4102444800000}); err != nil {
+			t.Fatalf("second write through %s: %v", target, err)
 		}
 	}
 	want, _ := os.ReadFile(control)

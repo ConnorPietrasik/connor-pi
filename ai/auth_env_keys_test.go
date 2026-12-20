@@ -1,158 +1,63 @@
 package ai
 
-// Ports upstream packages/ai/test/env-api-keys.test.ts. The environment cases of
-// packages/ai/test/qwen-token-plan-models.test.ts are in qwen_token_plan_models_test.go.
-
 import (
 	"slices"
 	"testing"
 )
 
-// clearEnvKeyVars unsets every variable the table reads, so each case starts
-// from an empty environment.
-func clearEnvKeyVars(t *testing.T) {
-	t.Helper()
-	names := []string{AnthropicAuthTokenEnv, AnthropicOAuthTokenEnv, AnthropicAPIKeyEnv,
-		"GOOGLE_API_KEY"}
-	for provider := range envAPIKeyVars() {
-		names = append(names, getAPIKeyEnvVars(provider)...)
-	}
-	for _, name := range names {
-		t.Setenv(name, "")
-	}
-	t.Setenv("HOME", t.TempDir())
-}
-
-func TestEnvAPIKeysResolveZAIChinaCodingPlan(t *testing.T) {
-	clearEnvKeyVars(t)
-	t.Setenv("ZAI_CODING_CN_API_KEY", "zai-coding-cn-token")
-	if got := FindEnvKeys("zai-coding-cn", nil); !slices.Equal(got, []string{"ZAI_CODING_CN_API_KEY"}) {
-		t.Fatalf("FindEnvKeys = %v", got)
-	}
-	if got := GetEnvAPIKey("zai-coding-cn", nil); got != "zai-coding-cn-token" {
-		t.Fatalf("GetEnvAPIKey = %q", got)
-	}
-}
-
-func TestEnvAPIKeysAnthropicAuthTokenIsReportedButNotAnAPIKey(t *testing.T) {
-	clearEnvKeyVars(t)
-	t.Setenv(AnthropicAuthTokenEnv, "auth-token")
-	t.Setenv(AnthropicOAuthTokenEnv, "oauth-token")
-	t.Setenv(AnthropicAPIKeyEnv, "api-key")
-	if got := FindEnvKeys("anthropic", nil); !slices.Equal(got, []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY"}) {
-		t.Fatalf("FindEnvKeys = %v", got)
-	}
-	if got := GetEnvAPIKey("anthropic", nil); got != "oauth-token" {
-		t.Fatalf("GetEnvAPIKey = %q", got)
-	}
-
-	t.Setenv(AnthropicOAuthTokenEnv, "")
-	t.Setenv(AnthropicAPIKeyEnv, "")
-	if got := FindEnvKeys("anthropic", nil); !slices.Equal(got, []string{"ANTHROPIC_AUTH_TOKEN"}) {
-		t.Fatalf("FindEnvKeys(auth token only) = %v", got)
-	}
-	if got := GetEnvAPIKey("anthropic", nil); got != "" {
-		t.Fatalf("GetEnvAPIKey(auth token only) = %q", got)
-	}
-
-	t.Setenv(AnthropicAuthTokenEnv, "")
-	t.Setenv(AnthropicOAuthTokenEnv, "oauth-token")
-	if got := FindEnvKeys("anthropic", nil); !slices.Equal(got, []string{"ANTHROPIC_OAUTH_TOKEN"}) {
-		t.Fatalf("FindEnvKeys(oauth token) = %v", got)
-	}
-	if got := GetEnvAPIKey("anthropic", nil); got != "oauth-token" {
-		t.Fatalf("GetEnvAPIKey(oauth token) = %q", got)
-	}
-
-	t.Setenv(AnthropicOAuthTokenEnv, "")
-	t.Setenv(AnthropicAPIKeyEnv, "api-key")
-	if got := GetEnvAPIKey("anthropic", nil); got != "api-key" {
-		t.Fatalf("GetEnvAPIKey(api key) = %q", got)
-	}
-}
-
-// Pi 1397070024 replaced its two single-variable Qwen cases with the per-plan cases (qwen_token_plan_models_test.go). The shared region
-// variable is still each plan's fallback, so the two cases stay.
-func TestEnvAPIKeysQwenIndividualReusesInternationalTokenPlanVariable(t *testing.T) {
-	clearEnvKeyVars(t)
-	got := FindEnvKeys("qwen-token-plan-individual", map[string]string{"QWEN_TOKEN_PLAN_API_KEY": "test"})
-	if !slices.Equal(got, []string{"QWEN_TOKEN_PLAN_API_KEY"}) {
-		t.Fatalf("FindEnvKeys = %v", got)
-	}
-}
-
-func TestEnvAPIKeysQwenIndividualCnUsesChinaTokenPlanVariable(t *testing.T) {
-	clearEnvKeyVars(t)
-	got := FindEnvKeys("qwen-token-plan-individual-cn", map[string]string{"QWEN_TOKEN_PLAN_CN_API_KEY": "test"})
-	if !slices.Equal(got, []string{"QWEN_TOKEN_PLAN_CN_API_KEY"}) {
-		t.Fatalf("FindEnvKeys = %v", got)
-	}
-}
-
-// TestEnvAPIKeysTableMatchesUpstream checks every entry of upstream
-// getApiKeyEnvVars, including the entries PiG previously resolved nowhere
-// (meta, qwen-token-plan*, ant-ling, baseten, nvidia, zai-coding-cn).
-func TestEnvAPIKeysTableMatchesUpstream(t *testing.T) {
-	want := map[string][]string{
-		"anthropic":                     {"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY"},
-		"ant-ling":                      {"ANT_LING_API_KEY"},
-		"qwen-token-plan":               {"QWEN_TOKEN_PLAN_TEAM_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"},
-		"qwen-token-plan-cn":            {"QWEN_TOKEN_PLAN_TEAM_CN_API_KEY", "QWEN_TOKEN_PLAN_CN_API_KEY"},
-		"qwen-token-plan-individual":    {"QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"},
-		"qwen-token-plan-individual-cn": {"QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY", "QWEN_TOKEN_PLAN_CN_API_KEY"},
-		"openai":                        {"OPENAI_API_KEY"},
-		"nvidia":                        {"NVIDIA_API_KEY"},
-		"deepseek":                      {"DEEPSEEK_API_KEY"},
-		"groq":                          {"GROQ_API_KEY"},
-		"cerebras":                      {"CEREBRAS_API_KEY"},
-		"xai":                           {"XAI_API_KEY"},
-		// .upstream/v0.99.1/packages/ai/src/env-api-keys.ts:93
-		"typesafe":              {"TYPESAFE_API_KEY"},
-		"radius":                {"RADIUS_API_KEY"},
-		"openrouter":            {"OPENROUTER_API_KEY"},
-		"zai":                   {"ZAI_API_KEY"},
-		"zai-coding-cn":         {"ZAI_CODING_CN_API_KEY"},
-		"mistral":               {"MISTRAL_API_KEY"},
-		"minimax":               {"MINIMAX_API_KEY"},
-		"minimax-cn":            {"MINIMAX_CN_API_KEY"},
-		"moonshotai":            {"MOONSHOT_API_KEY"},
-		"moonshotai-cn":         {"MOONSHOT_API_KEY"},
-		"huggingface":           {"HF_TOKEN"},
-		"fireworks":             {"FIREWORKS_API_KEY"},
-		"together":              {"TOGETHER_API_KEY"},
-		"baseten":               {"BASETEN_API_KEY"},
-		"opencode":              {"OPENCODE_API_KEY"},
-		"opencode-go":           {"OPENCODE_API_KEY"},
-		"kimi-coding":           {"KIMI_API_KEY"},
-		"meta":                  {"META_API_KEY"},
-		"xiaomi":                {"XIAOMI_API_KEY"},
-		"xiaomi-token-plan-cn":  {"XIAOMI_TOKEN_PLAN_CN_API_KEY"},
-		"xiaomi-token-plan-ams": {"XIAOMI_TOKEN_PLAN_AMS_API_KEY"},
-		"xiaomi-token-plan-sgp": {"XIAOMI_TOKEN_PLAN_SGP_API_KEY"},
-	}
-	// anthropic is the one provider getAPIKeyEnvVars special-cases instead of reading the table.
-	if len(envAPIKeyVars()) != len(want)-1 {
-		t.Fatalf("env table has %d entries, want %d", len(envAPIKeyVars()), len(want)-1)
-	}
-	for provider, vars := range want {
-		if got := getAPIKeyEnvVars(provider); !slices.Equal(got, vars) {
-			t.Errorf("%s: vars = %v, want %v", provider, got, vars)
+func TestEnvAPIKeyVarDerivation(t *testing.T) {
+	for provider, want := range map[string]string{
+		"openai":               "OPENAI_API_KEY",
+		"radius":               "RADIUS_API_KEY",
+		"my-local":             "MY_LOCAL_API_KEY",
+		"zai-coding-cn":        "ZAI_CODING_CN_API_KEY",
+		"qwen-token-plan-cn":   "QWEN_TOKEN_PLAN_CN_API_KEY",
+		"huggingface":          "HUGGINGFACE_API_KEY",
+		"my  local--server":    "MY_LOCAL_SERVER_API_KEY",
+		"already_upper":        "ALREADY_UPPER_API_KEY",
+	} {
+		if got := apiKeyEnvVar(provider); got != want {
+			t.Errorf("apiKeyEnvVar(%q) = %q, want %q", provider, got, want)
 		}
 	}
+	if got := getAPIKeyEnvVars(""); got != nil {
+		t.Errorf("getAPIKeyEnvVars(\"\") = %v, want nil", got)
+	}
+}
 
-	clearEnvKeyVars(t)
-	for provider, vars := range want {
-		if provider == "anthropic" {
-			continue
+func TestEnvAPIKeysResolveDerivedVariable(t *testing.T) {
+	for _, provider := range []string{"zai-coding-cn", "my-local", "openai"} {
+		varName := apiKeyEnvVar(provider)
+		if got := FindEnvKeys(provider, map[string]string{varName: "tok"}); !slices.Equal(got, []string{varName}) {
+			t.Fatalf("FindEnvKeys(%q) = %v, want [%s]", provider, got, varName)
 		}
-		t.Setenv(vars[0], provider+"-key")
-		if got := GetEnvAPIKey(provider, nil); got != provider+"-key" {
-			t.Errorf("%s: GetEnvAPIKey = %q", provider, got)
+		if got := GetEnvAPIKey(provider, map[string]string{varName: "tok"}); got != "tok" {
+			t.Fatalf("GetEnvAPIKey(%q) = %q, want tok", provider, got)
 		}
-		t.Setenv(vars[0], "")
-		if got := GetEnvAPIKey(provider, map[string]string{vars[0]: "scoped"}); got != "scoped" {
-			t.Errorf("%s: scoped GetEnvAPIKey = %q", provider, got)
+		if got := FindEnvKeys(provider, map[string]string{}); got != nil {
+			t.Fatalf("FindEnvKeys(%q, empty) = %v, want nil", provider, got)
 		}
+		if got := GetEnvAPIKey(provider, map[string]string{}); got != "" {
+			t.Fatalf("GetEnvAPIKey(%q, empty) = %q, want \"\"", provider, got)
+		}
+	}
+}
+
+func TestBuiltinProviderAuthIsGeneric(t *testing.T) {
+	for _, provider := range []string{"openai", "my-local", "some-new-provider"} {
+		auth, err := BuiltinProviderAuth(provider)
+		if err != nil {
+			t.Fatalf("BuiltinProviderAuth(%q): %v", provider, err)
+		}
+		if auth.APIKey == nil || auth.APIKey.Name != provider+" API key" {
+			t.Fatalf("BuiltinProviderAuth(%q) APIKey = %+v", provider, auth.APIKey)
+		}
+		if auth.APIKey.Login == nil {
+			t.Fatalf("BuiltinProviderAuth(%q) has no login", provider)
+		}
+	}
+	if _, err := BuiltinProviderAuth(""); err == nil {
+		t.Fatal("BuiltinProviderAuth(\"\") should fail")
 	}
 }
 

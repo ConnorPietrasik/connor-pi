@@ -75,28 +75,6 @@ func TestAuthStorageStoresALoginCredentialInItsOwnKeyOrder(t *testing.T) {
 }
 
 // Pi's adaptOAuth stores { ...credential, type: "oauth" } (provider-composer.ts:367): a flow's own discriminator keeps its place and an added one follows the flow's properties.
-func TestCredentialFromOAuthPlacesTheDiscriminatorAsPiDoes(t *testing.T) {
-	for _, tc := range []struct{ name, flow, want string }{
-		{"added", `{"refresh":"r","access":"a","expires":5,"zeta":1}`, `{"refresh":"r","access":"a","expires":5,"zeta":1,"type":"oauth"}`},
-		{"own", `{"type":"oauth","refresh":"r","access":"a","expires":5}`, `{"type":"oauth","refresh":"r","access":"a","expires":5}`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var flow OAuthCredentials
-			if err := json.Unmarshal([]byte(tc.flow), &flow); err != nil {
-				t.Fatal(err)
-			}
-			credential, err := credentialFromOAuth(flow)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, err := json.Marshal(credential); err != nil || string(got) != tc.want {
-				t.Fatalf("stored=%s, %v want %s", got, err, tc.want)
-			}
-		})
-	}
-}
-
-// A credential built in Go, or decoded in the codec's own order, carries no order, so its value equals the same credential built field by field.
 func TestCredentialInCodecOrderCarriesNoKeyOrder(t *testing.T) {
 	for _, raw := range []string{`{"type":"api_key","key":"k"}`, `{"type":"oauth","refresh":"r","access":"a","expires":1}`} {
 		var credential Credential

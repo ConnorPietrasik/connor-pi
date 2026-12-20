@@ -2,14 +2,12 @@ package subprocess
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net"
 	"slices"
 	"sync"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -29,14 +27,7 @@ func TestRejectedLoadRegistrationLeavesAnEarlierRegistrationIntact(t *testing.T)
 	}
 	bad := func(name string) *sdk.Extension {
 		ext := sdk.New(name)
-		ext.RegisterProvider(provider, sdk.ProviderConfig{"baseUrl": "https://" + name + ".invalid/v1", "headers": map[string]any{"x-from": name}, "oauth": &sdk.OAuthProvider{
-			Name: name + " login",
-			Login: func(*sdk.OAuthLoginCallbacks) (sdk.OAuthCredentials, error) {
-				return sdk.OAuthCredentials{}, errors.New("unused")
-			},
-			RefreshToken: func(creds sdk.OAuthCredentials) (sdk.OAuthCredentials, error) { return creds, nil },
-			GetAPIKey:    func(creds sdk.OAuthCredentials) string { return creds.Access },
-		}})
+		ext.RegisterProvider(provider, sdk.ProviderConfig{"baseUrl": "https://" + name + ".invalid/v1", "headers": map[string]any{"x-from": name}})
 		return ext
 	}
 	cases := []struct {
@@ -49,7 +40,7 @@ func TestRejectedLoadRegistrationLeavesAnEarlierRegistrationIntact(t *testing.T)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Cleanup(func() { ai.UnregisterOAuthProvider(provider) })
+			_ = provider
 			var mu sync.Mutex
 			registry := map[string]string{}
 			host := NewHost(t.TempDir())
@@ -95,9 +86,6 @@ func TestRejectedLoadRegistrationLeavesAnEarlierRegistrationIntact(t *testing.T)
 			if got := host.ProviderNames(refused); len(got) != 0 {
 				t.Fatalf("the refused %s extension still owns %v", refused, got)
 			}
-			if got := host.OAuthProviderNames(refused); len(got) != 0 {
-				t.Fatalf("the refused %s extension still owns the OAuth login %v", refused, got)
-			}
 			// No replica of the refused registration is left: the replicas hold the surviving registration alone.
 			state := host.uiBridge.ModelRegistryState()
 			registered, _ := state["registered"].([]map[string]any)
@@ -110,9 +98,6 @@ func TestRejectedLoadRegistrationLeavesAnEarlierRegistrationIntact(t *testing.T)
 			}
 			if _, leaked := config["headers"]; leaked {
 				t.Fatalf("the refused registration's headers stayed in the replica: %s", config["headers"])
-			}
-			if _, ok := ai.GetOAuthProvider(provider); ok {
-				t.Fatal("the refused registration's OAuth login stayed registered")
 			}
 		})
 	}

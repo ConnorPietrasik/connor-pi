@@ -15,10 +15,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
+
+// systemRootsFromEnvironment reports whether the platform's TLS client reads its trusted roots from SSL_CERT_FILE, which TestMain points at the test CA.
+var systemRootsFromEnvironment = runtime.GOOS != "darwin" && runtime.GOOS != "windows"
 
 // testCA is the throwaway certificate authority TestMain makes the process trust through SSL_CERT_FILE (on the platforms that load their roots from the
 // environment). It signs only the leaf certificates of the servers that name it, so every other httptest TLS server keeps presenting net/http/httptest's

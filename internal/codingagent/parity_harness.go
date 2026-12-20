@@ -2,16 +2,11 @@ package codingagent
 
 import (
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
-	"time"
 
-	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
@@ -83,6 +78,13 @@ func (m *InteractiveMode) probeCancellableLoader() (string, error) {
 	return "cancellable-loader:render=" + boolString(renderOK) + ":aborted=" + boolString(ctxAborted) + ":onAbort=" + boolString(aborted), nil
 }
 
+func boolString(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
 func (m *InteractiveMode) probeSelectList() (string, error) {
 	list := tui.NewFilterableList("", []string{"a", "b", "c"})
 	list.EnableSearch = false
@@ -107,149 +109,3 @@ func (m *InteractiveMode) probeSelectList() (string, error) {
 		rendered, pageClamped, wrapped, selected, cancelList.Cancelled()), nil
 }
 
-func (m *InteractiveMode) probeOAuthShared() (string, error) {
-	providers := ai.GetOAuthProviders()
-	ids := make([]string, 0, len(providers))
-	for _, p := range providers {
-		ids = append(ids, oauthProviderAlias(p.ID()))
-	}
-	sort.Strings(ids)
-
-	ai.RegisterOAuthProvider("probe-custom", parityOAuthProvider{id: "probe-custom", name: "Probe Custom"})
-	defer ai.UnregisterOAuthProvider("probe-custom")
-	creds, apiKey, err := ai.GetOAuthAPIKey("probe-custom", map[string]ai.OAuthCredentials{
-		"probe-custom": {Refresh: "probe-refresh", Access: "stale", Expires: 1},
-	})
-	if err != nil {
-		return "", err
-	}
-	pkce, err := ai.GeneratePKCE()
-	if err != nil {
-		return "", err
-	}
-	urlsafe := oauthURLSafe(pkce.Verifier) && oauthURLSafe(pkce.Challenge)
-	return fmt.Sprintf("oauth-shared:ids=%s:custom=%s:api=%s:exp=%t:pkce=%t",
-		strings.Join(ids, ","), providerID(ai.GetOAuthProvider("probe-custom")), apiKey, creds != nil && creds.Expires > 1,
-		len(pkce.Verifier) == 43 && len(pkce.Challenge) == 43 && urlsafe), nil
-}
-
-func (m *InteractiveMode) probeOAuthCallbackPage() (string, error) {
-	success := ai.OAuthSuccessHTML("done <ok>")
-	errorPage := ai.OAuthErrorHTML("bad <tag>", "line1\nline2 & more")
-	return fmt.Sprintf("oauth-page:success=%t:error=%t:escaped=%t:details=%t",
-		strings.Contains(success, "Authentication successful") && strings.Contains(success, "done &lt;ok&gt;"),
-		strings.Contains(errorPage, "Authentication failed") && strings.Contains(errorPage, "bad &lt;tag&gt;"),
-		!strings.Contains(errorPage, "<tag>") && strings.Contains(errorPage, "&amp; more"),
-		strings.Contains(errorPage, "line1") && strings.Contains(errorPage, "line2")), nil
-}
-
-// probeOAuthXai drives the xAI device-code flow against stubbed device and
-// token endpoints, proving the device grant type and credential expiry. The xAI
-// provider uses an injected client (nil Transport), so the transport-level mock
-// is required. Not a method: it needs nothing from InteractiveMode.
-func probeOAuthXai() (string, error) {
-	provider, ok := ai.GetOAuthProvider("xai")
-	if !ok {
-		return "", fmt.Errorf("xai oauth provider not registered")
-	}
-	var gotForm string
-	creds, err := withMockDefaultTransport(func(req *http.Request) (*http.Response, error) {
-		switch {
-		case req.URL.Host == "auth.x.ai" && req.URL.Path == "/oauth2/device/code":
-			return jsonResponse(200, `{"device_code":"dc","user_code":"UCODE","verification_uri":"https://x.ai/device","expires_in":600,"interval":1}`), nil
-		case req.URL.Host == "auth.x.ai" && req.URL.Path == "/oauth2/token":
-			body, _ := io.ReadAll(req.Body)
-			gotForm = string(body)
-			return jsonResponse(200, `{"access_token":"xai-access","refresh_token":"xai-refresh","expires_in":3600}`), nil
-		}
-		return nil, fmt.Errorf("unexpected xai request: %s %s", req.Method, req.URL.String())
-	}, func() (ai.OAuthCredentials, error) {
-		return provider.Login(ai.OAuthLoginCallbacks{
-			OnDeviceCode: func(ai.OAuthDeviceCodeInfo) {},
-			OnProgress:   func(string) {},
-		})
-	})
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("xai-oauth:access=%s:refresh=%s:grant=%t:exp=%t",
-		creds.Access, creds.Refresh,
-		strings.Contains(gotForm, "grant_type=urn"),
-		creds.Expires > time.Now().UnixMilli()), nil
-}
-
-func boolString(v bool) string {
-	if v {
-		return "true"
-	}
-	return "false"
-}
-
-type parityOAuthProvider struct {
-	id   string
-	name string
-}
-
-func (p parityOAuthProvider) ID() string               { return p.id }
-func (p parityOAuthProvider) Name() string             { return p.name }
-func (p parityOAuthProvider) UsesCallbackServer() bool { return false }
-func (p parityOAuthProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
-	return ai.OAuthCredentials{}, fmt.Errorf("unused in parity harness")
-}
-func (p parityOAuthProvider) RefreshToken(creds ai.OAuthCredentials) (ai.OAuthCredentials, error) {
-	creds.Access = "probe-access"
-	creds.Expires = time.Now().Add(time.Hour).UnixMilli()
-	return creds, nil
-}
-func (p parityOAuthProvider) GetAPIKey(creds ai.OAuthCredentials) string { return creds.Access }
-
-func providerID(provider ai.OAuthProviderInterface, ok bool) string {
-	if !ok || provider == nil {
-		return ""
-	}
-	return provider.ID()
-}
-
-func oauthProviderAlias(id string) string {
-	return id
-}
-
-func oauthURLSafe(s string) bool {
-	for _, r := range s {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			continue
-		}
-		return false
-	}
-	return s != ""
-}
-
-type roundTripperFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
-
-func withMockDefaultClient[T any](handler func(*http.Request) (*http.Response, error), fn func() (T, error)) (T, error) {
-	oldClient := http.DefaultClient
-	http.DefaultClient = &http.Client{Transport: roundTripperFunc(handler)}
-	defer func() { http.DefaultClient = oldClient }()
-	return fn()
-}
-
-// withMockDefaultTransport swaps http.DefaultTransport, which intercepts both
-// http.DefaultClient and any *http.Client with a nil Transport (the injected
-// clients used by the device-code providers such as xAI and Kimi).
-func withMockDefaultTransport[T any](handler func(*http.Request) (*http.Response, error), fn func() (T, error)) (T, error) {
-	old := http.DefaultTransport
-	http.DefaultTransport = roundTripperFunc(handler)
-	defer func() { http.DefaultTransport = old }()
-	return fn()
-}
-
-func jsonResponse(status int, body string) *http.Response {
-	return &http.Response{
-		StatusCode: status,
-		Status:     fmt.Sprintf("%d %s", status, http.StatusText(status)),
-		Header:     http.Header{"Content-Type": []string{"application/json"}},
-		Body:       io.NopCloser(strings.NewReader(body)),
-	}
-}

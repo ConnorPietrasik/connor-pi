@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
@@ -71,20 +70,6 @@ func (p *nativeProviderProxy) auth(ctx context.Context) ai.ProviderAuth {
 			result.APIKey.Login = p.apiKeyLogin
 		}
 	}
-	if p.declaration.Auth.OAuth != nil {
-		result.OAuth = &ai.OAuthAuth{Name: p.declaration.Auth.OAuth.Name, IsSubscription: p.declaration.Auth.OAuth.IsSubscription != nil && *p.declaration.Auth.OAuth.IsSubscription,
-			Login: p.oauthLogin,
-			Refresh: func(ctx context.Context, c ai.Credential) (ai.Credential, error) {
-				return nativeObjectValue[ai.Credential](p, ctx, "auth.oauth.refresh", map[string]any{"credential": c}, nil)
-			},
-			ToAuth: func(c ai.Credential) (ai.ModelAuth, error) {
-				return nativeObjectValue[ai.ModelAuth](p, ctx, "auth.oauth.toAuth", map[string]any{"credential": c}, nil)
-			},
-		}
-		if label := p.declaration.Auth.OAuth.LoginLabel; label != nil {
-			result.OAuth.LoginLabel = *label
-		}
-	}
 	return result
 }
 
@@ -135,18 +120,8 @@ func (p *nativeProviderProxy) resolveAuth(ctx context.Context, credentials ai.Cr
 func (p *nativeProviderProxy) refreshCredential(ctx context.Context, credential *ai.Credential) (*ai.Credential, *ai.Credential, error) {
 	auth := p.auth(ctx)
 	if credential != nil && credential.Type == ai.CredentialOAuth {
-		if auth.OAuth == nil {
-			return nil, nil, nil
-		}
-		if float64(time.Now().UnixMilli()) < credential.ExpiresMillis() {
-			return credential, nil, nil
-		}
-		// The request may already have rotated the single-use refresh token, so exit's cancellation must not cut it (as ai.Models' refresh, models.ts:resolveRefreshCredential).
-		value, err := ai.RefreshOAuthDetached(ctx, auth.OAuth, *credential)
-		if err != nil {
-			return nil, nil, err
-		}
-		return &value, &value, nil
+		// A stored OAuth credential has no handler any more: it is unconfigured.
+		return nil, nil, nil
 	}
 	if auth.APIKey == nil {
 		return nil, nil, nil

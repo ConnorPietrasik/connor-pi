@@ -113,7 +113,7 @@ var marshalerCensus = map[string]censusRow{
 	"ai.ToolCallStartEvent": {other: censusStreamEvent}, "ai.ToolCallDeltaEvent": {other: censusStreamEvent}, "ai.ToolCallEndEvent": {other: censusStreamEvent},
 	"ai.AssistantMessageDiagnostic": {other: "a diagnostic of an assistant message, as a session line holds it"},
 
-	"ai.authStorageData": {other: censusAuthFile}, "ai.Credential": {other: censusAuthFile}, "ai.OAuthCredentials": {other: censusAuthFile}, "ai.ModelsStoreEntry": {other: censusAuthFile},
+	"ai.authStorageData": {other: censusAuthFile}, "ai.Credential": {other: censusAuthFile}, "ai.ModelsStoreEntry": {other: censusAuthFile},
 	"ai.AuthDeviceCodeEvent": {other: censusAuthPrompt}, "ai.AuthInfoEvent": {other: censusAuthPrompt}, "ai.AuthManualCodePrompt": {other: censusAuthPrompt},
 	"ai.AuthProgressEvent": {other: censusAuthPrompt}, "ai.AuthSecretPrompt": {other: censusAuthPrompt}, "ai.AuthSelectPrompt": {other: censusAuthPrompt},
 	"ai.AuthTextPrompt": {other: censusAuthPrompt}, "ai.AuthURLEvent": {other: censusAuthPrompt},

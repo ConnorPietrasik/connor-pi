@@ -117,7 +117,7 @@ func (p *branchAuthProvider) Auth() ai.ProviderAuth { return p.auth }
 // dropped from the summary request (agent-session.ts:241 withoutDeletedHeaders, 589).
 func TestBranchSummaryRequestAuth(t *testing.T) {
 	for _, operation := range []string{"branch", "bug-report"} {
-		for _, kind := range []string{"api-key", "ambient-headers", "deleted-header", "oauth"} {
+		for _, kind := range []string{"api-key", "ambient-headers", "deleted-header"} {
 			for _, custom := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%s/custom=%v", operation, kind, custom), func(t *testing.T) {
 					h := newRecoveryHarness(t, harnessOptions{})
@@ -132,19 +132,8 @@ func TestBranchSummaryRequestAuth(t *testing.T) {
 					}
 					resolved := 0
 					p := &branchAuthProvider{response: ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: "summary"}}, StopReason: ai.StopReasonStop}}
-					if kind == "oauth" {
-						if err := h.session.services.Auth().Set(p.ID(), ai.Credential{Type: ai.CredentialOAuth, Access: "oauth-token", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
-							t.Fatal(err)
-						}
-						wantAuth.APIKey = "oauth-token"
-						p.auth.OAuth = &ai.OAuthAuth{Name: "Test OAuth", ToAuth: func(c ai.Credential) (ai.ModelAuth, error) {
-							resolved++
-							if c.Access != wantAuth.APIKey {
-								t.Errorf("OAuth access = %q", c.Access)
-							}
-							return wantAuth, nil
-						}}
-					} else {
+					{
+
 						p.auth.APIKey = &ai.APIKeyAuth{Name: "Test auth", Resolve: func(context.Context, ai.APIKeyAuthInput) (*ai.AuthResult, error) {
 							resolved++
 							return &ai.AuthResult{Auth: resolvedAuth, Env: map[string]string{"REQUEST_AUTH": "ambient"}}, nil

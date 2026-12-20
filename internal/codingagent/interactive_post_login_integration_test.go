@@ -111,14 +111,6 @@ func (h *postLoginModelHandle) SetModel(model *ai.Model, options ...ModelMutatio
 
 // Pi defers missing defaults until refresh and checks Session and model identity
 // before finishing (interactive-mode.ts:5889-5894,5961-5963).
-type postLoginOAuthProvider struct{}
-
-func (*postLoginOAuthProvider) ID() string   { return "opencode-go" }
-func (*postLoginOAuthProvider) Name() string { return "OpenCode Go" }
-func (*postLoginOAuthProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
-	return ai.OAuthCredentials{Access: "fake-access", Refresh: "fake-refresh"}, nil
-}
-
 func TestPostLoginRefreshWarnings(t *testing.T) {
 	for _, tc := range []struct {
 		result CatalogRefreshResult

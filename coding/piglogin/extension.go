@@ -15,8 +15,8 @@ import (
 	"github.com/Pi-in-Go/PiG/tui/widthx"
 )
 
-// Name is the name of the built-in extension: its path is `builtin:pig-login`.
-const Name = "pig-login"
+// Name is the name of the built-in extension: its path is `builtin:sprite`.
+const Name = "sprite"
 
 // Extension is the built-in `pig-login` extension. It registers `/sprite`, which chooses the sprite the startup header
 // shows. The header itself is the host's built-in header (the one Pi's setHeader(undefined) restores), which draws the

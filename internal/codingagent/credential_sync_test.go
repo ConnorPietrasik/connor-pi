@@ -190,33 +190,3 @@ func TestAPIKeyLoginCompletesWhenTheProviderSynchronizes(t *testing.T) {
 	}
 }
 
-// interactive-mode.ts:6322-6326: an OAuth login names the login, not a saved API key, in the synchronization error.
-func TestOAuthLoginSynchronizationFailureNamesTheLogin(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.opts.RequestAuthRuntime = syncRuntime(t, m.opts.AgentDir, "myprov", ai.NewInMemoryAuthStorage(nil))
-	if !m.synchronizeLoginCredential(t.Context(), "myprov", "My Provider", ai.CredentialOAuth, nil) {
-		t.Fatal("synchronization succeeded for an uncomposable provider")
-	}
-	want := "Logged in to My Provider, but local model state could not be synchronized: Credential login committed for myprov, but local synchronization failed"
-	if text := plainRender(m.chatContainer); !strings.Contains(text, want) {
-		t.Fatalf("transcript = %q, want %q", text, want)
-	}
-}
-
-// interactive-mode.ts:6312-6326 showLoginDialog: a registered OAuth login whose provider cannot be recomposed shows the
-// synchronization error and skips completing the authentication (no model selection).
-func TestRegisteredOAuthLoginReportsCredentialSynchronizationFailure(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.runCtx = t.Context()
-	m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-	m.opts.RequestAuthRuntime = syncRuntime(t, m.opts.AgentDir, "custom-oauth", ai.NewInMemoryAuthStorage(nil))
-	provider := successfulLoginProvider{parityOAuthProvider{id: "custom-oauth", name: "Custom OAuth"}}
-	if err := m.runLoginRegisteredOAuth(t.Context(), provider, testOAuthLoginName(provider), ""); err != nil {
-		t.Fatal(err)
-	}
-	text := plainRender(m.chatContainer)
-	want := "Logged in to Custom OAuth, but local model state could not be synchronized: Credential login committed for custom-oauth, but local synchronization failed"
-	if !strings.Contains(text, want) || strings.Contains(text, "no default model is configured") {
-		t.Fatalf("transcript = %q, want %q", text, want)
-	}
-}

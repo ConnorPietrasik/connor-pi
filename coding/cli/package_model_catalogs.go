@@ -4,10 +4,8 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,7 +13,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding"
-	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
 type packageModelRuntime interface {
@@ -50,12 +47,7 @@ func refreshModelCatalogs(agentDir string) error {
 	var failures []string
 	for _, id := range order {
 		err := result.Errors[id]
-		// A stale login only affects that provider's catalog; the others are still worth refreshing.
-		if modelsError, ok := errors.AsType[*ai.ModelsError](err); ok && modelsError.Code == ai.ModelsErrorOAuth {
-			fmt.Fprintln(os.Stderr, chalkYellow("Warning: skipped model catalog for "+id+": "+err.Error()+"\nLog in again with `"+codingagent.AppName+" auth login "+id+"` to refresh it."))
-		} else {
-			failures = append(failures, id+": "+err.Error())
-		}
+		failures = append(failures, id+": "+err.Error())
 	}
 	if len(failures) > 0 {
 		return fmt.Errorf("Could not refresh model catalogs: %s", strings.Join(failures, "; "))

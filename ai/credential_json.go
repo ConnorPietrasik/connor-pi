@@ -109,6 +109,12 @@ func (c Credential) MarshalJSON() ([]byte, error) {
 
 var apiKeyFirstCredentialMembers = []string{"type", "key", "env"}
 
+// Member orders for legacy OAuth credentials decoded from auth.json, so a
+// round-trip keeps the order the file had.
+var (
+	refreshFirstCredentialMembers = []string{"type", "refresh", "access", "expires"}
+)
+
 // marshalTyped writes the typed form of a credential, in the member order it was decoded with.
 func (c Credential) marshalTyped() ([]byte, error) {
 	data, err := c.marshalFields()
@@ -207,100 +213,6 @@ func (c *rawCredential) UnmarshalJSON(data []byte) error {
 	*c = rawCredential(decoded)
 	return nil
 }
-func (c OAuthCredentials) MarshalJSON() ([]byte, error) {
-	data, err := c.marshalFields()
-	if err != nil {
-		return nil, err
-	}
-	return c.order.apply(data)
-}
-
-func (c OAuthCredentials) marshalFields() ([]byte, error) {
-	type plain OAuthCredentials
-	data, err := json.Marshal(plain(c))
-	if err != nil || (len(c.Extra) == 0 && !c.expiry.current(c.Expires)) {
-		return data, err
-	}
-	fields := maps.Clone(c.Extra)
-	if fields == nil {
-		fields = map[string]json.RawMessage{}
-	}
-	var known map[string]json.RawMessage
-	if err := json.Unmarshal(data, &known); err != nil {
-		return nil, err
-	}
-	if value, present := c.expiry.json(c.Expires); present {
-		known["expires"] = value
-	} else {
-		delete(known, "expires")
-	}
-	maps.Copy(fields, known)
-	return json.Marshal(fields)
-}
-func (c *OAuthCredentials) UnmarshalJSON(data []byte) error {
-	type plain OAuthCredentials
-	var decoded plain
-	expires, expiry, err := unmarshalCredentialFields(data, &decoded, true)
-	if err != nil {
-		return err
-	}
-	decoded.Expires, decoded.expiry = expires, expiry
-	known, err := json.Marshal(decoded)
-	if err != nil {
-		return err
-	}
-	decoded.Extra, err = credentialExtra(data, known, true)
-	// The credential store owns the discriminator; OAuthCredentials never carries it.
-	delete(decoded.Extra, "type")
-	if len(decoded.Extra) == 0 {
-		decoded.Extra = nil
-	}
-	if err != nil {
-		return err
-	}
-	value := OAuthCredentials(decoded)
-	// The order keeps the position of the discriminator the store adds back (credentialFromOAuth). Pi stores { ...credential, type: "oauth" } (packages/coding-agent/src/core/provider-composer.ts:367 adaptOAuth): a flow's own type keeps its place, and apply writes an added one after the flow's properties.
-	order := decodedCredentialOrder(data)
-	value.order = order.retainedFor(value.marshalFields, value.storeFields)
-	*c = value
-	return nil
-}
-
-// credentialFromOAuth preserves provider-owned fields while promoting fields understood by the credential store into its typed representation.
-func credentialFromOAuth(value OAuthCredentials) (Credential, error) {
-	data, err := value.storeFields()
-	if err != nil {
-		return Credential{}, err
-	}
-	if data, err = value.order.apply(data); err != nil {
-		return Credential{}, err
-	}
-	// Decode as an OAuth credential so provider-owned fields that share an API-key or convenience name keep their JSON shape.
-	var credential Credential
-	if err := json.Unmarshal(data, &credential); err != nil {
-		return Credential{}, err
-	}
-	return credential, nil
-}
-
-// storeFields is the stored form of the credential without its decoded order: its properties and the oauth discriminator.
-func (c OAuthCredentials) storeFields() ([]byte, error) {
-	data, err := c.marshalFields()
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	fields["type"] = json.RawMessage(`"oauth"`)
-	encoded, err := json.Marshal(fields)
-	if err != nil {
-		return nil, err
-	}
-	return credentialKeyOrder{keys: refreshFirstCredentialMembers}.apply(encoded)
-}
-
 func cloneCredentialExtra(extra map[string]json.RawMessage) map[string]json.RawMessage {
 	if extra == nil {
 		return nil

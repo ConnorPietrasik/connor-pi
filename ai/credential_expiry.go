@@ -1,20 +1,16 @@
 package ai
 
-// Ports packages/ai/src/auth/types.ts (OAuthCredentials.expires).
+// credentialExpiry retains an expires value that the int64 Expires projection cannot represent.
 
 import (
 	"bytes"
 	"math"
 	"strconv"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
 )
-
-// nowMillis is Date.now() for OAuth expiry decisions.
-var nowMillis = func() int64 { return time.Now().UnixMilli() }
 
 // credentialExpiry retains an OAuth expires value that the int64 Expires projection cannot represent: an absent value, a fraction, an out-of-range number, or a non-number.
 // It applies only while Expires still equals projection; a caller that assigns Expires replaces it.
@@ -87,28 +83,6 @@ func (e credentialExpiry) json(expires int64) (json.RawMessage, bool) {
 	return json.RawMessage(strconv.FormatInt(expires, 10)), true
 }
 
-// ExpiresMillis returns ToNumber of the credential's expires value, the operand Pi compares with Date.now(). An absent value is NaN, so both orderings compare false.
-func (c OAuthCredentials) ExpiresMillis() float64 { return c.expiry.millis(c.Expires) }
-
-// HasExpires reports whether the credential carries an expires property.
-func (c OAuthCredentials) HasExpires() bool {
-	_, present := c.expiry.json(c.Expires)
-	return present
-}
-
-// SetExpiresMillis stores a JavaScript number, including a fraction. Expires receives its truncated projection.
-func (c *OAuthCredentials) SetExpiresMillis(value float64) {
-	c.Expires, c.expiry = expiryFromNumber(value)
-}
-
-// ClearExpires removes the expires property, as a provider result without one does in Pi.
-func (c *OAuthCredentials) ClearExpires() {
-	c.Expires, c.expiry = 0, credentialExpiry{number: math.NaN(), set: true}
-}
-
-// ExpiresMillis returns ToNumber of an OAuth credential's expires value. An absent value is NaN, so both orderings compare false.
-func (c Credential) ExpiresMillis() float64 { return c.expiry.millis(c.Expires) }
-
 // HasExpires reports whether the credential carries an expires property.
 func (c Credential) HasExpires() bool {
 	if c.Type != CredentialOAuth && !c.expiry.set {
@@ -124,14 +98,6 @@ func (c *Credential) SetExpiresMillis(value float64) { c.Expires, c.expiry = exp
 // ClearExpires removes the expires property.
 func (c *Credential) ClearExpires() {
 	c.Expires, c.expiry = 0, credentialExpiry{number: math.NaN(), set: true}
-}
-
-// OAuthCredentials returns the OAuth token object stored in c, including provider-owned metadata and the exact expires value.
-func (c Credential) OAuthCredentials() OAuthCredentials { return credentialToOAuth(c) }
-
-// CredentialFromOAuth returns the stored OAuth credential for a token object, as Pi's `{ ...credential, type: "oauth" }` does. It fails only when retained metadata is not valid JSON.
-func CredentialFromOAuth(value OAuthCredentials) (Credential, error) {
-	return credentialFromOAuth(value)
 }
 
 // jsonNumberToken reports whether raw is a JSON number, the typeof "number" check Pi applies to parsed responses.

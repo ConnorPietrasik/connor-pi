@@ -9,9 +9,9 @@ import "iter"
 // state push and tool call, because the runner and the host no longer list it), and its process, its connection and its registrations stay until the Host
 // shuts down or another extension takes its last name over.
 
-// ownsRegistrationsLocked reports whether the model runtime still holds a provider, a bridged OAuth login or a virtual model that me registered last. The caller holds h.mu.
+// ownsRegistrationsLocked reports whether the model runtime still holds a provider or a virtual model that me registered last. The caller holds h.mu.
 func (h *Host) ownsRegistrationsLocked(me *managedExt) bool {
-	if len(me.providerNames) != 0 || len(me.oauthProviderNames) != 0 {
+	if len(me.providerNames) != 0 {
 		return true
 	}
 	for _, ref := range me.virtualModels {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
+	"github.com/Pi-in-Go/PiG/coding"
 )
 
 // outputTerminal records the lines of an AuthOutput.
@@ -30,6 +31,34 @@ func (o logoutRuntimeOverride) Logout(ctx context.Context, id string) error {
 		return o.logout(ctx, id)
 	}
 	return o.AuthLogoutRuntime.Logout(ctx, id)
+}
+
+func authTestRuntime(t *testing.T, credentials map[string]ai.Credential, providers ...*ai.ModelsProvider) (*coding.ModelRuntime, *ai.InMemoryAuthStorage) {
+	t.Helper()
+	store := ai.NewInMemoryAuthStorage(credentials)
+	var noModelsPath *string
+	runtime, err := coding.CreateModelRuntime(t.Context(), coding.CreateModelRuntimeOptions{
+		Credentials: store, ModelsPath: &noModelsPath, ModelsStore: ai.NewInMemoryModelsStore(), RefreshOnCreate: new(false),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(runtime.Close)
+	for _, provider := range providers {
+		if err := runtime.RegisterNativeProvider(provider); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return runtime, store
+}
+
+func readStoredCredential(t *testing.T, store *ai.InMemoryAuthStorage, id string) *ai.Credential {
+	t.Helper()
+	credential, err := store.Read(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return credential
 }
 
 func logoutOAuthCredential() ai.Credential {

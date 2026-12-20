@@ -9,14 +9,10 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"os"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 )
@@ -130,36 +126,15 @@ type LoginOptions struct {
 	AgentName *string
 }
 
-// OAuthAuth refreshes stored OAuth credentials and derives request auth
-// from them.
-type OAuthAuth struct {
-	Name           string
-	IsSubscription bool
-	LoginLabel     string
-	SignedInLabel  string
-	Login          func(context.Context, AuthInteraction, LoginOptions) (Credential, error)
-	Refresh        func(ctx context.Context, credential Credential) (Credential, error)
-	ToAuth         func(credential Credential) (ModelAuth, error)
-	// store is the D40 extension-owned credential store of the OAuth provider whose flow Login runs; a login through it saves there instead of the core credential store.
-	store OAuthCredentialStore
-}
-
-// AuthMethodName is the method's display name, which the provider selector searches (oauth-selector.ts:136 `provider.method?.name`).
-func (a *OAuthAuth) AuthMethodName() string { return a.Name }
-
-// ProviderAuth lists the auth methods a provider supports.
+// ProviderAuth lists the auth methods a provider supports: API keys only.
 type ProviderAuth struct {
 	APIKey *APIKeyAuth
-	OAuth  *OAuthAuth
 }
 
 // AuthResolutionOverrides mirrors upstream AuthResolutionOverrides.
 type AuthResolutionOverrides struct {
 	APIKey *string
 	Env    map[string]string
-	// MinOAuthValidityMs requires this much remaining OAuth-token validity;
-	// nil keeps the default five-minute refresh window without enforcing it.
-	MinOAuthValidityMs *float64
 }
 
 // ModelsErrorCode mirrors upstream ModelsErrorCode.
@@ -171,7 +146,6 @@ const (
 	ModelsErrorProvider        ModelsErrorCode = "provider"
 	ModelsErrorStream          ModelsErrorCode = "stream"
 	ModelsErrorAuth            ModelsErrorCode = "auth"
-	ModelsErrorOAuth           ModelsErrorCode = "oauth"
 )
 
 // ModelsError is a coded model-collection failure. Its message carries the
@@ -200,22 +174,7 @@ func (e *ModelsError) Error() string { return e.Message }
 
 func (e *ModelsError) Unwrap() error { return e.Cause }
 
-const (
-	defaultOAuthMinimumValidityMs = float64(5 * 60 * 1000)
-	defaultOAuthRefreshTimeout    = 15 * time.Second
-)
-
-// ResolveProviderAuth resolves request auth for a provider. A stored
-// credential owns the provider: ambient environment is consulted only when
-// nothing is stored, with no fallback after a failed refresh or for a
-// credential type without a matching handler. Mirrors upstream
-// resolveProviderAuth.
 func ResolveProviderAuth(ctx context.Context, providerID string, auth ProviderAuth, credentials CredentialStore, authContext AuthContext, overrides AuthResolutionOverrides) (*AuthResult, error) {
-	return resolveProviderAuth(ctx, providerID, auth, credentials, authContext, overrides, startOAuthRefreshWork)
-}
-
-// resolveProviderAuth is ResolveProviderAuth with the starter of the stored-credential refresh its caller owns.
-func resolveProviderAuth(ctx context.Context, providerID string, auth ProviderAuth, credentials CredentialStore, authContext AuthContext, overrides AuthResolutionOverrides, start oauthRefreshStarter) (*AuthResult, error) {
 	if ctx.Err() != nil {
 		// resolve.ts:53 signal.throwIfAborted() throws the signal's reason: "This operation was aborted" for a plain abort().
 		return nil, AbortReason(ctx)
@@ -232,9 +191,7 @@ func resolveProviderAuth(ctx context.Context, providerID string, auth ProviderAu
 		return nil, err
 	}
 	if stored != nil {
-		if stored.Type == CredentialOAuth && auth.OAuth != nil {
-			return resolveStoredOAuth(ctx, credentials, providerID, auth.OAuth, *stored, overrides.MinOAuthValidityMs, start)
-		}
+		// A stored OAuth credential has no handler any more: it is unconfigured.
 		if stored.Type == CredentialAPIKey && auth.APIKey != nil {
 			credential := stored
 			if overrides.Env != nil {
@@ -256,7 +213,7 @@ func resolveProviderAuth(ctx context.Context, providerID string, auth ProviderAu
 }
 
 // CheckProviderAuth reports whether a provider's auth is configured without
-// refreshing OAuth or running request-time work where a check exists.
+// running request-time work where a check exists.
 // Mirrors upstream Models.checkAuth for a known provider.
 func CheckProviderAuth(ctx context.Context, providerID string, auth ProviderAuth, credentials CredentialStore, authContext AuthContext) (*AuthCheck, error) {
 	if ctx.Err() != nil {
@@ -267,10 +224,8 @@ func CheckProviderAuth(ctx context.Context, providerID string, auth ProviderAuth
 		return nil, err
 	}
 	if credential != nil && credential.Type == CredentialOAuth {
-		if auth.OAuth == nil {
-			return nil, nil
-		}
-		return &AuthCheck{Source: "OAuth", Type: CredentialOAuth}, nil
+		// A stored OAuth credential has no handler any more: it is unconfigured.
+		return nil, nil
 	}
 	if auth.APIKey == nil {
 		return nil, nil
@@ -305,123 +260,7 @@ func overlayEnvAuthContext(base AuthContext, env map[string]string) AuthContext 
 	}
 }
 
-// resolveStoredOAuth refreshes with double-checked locking: a token with less
-// than the minimum validity remaining locks, re-checks expiry under the lock,
-// refreshes once, and persists the rotated credential before release.
-func resolveStoredOAuth(ctx context.Context, credentials CredentialStore, providerID string, oauth *OAuthAuth, stored Credential, minOAuthValidityMs *float64, start oauthRefreshStarter) (*AuthResult, error) {
-	credential, err := refreshStoredOAuth(ctx, credentials, providerID, oauth, stored, minOAuthValidityMs, start)
-	if err != nil || credential == nil {
-		return nil, err
-	}
-	auth, err := oauth.ToAuth(*credential)
-	if err != nil {
-		return nil, NewModelsError(ModelsErrorOAuth, fmt.Sprintf("OAuth auth derivation failed for %s", providerID), err)
-	}
-	return &AuthResult{Auth: auth, Source: "OAuth"}, nil
-}
-
-// refreshStoredOAuth is resolveStoredOAuth's refresh step: it returns the credential to derive auth from, refreshed under the store's lock when it expires within the minimum validity, or nil when the credential was removed or replaced by a non-OAuth one meanwhile.
-func refreshStoredOAuth(ctx context.Context, credentials CredentialStore, providerID string, oauth *OAuthAuth, stored Credential, minOAuthValidityMs *float64, start oauthRefreshStarter) (*Credential, error) {
-	minimumValidityMs := defaultOAuthMinimumValidityMs
-	if minOAuthValidityMs != nil {
-		minimumValidityMs = math.Max(minimumValidityMs, *minOAuthValidityMs)
-	}
-	expiresSoon := func(credential Credential) bool {
-		return float64(nowMillis())+minimumValidityMs >= credential.ExpiresMillis()
-	}
-	credential := stored
-	if expiresSoon(credential) {
-		// Optimistic check said expired; the authoritative check runs under the lock.
-		post, err := refreshStoredOAuthCredential(ctx, credentials, providerID, oauth, expiresSoon, start)
-		if err != nil {
-			return nil, err
-		}
-		if post == nil || post.Type != CredentialOAuth {
-			return nil, nil
-		}
-		credential = *post
-		// The default window triggers a refresh without imposing a provider
-		// contract. Explicit callers (bearer-token export) require the
-		// requested minimum after the refresh.
-		if minOAuthValidityMs != nil && expiresSoon(credential) {
-			return nil, NewModelsError(ModelsErrorOAuth, fmt.Sprintf("OAuth refresh returned a token that expires too soon for %s", providerID), nil)
-		}
-	}
-	return &credential, nil
-}
-
-// oauthRefreshWork owns the stored-credential refreshes that outlive a cancelled caller and belong to no Models collection. Each is bounded by the store's lock and the fifteen-second refresh timeout.
-var oauthRefreshWork sync.WaitGroup
-
-// oauthRefreshStarter starts a stored-credential refresh that outlives a cancelled caller, and reports false when its owner admits no more work. A Models
-// collection supplies its own owned work, so draining it joins the credential write a cancelled caller leaves behind; the rest start it on oauthRefreshWork.
-type oauthRefreshStarter func(run func()) bool
-
-func startOAuthRefreshWork(run func()) bool {
-	oauthRefreshWork.Go(run)
-	return true
-}
-
-// refreshStoredOAuthCredential refreshes a stored OAuth credential under the credential store's lock and persists the result before the lock is released. needsRefresh is re-checked under the lock, so concurrent callers and processes refresh once.
-// ctx cancels only the wait for the lock. Once a refresh starts, the provider may already have rotated the refresh token, so the refresh and its persistence ignore ctx and are bounded only by the fifteen-second timeout; otherwise a cancelled caller could discard the only valid refresh token. Upstream's callers race the promise with their signal; this call does that itself, so a cancelled caller returns the signal reason ([AbortReason]) while the refresh finishes and persists in the background. It returns nil when the credential was removed or replaced by a non-OAuth one meanwhile.
-// upstream: packages/ai/src/auth/resolve.ts:refreshStoredOAuthCredential
-func refreshStoredOAuthCredential(ctx context.Context, credentials CredentialStore, providerID string, oauth *OAuthAuth, needsRefresh func(Credential) bool, start oauthRefreshStarter) (*Credential, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, AbortReason(ctx)
-	}
-	type outcome struct {
-		credential *Credential
-		err        error
-	}
-	done := make(chan outcome, 1)
-	if !start(func() {
-		credential, err := refreshStoredOAuthLocked(ctx, credentials, providerID, oauth, needsRefresh)
-		done <- outcome{credential, err}
-	}) {
-		return nil, errModelsDraining
-	}
-	select {
-	case result := <-done:
-		return result.credential, result.err
-	case <-ctx.Done():
-		return nil, AbortReason(ctx)
-	}
-}
-
-func refreshStoredOAuthLocked(ctx context.Context, credentials CredentialStore, providerID string, oauth *OAuthAuth, needsRefresh func(Credential) bool) (*Credential, error) {
-	post, err := ModifyCredentialDetached(ctx, credentials, providerID, func(current *Credential) (*Credential, error) {
-		if current == nil || current.Type != CredentialOAuth || !needsRefresh(*current) {
-			return nil, nil // logged out meanwhile, or another process or request refreshed
-		}
-		refreshed, err := refreshOAuthWithTimeout(ctx, oauth, *current)
-		if err != nil {
-			return nil, NewModelsError(ModelsErrorOAuth, fmt.Sprintf("OAuth refresh failed for %s", providerID), err)
-		}
-		return &refreshed, nil
-	})
-	if err != nil {
-		if _, ok := errors.AsType[*ModelsError](err); ok {
-			return nil, err
-		}
-		if ctx.Err() != nil {
-			return nil, AbortReason(ctx)
-		}
-		return nil, NewModelsError(ModelsErrorAuth, fmt.Sprintf("Credential store modify failed for %s", providerID), err)
-	}
-	if post == nil || post.Type != CredentialOAuth {
-		return nil, nil
-	}
-	return post, nil
-}
-
-// RefreshStoredOAuth is [refreshStoredOAuthCredential] for a provider whose OAuth refresh is not an [OAuthAuth] of a Models provider: refreshes the stored OAuth credential under the store's lock when needsRefresh still holds, and persists the result, with the caller's cancellation ending only the wait for the lock. It returns nil when the credential was removed or replaced by a non-OAuth one meanwhile.
-// upstream: packages/ai/src/auth/resolve.ts:refreshStoredOAuthCredential
-func RefreshStoredOAuth(ctx context.Context, credentials CredentialStore, providerID string, oauth *OAuthAuth, needsRefresh func(Credential) bool) (*Credential, error) {
-	return refreshStoredOAuthCredential(ctx, credentials, providerID, oauth, needsRefresh, startOAuthRefreshWork)
-}
-
-// ModifyCredentialDetached is credentials.Modify for a transaction that may rotate a single-use token: ctx cancels only the wait for the store's lock. Once fn starts, a cancelled ctx neither stops fn's store write nor discards its result, so the rotated token is persisted; fn itself must not use ctx for the provider request, which is bounded by [RefreshOAuthDetached]. A ctx that ended before fn started returns [AbortReason]. A caller that returns when ctx ends owns running the transaction to its end, as refreshStoredOAuthCredential's goroutine does.
-// upstream: packages/ai/src/auth/resolve.ts:refreshStoredOAuthCredential (modify under the store's lock; the refresh signal is AbortSignal.timeout only)
+// ModifyCredentialDetached is credentials.Modify with ctx bounding only the wait for the store's lock: once fn starts, a cancelled ctx neither stops fn's store write nor discards its result. A ctx that ended before fn started returns [AbortReason].
 func ModifyCredentialDetached(ctx context.Context, credentials CredentialStore, providerID string, fn func(current *Credential) (*Credential, error)) (*Credential, error) {
 	lockWait, cancelLockWait := context.WithCancelCause(context.WithoutCancel(ctx))
 	defer cancelLockWait(nil)
@@ -436,39 +275,13 @@ func ModifyCredentialDetached(ctx context.Context, credentials CredentialStore, 
 	})
 }
 
-// RefreshOAuthDetached refreshes credential with a signal bounded only by the fifteen-second refresh timeout: ctx's cancellation does not reach the provider, because the request may already have spent the single-use refresh token.
-func RefreshOAuthDetached(ctx context.Context, oauth *OAuthAuth, credential Credential) (Credential, error) {
-	return refreshOAuthWithTimeout(ctx, oauth, credential)
-}
-
-// refreshOAuthWithTimeout refreshes with a signal bounded only by the fifteen-second timeout, which stays live through refresh settlement and GC: ctx's cancellation does not reach the provider.
-// upstream: packages/ai/src/auth/resolve.ts:refreshStoredOAuthCredential (AbortSignal.timeout(DEFAULT_OAUTH_REFRESH_TIMEOUT_MS))
-func refreshOAuthWithTimeout(ctx context.Context, oauth *OAuthAuth, credential Credential) (Credential, error) {
-	return oauth.Refresh(DetachedRefreshContext(ctx), credential)
-}
-
-// DetachedRefreshContext is the signal of a stored-credential refresh: bounded only by the fifteen-second timeout, which stays live through refresh settlement and GC, and marked with [WithOAuthRefreshTimeout]. ctx's cancellation and values do not reach it.
-func DetachedRefreshContext(ctx context.Context) context.Context {
-	refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultOAuthRefreshTimeout)
-	// Cleanup follows the timeout; refresh return and Context-wrapper collection are not cancellation events.
-	context.AfterFunc(refreshCtx, cancel)
-	return WithOAuthRefreshTimeout(refreshCtx, defaultOAuthRefreshTimeout)
-}
-
-type oauthRefreshTimeoutKey struct{}
-
-// WithOAuthRefreshTimeout marks the context of a provider refresh whose signal Pi builds as AbortSignal.timeout(timeout): the caller's cancellation does not reach it (auth/resolve.ts:refreshStoredOAuthCredential). A provider that hands its callback a signal, such as an extension bridge, reads the timeout with OAuthRefreshTimeout.
-func WithOAuthRefreshTimeout(ctx context.Context, timeout time.Duration) context.Context {
-	return context.WithValue(ctx, oauthRefreshTimeoutKey{}, timeout)
-}
-
-// OAuthRefreshTimeout returns the timeout that alone bounds the refresh signal, or ok false when the refresh signal is a caller's cancellation.
-func OAuthRefreshTimeout(ctx context.Context) (timeout time.Duration, ok bool) {
-	timeout, ok = ctx.Value(oauthRefreshTimeoutKey{}).(time.Duration)
-	return timeout, ok
-}
-
 func resolveAPIKey(ctx context.Context, authContext AuthContext, apiKey *APIKeyAuth, providerID string, credential *Credential) (*AuthResult, error) {
+	if apiKey.Resolve == nil {
+		if credential != nil && credential.Key != "" {
+			return &AuthResult{Auth: ModelAuth{APIKey: credential.Key}, Source: "stored credential"}, nil
+		}
+		return nil, nil
+	}
 	result, err := apiKey.Resolve(ctx, APIKeyAuthInput{Ctx: authContext, Credential: credential})
 	if err != nil {
 		return nil, NewModelsError(ModelsErrorAuth, fmt.Sprintf("API key auth failed for provider %s", providerID), err)

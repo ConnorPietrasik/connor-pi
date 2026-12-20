@@ -99,9 +99,7 @@ func firstModelDefinitionFailure(providerID string, provider providerConfig) str
 		if api == "" && defaults != nil {
 			api = string(defaults.ProviderMeta.API)
 		}
-		// An "oauth" provider's base models come from its catalog, which is not loaded when the configuration is read, so only a provider
-		// whose base models are the built-in ones can be judged here.
-		if api == "" && provider.OAuth == nil {
+		if api == "" {
 			return fmt.Sprintf(`Provider %s, model %s: no "api" specified. Set at provider or model level.`, providerID, model.ID)
 		}
 		baseURL := firstModelValue(model.BaseURL, provider.BaseURL)
@@ -124,15 +122,8 @@ func firstModelDefinitionFailure(providerID string, provider providerConfig) str
 func dropUncomposableProviders(config *modelsConfig) []string {
 	var failures []string
 	for providerID, provider := range config.Providers {
-		if provider.OAuth != nil && provider.OAuth.Kind != "" && provider.BaseURL == "" {
-			message := fmt.Sprintf("Provider %s: \"baseUrl\" is required when \"oauth\" is set.", providerID)
-			failures = append(failures, fmt.Sprintf("Provider %q: %s", providerID, message))
-			config.recordComposeFailure(providerID, message)
-			delete(config.Providers, providerID)
-			continue
-		}
 		// upstream: provider-composer.ts applyModelsJson rejects a provider that configures nothing.
-		if len(provider.Models) == 0 && provider.BaseURL == "" && provider.Headers == nil && provider.Compat == nil && len(provider.ModelOverrides) == 0 && provider.APIKey == "" && provider.OAuth == nil && provider.AuthHeader == nil {
+		if len(provider.Models) == 0 && provider.BaseURL == "" && provider.Headers == nil && provider.Compat == nil && len(provider.ModelOverrides) == 0 && provider.APIKey == "" && provider.AuthHeader == nil {
 			message := fmt.Sprintf("Provider %s: must specify \"baseUrl\", \"headers\", \"compat\", \"modelOverrides\", or \"models\".", providerID)
 			failures = append(failures, fmt.Sprintf("Provider %q: %s", providerID, message))
 			config.recordComposeFailure(providerID, message)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/Pi-in-Go/PiG/ai"
 )
 
 func (h *Host) collectProviderObjectLocked(provider *nativeProviderProxy) []*nativeProviderProxy {
@@ -24,7 +23,6 @@ func (h *Host) releaseProviderCallbacks(providers []*nativeProviderProxy) {
 }
 
 // transferProviderOwnershipLocked makes me, delivering on conn, the only extension whose teardown removes provider id. Pi keeps one effective registration per provider (model-runtime.ts:744-766), so a later registrant's acceptance supersedes the earlier owner's cleanup claim.
-// A bridged OAuth login moves with the claim: Pi's merged root keeps the earlier oauth until the latest registrant replaces or unregisters the root (model-runtime.ts:753-797).
 // The returned function tells superseded owners in other processes that their local root is no longer the provider's; call it after releasing h.mu and before the registration completes. retired are the Provider object owners retireNativeProviderLocked already removed, which it tells too.
 func (h *Host) transferProviderOwnershipLocked(me *managedExt, conn *Conn, id string, retired ...*Conn) func() {
 	notify, _ := h.claimProviderOwnershipLocked(me, conn, id, retired...)
@@ -33,38 +31,31 @@ func (h *Host) transferProviderOwnershipLocked(me *managedExt, conn *Conn, id st
 
 // providerOwner is what an extension held of one provider before another extension claimed it.
 type providerOwner struct {
-	ext           *managedExt
-	hadProvider   bool
-	hadOAuthLogin bool
+	ext         *managedExt
+	hadProvider bool
 }
 
 // claimProviderOwnershipLocked is transferProviderOwnershipLocked that also returns undo, which gives the claim back: the previous owners hold the provider again and me holds what it held before. It does nothing once another extension claimed the provider after this claim (me no longer holds it), because that claim already took it from me and stands. Call undo with h.mu held.
 func (h *Host) claimProviderOwnershipLocked(me *managedExt, conn *Conn, id string, retired ...*Conn) (notify func(), undo func()) {
 	superseded := slices.Clone(retired)
-	inheritedOAuth := false
 	var previous []providerOwner
 	for other := range h.generationsLocked() {
 		if other == me {
 			continue
 		}
-		hadProvider, hadOAuth := slices.Contains(other.providerNames, id), slices.Contains(other.oauthProviderNames, id)
-		if hadProvider || hadOAuth {
-			previous = append(previous, providerOwner{ext: other, hadProvider: hadProvider, hadOAuthLogin: hadOAuth})
+		hadProvider := slices.Contains(other.providerNames, id)
+		if hadProvider {
+			previous = append(previous, providerOwner{ext: other, hadProvider: hadProvider})
 		}
 		if otherConn := other.connection(); hadProvider && otherConn != nil && otherConn != conn && !slices.Contains(superseded, otherConn) {
 			superseded = append(superseded, otherConn)
 		}
-		inheritedOAuth = inheritedOAuth || hadOAuth
 		other.providerNames = slices.DeleteFunc(other.providerNames, func(name string) bool { return name == id })
-		other.oauthProviderNames = slices.DeleteFunc(other.oauthProviderNames, func(name string) bool { return name == id })
 		h.endLingerIfEmptyLocked(other)
 	}
-	ownedBefore, oauthBefore := slices.Contains(me.providerNames, id), slices.Contains(me.oauthProviderNames, id)
+	ownedBefore := slices.Contains(me.providerNames, id)
 	if !ownedBefore {
 		me.providerNames = append(me.providerNames, id)
-	}
-	if inheritedOAuth && !oauthBefore {
-		me.oauthProviderNames = append(me.oauthProviderNames, id)
 	}
 	notify = func() {
 		args, _ := json.Marshal(map[string]string{"name": id})
@@ -79,15 +70,9 @@ func (h *Host) claimProviderOwnershipLocked(me *managedExt, conn *Conn, id strin
 		if !ownedBefore {
 			me.providerNames = slices.DeleteFunc(me.providerNames, func(name string) bool { return name == id })
 		}
-		if !oauthBefore {
-			me.oauthProviderNames = slices.DeleteFunc(me.oauthProviderNames, func(name string) bool { return name == id })
-		}
 		for _, owner := range previous {
 			if owner.hadProvider && !slices.Contains(owner.ext.providerNames, id) {
 				owner.ext.providerNames = append(owner.ext.providerNames, id)
-			}
-			if owner.hadOAuthLogin && !slices.Contains(owner.ext.oauthProviderNames, id) {
-				owner.ext.oauthProviderNames = append(owner.ext.oauthProviderNames, id)
 			}
 		}
 	}
@@ -107,11 +92,7 @@ func (h *Host) retireNativeProviderLocked(me *managedExt, conn *Conn, id string)
 			superseded = append(superseded, ownerConn)
 		}
 		provider.owner.providerNames = slices.DeleteFunc(provider.owner.providerNames, func(name string) bool { return name == id })
-		provider.owner.oauthProviderNames = slices.DeleteFunc(provider.owner.oauthProviderNames, func(name string) bool { return name == id })
 		h.endLingerIfEmptyLocked(provider.owner)
-		if provider.declaration.OAuth != nil {
-			ai.UnregisterOAuthProvider(id)
-		}
 		released = append(released, h.collectProviderObjectLocked(provider)...)
 	}
 	return released, superseded

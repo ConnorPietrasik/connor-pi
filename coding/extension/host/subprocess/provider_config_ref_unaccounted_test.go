@@ -27,7 +27,7 @@ func TestProviderConfigRefIsAccountedWhenTheCallIsNotApplied(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rig := newOAuthProxyRig(t)
+			rig := newProxyRig(t)
 			if err := rig.host.xref.bind(rig.me.connection(), rig.me, "author-realm"); err != nil {
 				t.Fatal(err)
 			}

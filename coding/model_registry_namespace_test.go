@@ -2,14 +2,11 @@ package coding
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension"
@@ -196,89 +193,6 @@ func TestRegistryCrossEntryCallbackInheritanceAndReplacement(t *testing.T) {
 	}
 }
 
-func TestRegistryCrossEntryOAuthCallbacksRemainCallable(t *testing.T) {
-	_, services := newAvailabilitySession(t)
-	runtime := services.ModelRuntime()
-	const id = "namespace-oauth"
-	config := namespaceExtensionConfig("old")
-	config.APIKey = ""
-	var calls int
-	config.OAuth = &extension.ProviderOAuth{Name: "Fixture OAuth", GetAPIKey: func(value extension.OAuthCredentials) string {
-		calls++
-		return value.Access
-	}}
-	if err := services.Registry().RegisterExtensionProvider(id, config); err != nil {
-		t.Fatal(err)
-	}
-	if err := services.Auth().Set(id, ai.Credential{Type: ai.CredentialOAuth, Access: "oauth-access", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
-		t.Fatal(err)
-	}
-	if err := runtime.RegisterProvider(id, ProviderConfigInput{Headers: map[string]string{"X-New": "new"}}); err != nil {
-		t.Fatal(err)
-	}
-	auth, err := services.Registry().GetProviderAuth(t.Context(), id)
-	if err != nil || auth == nil || auth.Auth.APIKey != "oauth-access" || calls == 0 {
-		t.Fatalf("retained OAuth callback: auth=%+v calls=%d err=%v", auth, calls, err)
-	}
-}
-
-type refreshContextKey struct{}
-
-func TestRegistryCrossEntryOAuthLifecycleAndModelCallbacks(t *testing.T) {
-	_, services := newAvailabilitySession(t)
-	runtime := services.ModelRuntime()
-	const id = "namespace-oauth-lifecycle"
-	config := namespaceExtensionConfig("old")
-	config.APIKey = ""
-	var loginCalls, refreshCalls, projectionCalls atomic.Int64
-	credential := func(access string) extension.OAuthCredentials {
-		return extension.OAuthCredentials{Access: access, Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}
-	}
-	config.OAuth = &extension.ProviderOAuth{Name: "Fixture OAuth",
-		Login: func(extension.OAuthLoginCallbacks) (extension.OAuthCredentials, error) {
-			loginCalls.Add(1)
-			return credential("login-access"), nil
-		},
-		RefreshToken: func(ctx context.Context, _ extension.OAuthCredentials) (extension.OAuthCredentials, error) {
-			refreshCalls.Add(1)
-			// types.ts:1944: refreshToken receives the refresh's AbortSignal.
-			if ctx.Value(refreshContextKey{}) != "caller" {
-				return extension.OAuthCredentials{}, errors.New("refreshToken did not receive the caller's context")
-			}
-			return credential("refreshed-access"), nil
-		},
-		GetAPIKey: func(value extension.OAuthCredentials) string { return value.Access },
-		ModifyModels: func(_ []extension.Model, _ extension.OAuthCredentials) ([]extension.Model, error) {
-			projectionCalls.Add(1)
-			return []extension.Model{nativeCompatModel("oauth-model", id, "https://example.invalid/v1")}, nil
-		},
-	}
-	if err := services.Registry().RegisterExtensionProvider(id, config); err != nil {
-		t.Fatal(err)
-	}
-	if err := runtime.RegisterProvider(id, ProviderConfigInput{Headers: map[string]string{"X-One": "one"}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := services.Registry().RegisterExtensionProvider(id, extension.ProviderConfig{Headers: map[string]string{"X-Two": "two"}}); err != nil {
-		t.Fatal(err)
-	}
-	logged, err := runtime.Login(t.Context(), id, ai.CredentialOAuth, ai.AuthInteraction{})
-	if err != nil || logged.Type != ai.CredentialOAuth || logged.Access != "login-access" || loginCalls.Load() != 1 {
-		t.Fatalf("login=%+v calls=%d err=%v", logged, loginCalls.Load(), err)
-	}
-	if runtime.GetModel(id, "oauth-model") == nil || projectionCalls.Load() == 0 {
-		t.Fatal("legacy model projection callback was lost")
-	}
-	logged.Expires = time.Now().Add(-time.Hour).UnixMilli()
-	if err := services.Auth().Set(id, logged); err != nil {
-		t.Fatal(err)
-	}
-	auth, err := services.Registry().GetProviderAuth(context.WithValue(t.Context(), refreshContextKey{}, "caller"), id)
-	if err != nil || auth == nil || auth.Auth.APIKey != "refreshed-access" || refreshCalls.Load() != 1 {
-		t.Fatalf("refresh auth=%+v calls=%d err=%v", auth, refreshCalls.Load(), err)
-	}
-}
-
 func TestRegistryFailedReplacementLeavesNativeOwnerIntact(t *testing.T) {
 	_, services := newAvailabilitySession(t)
 	runtime := services.ModelRuntime()
@@ -368,33 +282,3 @@ func TestRegistryRuntimeMetadataUpdateRetainsExtensionDefinition(t *testing.T) {
 	}
 }
 
-// upstream: packages/ai/src/utils/oauth/types.ts OAuthCredentials (`refresh`, `access`, `expires` and `[key: string]: unknown`) is what an extension's ProviderConfig.oauth getApiKey/refreshToken/modifyModels callbacks receive (types.ts:1944-1950).
-func TestExtensionOAuthCallbacksReceiveTheStoredOAuthCredentials(t *testing.T) {
-	_, services := newAvailabilitySession(t)
-	runtime := services.ModelRuntime()
-	const id = "namespace-oauth-credentials"
-	config := namespaceExtensionConfig("old")
-	config.APIKey = ""
-	var seen extension.OAuthCredentials
-	config.OAuth = &extension.ProviderOAuth{Name: "Fixture OAuth", GetAPIKey: func(value extension.OAuthCredentials) string {
-		seen = value
-		return value.Access
-	}}
-	if err := services.Registry().RegisterExtensionProvider(id, config); err != nil {
-		t.Fatal(err)
-	}
-	expires := time.Now().Add(time.Hour).UnixMilli()
-	stored := ai.Credential{Type: ai.CredentialOAuth, Access: "stored-access", Refresh: "stored-refresh", Expires: expires, Extra: map[string]json.RawMessage{"tenant": json.RawMessage(`"t1"`)}}
-	if err := services.Auth().Set(id, stored); err != nil {
-		t.Fatal(err)
-	}
-	if err := runtime.RegisterProvider(id, ProviderConfigInput{Headers: map[string]string{"X-New": "new"}}); err != nil {
-		t.Fatal(err)
-	}
-	if auth, err := services.Registry().GetProviderAuth(t.Context(), id); err != nil || auth == nil || auth.Auth.APIKey != "stored-access" {
-		t.Fatalf("provider auth = %+v, err = %v", auth, err)
-	}
-	if seen.Access != "stored-access" || seen.Refresh != "stored-refresh" || seen.Expires != expires || string(seen.Extra["tenant"]) != `"t1"` {
-		t.Fatalf("callback received %+v, want the stored access, refresh, expires and provider-owned extra field", seen)
-	}
-}

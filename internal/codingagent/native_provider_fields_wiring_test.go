@@ -224,7 +224,6 @@ var providerConfigRoutedFindings = map[string]string{}
 // providerConfigConsumed are ProviderConfig fields the registry consumes into
 // another form instead of keeping them under their own name.
 var providerConfigConsumed = map[string]string{
-	"OAuth.UsesCallbackServer": "retained for source compatibility only; Pi's auth flows ignore it (types.ts:1937-1938)",
 }
 
 // fillAll sets every exported leaf: strings to "probe-<path>", numbers to 7,
@@ -361,7 +360,7 @@ func TestProviderConfigRegistrationKeepsEveryField(t *testing.T) {
 		stageFound := map[string]string{}
 		check := func(stage string) {
 			registry.mu.RLock()
-			got, ok := registry.dynamic["probe-config"]
+			_, ok := registry.dynamic["probe-config"]
 			registry.mu.RUnlock()
 			if input := registry.GetRegisteredProviderConfig("probe-config"); input != nil {
 				compareFields(reflect.ValueOf(config), reflect.ValueOf(*input), "", stageFound, stage)
@@ -370,13 +369,6 @@ func TestProviderConfigRegistrationKeepsEveryField(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s %s: the registry lost the provider", path, stage)
 			}
-			// A configuration keeps its OAuth discovery metadata in OAuth and the login callbacks beside it.
-			compareFields(reflect.ValueOf(config), reflect.ValueOf(got), "", stageFound, stage, "OAuth")
-			if got.oauthCallbacks == nil {
-				stageFound["OAuth"] = stage + ": OAuth was dropped"
-				return
-			}
-			compareFields(reflect.ValueOf(config.OAuth), reflect.ValueOf(got.oauthCallbacks), "OAuth", stageFound, stage)
 		}
 		if err := registry.RegisterExtensionProvider("probe-config", config); err != nil {
 			t.Fatal(err)

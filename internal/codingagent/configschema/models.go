@@ -96,7 +96,6 @@ func providerConfigSchema(parts modelSchemaParts) *Schema {
 		Optional("baseUrl", nonEmptyString(D("API base URL. Also applies to the provider's built-in models."))),
 		Optional("apiKey", nonEmptyString(D(`Literal key, "$NAME" environment interpolation, or "!command" output.`))),
 		Optional("api", nonEmptyString(D(`API for the provider's models, such as "openai-completions", "openai-responses", "anthropic-messages", or "google-generative-ai".`))),
-		Optional("oauth", Literal("radius", D("OAuth login flow. Requires baseUrl."))),
 		Optional("headers", parts.headers),
 		Optional("compat", parts.compat),
 		Optional("authHeader", Boolean(Default(false), D("Whether to send the resolved API key as Authorization: Bearer."))),

@@ -114,36 +114,3 @@ func TestCredentialCustomJSONRetainsUTF16Payload(t *testing.T) {
 	}
 }
 
-func TestOAuthCredentialCustomJSONRetainsUTF16Payload(t *testing.T) {
-	high, low := jsstring.FromUTF16([]uint16{0xd800}), jsstring.FromUTF16([]uint16{0xdc00})
-	want := OAuthCredentials{
-		Access: high, Refresh: low, ProjectID: "project-" + high, AccountID: "account-" + low, Scope: high + low,
-		Extra: map[string]json.RawMessage{high: json.RawMessage(`"\udc00"`), "\ufffd": json.RawMessage(`"replacement"`)},
-	}
-	encoded, err := json.Marshal(want)
-	if err != nil || !utf8.Valid(encoded) || !json.Valid(encoded) {
-		t.Fatalf("encode=%q, %v", encoded, err)
-	}
-	var decoded OAuthCredentials
-	if err := json.Unmarshal(encoded, &decoded); err != nil {
-		t.Fatal(err)
-	}
-	// Adjacent surrogate halves are the same UTF-16 string as their scalar encoding.
-	want.Scope = jsstring.Canonical(want.Scope)
-	// The decoded property order is compared separately: the store writes the discriminator after the flow's properties, as Pi's { ...credential, type: "oauth" } does.
-	if wantOrder := []string{"access", "accountId", "expires", "projectId", "refresh", "scope", high, "\ufffd"}; !reflect.DeepEqual(decoded.order.keys, wantOrder) {
-		t.Fatalf("decoded order=%q want %q", decoded.order.keys, wantOrder)
-	}
-	content := decoded
-	content.order = credentialKeyOrder{}
-	if !reflect.DeepEqual(content, want) {
-		t.Fatalf("OAuth round trip=%#v want=%#v", decoded, want)
-	}
-	converted, err := credentialFromOAuth(decoded)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if converted.Type != CredentialOAuth || converted.Access != high || converted.Refresh != low || !reflect.DeepEqual(converted.Extra, want.Extra) {
-		t.Fatalf("credential conversion=%#v want fields=%#v", converted, want)
-	}
-}

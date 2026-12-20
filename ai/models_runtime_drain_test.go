@@ -108,54 +108,6 @@ func TestModelsDrainDoesNotWaitForAStreamsAuthCallback(t *testing.T) {
 	})
 }
 
-// The credential a cancelled stream's auth resolution was refreshing is persisted by work that outlives the stream; the owner that removes the credential
-// store's directory after Drain needs that write joined.
-func TestModelsDrainJoinsTheCredentialWriteOfACancelledStream(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		credentials := NewInMemoryCredentialStore()
-		modelsRuntimePut(t, credentials, "p1", Credential{Type: CredentialOAuth, Access: "old", Refresh: "old-refresh", Expires: 0})
-		refreshStarted, releaseRefresh := make(chan struct{}), make(chan struct{})
-		oauth := modelsRuntimeOAuth()
-		oauth.Refresh = func(_ context.Context, credential Credential) (Credential, error) {
-			close(refreshStarted)
-			<-releaseRefresh
-			credential.Access, credential.Refresh = "new", "new-refresh"
-			credential.Expires = time.Now().Add(time.Minute).UnixMilli()
-			return credential, nil
-		}
-		models := CreateModels(CreateModelsOptions{Credentials: credentials})
-		models.SetProvider(modelsRuntimeProvider(modelsRuntimeProviderInput{id: "p1", auth: &ProviderAuth{OAuth: oauth}}))
-		streamCtx, cancelStream := context.WithCancel(t.Context())
-		streamed := make(chan struct{})
-		go func() {
-			models.CompleteSimple(streamCtx, modelsRuntimeModel("p1", "model-a"), modelsRuntimeContext())
-			close(streamed)
-		}()
-		<-refreshStarted
-		cancelStream()
-		<-streamed
-
-		drained := drainStarted(models)
-		synctest.Wait()
-		if isClosed(drained) {
-			t.Error("Drain returned while the credential write a cancelled stream started was still running")
-		}
-		close(releaseRefresh)
-		synctest.Wait()
-		if !isClosed(drained) {
-			t.Error("Drain did not return once the credential write finished")
-		}
-		got, err := credentials.Read(t.Context(), "p1")
-		if err != nil || got == nil || got.Refresh != "new-refresh" {
-			t.Errorf("credential=%+v err=%v; want the rotated refresh token written before Drain returned", got, err)
-		}
-		<-drained
-		models.Close()
-	})
-}
-
-// Drain has begun when it starts waiting: a refresh that starts while it waits for another provider's work starts no provider work, so the wait cannot grow
-// and no worker is added to the group Drain is waiting on.
 func TestModelsRefreshStartsNoProviderWorkOnceDrainBegan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var lateCalls atomic.Int32

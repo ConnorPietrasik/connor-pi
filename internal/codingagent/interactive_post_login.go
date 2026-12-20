@@ -109,10 +109,17 @@ func (m *InteractiveMode) completeProviderAuthentication(providerID, providerNam
 	}
 }
 
-func (m *InteractiveMode) oauthSignedInLabel(providerID, providerName string) string {
-	if auth := m.providerAuth(providerID); auth.OAuth != nil && auth.OAuth.SignedInLabel != "" {
-		return auth.OAuth.SignedInLabel
+func catalogRefreshWarning(actionLabel string, result CatalogRefreshResult) string {
+	switch {
+	case result.Aborted:
+		return actionLabel + ", but its model catalog refresh timed out; using cached models."
+	case len(result.Errors) > 0:
+		return actionLabel + ", but its model catalog could not be refreshed; using cached models."
 	}
+	return ""
+}
+
+func (m *InteractiveMode) oauthSignedInLabel(_ string, providerName string) string {
 	return "Logged in to " + providerName
 }
 

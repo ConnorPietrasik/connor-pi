@@ -580,27 +580,3 @@ func TestSubprocessEventPatching(t *testing.T) {
 		t.Errorf("input transform = %q, want %q", tf.Text, "use <hidden> now")
 	}
 }
-
-func TestHostLoadInProcessUsesRuntimeOAuthRegistration(t *testing.T) {
-	ai.ResetOAuthProviders()
-	t.Cleanup(ai.ResetOAuthProviders)
-	ext := sdk.New("fused-oauth")
-	ext.RegisterProvider("fused-login", sdk.ProviderConfig{
-		"name": "Fused Login",
-		"oauth": &sdk.OAuthProvider{Name: "Fused Login", Login: func(*sdk.OAuthLoginCallbacks) (sdk.OAuthCredentials, error) {
-			return sdk.OAuthCredentials{}, nil
-		}},
-	})
-	host := subprocess.NewHost(t.TempDir())
-	defer host.Shutdown("test done")
-	if _, err := host.LoadInProcess(t.Context(), subprocess.ExtConfig{Name: "fused-oauth", Enabled: true}, ext.RunWithConn); err != nil {
-		t.Fatal(err)
-	}
-	if got := host.OAuthProviderNames("fused-oauth"); len(got) != 1 || got[0] != "fused-login" {
-		t.Fatalf("fused OAuth providers = %v", got)
-	}
-	provider, ok := ai.GetOAuthProvider("fused-login")
-	if !ok || provider.Name() != "Fused Login" {
-		t.Fatalf("fused runtime provider = %#v, %t", provider, ok)
-	}
-}

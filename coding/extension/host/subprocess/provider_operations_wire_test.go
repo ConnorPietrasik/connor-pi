@@ -17,37 +17,24 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// providerOperationRig runs one in-process Go extension that registers the provider "dyn" with a refreshModels and an oauth.modifyModels, and hands back the callbacks the host wired for it.
+// providerOperationRig runs one in-process Go extension that registers the provider "dyn" with a refreshModels and hands back the callbacks the host wired for it.
 type providerOperationRig struct {
 	refresh func(extension.RefreshModelsContext) ([]extension.ProviderModelConfig, error)
-	modify  func([]extension.Model, extension.OAuthCredentials) ([]extension.Model, error)
 	conn    chan net.Conn
 
 	mu     sync.Mutex
 	frames map[string][]json.RawMessage // request method -> Args of each such request the host wrote
 }
 
-func newProviderOperationRig(t *testing.T, refreshModels sdk.ProviderRefreshModelsFunc, modify func([]map[string]any, sdk.OAuthCredentials) ([]map[string]any, error)) *providerOperationRig {
+func newProviderOperationRig(t *testing.T, refreshModels sdk.ProviderRefreshModelsFunc) *providerOperationRig {
 	t.Helper()
 	rig := &providerOperationRig{conn: make(chan net.Conn, 1), frames: map[string][]json.RawMessage{}}
 	if refreshModels == nil {
 		refreshModels = func(sdk.RefreshModelsContext) ([]map[string]any, error) { return nil, nil }
 	}
-	if modify == nil {
-		modify = func(models []map[string]any, _ sdk.OAuthCredentials) ([]map[string]any, error) { return models, nil }
-	}
 	ext := sdk.New("probe")
 	ext.RegisterProvider("dyn", sdk.ProviderConfig{"api": "dyn-api", "baseUrl": "https://dyn.test/v1", "apiKey": "k",
-		"models": []any{map[string]any{"id": "a", "name": "A", "reasoning": false, "input": []string{"text"}, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}, "contextWindow": 1000, "maxTokens": 100}},
-		"oauth": &sdk.OAuthProvider{
-			Name: "Dynamic OAuth",
-			Login: func(*sdk.OAuthLoginCallbacks) (sdk.OAuthCredentials, error) {
-				return sdk.OAuthCredentials{Access: "login"}, nil
-			},
-			RefreshToken: func(creds sdk.OAuthCredentials) (sdk.OAuthCredentials, error) { return creds, nil },
-			GetAPIKey:    func(creds sdk.OAuthCredentials) string { return creds.Access },
-			ModifyModels: modify,
-		},
+		"models":        []any{map[string]any{"id": "a", "name": "A", "reasoning": false, "input": []string{"text"}, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}, "contextWindow": 1000, "maxTokens": 100}},
 		"refreshModels": refreshModels})
 	host := NewHost(t.TempDir())
 	t.Cleanup(func() { host.Shutdown("test done") })
@@ -72,9 +59,6 @@ func newProviderOperationRig(t *testing.T, refreshModels sdk.ProviderRefreshMode
 		if cfg.RefreshModels != nil {
 			rig.refresh = cfg.RefreshModels
 		}
-		if cfg.OAuth != nil && cfg.OAuth.ModifyModels != nil {
-			rig.modify = cfg.OAuth.ModifyModels
-		}
 		return nil
 	}, func(string) {})
 	if _, err := host.LoadInProcess(t.Context(), ExtConfig{Name: "probe", Path: "/ext/probe.go", Enabled: true}, func(conn net.Conn) error { rig.conn <- conn; return ext.RunWithConn(conn) }); err != nil {
@@ -83,8 +67,8 @@ func newProviderOperationRig(t *testing.T, refreshModels sdk.ProviderRefreshMode
 	applyQueuedRegistrations(host)
 	rig.mu.Lock()
 	defer rig.mu.Unlock()
-	if rig.refresh == nil || rig.modify == nil {
-		t.Fatalf("the host wired refreshModels = %v and oauth.modifyModels = %v", rig.refresh != nil, rig.modify != nil)
+	if rig.refresh == nil {
+		t.Fatal("the host did not wire refreshModels")
 	}
 	return rig
 }
@@ -108,7 +92,7 @@ func TestRefreshModelsRequestKeepsPisMemberOrder(t *testing.T) {
 			return nil, err
 		}
 		return nil, nil
-	}), nil)
+	}))
 	force := true
 	checkedAt := 77.0
 	_, err := rig.refresh(ai.RefreshModelsContext{
@@ -136,7 +120,7 @@ func TestRefreshModelsRequestKeepsPisMemberOrder(t *testing.T) {
 
 // A context with no credential, stored catalog, force or base URL leaves those members out, as JSON.stringify drops what Pi has undefined (the Node runtime sets them undefined); a force of false is a value and stays.
 func TestRefreshModelsRequestWithoutOptionalMembers(t *testing.T) {
-	rig := newProviderOperationRig(t, sdk.ProviderRefreshModelsFunc(func(sdk.RefreshModelsContext) ([]map[string]any, error) { return nil, nil }), nil)
+	rig := newProviderOperationRig(t, sdk.ProviderRefreshModelsFunc(func(sdk.RefreshModelsContext) ([]map[string]any, error) { return nil, nil }))
 	notForced := false
 	for _, refreshContext := range []extension.RefreshModelsContext{{}, {Force: &notForced}} {
 		refreshContext.Signal = t.Context()
@@ -180,11 +164,7 @@ func TestProviderRequestsOnAConnectionNotYetStarted(t *testing.T) {
 	go func() { _, _ = io.Copy(io.Discard, server) }()
 	conn := NewConn("dyn", client)
 	me := withConn(&managedExt{config: ExtConfig{Name: "dyn"}}, conn)
-	done := make(chan error, 2)
-	go func() {
-		_, err := providerModifyModels(me, "dyn")(providerOperationModels(), extension.OAuthCredentials{Access: "tok"})
-		done <- err
-	}()
+	done := make(chan error, 1)
 	go func() {
 		_, err := (&Host{}).providerRefreshModels(me, "dyn")(extension.RefreshModelsContext{Publish: func(ai.ModelsPublication) (bool, error) { return true, nil }})
 		done <- err
@@ -198,7 +178,7 @@ func TestProviderRequestsOnAConnectionNotYetStarted(t *testing.T) {
 	conn.Start(ctx)
 	cancel()
 	_ = server.Close()
-	for range 2 {
+	for range 1 {
 		select {
 		case err := <-done:
 			if err == nil {
@@ -211,51 +191,6 @@ func TestProviderRequestsOnAConnectionNotYetStarted(t *testing.T) {
 	<-conn.Done()
 }
 
-// When the host closes the connection of an extension (a reload, a disable, shutdown) while oauth.modifyModels runs, the model listing's error is the connection's, "connection closed", as it was when the request ran under no context, not the lifetime's cancellation.
-func TestModifyModelsHostCloseIsTheConnectionsError(t *testing.T) {
-	conn, me := providerOperationConn(t)
-	done := make(chan error, 1)
-	go func() {
-		_, err := providerModifyModels(me, "dyn")(providerOperationModels(), extension.OAuthCredentials{Access: "tok"})
-		done <- err
-	}()
-	awaitPendingRequest(t, conn)
-	_ = conn.Close("test")
-	requireConnectionClosed(t, "modifyModels", done)
-}
-
-// awaitPendingRequest returns once a request is in flight on the connection.
-func awaitPendingRequest(t *testing.T, conn *Conn) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		conn.pendingMu.Lock()
-		requests := len(conn.pending)
-		conn.pendingMu.Unlock()
-		if requests > 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the request never reached the connection")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-// requireConnectionClosed waits for the operation's error and requires the connection's own, "connection closed", and not the lifetime's context.Canceled. Which error value carries the text depends on how far the request had got when Close ran (the remote error Close answers a pending request with, or the plain error of a request whose frame the writer abandoned), as it does for a request under no lifetime; TestConnectionEndedIsTheConnectionsRemoteError pins the type connectionEnded returns.
-func requireConnectionClosed(t *testing.T, operation string, done <-chan error) {
-	t.Helper()
-	select {
-	case err := <-done:
-		if err == nil || err.Error() != "connection closed" || errors.Is(err, context.Canceled) {
-			t.Fatalf("%s after the host closed the connection = %#v, want \"connection closed\"", operation, err)
-		}
-	case <-time.After(15 * time.Second):
-		t.Fatalf("%s did not return after the host closed the connection", operation)
-	}
-}
-
-// connectionEnded turns the cancellation of an ended lifetime into what Close answers a request waiting on the connection, the remote error "connection closed" (errors.As matches it as before), or the failure that stopped the connection, and leaves every other error, and the cancellation of a lifetime still running, alone.
 func TestConnectionEndedIsTheConnectionsRemoteError(t *testing.T) {
 	conn := NewConn("dyn", nil)
 	other := errors.New("other")
@@ -292,7 +227,7 @@ func TestRefreshModelsSignalCancelsTheRequest(t *testing.T) {
 		<-r.Signal.Done()
 		close(aborted)
 		return nil, r.Signal.Err()
-	}), nil)
+	}))
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
@@ -329,30 +264,33 @@ func TestRefreshModelsWithoutSignalEndsWithTheConnection(t *testing.T) {
 	requireConnectionClosed(t, "a refresh without a Signal", done)
 }
 
-// Pi's oauth.modifyModels takes (models, credentials) and no AbortSignal (types.ts:2034) and runs inside the synchronous getAllModels (provider-composer.ts:566-575), so nothing cancels it but
-// the end of the extension: the request ends, with an error, when the extension's connection ends, and leaves no goroutine behind.
-func TestModifyModelsEndsWithTheConnection(t *testing.T) {
-	started := make(chan struct{})
-	release := make(chan struct{})
-	rig := newProviderOperationRig(t, nil, func(models []map[string]any, _ sdk.OAuthCredentials) ([]map[string]any, error) {
-		close(started)
-		<-release
-		return models, nil
-	})
-	t.Cleanup(func() { close(release) })
-	done := make(chan error, 1)
-	go func() {
-		_, err := rig.modify([]extension.Model{&ai.Model{ID: "a", DisplayName: "A", Input: []string{"text"}, ProviderMeta: ai.ProviderMetadata{ProviderID: "dyn", API: "dyn-api", BaseURL: "https://dyn.test/v1"}}}, extension.OAuthCredentials{Access: "tok"})
-		done <- err
-	}()
-	<-started
-	_ = (<-rig.conn).Close()
+// awaitPendingRequest returns once a request is in flight on the connection.
+func awaitPendingRequest(t *testing.T, conn *Conn) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		conn.pendingMu.Lock()
+		requests := len(conn.pending)
+		conn.pendingMu.Unlock()
+		if requests > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the request never reached the connection")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// requireConnectionClosed waits for the operation's error and requires the connection's own, "connection closed".
+func requireConnectionClosed(t *testing.T, operation string, done <-chan error) {
+	t.Helper()
 	select {
 	case err := <-done:
-		if err == nil {
-			t.Fatal("modifyModels whose extension connection closed returned no error")
+		if err == nil || err.Error() != "connection closed" || errors.Is(err, context.Canceled) {
+			t.Fatalf("%s after the host closed the connection = %#v, want \"connection closed\"", operation, err)
 		}
 	case <-time.After(15 * time.Second):
-		t.Fatal("modifyModels did not return after the extension's connection closed")
+		t.Fatalf("%s did not return after the host closed the connection", operation)
 	}
 }

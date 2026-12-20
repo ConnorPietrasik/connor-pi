@@ -347,8 +347,6 @@ type SlashContext struct {
 	ProbeImageFallback     func() (string, error)
 	ProbeCancellableLoader func() (string, error)
 	ProbeSelectList        func() (string, error)
-	ProbeOAuthShared       func() (string, error)
-	ProbeOAuthCallbackPage func() (string, error)
 
 	// Provider metadata and modal callbacks for /login and /logout.
 	LoginProviders     func() []tui.OAuthProvider
@@ -690,9 +688,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 			BuiltinSlashCommand{Name: "probe-image-fallback", Description: "Parity harness image fallback probe", Handler: probeImageFallbackHandler},
 			BuiltinSlashCommand{Name: "probe-cancellable-loader", Description: "Parity harness cancellable loader probe", Handler: probeCancellableLoaderHandler},
 			BuiltinSlashCommand{Name: "probe-select-list", Description: "Parity harness SelectList probe", Handler: probeSelectListHandler},
-			BuiltinSlashCommand{Name: "probe-oauth-shared", Description: "Parity harness OAuth shared probe", Handler: probeOAuthSharedHandler},
-			BuiltinSlashCommand{Name: "probe-oauth-callback-page", Description: "Parity harness OAuth callback page probe", Handler: probeOAuthCallbackPageHandler},
-			BuiltinSlashCommand{Name: "probe-oauth-xai", Description: "Parity harness xAI OAuth probe", Handler: probeOAuthXaiHandler},
 		)
 	}
 	return cmds
@@ -746,39 +741,6 @@ func probeCancellableLoaderHandler(sc *SlashContext) error {
 		return fmt.Errorf("cancellable loader probe unavailable")
 	}
 	out, err := sc.ProbeCancellableLoader()
-	if err != nil {
-		return err
-	}
-	sc.Append(out)
-	return nil
-}
-
-func probeOAuthSharedHandler(sc *SlashContext) error {
-	if sc.ProbeOAuthShared == nil {
-		return fmt.Errorf("oauth shared probe unavailable")
-	}
-	out, err := sc.ProbeOAuthShared()
-	if err != nil {
-		return err
-	}
-	sc.Append(out)
-	return nil
-}
-
-func probeOAuthCallbackPageHandler(sc *SlashContext) error {
-	if sc.ProbeOAuthCallbackPage == nil {
-		return fmt.Errorf("oauth callback page probe unavailable")
-	}
-	out, err := sc.ProbeOAuthCallbackPage()
-	if err != nil {
-		return err
-	}
-	sc.Append(out)
-	return nil
-}
-
-func probeOAuthXaiHandler(sc *SlashContext) error {
-	out, err := probeOAuthXai()
 	if err != nil {
 		return err
 	}

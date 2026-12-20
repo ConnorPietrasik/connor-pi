@@ -21,8 +21,8 @@ func clearAuthEnvForNoAuthTest(t *testing.T) {
 	}
 	for _, key := range []string{
 		"OLLAMA_HOST",
-		ai.AnthropicFederationRuleIDEnv, ai.AnthropicOrganizationIDEnv, ai.AnthropicIdentityTokenFileEnv,
-		ai.AnthropicServiceAccountIDEnv, ai.AnthropicWorkspaceIDEnv,
+		"ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID", "ANTHROPIC_IDENTITY_TOKEN_FILE",
+		"ANTHROPIC_SERVICE_ACCOUNT_ID", "ANTHROPIC_WORKSPACE_ID",
 	} {
 		t.Setenv(key, "")
 	}

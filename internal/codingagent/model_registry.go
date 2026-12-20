@@ -109,9 +109,6 @@ type providerConfig struct {
 	AuthHeader     *bool                        `json:"authHeader,omitempty"`
 	Models         []modelDefinition            `json:"models,omitempty"`
 	ModelOverrides map[string]modelOverrideJSON `json:"modelOverrides,omitempty"`
-	// OAuth is the serializable discovery metadata; oauthCallbacks retains native callback values while this legacy registration owns the namespace.
-	OAuth          *oauthProviderConfig `json:"oauth,omitempty"`
-	oauthCallbacks *extension.ProviderOAuth
 	// Insecure skips TLS verification for this provider's endpoint. Opt-in,
 	// for self-signed/internal-CA on-prem gateways.
 	// pig additive (D36): additive optional field; no upstream equivalent. It has three states: nil (omitted), false and true. A re-registration's
@@ -121,23 +118,6 @@ type providerConfig struct {
 
 // optedIn is whether a layer's three-state insecure setting opts in: an omitted or false setting verifies certificates.
 func optedIn(setting *bool) bool { return setting != nil && *setting }
-
-// oauthProviderConfig contains serializable OAuth discovery/filtering metadata. Callback values are retained separately.
-type oauthProviderConfig struct {
-	Name     string `json:"name,omitempty"`
-	Kind     string `json:"-"`
-	HasLogin bool   `json:"hasLogin,omitempty"`
-}
-
-func (config *oauthProviderConfig) UnmarshalJSON(data []byte) error {
-	var kind string
-	if json.Unmarshal(data, &kind) == nil {
-		config.Kind = kind
-		return nil
-	}
-	type plain oauthProviderConfig
-	return json.Unmarshal(data, (*plain)(config))
-}
 
 // modelDefinition is a custom model entry within a provider.
 // Matches upstream ModelDefinitionSchema.
@@ -706,7 +686,7 @@ func findModelDefinition(models []modelDefinition, modelID string) (modelDefinit
 }
 
 func providerHasDefaults(provider providerConfig) bool {
-	return provider.BaseURL != "" || provider.APIKey != "" || provider.API != "" || provider.Compat != nil || len(provider.Headers) > 0 || provider.AuthHeader != nil || provider.OAuth != nil
+	return provider.BaseURL != "" || provider.APIKey != "" || provider.API != "" || provider.Compat != nil || len(provider.Headers) > 0 || provider.AuthHeader != nil
 }
 
 // ResolveGeneratedModel layers provider configuration and a matching model override onto one generated model.
@@ -986,7 +966,7 @@ func (r *ModelRegistry) RegisterExtensionProvider(name string, configMap extensi
 		r.upsertRegisteredProviderLocked(name, provider)
 		r.noteRegistrationLocked(name, false)
 		effective := r.dynamic[name]
-		provisional = registrationAuth(effective.OAuth != nil, effective.APIKey)
+		provisional = registrationAuth(false, effective.APIKey)
 	}, func() { r.syncRegistration(name, provisional) })
 	return nil
 }
@@ -1059,17 +1039,10 @@ func providerConfigFromRegistration(configMap extension.ProviderConfig) (provide
 	if configMap.Headers != nil && provider.Headers == nil {
 		provider.Headers = map[string]*string{}
 	}
-	if configMap.OAuth != nil {
-		if provider.OAuth == nil {
-			provider.OAuth = &oauthProviderConfig{}
-		}
-		provider.OAuth.HasLogin = true
-	}
 	provider.StreamSimple = configMap.StreamSimple
 	provider.RefreshModels = configMap.RefreshModels
 	provider.Images = configMap.Images
 	provider.Classifiers = configMap.Classifiers
-	provider.oauthCallbacks = configMap.OAuth
 	return provider, true
 }
 
@@ -1187,10 +1160,6 @@ func (r *ModelRegistry) upsertRegisteredProviderLocked(name string, incoming pro
 	}
 	if incoming.Compat != nil {
 		existing.Compat = incoming.Compat
-	}
-	if incoming.OAuth != nil {
-		existing.OAuth = incoming.OAuth
-		existing.oauthCallbacks = incoming.oauthCallbacks
 	}
 	r.dynamic[name] = existing
 }
@@ -1645,15 +1614,13 @@ func (r *ModelRegistry) GetProviderDisplayName(providerID string) string {
 		if prov.Name != "" {
 			return prov.Name
 		}
-		if prov.OAuth != nil && prov.OAuth.Name != "" {
-			return prov.OAuth.Name
-		}
 	}
 	return ai.ProviderDisplayName(providerID)
 }
 
 func (r *ModelRegistry) hasConfiguredAuthLocked(ctx context.Context, providerID string, prov *providerConfig) bool {
-	if r.storedOAuthWithoutMethod(ctx, providerID, prov) {
+	// A stored OAuth credential has no handler any more: it is unconfigured.
+	if credential := r.storedCredentialLocked(ctx, providerID); credential != nil && credential.Type == ai.CredentialOAuth {
 		return false
 	}
 	// Explicit authHeader:false declares an endpoint that does not require an
@@ -1665,20 +1632,8 @@ func (r *ModelRegistry) hasConfiguredAuthLocked(ctx context.Context, providerID 
 	if prov.APIKey != "" && configvalue.IsConfigValueConfigured(prov.APIKey, r.providerEnvIn(ctx, providerID)) {
 		return true
 	}
-	// OAuth registration present → check stored credentials.
-	if prov.OAuth != nil && prov.OAuth.HasLogin {
-		return r.hasStoredOAuth(ctx, providerID)
-	}
 	// Fall back to a stored credential or env-based auth.
 	return r.checkProviderAuth(ctx, providerID)
-}
-
-func (r *ModelRegistry) hasStoredOAuth(ctx context.Context, providerID string) bool {
-	if r.credentialStore == nil {
-		return false
-	}
-	cred, err := r.credentialStore.Read(ctx, providerID)
-	return err == nil && cred != nil && cred.Type == "oauth"
 }
 
 // hasStoredCredential reports any stored credential for providerID. Upstream checkAuth treats a stored api_key or oauth credential as configured auth.
@@ -1698,7 +1653,7 @@ func (r *ModelRegistry) hasStoredCredential(providerID string) bool {
 func (r *ModelRegistry) checkProviderAuth(ctx context.Context, providerID string) bool {
 	credential := r.storedCredentialLocked(ctx, providerID)
 	if credential != nil && credential.Type == ai.CredentialOAuth {
-		return hasOAuthMethod(providerID, nil)
+		return false
 	}
 	auth, err := ai.BuiltinProviderAuth(providerID)
 	if err != nil {
@@ -1712,24 +1667,6 @@ func (r *ModelRegistry) checkProviderAuth(ctx context.Context, providerID string
 	return err == nil && check != nil
 }
 
-// storedOAuthWithoutMethod reports a stored OAuth credential for a provider that has no OAuth method. Pi's checkProviderAuth
-// then reports no auth, whatever API key models.json or the environment holds.
-func (r *ModelRegistry) storedOAuthWithoutMethod(ctx context.Context, providerID string, prov *providerConfig) bool {
-	credential := r.storedCredentialLocked(ctx, providerID)
-	return credential != nil && credential.Type == ai.CredentialOAuth && !hasOAuthMethod(providerID, prov)
-}
-
-// hasOAuthMethod reports whether the provider has Pi's provider.auth.oauth: a models.json or extension OAuth login, a built-in
-// OAuth flow, or an OAuth flow an extension registered (pi.registerProvider merges its oauth into the provider's auth).
-func hasOAuthMethod(providerID string, prov *providerConfig) bool {
-	if prov != nil && prov.OAuth != nil && prov.OAuth.HasLogin {
-		return true
-	}
-	_, ok := ai.GetOAuthProvider(providerID)
-	return ok
-}
-
-// storedCredentialLocked reads providerID's stored credential; the caller holds r.mu or owns the registry.
 func (r *ModelRegistry) storedCredentialLocked(ctx context.Context, providerID string) *ai.Credential {
 	if r.credentialStore == nil {
 		return nil
@@ -2079,10 +2016,6 @@ func envAuthStatus(providerID string) ai.AuthStatus {
 // resolveAPIKeyFromEnv resolves an API key from the provider's environment
 // variables. Mirrors upstream getEnvApiKey.
 func resolveAPIKeyFromEnv(providerID string) string {
-	// The Anthropic provider resolves AUTH_TOKEN as a bearer header, not an API key.
-	if providerID == "anthropic" && os.Getenv(ai.AnthropicAuthTokenEnv) != "" {
-		return ""
-	}
 	return ai.GetEnvAPIKey(providerID, nil)
 }
 

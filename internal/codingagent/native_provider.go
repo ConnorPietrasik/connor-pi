@@ -67,9 +67,6 @@ func (r *ModelRegistry) RegisterNativeProvider(ctx context.Context, p *extension
 	// Pi's registerNativeProvider stores, recomposes and republishes the snapshot, then starts its unawaited refresh (model-runtime.ts:744-750). Authentication and catalog refresh run in that refresh.
 	// upstream: model-runtime.ts:885-897 (registerNativeProvider marks the provider provisionally configured; an OAuth-only provider's type is oauth)
 	provisional := &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "configured provider"}
-	if p.Auth.OAuth != nil && p.Auth.APIKey == nil {
-		provisional.Type = ai.CredentialOAuth
-	}
 	r.syncRegistration(p.ID, provisional)
 	// upstream: agent-session.ts registerNativeProvider binding (_refreshCurrentModelFromRegistry after the registration): the observers refresh the Session's active model from the catalog the registration changed, as they do after a legacy registration (commitRegisteredProvider).
 	for _, observer := range observers {

@@ -1159,8 +1159,6 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 		ProbeImageFallback:     m.probeImageFallback,
 		ProbeCancellableLoader: m.probeCancellableLoader,
 		ProbeSelectList:        m.probeSelectList,
-		ProbeOAuthShared:       m.probeOAuthShared,
-		ProbeOAuthCallbackPage: m.probeOAuthCallbackPage,
 		LoginProviders:         func() []tui.OAuthProvider { return m.getLoginProviderOptions() },
 		LogoutProviders:        m.getLogoutProviderOptions,
 		SelectAuthMethod:       m.showLoginAuthTypeSelector,
@@ -1179,9 +1177,6 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 			return chosen, ok
 		},
 		StartProviderLogin: func(provider tui.OAuthProvider) error {
-			if provider.AuthType == "oauth" {
-				return m.runOAuthLogin(ctx, provider)
-			}
 			return m.runAPIKeyLogin(provider)
 		},
 		// /logout: remove stored credentials.

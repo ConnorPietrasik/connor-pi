@@ -329,14 +329,12 @@ type NativeProviderDeclaration struct {
 	Name    string                          `json:"name"`
 	BaseURL *string                         `json:"baseUrl,omitempty"`
 	Models  []extension.ProviderModelConfig `json:"models"`
-	OAuth   *ProviderOAuthConfig            `json:"oauth,omitempty"`
 	// RefreshModelsAuth is the Provider object's refreshModelsAuth (ai/src/models.ts:204): "credential" (the default when absent) or "configured". Pi types the member and never validates it, so the host carries it unchanged and anything but "configured" refreshes with the credential.
 	RefreshModelsAuth ai.RefreshModelsAuthMode `json:"refreshModelsAuth,omitempty"`
 }
 
 type ProviderObjectAuthDeclaration struct {
 	APIKey *ProviderObjectAuthMethodDeclaration `json:"apiKey,omitempty"`
-	OAuth  *ProviderObjectAuthMethodDeclaration `json:"oauth,omitempty"`
 }
 
 type ProviderObjectAuthMethodDeclaration struct {
@@ -386,136 +384,6 @@ type ModelStreamCallback struct {
 	StreamID string `json:"streamId"`
 	Callback string `json:"callback"`
 	Value    any    `json:"value"`
-}
-
-// ── OAuth provider bridge (additive, the current subprocess wire) ────────────────────────────
-//
-// A subprocess extension contributes an OAuth provider by putting a
-// ProviderOAuthConfig under the "oauth" key of its ProviderDecl.Config. The host
-// builds an ai.OAuthProviderInterface proxy whose methods RPC the oauth_*
-// request methods back into the extension; during an in-flight oauth_login the
-// extension drives the host login UI with the oauth.cb.* call methods. These are
-// new method names on the existing MsgRequest / MsgCall frames: not a new
-// message type and not a protocol version bump. An extension built against an
-// older SDK never sets the capability flags, so the host never dispatches them.
-
-// ProviderOAuthConfig is the "oauth" sub-object inside a ProviderDecl.Config. It
-// carries declarative fields and capability flags only, never functions.
-type ProviderOAuthConfig struct {
-	Name           string `json:"name"`
-	IsSubscription bool   `json:"isSubscription,omitempty"`
-	// UsesCallbackServer is Pi's deprecated flag, kept for source compatibility: canonical auth flows ignore it (types.ts:2026), so the host
-	// carries the value in the registered config and never runs a callback server for it.
-	UsesCallbackServer bool `json:"usesCallbackServer,omitempty"`
-	HasLogin           bool `json:"has_login"`
-	HasRefresh         bool `json:"has_refresh"`
-	HasGetAPIKey       bool `json:"has_get_api_key"`
-	// HasModifyModels says the extension implements oauth.modifyModels; the host then runs it with MethodOAuthModifyModels.
-	HasModifyModels    bool `json:"has_modify_models,omitempty"`
-	HasCredentialStore bool `json:"has_credential_store,omitempty"`
-}
-
-// OAuth bridge request methods (host→ext), carried in RequestPayload.Method.
-const (
-	MethodOAuthLogin             = "oauth_login"              // Args: none.                Result: OAuthCredentialsWire.
-	MethodOAuthRefresh           = "oauth_refresh"            // Args: OAuthCredentialsWire. Result: OAuthCredentialsWire.
-	MethodOAuthGetAPIKey         = "oauth_get_api_key"        // Args: OAuthCredentialsWire. Result: OAuthAPIKeyResult.
-	MethodOAuthModifyModels      = "oauth_modify_models"      // Args: OAuthModifyModelsArgs. Result: OAuthModifyModelsResult.
-	MethodOAuthCredentialStatus  = "oauth_credential_status"  // Args: none.                Result: OAuthCredentialStatusResult.
-	MethodOAuthStoreCredentials  = "oauth_store_credentials"  // Args: OAuthCredentialsWire. Result: OAuthStoreResult.
-	MethodOAuthDeleteCredentials = "oauth_delete_credentials" // Args: none.                Result: OAuthDeleteResult.
-)
-
-// OAuth login-callback methods (ext→host), carried in CallPayload.Method. Issued
-// by the extension while its login flow is in flight to drive the host UI.
-const (
-	CallOAuthOnAuth            = "oauth.cb.onAuth"            // Args: OAuthAuthInfoWire.       No result.
-	CallOAuthOnDeviceCode      = "oauth.cb.onDeviceCode"      // Args: OAuthDeviceCodeInfoWire. No result.
-	CallOAuthOnProgress        = "oauth.cb.onProgress"        // Args: OAuthProgressWire.       No result.
-	CallOAuthOnPrompt          = "oauth.cb.onPrompt"          // Args: OAuthPromptWire.         Result: OAuthInputResult.
-	CallOAuthOnSelect          = "oauth.cb.onSelect"          // Args: OAuthSelectPromptWire.   Result: OAuthInputResult.
-	CallOAuthOnManualCodeInput = "oauth.cb.onManualCodeInput" // Args: none, or a provider object's manual_code AuthPrompt. Result: OAuthInputResult.
-)
-
-// OAuthCredentialsWire is the wire shape of OAuth credentials: Pi's complete token object, including provider-owned keys and the exact JavaScript expires value.
-type OAuthCredentialsWire = ai.OAuthCredentials
-
-// OAuthAuthInfoWire, OAuthDeviceCodeInfoWire, OAuthProgressWire, OAuthPromptWire,
-// OAuthSelectPromptWire, and OAuthSelectOptionWire carry the login-callback
-// payloads. The host converts to/from the untagged ai callback types.
-type OAuthAuthInfoWire struct {
-	URL          string `json:"url"`
-	Instructions string `json:"instructions,omitempty"`
-}
-
-type OAuthDeviceCodeInfoWire struct {
-	UserCode             string  `json:"userCode"`
-	VerificationURI      string  `json:"verificationUri"`
-	OpenBrowserOnConfirm *bool   `json:"openBrowserOnConfirm,omitempty"`
-	CopyCodeOnConfirm    *bool   `json:"copyCodeOnConfirm,omitempty"`
-	IntervalSeconds      float64 `json:"intervalSeconds,omitempty"`
-	ExpiresInSeconds     float64 `json:"expiresInSeconds,omitempty"`
-}
-
-type OAuthProgressWire struct {
-	Message string `json:"message"`
-}
-
-type OAuthPromptWire struct {
-	Message     string `json:"message"`
-	Placeholder string `json:"placeholder,omitempty"`
-	AllowEmpty  bool   `json:"allowEmpty,omitempty"`
-}
-
-type OAuthSelectOptionWire struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-}
-
-type OAuthSelectPromptWire struct {
-	Message string                  `json:"message"`
-	Options []OAuthSelectOptionWire `json:"options"`
-}
-
-// OAuthAPIKeyResult is the reply to MethodOAuthGetAPIKey.
-type OAuthAPIKeyResult struct {
-	APIKey string `json:"apiKey"`
-}
-
-// OAuthModifyModelsArgs is the argument of MethodOAuthModifyModels: Pi's modifyModels(models, credentials) inputs. Models are the chat models' model objects and
-// Credentials the stored OAuth credential (the token object with its "type":"oauth" discriminator, as refreshToken and getApiKey receive it).
-type OAuthModifyModelsArgs struct {
-	Models      json.RawMessage `json:"models"`
-	Credentials json.RawMessage `json:"credentials"`
-}
-
-// OAuthModifyModelsResult is the reply to MethodOAuthModifyModels: the model objects modifyModels returned.
-type OAuthModifyModelsResult struct {
-	Models []json.RawMessage `json:"models"`
-}
-
-// OAuthInputResult is the reply to a value-returning login callback. Cancel is
-// true when the user dismissed the prompt.
-type OAuthInputResult struct {
-	Value  string `json:"value"`
-	Cancel bool   `json:"cancel,omitempty"`
-}
-
-// OAuthCredentialStatusResult is the reply to MethodOAuthCredentialStatus.
-type OAuthCredentialStatusResult struct {
-	Present  bool   `json:"present"`
-	AuthType string `json:"authType,omitempty"`
-	Source   string `json:"source,omitempty"`
-}
-
-// OAuthStoreResult is the reply to MethodOAuthStoreCredentials.
-type OAuthStoreResult struct {
-	Path string `json:"path"`
-}
-
-// OAuthDeleteResult is the reply to MethodOAuthDeleteCredentials.
-type OAuthDeleteResult struct {
-	Deleted bool `json:"deleted"`
 }
 
 // MessageRendererDecl declares a custom message renderer.

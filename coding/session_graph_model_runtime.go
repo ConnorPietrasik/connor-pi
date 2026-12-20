@@ -247,12 +247,11 @@ func graphAuthOverrides(args icodingagent.GraphArgs, i int) (ai.AuthResolutionOv
 	var wire struct {
 		APIKey             *string           `json:"apiKey"`
 		Env                map[string]string `json:"env"`
-		MinOAuthValidityMs *float64          `json:"minOAuthValidityMs"`
 	}
 	if err := args.Unmarshal(i, func(raw json.RawMessage) error { return json.Unmarshal(raw, &wire) }); err != nil {
 		return ai.AuthResolutionOverrides{}, err
 	}
-	return ai.AuthResolutionOverrides{APIKey: wire.APIKey, Env: wire.Env, MinOAuthValidityMs: wire.MinOAuthValidityMs}, nil
+	return ai.AuthResolutionOverrides{APIKey: wire.APIKey, Env: wire.Env}, nil
 }
 
 func graphAuthResult(result *ai.AuthResult) any {

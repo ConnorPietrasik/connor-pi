@@ -130,9 +130,6 @@ func (r *ModelRegistry) RegisterNativeModelsProvider(provider *ai.ModelsProvider
 	r.mu.Unlock()
 	// upstream: packages/coding-agent/src/core/model-runtime.ts:885-917 (markProvisionallyConfigured)
 	provisional := &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "configured provider"}
-	if provider.Auth.OAuth != nil && provider.Auth.APIKey == nil {
-		provisional.Type = ai.CredentialOAuth
-	}
 	r.syncRegistration(provider.ID, provisional)
 	r.publishNativeChange()
 	return nil
@@ -170,9 +167,6 @@ func mergeProviderConfigInput(previous *ProviderConfigInput, input ProviderConfi
 	}
 	if input.Classifiers != nil {
 		merged.Classifiers = input.Classifiers
-	}
-	if input.OAuth != nil {
-		merged.OAuth = input.OAuth
 	}
 	if input.StreamSimple != nil {
 		merged.StreamSimple = input.StreamSimple
@@ -229,7 +223,7 @@ func (r *ModelRegistry) RegisterProviderInput(id string, input ProviderConfigInp
 	collection.SetProvider(composed)
 	r.nativeMu.Unlock()
 	r.mu.Unlock()
-	r.syncRegistration(id, registrationAuth(input.OAuth != nil, input.APIKey))
+	r.syncRegistration(id, registrationAuth(false, input.APIKey))
 	r.publishNativeChange()
 	return nil
 }

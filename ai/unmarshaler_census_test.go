@@ -73,7 +73,7 @@ var unmarshalerCensus = map[string]readCensusRow{
 	"ai.usageInt": {other: readCensusNumber},
 	"ai.ThinkingBudgets": {other: "token budgets: numbers"}, "agent.jsInt64": {other: readCensusNumber},
 
-	"ai.Credential": {other: readCensusCredential}, "ai.rawCredential": {other: readCensusCredential}, "ai.OAuthCredentials": {other: readCensusCredential},
+	"ai.Credential": {other: readCensusCredential}, "ai.rawCredential": {other: readCensusCredential}, 
 	"ai.AuthResult": {other: readCensusCredential}, "ai.ModelsStoreEntry": {other: readCensusCredential},
 	"ai.UserAgentMode": {other: readCensusSettings}, "ai.ClientIdentity": {other: readCensusSettings}, "ai.DeferredOption": {other: readCensusSettings},
 

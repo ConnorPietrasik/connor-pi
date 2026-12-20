@@ -62,12 +62,6 @@ func waitPostLoginStatus(t *testing.T, m *InteractiveMode, want string) {
 	}
 }
 
-type successfulLoginProvider struct{ parityOAuthProvider }
-
-func (successfulLoginProvider) Login(ai.OAuthLoginCallbacks) (ai.OAuthCredentials, error) {
-	return ai.OAuthCredentials{Access: "test-access", Refresh: "test-refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}, nil
-}
-
 func TestAPIKeyLoginWithoutDefaultReportsGuidance(t *testing.T) {
 	m := newPostLoginTestMode(t)
 	if err := setPostLoginAPIKey(m, "custom-provider", "test-secret"); err != nil {

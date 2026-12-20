@@ -5,18 +5,13 @@ import (
 	"errors"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/internal/pilock"
 )
 
 func TestResolveProviderAuthSharesFileReloadIsolation(t *testing.T) {
-	for _, oauth := range []bool{false, true} {
-		name := "API key"
-		if oauth {
-			name = "OAuth"
-		}
-		t.Run(name, func(t *testing.T) {
+	{
+		{
 			synctest.Test(t, func(t *testing.T) {
 				isolateAuthReloadState(t)
 				first, path := authReloadFile(t, `{}`)
@@ -26,12 +21,7 @@ func TestResolveProviderAuthSharesFileReloadIsolation(t *testing.T) {
 				}
 				auth := ProviderAuth{APIKey: EnvAPIKeyAuth("key", "PROBE_KEY")}
 				credential := Credential{Type: CredentialAPIKey, Key: "fresh-key"}
-				if oauth {
-					auth = ProviderAuth{OAuth: &OAuthAuth{ToAuth: func(c Credential) (ModelAuth, error) {
-						return ModelAuth{APIKey: c.Access, BaseURL: "https://custom.invalid/v1"}, nil
-					}}}
-					credential = Credential{Type: CredentialOAuth, Access: "fresh-key", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}
-				}
+
 				if err := second.Set("provider", credential); err != nil {
 					t.Fatal(err)
 				}
@@ -66,7 +56,7 @@ func TestResolveProviderAuthSharesFileReloadIsolation(t *testing.T) {
 					t.Fatal(err)
 				}
 			})
-		})
+		}
 	}
 }
 

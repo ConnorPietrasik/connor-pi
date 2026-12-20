@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
@@ -64,31 +63,24 @@ func TestModelRuntimeLoginRejectsUnknownProviderAndUnsupportedMethod(t *testing.
 	}
 }
 
-// model-runtime.ts:817-825 forwards LoginOptions to the provider's OAuth login, so an embedder can pass GetDeviceID. Omitting the options passes the zero value.
-func TestModelRuntimeLoginForwardsLoginOptions(t *testing.T) {
+// An API-key login runs the provider's login once, with the caller's interaction.
+func TestModelRuntimeLoginRunsAPIKeyLogin(t *testing.T) {
 	runtime, _ := loginTestRuntime(t, "")
-	var got []ai.LoginOptions
-	provider := nativeCompatProvider(nativeCompatModel("oauth-model", "login-oauth", "https://oauth.invalid/v1"))
-	provider.Auth.OAuth = &ai.OAuthAuth{
-		Name: "Login OAuth",
-		Login: func(_ context.Context, _ ai.AuthInteraction, options ai.LoginOptions) (ai.Credential, error) {
-			got = append(got, options)
-			return ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Hour).UnixMilli()}, nil
-		},
-		Refresh: func(_ context.Context, current ai.Credential) (ai.Credential, error) { return current, nil },
-		ToAuth:  func(current ai.Credential) (ai.ModelAuth, error) { return ai.ModelAuth{APIKey: current.Access}, nil },
-	}
+	calls := 0
+	provider := nativeCompatProvider(nativeCompatModel("key-model", "login-key", "https://key.invalid/v1"))
+	provider.Auth.APIKey = &ai.APIKeyAuth{Name: "Login API key", Login: func(_ context.Context, _ ai.AuthInteraction) (ai.Credential, error) {
+		calls++
+		return ai.Credential{Type: ai.CredentialAPIKey, Key: "access"}, nil
+	}}
 	if err := runtime.RegisterNativeProvider(provider); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runtime.Login(t.Context(), provider.ID, ai.CredentialOAuth, ai.AuthInteraction{}, ai.LoginOptions{GetDeviceID: func() string { return "device-1" }}); err != nil {
+	credential, err := runtime.Login(t.Context(), provider.ID, ai.CredentialAPIKey, ai.AuthInteraction{})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runtime.Login(t.Context(), provider.ID, ai.CredentialOAuth, ai.AuthInteraction{}); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 || got[0].GetDeviceID == nil || got[0].GetDeviceID() != "device-1" || got[1].GetDeviceID != nil {
-		t.Fatalf("forwarded options = %+v", got)
+	if credential.Key != "access" || calls != 1 {
+		t.Fatalf("login = %+v calls=%d", credential, calls)
 	}
 }
 

@@ -1,15 +1,12 @@
 package codingagent
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/coding/extension/factoryload"
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/coding/piglogin"
@@ -553,57 +550,6 @@ func TestBuiltInHeaderUsesTheTextMarkInAppleTerminal(t *testing.T) {
 // Escape in the /sprite picker dismisses it through the interactive host's custom component, which the built-in
 // pig-login command must treat as no choice rather than report as an extension error. The picker is the host's focused
 // component and draws the pig of the highlighted sprite right after its rows.
-func TestSpritePickerEscapeIsNoErrorThroughTheInteractiveHost(t *testing.T) {
-	isolatePigHome(t)
-	m, _ := newExtensionDialogProbe(t)
-	ext, err := factoryload.LoadExtensionFromFactory(piglogin.Extension, ".", extension.CreateEventBus(), extension.CreateExtensionRuntime(), "builtin:pig-login")
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := extension.NewContext(t.TempDir(), &ExtUIContext{m: m}, func() error { return nil }, extension.ContextActions{})
-	result := make(chan error, 1)
-	go func() {
-		result <- ext.Commands["sprite"].Handler(extension.WithContext(context.Background(), c), "")
-	}()
-
-	picker := waitSpritePickerMounts(t, m, result)
-	const width = 100
-	head := piglogin.HeadLines(piglogin.Active(), tui.ActiveTheme().GetColorMode())
-	lines := picker.Render(width)
-	row := -1
-	for i, line := range lines {
-		if strings.Contains(line, head[0]) {
-			row = i
-			break
-		}
-	}
-	if row < 0 {
-		t.Fatalf("the focused picker draws no pig beside its rows: %q", widthx.StripAnsi(strings.Join(lines, "\n")))
-	}
-	before, _, ok := strings.Cut(lines[row], head[0])
-	if !ok || widthx.VisibleWidth(before) != longestSpriteRowCells()+spritePreviewGapCells {
-		t.Fatalf("the pig does not start a few cells past the longest row: %q", widthx.StripAnsi(lines[row]))
-	}
-
-	if err := m.dispatchKey(context.Background(), "\x1b"); err != nil {
-		t.Fatal(err)
-	}
-	if err := waitSpritePickerEnds(t, m, result); err != nil {
-		t.Fatalf("/sprite then escape = %v, want no error", err)
-	}
-	if got := piglogin.Active(); got.ID != piglogin.DefaultID {
-		t.Fatalf("escape changed the sprite to %q", got.ID)
-	}
-	if focused := m.tuiInst.GetFocusedComponent(); focused != m.editor {
-		t.Fatalf("focus after the picker closed = %T, want the editor", focused)
-	}
-}
-
-// spritePreviewGapCells mirrors the cells tui keeps between the longest option row and the preview column.
-const spritePreviewGapCells = 4
-
-// waitSpritePickerMounts drains the UI loop until the host focuses the sprite picker, and fails with the call's result
-// when the picker ends before it mounts.
 func waitSpritePickerMounts(t *testing.T, m *InteractiveMode, result <-chan error) tui.Component {
 	t.Helper()
 	timer := time.NewTimer(2 * time.Second)
@@ -645,27 +591,6 @@ func waitSpritePickerEnds(t *testing.T, m *InteractiveMode, result <-chan error)
 }
 
 // /sprite set repaints the header with the chosen sprite at once, not at the next keystroke.
-func TestSpriteSetRepaintsTheHeaderThroughTheInteractiveHost(t *testing.T) {
-	m := newHeaderMode(t)
-	repaints := 0
-	m.extHeader = newSpecialLinesComponent(func() { repaints++ })
-	m.restoreBuiltInHeader()
-	repaints = 0
-	ext, err := factoryload.LoadExtensionFromFactory(piglogin.Extension, ".", extension.CreateEventBus(), extension.CreateExtensionRuntime(), "builtin:pig-login")
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := extension.NewContext(t.TempDir(), &ExtUIContext{m: m}, func() error { return nil }, extension.ContextActions{})
-	if err := ext.Commands["sprite"].Handler(extension.WithContext(context.Background(), c), "set sheriff"); err != nil {
-		t.Fatal(err)
-	}
-	if repaints == 0 {
-		t.Fatal("/sprite set requested no repaint of the header")
-	}
-	raw, _ := headerLines(m, 100)
-	assertHead(t, "/sprite set sheriff", raw, headGolden(t, "sheriff"))
-}
-
 // expandedHints are Pi's expanded startup hints (interactive-mode.ts expandedInstructions) with the default Linux
 // keybindings.
 var expandedHints = []string{
@@ -676,8 +601,6 @@ var expandedHints = []string{
 	"alt+up to edit all queued messages", "ctrl+v to paste files on macOS, images, or text", "drop files to attach",
 }
 
-// /sprite preview's art (piglogin.ArtLines) is the native login template's art for the sprite's login definition: the same
-// half blocks in the same places, so a Piglet that sets that definition draws the same picture.
 func TestSpritePreviewArtIsTheNativeLoginArt(t *testing.T) {
 	isolatePigHome(t)
 	for _, variant := range piglogin.Variants {

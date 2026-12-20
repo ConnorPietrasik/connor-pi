@@ -11,7 +11,6 @@ import (
 	"slices"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
@@ -112,7 +111,7 @@ func TestModelRuntimeNativeCompatibilityUpstream(t *testing.T) {
 			const id = "extension-native"
 			// The credential is stored before the runtime is created, as ModelRuntime.create({ credentials: AuthStorage.inMemory(...) }) does: the create-time refresh seeds the snapshot's stored providers.
 			dir := t.TempDir()
-			stored := fmt.Sprintf(`{%q:{"type":"oauth","access":"access","refresh":"refresh","expires":%d}}`, id, time.Now().Add(time.Hour).UnixMilli())
+			stored := fmt.Sprintf(`{%q:{"type":"api_key","key":"stored"}}`, id)
 			if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(stored), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -124,25 +123,16 @@ func TestModelRuntimeNativeCompatibilityUpstream(t *testing.T) {
 			t.Cleanup(services.Close)
 			runtime := services.ModelRuntime()
 			model := nativeCompatModel("native", id, "https://fallback.test/v1")
-			provider := &ai.ModelsProvider{ID: id, Name: "Extension Native", GetModels: func() ([]*ai.Model, error) { return []*ai.Model{model}, nil }, Auth: ai.ProviderAuth{OAuth: &ai.OAuthAuth{
-				Name: "Native OAuth",
-				Login: func(context.Context, ai.AuthInteraction, ai.LoginOptions) (ai.Credential, error) {
-					panic("unused")
-				},
-				Refresh: func(_ context.Context, credential ai.Credential) (ai.Credential, error) { return credential, nil },
-				ToAuth: func(credential ai.Credential) (ai.ModelAuth, error) {
-					return ai.ModelAuth{APIKey: credential.Access}, nil
-				},
-			}}, Stream: nativeUnusedStream, StreamSimple: nativeUnusedStream}
+			provider := &ai.ModelsProvider{ID: id, Name: "Extension Native", GetModels: func() ([]*ai.Model, error) { return []*ai.Model{model}, nil }, Auth: ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "Native API key"}}, Stream: nativeUnusedStream, StreamSimple: nativeUnusedStream}
 
 			if err := runtime.RegisterNativeProvider(provider); err != nil {
 				t.Fatal(err)
 			}
 
-			if !runtime.HasConfiguredAuth(id) || !runtime.IsUsingOAuth(id) {
-				t.Fatalf("configured=%v oauth=%v right after registration, want both", runtime.HasConfiguredAuth(id), runtime.IsUsingOAuth(id))
+			if !runtime.HasConfiguredAuth(id) {
+				t.Fatalf("configured=%v right after registration", runtime.HasConfiguredAuth(id))
 			}
-			if got := snapshotAuth(runtime, id); !reflect.DeepEqual(got, &ai.AuthCheck{Type: ai.CredentialOAuth, Source: "configured provider"}) {
+			if got := snapshotAuth(runtime, id); !reflect.DeepEqual(got, &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "configured provider"}) {
 				t.Fatalf("provisional auth = %+v", got)
 			}
 			requireAvailableIDs(t, runtime, id, "native")
@@ -272,33 +262,6 @@ func TestModelRuntimeNativeCompatibilityUpstream(t *testing.T) {
 		stored, err := store.Read(t.Context(), "extension-dynamic")
 		if err != nil || stored != nil {
 			t.Fatalf("stored=%+v err=%v", stored, err)
-		}
-	})
-	// .upstream/v0.87.1/packages/coding-agent/test/model-runtime-modify-models-compat.test.ts:295
-	t.Run("applies legacy OAuth modifyModels after async credential initialization", func(t *testing.T) {
-		services, _ := nativeCompatServices(t, "", map[string]ai.Credential{"extension-oauth": {Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
-		runtime := services.ModelRuntime()
-		model := nativeCompatModel("base", "extension-oauth", "https://example.test/v1")
-		if err := runtime.RegisterProvider("extension-oauth", ProviderConfigInput{BaseURL: model.ProviderMeta.BaseURL, API: model.ProviderMeta.API, Models: []ai.AnyModel{model}, OAuth: &ExtensionOAuthConfig{Name: "Extension OAuth", RefreshToken: func(_ context.Context, credential ai.Credential) (ai.Credential, error) { return credential, nil }, GetAPIKey: func(credential ai.Credential) string { return credential.Access }, ModifyModels: func(models []*ai.Model, credential ai.Credential) ([]*ai.Model, error) {
-			if credential.Access == "access" {
-				return append(models, nativeCompatModel("credential-model", "extension-oauth", "https://example.test/v1")), nil
-			}
-			return models, nil
-		}}}); err != nil {
-			t.Fatal(err)
-		}
-		result := runtime.Refresh(t.Context(), ai.ModelsRefreshOptions{AllowNetwork: new(false)})
-		if result.Aborted || len(result.Errors) > 0 {
-			t.Fatalf("refresh=%+v", result)
-		}
-		if runtime.GetModel("extension-oauth", "base") == nil || runtime.GetModel("extension-oauth", "credential-model") == nil {
-			t.Fatal("credential projection missing")
-		}
-		if err := runtime.Logout(t.Context(), "extension-oauth"); err != nil {
-			t.Fatal(err)
-		}
-		if runtime.GetModel("extension-oauth", "credential-model") != nil {
-			t.Fatal("logout retained credential projection")
 		}
 	})
 }

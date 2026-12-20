@@ -76,28 +76,11 @@ func TestStripToolSearchBuildOmitsToolSearch(t *testing.T) {
 	}
 }
 
-// pig-login's `/sprite` registration (pig_login_on.go) is the builtin package's only import of coding/piglogin. The package
-// itself stays in cmd/pig because internal/codingagent draws the sprite, so this asserts the registration leaves: the
-// tagged builtin package compiles pig_login_off.go instead and no longer imports piglogin.
-func TestStripPigLoginBuildOmitsSpriteRegistration(t *testing.T) {
-	piglogin := pigModule + "/coding/piglogin"
-	listOf := func(tags string) []string {
-		return goList(t, tags, "-f", `{{join .GoFiles "\n"}}{{"\n"}}{{join .Imports "\n"}}`, pigModule+"/coding/extension/builtin")
-	}
-	stock, stripped := listOf(""), listOf("pig_strip_pig_login")
-	if !slices.Contains(stock, "pig_login_on.go") || slices.Contains(stock, "pig_login_off.go") || !slices.Contains(stock, piglogin) {
-		t.Errorf("stock builtin package = %v, want pig_login_on.go importing %s", stock, piglogin)
-	}
-	if slices.Contains(stripped, "pig_login_on.go") || !slices.Contains(stripped, "pig_login_off.go") || slices.Contains(stripped, piglogin) {
-		t.Errorf("pig_strip_pig_login builtin package = %v, want pig_login_off.go without %s", stripped, piglogin)
-	}
-}
-
 // A built-in a Piglet strips at runtime has no registry row, as in a Binary that compiled it out; the others keep their
 // order. Unstripped, the registry is the stock list.
 func TestRuntimeStripDropsBuiltinRows(t *testing.T) {
 	stock := entryNamesOf(builtin.All(builtin.Options{}))
-	for _, name := range []string{"tool-search", "mcp", "pig-login"} {
+	for _, name := range []string{"tool-search", "mcp"} {
 		if pigstrip.Has(pigstrip.ListExtensions, name) {
 			continue // compiled out of this test binary: its OFF shim recorded the strip
 		}

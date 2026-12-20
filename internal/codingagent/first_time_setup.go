@@ -44,7 +44,7 @@ var firstTimeSetupAnalyticsOptions = []struct {
 	{false, "Don't share"},
 }
 
-// FirstTimeSetupComponent is the first-time setup dialog: sprite (when pig-login is linked) and analytics opt-in.
+// FirstTimeSetupComponent is the first-time setup dialog: sprite and analytics opt-in.
 // pig divergence (D88): the dialog's logo is the pig head of the sprite in view, not Pi's piLogoLines, and a sprite step
 // precedes the analytics step; its options are the built-in sprites, then the extension-registered ones (piglogin.All).
 type FirstTimeSetupComponent struct {
@@ -61,7 +61,6 @@ type FirstTimeSetupComponent struct {
 const firstTimeSetupSpriteRows = 8
 
 // NewFirstTimeSetupComponent builds the dialog over the sprites offered at construction, starting on the active sprite.
-// pig additive (D92): pig-login owns /sprite, so with it stripped there are no sprites to offer and no sprite step.
 func NewFirstTimeSetupComponent(options FirstTimeSetupOptions) *FirstTimeSetupComponent {
 	c := &FirstTimeSetupComponent{Container: tui.NewContainer(), step: firstTimeSetupStepAnalytics, options: options}
 	if !pigstrip.Has(pigstrip.ListExtensions, piglogin.Name) {
@@ -112,7 +111,7 @@ func (c *FirstTimeSetupComponent) update() {
 	switch c.step {
 	case firstTimeSetupStepSprite:
 		c.Add(tui.NewPaddedText(t.Fg("text", "Pick a sprite."), 1, 0, nil))
-		c.Add(tui.NewPaddedText(t.Fg("muted", "The pig your header shows. Change it anytime with /sprite."), 1, 0, nil))
+		c.Add(tui.NewPaddedText(t.Fg("muted", "The pig your header shows."), 1, 0, nil))
 		c.Add(tui.NewSpacer(1))
 		labels := make([]string, len(c.sprites)+1)
 		for i, sprite := range c.sprites {

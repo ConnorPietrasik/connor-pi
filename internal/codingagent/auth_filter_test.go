@@ -30,11 +30,11 @@ func clearAllAuthEnv(t *testing.T) {
 		"ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN",
 		"GEMINI_API_KEY", "GOOGLE_API_KEY", "MISTRAL_API_KEY",
 		"DEEPSEEK_API_KEY", "CEREBRAS_API_KEY", "XAI_API_KEY", "AI_GATEWAY_API_KEY",
-		"ZAI_API_KEY", "MINIMAX_API_KEY", "MINIMAX_CN_API_KEY", "MOONSHOT_API_KEY",
+		"ZAI_API_KEY", "MINIMAX_API_KEY", "MINIMAX_CN_API_KEY", "MOONSHOTAI_API_KEY", "MOONSHOTAI_CN_API_KEY",
 		"HF_TOKEN", "FIREWORKS_API_KEY", "OPENCODE_API_KEY", "KIMI_API_KEY",
 		"COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
-		ai.AnthropicFederationRuleIDEnv, ai.AnthropicOrganizationIDEnv, ai.AnthropicIdentityTokenFileEnv,
-		ai.AnthropicServiceAccountIDEnv, ai.AnthropicWorkspaceIDEnv,
+		"ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID", "ANTHROPIC_IDENTITY_TOKEN_FILE",
+		"ANTHROPIC_SERVICE_ACCOUNT_ID", "ANTHROPIC_WORKSPACE_ID",
 	} {
 		t.Setenv(v, "")
 	}
@@ -53,7 +53,8 @@ func TestAuthenticatedProviders_NoAuth_EmptySet(t *testing.T) {
 func TestAuthenticatedProviders_AdditionalEnvProviders_AreDetected(t *testing.T) {
 	clearAllAuthEnv(t)
 	t.Setenv("DEEPSEEK_API_KEY", "sk-deepseek")
-	t.Setenv("MOONSHOT_API_KEY", "sk-moonshot")
+	t.Setenv("MOONSHOTAI_API_KEY", "sk-moonshot")
+	t.Setenv("MOONSHOTAI_CN_API_KEY", "sk-moonshot")
 	dir := t.TempDir()
 	registry := NewModelRegistry(dir)
 

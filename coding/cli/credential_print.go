@@ -56,13 +56,6 @@ func ResolveCredentialForPrint(ctx context.Context, flags Args, rawArgs []string
 			continue
 		}
 		overrides := ai.AuthResolutionOverrides{}
-		if kind == AuthCommandBearerToken {
-			minimum := defaultBearerTokenMinExpiryMs
-			if minExpiryMs != nil {
-				minimum = *minExpiryMs
-			}
-			overrides.MinOAuthValidityMs = &minimum
-		}
 		var auth *ai.AuthResult
 		if provider.model != nil {
 			auth, err = runtime.GetModelAuth(ctx, *provider.model, overrides)

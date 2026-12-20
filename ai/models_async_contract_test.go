@@ -30,23 +30,23 @@ func (s *scriptedCredentialStore) Delete(ctx context.Context, providerID string)
 	return s.InMemoryCredentialStore.Delete(ctx, providerID)
 }
 
-// oauthModels is a Models whose provider "p" signs in through login, over a scripted credential store.
-func oauthModels(login func(context.Context, AuthInteraction, LoginOptions) (Credential, error)) (*Models, *scriptedCredentialStore, *ModelsProvider) {
+// apiKeyModels is a Models whose provider "p" signs in through login, over a scripted credential store.
+func apiKeyModels(login func(context.Context, AuthInteraction) (Credential, error)) (*Models, *scriptedCredentialStore, *ModelsProvider) {
 	store := &scriptedCredentialStore{InMemoryCredentialStore: NewInMemoryCredentialStore()}
 	models := CreateModels(CreateModelsOptions{Credentials: store})
-	provider := modelsRuntimeProvider(modelsRuntimeProviderInput{id: "p", auth: &ProviderAuth{OAuth: &OAuthAuth{Name: "P", Login: login}}})
+	provider := modelsRuntimeProvider(modelsRuntimeProviderInput{id: "p", auth: &ProviderAuth{APIKey: &APIKeyAuth{Name: "P", Login: login}}})
 	models.SetProvider(provider)
 	return models, store, provider
 }
 
 var errNeverLogin = errors.New("the login ran")
 
-func loginNeverRuns(context.Context, AuthInteraction, LoginOptions) (Credential, error) {
+func loginNeverRuns(context.Context, AuthInteraction) (Credential, error) {
 	return Credential{}, errNeverLogin
 }
 
-func oauthCredential() Credential {
-	return Credential{Type: CredentialOAuth, Access: "a", Refresh: "r"}
+func apiKeyCredential() Credential {
+	return Credential{Type: CredentialAPIKey, Key: "key"}
 }
 
 // models.ts login (:803-812) takes `signal.throwIfAborted()` before the provider lookup and before the flow, with the signal's own reason.
@@ -54,7 +54,7 @@ func TestModelsLoginWithAnAbortedSignalSettlesWithItsReasonBeforeAnyOtherCheck(t
 	reason := errors.New("operator interrupt")
 	ctx, cancel := context.WithCancelCause(t.Context())
 	cancel(reason)
-	models, store, provider := oauthModels(loginNeverRuns)
+	models, store, provider := apiKeyModels(loginNeverRuns)
 	store.modify = func(context.Context, string, func(*Credential) (*Credential, error)) (*Credential, error) {
 		t.Error("the credential store was touched")
 		return nil, nil
@@ -73,7 +73,8 @@ func TestModelsLoginProviderWithAnAbortedSignalSettlesWithItsReasonBeforeTheLogi
 	reason := errors.New("operator interrupt")
 	ctx, cancel := context.WithCancelCause(t.Context())
 	cancel(reason)
-	models, _, provider := oauthModels(loginNeverRuns)
+	models := CreateModels(CreateModelsOptions{})
+	provider := modelsRuntimeProvider(modelsRuntimeProviderInput{id: "p", auth: &ProviderAuth{APIKey: &APIKeyAuth{Name: "P"}}})
 	if _, err := models.LoginProvider(ctx, provider, CredentialAPIKey, AuthInteraction{}); !errors.Is(err, reason) {
 		t.Fatalf("LoginProvider(api key login the provider lacks) = %v, want the signal's reason", err)
 	}
@@ -84,8 +85,8 @@ func TestModelsLoginProviderWithAnAbortedSignalSettlesWithItsReasonBeforeTheLogi
 
 // models.ts :812: an unknown provider is `Unknown provider: <id>`.
 func TestModelsLoginNamesAnUnknownProvider(t *testing.T) {
-	models, _, _ := oauthModels(loginNeverRuns)
-	_, err := models.Login(t.Context(), "nope", CredentialOAuth, AuthInteraction{})
+	models, _, _ := apiKeyModels(loginNeverRuns)
+	_, err := models.Login(t.Context(), "nope", CredentialAPIKey, AuthInteraction{})
 	var modelsErr *ModelsError
 	if !errors.As(err, &modelsErr) || modelsErr.Code != ModelsErrorProvider || err.Error() != "Unknown provider: nope" {
 		t.Fatalf("error = %v, want a provider ModelsError %q", err, "Unknown provider: nope")
@@ -99,16 +100,16 @@ func TestModelsLoginAbortWhileTheFlowRunsSettlesWithTheReasonAndStoresNothing(t 
 		reason := errors.New("operator interrupt")
 		ctx, cancel := context.WithCancelCause(t.Context())
 		release := make(chan struct{})
-		models, store, _ := oauthModels(func(context.Context, AuthInteraction, LoginOptions) (Credential, error) {
+		models, store, _ := apiKeyModels(func(context.Context, AuthInteraction) (Credential, error) {
 			<-release
-			return oauthCredential(), nil
+			return apiKeyCredential(), nil
 		})
 		store.modify = func(context.Context, string, func(*Credential) (*Credential, error)) (*Credential, error) {
 			t.Error("a login aborted before it finished stored its credential")
 			return nil, nil
 		}
 		done := make(chan error, 1)
-		go func() { _, err := models.Login(ctx, "p", CredentialOAuth, AuthInteraction{}); done <- err }()
+		go func() { _, err := models.Login(ctx, "p", CredentialAPIKey, AuthInteraction{}); done <- err }()
 		synctest.Wait()
 		cancel(reason)
 		select {
@@ -130,16 +131,16 @@ func TestModelsLoginFinishingAfterTheAbortSettlesWithTheReason(t *testing.T) {
 	for round := range 200 {
 		ctx, cancel := context.WithCancelCause(t.Context())
 		release := make(chan struct{})
-		models, store, _ := oauthModels(func(context.Context, AuthInteraction, LoginOptions) (Credential, error) {
+		models, store, _ := apiKeyModels(func(context.Context, AuthInteraction) (Credential, error) {
 			<-release
-			return oauthCredential(), nil
+			return apiKeyCredential(), nil
 		})
 		store.modify = func(context.Context, string, func(*Credential) (*Credential, error)) (*Credential, error) {
 			t.Error("a login aborted before it finished stored its credential")
 			return nil, nil
 		}
 		done := make(chan error, 1)
-		go func() { _, err := models.Login(ctx, "p", CredentialOAuth, AuthInteraction{}); done <- err }()
+		go func() { _, err := models.Login(ctx, "p", CredentialAPIKey, AuthInteraction{}); done <- err }()
 		cancel(reason)
 		close(release)
 		if err := <-done; !errors.Is(err, reason) {
@@ -153,13 +154,13 @@ func TestModelsLoginFinishingAfterTheAbortSettlesWithTheReason(t *testing.T) {
 func TestModelsLoginStoreFailureIsWrappedAndAnAbortDuringTheModifyWins(t *testing.T) {
 	diskFull := errors.New("disk full")
 	t.Run("wrapped", func(t *testing.T) {
-		models, store, _ := oauthModels(func(context.Context, AuthInteraction, LoginOptions) (Credential, error) {
-			return oauthCredential(), nil
+		models, store, _ := apiKeyModels(func(context.Context, AuthInteraction) (Credential, error) {
+			return apiKeyCredential(), nil
 		})
 		store.modify = func(context.Context, string, func(*Credential) (*Credential, error)) (*Credential, error) {
 			return nil, diskFull
 		}
-		_, err := models.Login(t.Context(), "p", CredentialOAuth, AuthInteraction{})
+		_, err := models.Login(t.Context(), "p", CredentialAPIKey, AuthInteraction{})
 		var modelsErr *ModelsError
 		if !errors.As(err, &modelsErr) || modelsErr.Code != ModelsErrorAuth || !errors.Is(err, diskFull) || modelsErr.Message != "Credential store modify failed for p: disk full" {
 			t.Fatalf("error = %v, want an auth ModelsError %q caused by the store failure", err, "Credential store modify failed for p: disk full")
@@ -168,8 +169,8 @@ func TestModelsLoginStoreFailureIsWrappedAndAnAbortDuringTheModifyWins(t *testin
 	t.Run("abort after the modify started", func(t *testing.T) {
 		reason := errors.New("operator interrupt")
 		ctx, cancel := context.WithCancelCause(t.Context())
-		models, store, _ := oauthModels(func(context.Context, AuthInteraction, LoginOptions) (Credential, error) {
-			return oauthCredential(), nil
+		models, store, _ := apiKeyModels(func(context.Context, AuthInteraction) (Credential, error) {
+			return apiKeyCredential(), nil
 		})
 		store.modify = func(ctx context.Context, _ string, fn func(*Credential) (*Credential, error)) (*Credential, error) {
 			if _, err := fn(nil); err != nil {
@@ -178,7 +179,7 @@ func TestModelsLoginStoreFailureIsWrappedAndAnAbortDuringTheModifyWins(t *testin
 			cancel(reason)
 			return nil, diskFull
 		}
-		_, err := models.Login(ctx, "p", CredentialOAuth, AuthInteraction{})
+		_, err := models.Login(ctx, "p", CredentialAPIKey, AuthInteraction{})
 		if !errors.Is(err, reason) || errors.Is(err, diskFull) {
 			t.Fatalf("error = %v, want the signal's reason, not the store failure", err)
 		}
@@ -192,8 +193,8 @@ func TestModelsLoginAbortBeforeTheModifyStartedDoesNotWaitForTheStore(t *testing
 		ctx, cancel := context.WithCancelCause(t.Context())
 		gate := make(chan struct{})
 		entered := make(chan struct{})
-		models, store, _ := oauthModels(func(context.Context, AuthInteraction, LoginOptions) (Credential, error) {
-			return oauthCredential(), nil
+		models, store, _ := apiKeyModels(func(context.Context, AuthInteraction) (Credential, error) {
+			return apiKeyCredential(), nil
 		})
 		store.modify = func(context.Context, string, func(*Credential) (*Credential, error)) (*Credential, error) {
 			close(entered)
@@ -201,7 +202,7 @@ func TestModelsLoginAbortBeforeTheModifyStartedDoesNotWaitForTheStore(t *testing
 			return nil, errors.New("store gave up")
 		}
 		done := make(chan error, 1)
-		go func() { _, err := models.Login(ctx, "p", CredentialOAuth, AuthInteraction{}); done <- err }()
+		go func() { _, err := models.Login(ctx, "p", CredentialAPIKey, AuthInteraction{}); done <- err }()
 		<-entered
 		cancel(reason)
 		select {
@@ -225,7 +226,7 @@ func TestModelsLogoutAbortStoreSignalAndFailureWrap(t *testing.T) {
 	t.Run("aborted first", func(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
 		cancel(reason)
-		models, store, _ := oauthModels(loginNeverRuns)
+		models, store, _ := apiKeyModels(loginNeverRuns)
 		store.remove = func(context.Context, string) error { t.Error("the store was asked after the abort"); return nil }
 		if err := models.Logout(ctx, "p"); !errors.Is(err, reason) {
 			t.Fatalf("Logout = %v, want the signal's reason", err)
@@ -233,7 +234,7 @@ func TestModelsLogoutAbortStoreSignalAndFailureWrap(t *testing.T) {
 	})
 	t.Run("the store receives the signal", func(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
-		models, store, _ := oauthModels(loginNeverRuns)
+		models, store, _ := apiKeyModels(loginNeverRuns)
 		var given context.Context
 		store.remove = func(ctx context.Context, _ string) error { given = ctx; return nil }
 		if err := models.Logout(ctx, "p"); err != nil {
@@ -245,7 +246,7 @@ func TestModelsLogoutAbortStoreSignalAndFailureWrap(t *testing.T) {
 		}
 	})
 	t.Run("wrapped", func(t *testing.T) {
-		models, store, _ := oauthModels(loginNeverRuns)
+		models, store, _ := apiKeyModels(loginNeverRuns)
 		store.remove = func(context.Context, string) error { return diskFull }
 		err := models.Logout(t.Context(), "p")
 		var modelsErr *ModelsError
@@ -255,7 +256,7 @@ func TestModelsLogoutAbortStoreSignalAndFailureWrap(t *testing.T) {
 	})
 	t.Run("abort wins over the wrap", func(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
-		models, store, _ := oauthModels(loginNeverRuns)
+		models, store, _ := apiKeyModels(loginNeverRuns)
 		store.remove = func(context.Context, string) error { cancel(reason); return diskFull }
 		if err := models.Logout(ctx, "p"); !errors.Is(err, reason) || errors.Is(err, diskFull) {
 			t.Fatalf("Logout = %v, want the signal's reason, not the store failure", err)
@@ -377,49 +378,19 @@ func TestModelsClassifyAbortedSignalReachesTheProviderAndEndsAborted(t *testing.
 	})
 }
 
-// models.ts login (:817): `method.login({ ...interaction, signal }, options)`: the flow gets the caller's options and a signal that follows the caller's.
-func TestModelsLoginHandsTheFlowTheCallersOptionsAndSignal(t *testing.T) {
+// The login flow gets a context carrying the caller's values.
+func TestModelsLoginHandsTheFlowTheCallersContext(t *testing.T) {
 	type flowKey struct{}
-	var got LoginOptions
 	var value any
-	models, _, _ := oauthModels(func(ctx context.Context, _ AuthInteraction, options LoginOptions) (Credential, error) {
-		got, value = options, ctx.Value(flowKey{})
-		return oauthCredential(), nil
+	models, _, _ := apiKeyModels(func(ctx context.Context, _ AuthInteraction) (Credential, error) {
+		value = ctx.Value(flowKey{})
+		return apiKeyCredential(), nil
 	})
 	ctx := context.WithValue(t.Context(), flowKey{}, "the caller's")
-	if _, err := models.Login(ctx, "p", CredentialOAuth, AuthInteraction{}, LoginOptions{AgentName: new("agent"), GetDeviceID: func() string { return "device" }}); err != nil {
+	if _, err := models.Login(ctx, "p", CredentialAPIKey, AuthInteraction{}); err != nil {
 		t.Fatal(err)
 	}
-	if got.AgentName == nil || *got.AgentName != "agent" || got.GetDeviceID == nil || got.GetDeviceID() != "device" || value != "the caller's" {
-		t.Fatalf("the flow got options %+v and context value %v, want the caller's options and context", got, value)
+	if value != "the caller's" {
+		t.Fatalf("the flow got context value %v, want the caller's context", value)
 	}
-}
-
-// models.ts getAllAvailable: the operation is raced with the signal, so an abort settles it while a provider's auth check is still pending.
-func TestModelsGetAllAvailableAbortSettlesWhileAnAuthCheckIsPending(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		reason := errors.New("operator interrupt")
-		ctx, cancel := context.WithCancelCause(t.Context())
-		entered, release := make(chan struct{}), make(chan struct{})
-		models := CreateModels()
-		models.SetProvider(modelsRuntimeProvider(modelsRuntimeProviderInput{id: "slow", auth: &ProviderAuth{APIKey: &APIKeyAuth{Name: "Slow", Check: func(context.Context, APIKeyAuthInput) (*AuthCheck, error) {
-			close(entered)
-			<-release
-			return &AuthCheck{Type: CredentialAPIKey}, nil
-		}}}}))
-		done := make(chan error, 1)
-		go func() { _, err := models.GetAllAvailable(ctx); done <- err }()
-		<-entered
-		cancel(reason)
-		select {
-		case err := <-done:
-			if !errors.Is(err, reason) {
-				t.Fatalf("GetAllAvailable = %v, want the signal's reason", err)
-			}
-		case <-time.After(time.Minute):
-			t.Fatal("GetAllAvailable did not settle on the abort while an auth check was pending")
-		}
-		close(release)
-		models.operations.Wait()
-	})
 }

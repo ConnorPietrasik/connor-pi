@@ -64,7 +64,7 @@ func builtinClassifierModelsOf(providerID string) []*ai.ClassifierModel {
 func runtimeBuiltinProviderIDs() []string {
 	ids := make([]string, 0, len(ai.GeneratedProviders))
 	for _, id := range ai.GeneratedProviders {
-		if id == string(ai.KnownProviderGoogleAIUltra) {
+		if id == "google-ai-ultra" {
 			continue
 		}
 		ids = append(ids, id)

@@ -15,9 +15,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension"
 )
 
-// ExtensionOAuthConfig is the extension host's OAuth configuration for a registered provider (provider-composer.ts ExtensionOAuthConfig).
-type ExtensionOAuthConfig = extension.ExtensionOAuthConfig
-
 // ProviderConfigInput is the core registration input (provider-composer.ts:91 ProviderConfigInput).
 type ProviderConfigInput = extension.ProviderConfigInput
 
@@ -375,7 +372,6 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 	}
 	var mu sync.RWMutex
 	var refreshed []ai.AnyModel
-	var oauthCredential *ai.Credential
 	configuredModels := func() ([]*ai.Model, error) {
 		models, err := base.GetModels()
 		if err != nil {
@@ -385,9 +381,7 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 		if configured {
 			for i, model := range models {
 				entry := NativeModelEntry(model)
-				if config.OAuth == nil || config.OAuth.Kind != "radius" {
-					entry.BaseURL = firstModelValue(config.BaseURL, entry.BaseURL)
-				}
+				entry.BaseURL = firstModelValue(config.BaseURL, entry.BaseURL)
 				entry.Compat = mergeCompat((*providerCompat)(entry.Compat), config.Compat)
 				models[i] = nativeModelFromEntry(entry)
 			}
@@ -402,8 +396,7 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 					entry.API = firstModelValue(entry.API, string(defaults.ProviderMeta.API))
 					entry.BaseURL = firstModelValue(entry.BaseURL, defaults.ProviderMeta.BaseURL)
 				}
-				// provider-composer.ts modelFromJson:216-223: the api is checked before the base URL; the base models above are the provider's
-				// current catalog, so an "oauth" provider whose catalog has no model to take them from fails here.
+						// provider-composer.ts modelFromJson:216-223: the api is checked before the base URL.
 				if entry.API == "" {
 					return nil, fmt.Errorf(`Provider %s, model %s: no "api" specified. Set at provider or model level.`, base.ID, definition.ID)
 				}
@@ -428,7 +421,6 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 		}
 		mu.RLock()
 		dynamic := refreshed
-		credential := oauthCredential
 		mu.RUnlock()
 		if extension != nil {
 			definitions := extension.Models
@@ -447,13 +439,6 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 					models[i] = copy
 				}
 			}
-			if credential != nil && extension.OAuth != nil && extension.OAuth.ModifyModels != nil {
-				// provider-composer.ts:566-575: an exception of the synchronous hook reaches the caller of the model listing; the error is the listing's.
-				models, err = extension.OAuth.ModifyModels(models, *credential)
-				if err != nil {
-					return nil, err
-				}
-			}
 		}
 		for i, model := range models {
 			if override, ok := config.ModelOverrides[model.ID]; ok {
@@ -467,7 +452,7 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 	// configuredAllModels applies the models.json provider baseUrl to the base models of every type; chat models come from currentModels (provider-composer.ts applyModelsJson).
 	configuredAllModels := func() ([]ai.AnyModel, error) {
 		models, err := allProviderModels(base)
-		if err != nil || !configured || config.OAuth != nil && config.OAuth.Kind == "radius" {
+		if err != nil || !configured {
 			return models, err
 		}
 		models = slices.Clone(models)
@@ -490,7 +475,6 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 		}
 		mu.RLock()
 		dynamic := refreshed
-		credential := oauthCredential
 		mu.RUnlock()
 		var definitions []ai.AnyModel
 		if extension != nil {
@@ -541,15 +525,6 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 				}
 			}
 		}
-		if credential != nil && extension != nil && extension.OAuth != nil && extension.OAuth.ModifyModels != nil {
-			projected := ai.AnyModels(chat)
-			for _, model := range all {
-				if !ai.IsModelType(model, ai.ModelTypeChat) {
-					projected = append(projected, model)
-				}
-			}
-			all = projected
-		}
 		return all, nil
 	}
 	if _, err := currentAllModels(); err != nil {
@@ -571,31 +546,11 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 		for key, value := range extension.Headers {
 			authConfig.Headers[key] = new(value)
 		}
-		if extension.OAuth != nil {
-			legacy := extension.OAuth
-			auth.OAuth = &ai.OAuthAuth{Name: legacy.Name, IsSubscription: legacy.IsSubscription, Login: adaptExtensionOAuthLogin(legacy.Login), Refresh: legacy.RefreshToken, ToAuth: func(credential ai.Credential) (ai.ModelAuth, error) {
-				if legacy.GetAPIKeyContext != nil {
-					key, err := legacy.GetAPIKeyContext(context.Background(), credential) //portlint:allow ctxbackground ai.OAuthAuth.ToAuth signature does not carry a context.Context
-					if err != nil {
-						return ai.ModelAuth{}, err
-					}
-					return ai.ModelAuth{APIKey: key}, nil
-				}
-				if legacy.GetAPIKey != nil {
-					return ai.ModelAuth{APIKey: legacy.GetAPIKey(credential)}, nil
-				}
-				return ai.ModelAuth{APIKey: credential.Access}, nil
-			}}
-		}
 	}
 	provider := new(*base)
 	provider.Name = firstModelValue(config.Name, base.Name)
 	if extension != nil {
-		oauthName := ""
-		if extension.OAuth != nil {
-			oauthName = extension.OAuth.Name
-		}
-		provider.Name = firstModelValue(extension.Name, provider.Name, oauthName)
+		provider.Name = firstModelValue(extension.Name, provider.Name)
 	}
 	provider.Name = firstModelValue(provider.Name, base.ID)
 	// provider-composer.ts composeModelProvider: baseUrl is the registration's, else models.json's, else the base provider's.
@@ -606,13 +561,13 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 	provider.GetModels = currentModels
 	provider.GetAllModels = currentAllModels
 	// Extension hooks read context.credential, so they need the default credential refresh.
-	if extension != nil && (extension.RefreshModels != nil || extension.OAuth != nil && extension.OAuth.ModifyModels != nil) {
+	if extension != nil && extension.RefreshModels != nil {
 		provider.RefreshModelsAuth = ""
 	} else {
 		provider.RefreshModelsAuth = base.RefreshModelsAuth
 	}
-	provider.Auth = ai.ProviderAuth{APIKey: composeAPIKeyAuth(base.ID, auth, authConfig), OAuth: composeOAuthAuth(base.ID, auth.OAuth, authConfig)}
-	if base.RefreshModels != nil || (extension != nil && (extension.RefreshModels != nil || extension.OAuth != nil && extension.OAuth.ModifyModels != nil)) {
+	provider.Auth = ai.ProviderAuth{APIKey: composeAPIKeyAuth(base.ID, auth, authConfig)}
+	if base.RefreshModels != nil || (extension != nil && extension.RefreshModels != nil) {
 		provider.RefreshModels = func(ctx ai.RefreshModelsContext) error {
 			if base.RefreshModels != nil {
 				if err := base.RefreshModels(ctx); err != nil {
@@ -657,10 +612,7 @@ func (r *ModelRegistry) composeProvider(base *ai.ModelsProvider, extension *Prov
 				if models != nil {
 					refreshed = slices.Clone(models)
 				}
-				oauthCredential = nil
-				if ctx.Credential != nil && ctx.Credential.Type == ai.CredentialOAuth {
-					oauthCredential = new(*ctx.Credential)
-				}
+
 			}})
 			return err
 		}

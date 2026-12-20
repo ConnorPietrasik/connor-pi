@@ -11,7 +11,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
 
-	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
 	"github.com/Pi-in-Go/PiG/internal/jsloop"
@@ -48,7 +47,6 @@ func startsAsync(method string) bool {
 		CallSetModel, CallResolveModel, "registerProvider", "exec", CallLoadingExec, "complete", "modelStream", CallProviderObject, "getModelAuth", "getProviderAuth", "getAvailableOfType", "classify", "generateImages", "refreshModelRegistry", "compact",
 		"waitForIdle", "newSession", "fork", "navigateTree", "switchSession", "reload", CallExecuteTool, CallBuiltinToolExecute, CallBuiltinToolLocalExec, CallSessionGraphAsync,
 		CallChildSessionCreate, CallChildSessionPrompt, CallChildSessionQueue, CallChildSessionAbort, CallChildSessionBindExtensions, CallChildSessionEmit, CallChildSessionOpAsync,
-		CallOAuthOnPrompt, CallOAuthOnSelect, CallOAuthOnManualCodeInput,
 		CallListMcpResources, CallListMcpResourceTemplates, CallReadMcpResource:
 		return true
 	default:
@@ -593,8 +591,6 @@ func (h *Host) runCallWithContext(me *managedExt, conn *Conn, callID string, cal
 		result, err = h.handleProviderRegistrationCall(callCtx, me, conn, callID, call)
 	case call.Method == callProviderConfigRef || call.Method == callProviderConfig:
 		result, err = h.handleProviderConfigCall(callCtx, me, conn, callID, call)
-	case strings.HasPrefix(call.Method, "oauth.cb."):
-		result, err = h.handleOAuthCallback(callCtx, me.config.Name, call)
 	case call.Method == "exec" && (h.uiBridge == nil && h.onCall == nil || h.uiBridge != nil && !h.uiBridge.hasExecAction()):
 		result, err = h.handleUnboundExec(callCtx, call)
 	case call.Method == "renderSystemPrompt" && h.uiBridge == nil:
@@ -736,16 +732,11 @@ func (h *Host) handleProviderRegistrationCall(ctx context.Context, me *managedEx
 		// Pi's unregisterProvider removes the one effective registration whoever registered it (model-runtime.ts:791-797), so the caller takes every claim, including a bridged OAuth login, before releasing them.
 		notifySuperseded := h.transferProviderOwnershipLocked(me, conn, request.Name, retired...)
 		me.providerNames = slices.DeleteFunc(me.providerNames, func(name string) bool { return name == request.Name })
-		oauth := slices.Contains(me.oauthProviderNames, request.Name)
-		me.oauthProviderNames = slices.DeleteFunc(me.oauthProviderNames, func(name string) bool { return name == request.Name })
 		h.mu.Unlock()
 		notifySuperseded()
 		h.releaseProviderCallbacks(released)
 		h.dropProviderConfigRef(request.Name)
 		h.providerRuntime.UnregisterProvider(request.Name)
-		if oauth {
-			ai.UnregisterOAuthProvider(request.Name)
-		}
 		if h.uiBridge != nil {
 			h.uiBridge.ForgetProviderRegistration(request.Name)
 		}
@@ -781,16 +772,9 @@ func (h *Host) handleProviderRegistrationCall(ctx context.Context, me *managedEx
 		h.xref.unhold(conn, callID)
 		return nil, errors.New("extension was replaced")
 	}
-	registeredOAuth := slices.Contains(me.oauthProviderNames, request.Name)
 	notifySuperseded := h.transferProviderOwnershipLocked(me, conn, request.Name, retired...)
 	h.mu.Unlock()
 	notifySuperseded()
-	if !registeredOAuth {
-		if err := h.registerOAuthProvider(me, request.Name, request.Config); err != nil {
-			h.xref.unhold(conn, callID)
-			return nil, err
-		}
-	}
 	h.attachProviderConfigRef(me, conn, request.Name, callID, configRef)
 	if h.uiBridge != nil {
 		h.uiBridge.RecordProviderRegistration(request.Name, request.Config)

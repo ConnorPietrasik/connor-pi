@@ -5,7 +5,6 @@ package codingagent
 import (
 	"context"
 	"errors"
-	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -126,53 +125,3 @@ func TestComposedRefreshModelsRunsBaseThenExtensionThenPublishes(t *testing.T) {
 type composerSignalKey struct{}
 
 // provider-composer.ts:358-376 adaptOAuth awaits config.login with callbacks.signal and config.refreshToken with the refresh signal; :448-481 the composed API-key check and resolve await inherited.resolve with the caller's input. Each composed method waits for its callback, hands it the caller's signal, and rejects with the callback's rejection.
-func TestComposedProviderAuthAwaitsItsCallbacksWithTheCallersSignal(t *testing.T) {
-	cause := errors.New("auth step failed")
-	ctx := context.WithValue(t.Context(), composerSignalKey{}, "caller")
-	var seen []string
-	note := func(step string, signal context.Context) {
-		owner, _ := signal.Value(composerSignalKey{}).(string)
-		seen = append(seen, step+":"+owner)
-	}
-	provider := credentialTestProvider("composed-auth")
-	provider.Auth.APIKey.Check = nil
-	provider.Auth.APIKey.Resolve = func(signal context.Context, _ ai.APIKeyAuthInput) (*ai.AuthResult, error) {
-		note("resolve", signal)
-		return nil, cause
-	}
-	registry := NewModelRegistry(t.TempDir())
-	t.Cleanup(registry.CloseModelTasks)
-	composed, err := registry.composeNativeProvider(provider, &ProviderConfigInput{Name: "x", OAuth: &ExtensionOAuthConfig{
-		Name: "Extension OAuth",
-		Login: func(signal context.Context, _ ai.OAuthLoginCallbacks) (ai.Credential, error) {
-			note("login", signal)
-			return ai.Credential{}, cause
-		},
-		RefreshToken: func(signal context.Context, _ ai.Credential) (ai.Credential, error) {
-			note("refresh", signal)
-			return ai.Credential{}, cause
-		},
-		GetAPIKey: func(credential ai.Credential) string { return credential.Access },
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A stored credential without a key: check and resolve both go through the inherited resolve.
-	input := ai.APIKeyAuthInput{Ctx: ai.DefaultProviderAuthContext(), Credential: &ai.Credential{Type: ai.CredentialAPIKey}}
-	if result, err := composed.Auth.APIKey.Resolve(ctx, input); !errors.Is(err, cause) || result != nil {
-		t.Fatalf("resolve = %+v, %v, want %v", result, err, cause)
-	}
-	if check, err := composed.Auth.APIKey.Check(ctx, input); !errors.Is(err, cause) || check != nil {
-		t.Fatalf("check = %+v, %v, want %v", check, err, cause)
-	}
-	if _, err := composed.Auth.OAuth.Login(ctx, ai.AuthInteraction{}, ai.LoginOptions{}); !errors.Is(err, cause) {
-		t.Fatalf("oauth login = %v, want %v", err, cause)
-	}
-	if _, err := composed.Auth.OAuth.Refresh(ctx, ai.Credential{Type: ai.CredentialOAuth}); !errors.Is(err, cause) {
-		t.Fatalf("oauth refresh = %v, want %v", err, cause)
-	}
-	want := []string{"resolve:caller", "resolve:caller", "login:caller", "refresh:caller"}
-	if !slices.Equal(seen, want) {
-		t.Fatalf("callbacks and their signals = %v, want %v", seen, want)
-	}
-}

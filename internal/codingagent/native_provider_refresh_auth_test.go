@@ -2,7 +2,6 @@ package codingagent
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,17 +12,7 @@ import (
 
 func configuredCatalogProvider(id string, oauthRefreshes *int, networkCredentials *[]*ai.Credential) *ai.ModelsProvider {
 	provider := credentialTestProvider(id)
-	provider.Auth = ai.ProviderAuth{OAuth: &ai.OAuthAuth{
-		Name: "Test OAuth",
-		Login: func(context.Context, ai.AuthInteraction, ai.LoginOptions) (ai.Credential, error) {
-			return ai.Credential{}, errors.New("not used")
-		},
-		Refresh: func(context.Context, ai.Credential) (ai.Credential, error) {
-			*oauthRefreshes++
-			return ai.Credential{}, errors.New("invalid_grant")
-		},
-		ToAuth: func(c ai.Credential) (ai.ModelAuth, error) { return ai.ModelAuth{APIKey: c.Access}, nil },
-	}}
+	provider.Auth = ai.ProviderAuth{APIKey: &ai.APIKeyAuth{Name: "Test API key"}}
 	provider.RefreshModels = func(refresh ai.RefreshModelsContext) error {
 		if refresh.AllowNetwork {
 			*networkCredentials = append(*networkCredentials, refresh.Credential)
@@ -40,7 +29,7 @@ func configuredCatalogProvider(id string, oauthRefreshes *int, networkCredential
 func TestRegisterNativeProviderKeepsConfiguredRefreshModelsAuth(t *testing.T) {
 	store := ai.NewInMemoryCredentialStore()
 	if _, err := store.Modify(t.Context(), "stale-catalog", func(*ai.Credential) (*ai.Credential, error) {
-		return &ai.Credential{Type: ai.CredentialOAuth, Access: "expired", Refresh: "revoked", Expires: 0}, nil
+		return &ai.Credential{Type: ai.CredentialAPIKey, Key: "expired"}, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +69,6 @@ func TestComposeProviderRefreshModelsAuth(t *testing.T) {
 	}{
 		{"an extension without refresh hooks keeps the base's", &ProviderConfigInput{Name: "x"}, ai.RefreshModelsAuthConfigured},
 		{"an extension's refreshModels needs the credential", &ProviderConfigInput{Name: "x", RefreshModels: hook}, ""},
-		{"an extension's oauth.modifyModels needs the credential", &ProviderConfigInput{Name: "x", OAuth: &extension.ExtensionOAuthConfig{Name: "o", ModifyModels: func(models []*ai.Model, _ ai.Credential) ([]*ai.Model, error) { return models, nil }}}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			registry := NewModelRegistry(t.TempDir())

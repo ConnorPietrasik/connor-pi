@@ -66,7 +66,6 @@ func TestCredentialJSONProjectionUsesExactFieldNames(t *testing.T) {
 	}{
 		{"credential", func() any { return new(Credential) }},
 		{"raw credential", func() any { return new(rawCredential) }},
-		{"OAuth credential", func() any { return new(OAuthCredentials) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reference := tc.newValue()

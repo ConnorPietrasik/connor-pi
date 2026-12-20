@@ -43,7 +43,11 @@ func TestStandardPigletStartsWithoutReplacedBuiltinWarning(t *testing.T) {
 		t.Fatalf("print run wrote no answer; stderr:\n%s", stderr.String())
 	}
 	for line := range strings.SplitSeq(stderr.String(), "\n") {
-		if strings.Contains(line, "Warning") || strings.Contains(line, "was not loaded") || strings.Contains(line, "builtin:pig-login") {
+		// Standard's piglogin replaces the built-in sprite extension, which warns once; every other warning is a failure.
+		if strings.Contains(line, "built-in extension `sprite` was not loaded") {
+			continue
+		}
+		if strings.Contains(line, "Warning") || strings.Contains(line, "was not loaded") {
 			t.Errorf("PiG Standard startup wrote %q", line)
 		}
 	}

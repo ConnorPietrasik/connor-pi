@@ -199,14 +199,8 @@ func (r *RequestAuthRuntime) composeProvider(providerID string) *RuntimeProvider
 		}
 		return nil
 	}
-	if config.OAuth != nil && config.BaseURL == "" {
-		return fallback(fmt.Sprintf(`Provider %s: "baseUrl" is required when "oauth" is set.`, providerID))
-	}
-	auth := ai.ProviderAuth{
-		APIKey: composeAPIKeyAuth(providerID, base, config),
-		OAuth:  composeOAuthAuth(providerID, base.OAuth, config),
-	}
-	if auth.APIKey == nil && auth.OAuth == nil {
+	auth := ai.ProviderAuth{APIKey: composeAPIKeyAuth(providerID, base, config)}
+	if auth.APIKey == nil {
 		return fallback(fmt.Sprintf("Provider %s: no authentication method configured.", providerID))
 	}
 	name := config.Name
@@ -385,10 +379,6 @@ func authHeaderEnabled(config providerConfig) bool {
 func composeAPIKeyAuth(providerID string, base ai.ProviderAuth, config providerConfig) *ai.APIKeyAuth {
 	inherited := base.APIKey
 	rawKey := config.APIKey
-	// OAuth-only providers get no fabricated API-key method.
-	if inherited == nil && rawKey == "" && base.OAuth != nil {
-		return nil
-	}
 	rawHeaders := orderedHeaders(config.Headers, config.headerEntries)
 	authHeader := authHeaderEnabled(config)
 	name := "API key"
@@ -490,29 +480,6 @@ func composeAPIKeyAuth(providerID string, base ai.ProviderAuth, config providerC
 			return &out, nil
 		},
 	}
-}
-
-// composeOAuthAuth mirrors upstream composeOAuthAuth: configured headers and
-// authHeader apply to the derived OAuth auth.
-func composeOAuthAuth(providerID string, oauth *ai.OAuthAuth, config providerConfig) *ai.OAuthAuth {
-	if oauth == nil {
-		return nil
-	}
-	rawHeaders := orderedHeaders(config.Headers, config.headerEntries)
-	authHeader := authHeaderEnabled(config)
-	composed := *oauth
-	composed.ToAuth = func(credential ai.Credential) (ai.ModelAuth, error) {
-		auth, err := oauth.ToAuth(credential)
-		if err != nil {
-			return ai.ModelAuth{}, err
-		}
-		headers, err := resolveHeadersOrError(rawHeaders, "provider "+quotedLabel(providerID), credential.Env)
-		if err != nil {
-			return ai.ModelAuth{}, err
-		}
-		return withConfiguredAuth(auth, headers, authHeader)
-	}
-	return &composed
 }
 
 // modelsJSONProviderOrder returns models.json provider ids in file order, the

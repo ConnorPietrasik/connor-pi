@@ -39,15 +39,13 @@ type AuthLoginOptions struct {
 	GetDeviceID  func() string
 }
 
-var authLoginUsage = codingagent.AppName + " auth login <provider> [--api-key] [--no-browser]"
+var authLoginUsage = codingagent.AppName + " auth login <provider> [--api-key]"
 
 // loginRequest is the parsed `pig auth login` arguments.
 type loginRequest struct {
 	providerRef string
-	// apiKey logs in with an API key instead of an account.
+	// apiKey is accepted for compatibility; every login is an API-key login.
 	apiKey bool
-	// browser opens the browser and takes the browser sign-in method without asking.
-	browser bool
 }
 
 const catalogRefreshTimeout = 15 * time.Second // upstream: cli/auth-login.ts:refreshProviderCatalog
@@ -69,7 +67,7 @@ func RunAuthLogin(ctx context.Context, args []string, options AuthLoginOptions) 
 	if provider == nil {
 		var loginProviders []string
 		for _, candidate := range modelRuntime.GetProviders() {
-			if candidate.Auth.OAuth != nil || (candidate.Auth.APIKey != nil && candidate.Auth.APIKey.Login != nil) {
+			if candidate.Auth.APIKey != nil && candidate.Auth.APIKey.Login != nil {
 				loginProviders = append(loginProviders, candidate.ID)
 			}
 		}
@@ -89,9 +87,6 @@ func RunAuthLogin(ctx context.Context, args []string, options AuthLoginOptions) 
 		return 1
 	}
 	signedInLabel := "Logged in to " + provider.Name
-	if provider.Auth.OAuth != nil && provider.Auth.OAuth.SignedInLabel != "" {
-		signedInLabel = provider.Auth.OAuth.SignedInLabel
-	}
 	_, err := modelRuntime.Login(ctx, provider.ID, authType, createLoginInteraction(provider.ID, authType, request, terminal),
 		ai.LoginOptions{GetDeviceID: options.GetDeviceID})
 	// The login that ends with ctx leaves its prompt behind (settlingTerminal): nothing goes on, prints or ends the command until the prompt has given the terminal back.
@@ -108,11 +103,7 @@ func RunAuthLogin(ctx context.Context, args []string, options AuthLoginOptions) 
 		return 1
 	}
 
-	if authType == ai.CredentialOAuth {
-		terminal.Write(signedInLabel + ". Credentials saved to " + authJSONPath(options.AgentDir))
-	} else {
-		terminal.Write("Saved API key for " + provider.Name + ". Credentials saved to " + authJSONPath(options.AgentDir))
-	}
+	terminal.Write("Saved API key for " + provider.Name + ". Credentials saved to " + authJSONPath(options.AgentDir))
 	refreshProviderCatalog(ctx, provider, modelRuntime, terminal)
 	return 0
 }
@@ -168,13 +159,11 @@ func (t *settlingTerminal) settle() {
 // parseLoginRequest parses the arguments of `pig auth login`, or returns the message that ends the command.
 func parseLoginRequest(args []string) (loginRequest, string) {
 	usage := "Usage: " + authLoginUsage
-	request := loginRequest{browser: true}
+	request := loginRequest{}
 	for _, arg := range args {
 		switch {
 		case arg == "--api-key":
 			request.apiKey = true
-		case arg == "--no-browser":
-			request.browser = false
 		case strings.HasPrefix(arg, "-") || request.providerRef != "":
 			return loginRequest{}, usage
 		default:
@@ -184,24 +173,14 @@ func parseLoginRequest(args []string) (loginRequest, string) {
 	if request.providerRef == "" {
 		return loginRequest{}, usage
 	}
-	if request.apiKey && !request.browser {
-		return loginRequest{}, "--no-browser only applies to account sign-in; omit it with --api-key."
-	}
 	return request, ""
 }
 
-// selectAuthType is account login unless apiKey asks for an API key. Providers without account login use their API key login, since that is the only way
-// in. A non-empty message says why neither is available.
+// selectAuthType returns the API-key login, the only method. A non-empty
+// message says why it is unavailable.
 func selectAuthType(provider *ai.ModelsProvider, apiKey bool) (ai.AuthType, string) {
-	hasAPIKeyLogin := provider.Auth.APIKey != nil && provider.Auth.APIKey.Login != nil
-	if !apiKey && provider.Auth.OAuth != nil {
-		return ai.CredentialOAuth, ""
-	}
-	if hasAPIKeyLogin {
+	if provider.Auth.APIKey != nil && provider.Auth.APIKey.Login != nil {
 		return ai.CredentialAPIKey, ""
-	}
-	if apiKey && provider.Auth.OAuth != nil {
-		return "", provider.Name + " has no API key login. Omit --api-key to sign in."
 	}
 	method := "ambient credentials"
 	if provider.Auth.APIKey != nil && provider.Auth.APIKey.Name != "" {
@@ -211,42 +190,9 @@ func selectAuthType(provider *ai.ModelsProvider, apiKey bool) (ai.AuthType, stri
 }
 
 // createLoginInteraction adapts provider prompts and events to the command's selected sign-in method.
-func createLoginInteraction(providerID string, authType ai.AuthType, request loginRequest, terminal LoginTerminal) ai.AuthInteraction {
-	// Account logins list the browser sign-in first, as /login; API key setup asks every selection.
-	methodChoice := "other"
-	if authType == ai.CredentialAPIKey {
-		methodChoice = "ask"
-	} else if request.browser {
-		methodChoice = "browser"
-	}
-	var (
-		mu             sync.Mutex
-		skippedMethods []string
-	)
-
+func createLoginInteraction(providerID string, _ ai.AuthType, _ loginRequest, terminal LoginTerminal) ai.AuthInteraction {
 	selectMethod := func(ctx context.Context, prompt ai.AuthSelectPrompt) (string, error) {
-		if methodChoice == "ask" || len(prompt.Options) == 0 {
-			return selectInTerminal(ctx, prompt.Message, prompt.Options, terminal)
-		}
-		first, others := prompt.Options[0], prompt.Options[1:]
-		if methodChoice == "browser" {
-			mu.Lock()
-			skippedMethods = make([]string, len(others))
-			for index, option := range others {
-				skippedMethods[index] = option.Label
-			}
-			mu.Unlock()
-			return first.ID, nil
-		}
-		// A provider whose only method is the browser sign-in still gets it, without opening the browser.
-		if len(others) == 0 {
-			return first.ID, nil
-		}
-		if len(others) > 1 {
-			return selectInTerminal(ctx, prompt.Message, others, terminal)
-		}
-		terminal.Write(prompt.Message + " " + others[0].Label)
-		return others[0].ID, nil
+		return selectInTerminal(ctx, prompt.Message, prompt.Options, terminal)
 	}
 
 	return ai.AuthInteraction{
@@ -282,26 +228,12 @@ func createLoginInteraction(providerID string, authType ai.AuthType, request log
 				if event.Instructions != "" {
 					terminal.Write(event.Instructions)
 				}
-				if target, ok := weburl.WebURL(event.URL); ok && request.browser {
+				if target, ok := weburl.WebURL(event.URL); ok {
 					terminal.OpenURL(target)
-				}
-				// Providers without a method choice have nothing else to offer, so they get no hint.
-				rerun := `"` + codingagent.AppName + " auth login " + providerID + ` --no-browser"`
-				mu.Lock()
-				skipped := slices.Clone(skippedMethods)
-				mu.Unlock()
-				if len(skipped) == 1 {
-					terminal.Write(`To use "` + skipped[0] + `" instead, run ` + rerun)
-				} else if len(skipped) > 1 {
-					labels := make([]string, len(skipped))
-					for index, label := range skipped {
-						labels[index] = `"` + label + `"`
-					}
-					terminal.Write("Other sign-in methods: " + strings.Join(labels, ", ") + ". Run " + rerun + " to choose one.")
 				}
 			case ai.AuthDeviceCodeEvent:
 				terminal.Write("Open " + weburl.DisplayURL(event.VerificationURI) + " and enter code: " + event.UserCode)
-				if target, ok := weburl.WebURL(event.VerificationURI); ok && request.browser && (event.OpenBrowserOnConfirm == nil || *event.OpenBrowserOnConfirm) {
+				if target, ok := weburl.WebURL(event.VerificationURI); ok && (event.OpenBrowserOnConfirm == nil || *event.OpenBrowserOnConfirm) {
 					terminal.OpenURL(target)
 				}
 				terminal.Write("Waiting for authentication...")
