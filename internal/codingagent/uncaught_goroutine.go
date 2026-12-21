@@ -13,6 +13,8 @@ import (
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
+
+	"github.com/Pi-in-Go/PiG/tui"
 )
 
 var uncaughtGoroutineHandler atomic.Pointer[func(value any, stack []byte)]
@@ -25,6 +27,7 @@ func init() {
 	report := func(err error) {
 		go func() {
 			fmt.Fprintf(os.Stderr, "%s\n", err)
+			tui.RestoreTerminalOnExit()
 			os.Exit(1)
 		}()
 	}
