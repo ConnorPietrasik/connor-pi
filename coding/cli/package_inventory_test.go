@@ -11,13 +11,13 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
-func TestPackageManagementSurfaceIsListValidateAndPublishOnly(t *testing.T) {
+func TestPackageManagementSurfaceIsListValidateOnly(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "must-not-exist")
 	for _, command := range []string{"create", "add", "remove", "edit"} {
 		stdout, stderr, code := captureStdoutStderr(t, func() int {
 			return runPackageCommand([]string{"package", command, root})
 		})
-		if code != 2 || stdout != "" || !strings.Contains(stderr, "unknown command") || !strings.Contains(stderr, "use list, validate, or publish") {
+		if code != 2 || stdout != "" || !strings.Contains(stderr, "unknown command") || !strings.Contains(stderr, "use list or validate") {
 			t.Fatalf("command=%s code=%d stdout=%q stderr=%q", command, code, stdout, stderr)
 		}
 	}
@@ -26,11 +26,11 @@ func TestPackageManagementSurfaceIsListValidateAndPublishOnly(t *testing.T) {
 	}
 }
 
-func TestPackageManagementHelpListsOnlyListValidateAndPublish(t *testing.T) {
+func TestPackageManagementHelpListsOnlyListValidate(t *testing.T) {
 	stdout, stderr, code := captureStdoutStderr(t, func() int {
 		return runPackageCommand([]string{"package", "--help"})
 	})
-	if code != 0 || stderr != "" || !strings.Contains(stdout, "package list") || !strings.Contains(stdout, "package validate") || !strings.Contains(stdout, "package publish") {
+	if code != 0 || stderr != "" || !strings.Contains(stdout, "package list") || !strings.Contains(stdout, "package validate") || strings.Contains(stdout, "package publish") {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 	for _, removed := range []string{"package create", "package add", "package remove", "package edit"} {

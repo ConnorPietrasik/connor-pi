@@ -57,7 +57,6 @@ ai/images*	223	image generation registry
 ai/classifier*	958	classifier models (catalog is empty, so these reach accessors only via extension registration)
 ai/faux*	1370	fake/test provider - not verified if linked into the binary
 internal/packagemanager	3501	
-internal/npmpublish	499	
 coding/packagecontent	5798	
 chord	6444	found only 1 non-test importer outside of chord/ - internal/codingagent/uncaught_goroutine.go - verify before cutting
 internal/photonimage	17069	linked into the binary. verify before cutting

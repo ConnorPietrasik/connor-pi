@@ -12,6 +12,16 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
+func writeFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // copiesRun runs one `pig piglet` command and returns its exit code and streams.
 func copiesRun(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
