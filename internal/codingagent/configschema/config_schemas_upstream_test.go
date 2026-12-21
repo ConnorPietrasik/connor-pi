@@ -112,7 +112,7 @@ func TestCommittedSchemasMatchTheRenderedArtifacts(t *testing.T) {
 			t.Fatal(err)
 		}
 		if string(committed) != expected {
-			t.Errorf("%s is stale; run make generate-schemas", path)
+			t.Errorf("%s is stale; regenerate it from configschema.Render", path)
 		}
 	}
 }
