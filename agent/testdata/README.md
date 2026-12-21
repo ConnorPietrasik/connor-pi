@@ -4,7 +4,7 @@
 
 Pi's own `validateToolArguments` (`packages/ai/src/utils/validation.ts`) is the oracle, not a duplicate validator. It compiles the tool's JSON Schema with pi-schema (`compile(schema, { formats, coerce: true, unresolvedRefs: "reject" })`), coerces the arguments with `parse()` and checks them; a failure is `Validation failed for tool "<name>":`, one `  - <path>: <message>` line per pi-schema error, then the arguments received.
 
-`ai/testdata/validate_tool_args.mjs` runs that function under Node 24 from the upstream mirror (`.upstream/current`, which must be Pi b556cfe5 or later; `make upstream-mirror PI_UPSTREAM_REF=b556cfe5`), resolving `@earendil-works/pi-schema` to its TypeScript source. It answers each probe with the JSON text of the validated arguments or the error message; a probe is identical only when that text, member order included, is byte-identical.
+`ai/testdata/validate_tool_args.mjs` runs that function under Node 24, resolving `@earendil-works/pi-schema` to its TypeScript source. The `.upstream/` mirror it was produced from (Pi b556cfe5 or later) is deleted, so the oracle is the vendored `.mjs` file and its recorded answers. It answers each probe with the JSON text of the validated arguments or the error message; a probe is identical only when that text, member order included, is byte-identical.
 
 | Test | Probes |
 |---|---|

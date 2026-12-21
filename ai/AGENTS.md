@@ -2,11 +2,7 @@
 
 ## Read first
 
-- `../docs/project/CONTEXT.md`
-- `../docs/typescript-to-go-porting.md`
-- `../.upstream/current/packages/ai/src/types.ts`
-- `../.upstream/current/packages/ai/src/utils/event-stream.ts`
-- the matching provider under `../.upstream/current/packages/ai/src/api/`
+- `../AGENTS.md` (fork policy: Linux only, empty built-in catalog, no upstream tree; parity oracles are vendored `testdata/*.mjs` files)
 
 ## Contract
 
@@ -30,4 +26,4 @@ A Provider receives a normalized Transcript. Public Message, content, Usage, and
 
 ## Evidence
 
-Write failure cases before provider code. Use isolated tests for normalization, JSON, payload conversion, event order, and cancellation. Use a real Model Runtime path for `complete`, `stream`, and `streamSimple`. Cover every provider family. Run `go test -race ./ai`. Retain payload and event-sequence evidence. Mutation-check one event discriminator and one provider content field. `test/pipeline-diff` sends seeded random histories through Pi's convertToLlm, transformMessages and API converters and through PiG's, and compares the requests on the wire; every contract rule comes from the provider's documentation and Pi's `transform-messages.ts`, cited in `internal/requestvalidity/wire.go`.
+Write failure cases before provider code. Use isolated tests for normalization, JSON, payload conversion, event order, and cancellation. Use a real Model Runtime path for `complete`, `stream`, and `streamSimple`. Cover every provider family. Run `go test -race ./ai`. Retain payload and event-sequence evidence. Mutation-check one event discriminator and one provider content field. Every contract rule comes from the provider's documentation and Pi's `transform-messages.ts`, cited in `internal/requestvalidity/wire.go`.

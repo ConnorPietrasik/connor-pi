@@ -60,33 +60,6 @@ Distributed file: `.github/CODE_OF_CONDUCT.md`
 
 PiG customizes the enforcement contact and preserves the required source and license attribution in the document.
 
-## lovely-mermaid 0.3.3
-
-Source: <https://github.com/xl0/lovely-mermaid/tree/v0.3.3>
-
-Reviewed source revision: `a28f683ef3d9eda3497e5818f4f18dfdc3a87ed9`
-
-Published npm integrity: `sha512-EMLJS934qwt2MLO/a5o+T/89HGbuXZPwmCpHIhHO+DVrm+y5tHlEHgpZzlC2o4yW/rFPHRFO9xSMafzqH4wH5A==`
-
-Distributed files: `internal/mermaid/**`
-
-- Copyright 2023-2026 SpaceXAI
-- Copyright 2026 Alexey Zaytsev
-- License: Apache-2.0
-
-## unicode-width 0.2.0
-
-Source: <https://github.com/unicode-rs/unicode-width/tree/v0.2.0>
-
-Reviewed source revision: `79eab0d9fc2060783b43046f9611648dcd35172f`
-
-Distributed file: `internal/mermaid/width_data.go`
-
-- Copyright (c) 2015 The Rust Project Developers
-- License: Apache-2.0 OR MIT; PiG uses the MIT option for this derived data
-
-The width table is generated through `lovely-mermaid` from the exact `unicode-width` 0.2.0 crate pinned by `lovely-mermaid`'s width oracle. The required MIT copyright and permission notice is preserved here, and the canonical MIT text is in `LICENSES/MIT.txt`.
-
 ## png 0.17.14 and fdeflate 0.3.6
 
 Sources: <https://github.com/image-rs/image-png/tree/v0.17.14> and <https://github.com/image-rs/fdeflate/tree/v0.3.6>
@@ -419,10 +392,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-## Pi's declarations in the TypeScript extension types (`extensions/sdk-ts/pi-pin.d.ts`)
-
-`extensions/sdk-ts/pi-pin.d.ts` is generated from the declaration files (`dist/**/*.d.ts`) and the model catalog JSON of the pinned Pi source build's `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-tui` and `@earendil-works/pi-agent-core` (`extensions/sdk-ts/scripts/pin-bundle.mjs`, `make vendor-sdk-ts-pin-declarations`): each file's declarations with their comments inside one ambient module block, module specifiers rewritten, and each catalog as the type of its data. It ships in the `@michaelkinsy/pig-extension-types` package. Each of the four packages declares `"license": "MIT"` (author Mario Zechner, repository `earendil-works/pi`); the file's header carries Pi's copyright and permission notice, the text of `third_party/pi-packs/LICENSE`.
 
 ## JSON-Schema-Test-Suite
 

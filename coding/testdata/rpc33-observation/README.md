@@ -2,11 +2,11 @@
 
 `probe.mjs` runs the reference implementation. It pins Pi 1.1.0 and OpenAI 7.19.0 before constructing the matrix. `inputs.json` exports the probe's axes and exact HTTP response bodies. `pi.json` retains the complete raw first fresh oracle execution, including clocks. Do not replace it with Go output.
 
-The owning explanation is [`docs/findings/rpc33-observation-matrix.md`](../../../docs/findings/rpc33-observation-matrix.md). The Go differential test is `TestRPC33ObservationMatrix` in `coding/rpc33_observation_matrix_test.go`. Declared durability is three complete executions. No Node process or credentials are needed to replay the checked-in oracle against Go.
+The Go differential test is `TestRPC33ObservationMatrix` in `coding/rpc33_observation_matrix_test.go`. Declared durability is three complete executions. No Node process or credentials are needed to replay the checked-in oracle against Go.
 
 ## Reproduce Pi
 
-Run from the repository root with the pinned Node toolchain and installed Pi dependency. Set `EVIDENCE` to an external writable directory. Keep the evidence directory across runs.
+The reproduction below needs the Node toolchain and the Pi package under `extensions/sdk-ts/`, both removed from this tree, so it is historical: the checked-in oracle is the authority. To regenerate, restore that toolchain first. Run from the repository root. Set `EVIDENCE` to an external writable directory. Keep the evidence directory across runs.
 
 ```bash
 private=$(mktemp -d)

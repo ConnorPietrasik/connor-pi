@@ -12,11 +12,11 @@ The helpers Pi exports to extensions keep their names in Go case and behave like
 
 ## Upgrading an older extension
 
-`pig extension upgrade` applies the rewrite rules in the `upgrade` package of this module to an extension written for an earlier SDK. Add a rule there, with an old-extension fixture under `upgrade/testdata/fixtures`, for every breaking change; `make sdk-apidiff` fails a break without a rule and a release note. See the upgrade section of the extensions guide.
+`pig extension upgrade` applies the rewrite rules in the `upgrade` package of this module to an extension written for an earlier SDK. Add a rule there, with an old-extension fixture under `upgrade/testdata/fixtures`, for every breaking change.
 
 ## Breaking changes / migration to 0.3.0
 
-Pi 0.99.1 distinguishes unknown context usage from zero and an omitted boolean option from false. Go uses pointers for these values. Rust uses `Option`; Python uses `None`. The Go helpers below select an explicit caller fallback without changing the nullable fields or wire values.
+Pi 0.99.1 distinguishes unknown context usage from zero and an omitted boolean option from false. Go uses pointers for these values. The Go helpers below select an explicit caller fallback without changing the nullable fields or wire values.
 
 ### Context usage
 
@@ -30,7 +30,7 @@ if usage := ctx.GetContextUsage(); usage != nil && usage.Tokens > 0 {
 }
 ```
 
-`GetContextUsage`, like every host-backed `Context` getter, now also returns an `error`: a host or transport failure is returned instead of an empty value, an assumed default (`IsIdle` no longer assumes idle, `IsProjectTrusted` no longer assumes trusted, `GetFlag` no longer falls back to the registered default) or a nil result. Pi's `undefined` results are nil pointers: `GetSessionName`, `GetSessionFile` and `GetLeafID` return `*string`, `GetModelInfo` and `GetContextUsage` return nil when absent, and `GetFlag` returns a nil value. `GetBranch` and `GetEntries` also return `error`: a failed session-log subscription is reported on every read. Go `ExecOptions.Timeout` and `DialogOptions.Timeout` are `float64`; `ExecOptions.MaxBuffer` is a `*float64` that caps stdout and stderr together (past it the command is terminated and `ExecResult.Truncated` is set), and a command that ignores SIGTERM is killed five seconds later. The full signature table is in `docs/site/docs/extensions.md` ("Host-backed getters report failures and Pi's undefined"). Use `if usage, err := ctx.GetContextUsage(); err != nil { return err } else if usage != nil { ... }`.
+`GetContextUsage`, like every host-backed `Context` getter, now also returns an `error`: a host or transport failure is returned instead of an empty value, an assumed default (`IsIdle` no longer assumes idle, `IsProjectTrusted` no longer assumes trusted, `GetFlag` no longer falls back to the registered default) or a nil result. Pi's `undefined` results are nil pointers: `GetSessionName`, `GetSessionFile` and `GetLeafID` return `*string`, `GetModelInfo` and `GetContextUsage` return nil when absent, and `GetFlag` returns a nil value. `GetBranch` and `GetEntries` also return `error`: a failed session-log subscription is reported on every read. Go `ExecOptions.Timeout` and `DialogOptions.Timeout` are `float64`; `ExecOptions.MaxBuffer` is a `*float64` that caps stdout and stderr together (past it the command is terminated and `ExecResult.Truncated` is set), and a command that ignores SIGTERM is killed five seconds later. Use `if usage, err := ctx.GetContextUsage(); err != nil { return err } else if usage != nil { ... }`.
 
 After, when unknown means “do not display a count”:
 
@@ -95,4 +95,4 @@ An extension cannot set upstream's `Extension.replaceable`: the CLI sets it on i
 
 ## Child agent sessions
 
-`ctx.CreateAgentSession(sdk.CreateAgentSessionOptions{...})` is Pi's `createAgentSession`: a child agent session over the host's model runtime that your extension prompts (`Prompt`, `Steer`, `FollowUp`), observes (`Subscribe`), aborts (`Abort`) and disposes (`Dispose`), with `CustomTools` served by this extension. Calls block as Pi's Promises resolve; the session ends with the connection. See [Child agent sessions](../../docs/extension-authoring.md#child-agent-sessions-createagentsession).
+`ctx.CreateAgentSession(sdk.CreateAgentSessionOptions{...})` is Pi's `createAgentSession`: a child agent session over the host's model runtime that your extension prompts (`Prompt`, `Steer`, `FollowUp`), observes (`Subscribe`), aborts (`Abort`) and disposes (`Dispose`), with `CustomTools` served by this extension. Calls block as Pi's Promises resolve; the session ends with the connection.

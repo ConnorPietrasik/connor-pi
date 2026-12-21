@@ -17,17 +17,6 @@ pig piglet build piglets/standard/pig-standard.yaml \
   --out ./pig-standard
 ```
 
-Each PiG release also publishes this Binary as its own archive,
-`pig-standard-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows), for Linux, macOS
-and Windows on `amd64` and `arm64`. It is separate from the Stock `pig-<version>-<os>-<arch>`
-archive and has its own checksums, SBOMs, vulnerability scan and build-provenance
-attestation in the release. Run `pig-standard version`: it prints the release
-version, and `pig-standard status` names `pig-standard` as the active Piglet.
-Termux has no Standard archive. The build-provenance attestation covers the
-archive, so check it with `pig verify --provenance <archive>` on the downloaded
-archive, not on the extracted Binary. The Binary reports `build: dev`; the release
-ships a `-build-record.json` per archive with the source commit it was built from.
-
 The current composition selects `extensions/piglogin`, `extensions/pigrunner`,
 `extensions/angrypigs`. The login extension owns the PiG login, sprite
 catalogue, `/sprite` command, and selected-sprite state. The composition strips Stock PiG's built-in `pig-login` extension, which registers `/sprite` as well (`strip.extensions`, D92). The default sprite is
@@ -64,7 +53,7 @@ one-cell box frames the game.
 
 PiG Standard currently includes identity, Runner UI, and Angry Pigs. It does not include the
 removed onboarding, harness-discovery, hook-runner, marketplace, or host-auth
-products. Generic extension events, Package installation, Piglets, and provider
-OAuth remain Stock PiG infrastructure. Add a future product capability only as
-an explicitly selected, fuse-compatible Standard Resource with its own state
-and public host contract.
+products. Generic extension events, Package installation, and Piglets remain
+PiG infrastructure. Add a future product capability only as an explicitly
+selected, fuse-compatible Standard Resource with its own state and public host
+contract.

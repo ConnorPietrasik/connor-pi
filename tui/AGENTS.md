@@ -2,10 +2,8 @@
 
 ## Read first
 
-- `../docs/project/CONTEXT.md`
-- `../.upstream/current/packages/tui/src/tui-main-screen.ts`
-- `../.upstream/current/packages/tui/src/components/editor.ts`
-- `main_screen_upstream_parity_test.go` after confirming its currently documented Pi 0.84 model against the pinned source
+- `../AGENTS.md` (fork policy: Linux only, no upstream tree; parity oracles are vendored `*_upstream_test.go` files)
+- `main_screen_upstream_parity_test.go` for the Pi main-screen model it pins
 
 ## Contract
 

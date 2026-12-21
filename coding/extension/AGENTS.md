@@ -2,15 +2,11 @@
 
 ## Read first
 
-- `../../docs/project/CONTEXT.md`
-- `../../.upstream/current/packages/coding-agent/src/core/extensions/types.ts`
-- `../../.upstream/current/packages/coding-agent/src/core/extensions/runner.ts`
-- `../../docs/extension-api-parity.md`
-- `../../docs/extension-runtime-cells.md`
+- `../../AGENTS.md` (fork policy: Linux only, Go extensions only, no upstream tree)
 
 ## Contract
 
-Every SDK exposes one extension contract. Isolated, packed, and fused extension realizations preserve that contract. External components keep their declared protocol and lifecycle. One Piglet can combine extension realizations and external components. Registration owns extension identity and capabilities. Reload and shutdown remove owned handlers and work.
+The Go SDK exposes one extension contract. Isolated, packed, and fused extension realizations preserve that contract. External components keep their declared protocol and lifecycle. One Piglet can combine extension realizations and external components. Registration owns extension identity and capabilities. Reload and shutdown remove owned handlers and work.
 
 ## Failure modes
 
@@ -27,4 +23,4 @@ Every SDK exposes one extension contract. Isolated, packed, and fused extension 
 
 ## Evidence
 
-Define the cross-language row before implementation. Exercise Go, Rust, Python, and Node through real bridges. Exercise isolated, packed, fused, and mixed extension realizations. Test external components through their own declared protocol, not the extension SDK. Retain registration, frame, lifecycle, and crash evidence. Measure startup, reload, dispatch, memory, file descriptors, processes, and shutdown. Missing toolchains are environment failures.
+Define the conformance row before implementation. Exercise the Go SDK through real bridges. Exercise isolated, packed, fused, and mixed extension realizations. Test external components through their own declared protocol, not the extension SDK. Retain registration, frame, lifecycle, and crash evidence. Measure startup, reload, dispatch, memory, file descriptors, processes, and shutdown.

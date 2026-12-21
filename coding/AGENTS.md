@@ -2,10 +2,7 @@
 
 ## Read first
 
-- `../docs/project/CONTEXT.md`
-- `../.upstream/current/packages/coding-agent/src/core/agent-session.ts`
-- `../.upstream/current/packages/coding-agent/src/core/model-runtime.ts`
-- `../docs/typescript-to-go-porting.md`
+- `../AGENTS.md` (fork policy: Linux only, empty built-in catalog, no upstream tree)
 
 ## Contract
 
