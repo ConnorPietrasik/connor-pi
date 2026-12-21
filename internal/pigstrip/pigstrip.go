@@ -93,7 +93,7 @@ func BinaryFeatures() []string {
 
 // Tag is the Go build tag that compiles id out: pig_strip_ followed by id
 // with every character other than an ASCII letter or digit replaced by an
-// underscore (llama.cpp becomes pig_strip_llama_cpp).
+// underscore (tool-search becomes pig_strip_tool_search).
 func Tag(id string) string {
 	b := []byte("pig_strip_" + id)
 	for i := len("pig_strip_"); i < len(b); i++ {

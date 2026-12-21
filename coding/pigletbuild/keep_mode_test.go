@@ -60,7 +60,7 @@ func TestKeepModePigletBuildsASignedBinary(t *testing.T) {
 	for _, stripped := range []struct{ list, id string }{
 		{pigstrip.ListTools, "grep"}, {pigstrip.ListTools, "find"}, {pigstrip.ListTools, "ls"},
 		{pigstrip.ListExtensions, "mcp"}, {pigstrip.ListExtensions, "tool-search"},
-		{pigstrip.ListExtensions, "llama.cpp"},
+		{pigstrip.ListExtensions, "sprite"},
 	} {
 		patterns, err := leakgate.Names(stripped.list, stripped.id)
 		if err != nil {

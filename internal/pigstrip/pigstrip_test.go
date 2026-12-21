@@ -8,7 +8,7 @@ import (
 func TestTagMapsIDsToBuildTags(t *testing.T) {
 	for id, want := range map[string]string{
 		"mcp":                "pig_strip_mcp",
-		"llama.cpp":          "pig_strip_llama_cpp",
+		"example.id":         "pig_strip_example_id",
 		"anthropic-messages": "pig_strip_anthropic_messages",
 		"node-extensions":    "pig_strip_node_extensions",
 	} {

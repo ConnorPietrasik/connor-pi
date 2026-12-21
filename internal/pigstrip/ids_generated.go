@@ -41,7 +41,6 @@ var knownIDs = map[string][]string{
 		"/trust",
 	},
 	ListExtensions: {
-		"llama.cpp",
 		"mcp",
 		"sprite",
 		"tool-search",

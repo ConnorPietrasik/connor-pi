@@ -17,18 +17,18 @@ import (
 // `-e builtin:<name>` both go, while a name that was never a built-in stays for the loader to report. A Binary that compiled
 // the built-in out records it in pigstrip (its OFF shim's init); applyPigletStrip records the runtime strip list there too.
 func TestStrippedBuiltinExtensionPathsAreFilteredSilently(t *testing.T) {
-	names := []string{"llama.cpp", "tool-search", "mcp"}
+	names := []string{"sprite", "tool-search", "mcp"}
 	explicit := []string{"builtin:mcp", "builtin:missing"}
 	for _, tc := range []struct {
 		name  string
 		strip func(*Args) func()
 		want  []string
 	}{
-		{"stock", func(*Args) func() { return func() {} }, []string{"builtin:mcp", "builtin:missing", "builtin:llama.cpp", "builtin:tool-search"}},
-		{"compiled out", func(*Args) func() { return pigstrip.Strip(pigstrip.ListExtensions, "mcp") }, []string{"builtin:missing", "builtin:llama.cpp", "builtin:tool-search"}},
+		{"stock", func(*Args) func() { return func() {} }, []string{"builtin:mcp", "builtin:missing", "builtin:sprite", "builtin:tool-search"}},
+		{"compiled out", func(*Args) func() { return pigstrip.Strip(pigstrip.ListExtensions, "mcp") }, []string{"builtin:missing", "builtin:sprite", "builtin:tool-search"}},
 		{"piglet strip list", func(flags *Args) func() {
 			return applyPigletStrip(&piglet.Piglet{Name: "lean", Strip: &piglet.StripSpec{Extensions: []string{"mcp"}}}, flags)
-		}, []string{"builtin:missing", "builtin:llama.cpp", "builtin:tool-search"}},
+		}, []string{"builtin:missing", "builtin:sprite", "builtin:tool-search"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, cwd, agentDir := resourceExtensionFixture(t)
@@ -102,11 +102,9 @@ func TestUnstrippedExplicitBuiltinsLoad(t *testing.T) {
 	_, cwd, agentDir := resourceExtensionFixture(t)
 	var explicit, want []string
 	for _, name := range cliBuiltinExtensionNames() {
-		// The llama host, not the built-in pass, loads builtin:llama.cpp.
-		if path := codingagent.BuiltinPathPrefix + name; path != codingagent.LlamaExtensionPath {
-			explicit = append(explicit, path)
-			want = append(want, path)
-		}
+		path := codingagent.BuiltinPathPrefix + name
+		explicit = append(explicit, path)
+		want = append(want, path)
 	}
 	loader := &extensionSetLoader{CWD: cwd, Settings: codingagent.NewSettingsManager(cwd, agentDir), Inline: builtInExtensions,
 		Flags: Args{NoExtensions: true, Extensions: append(explicit, "builtin:missing")}}

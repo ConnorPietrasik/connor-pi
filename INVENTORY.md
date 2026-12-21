@@ -47,7 +47,6 @@ Extension Go SDK	pig_strip_extension_sdk_go	22 (coding/extension/pigsdk and inte
 Tool search	pig_strip_tool_search	15 (coding/extension/builtin/toolsearch)
 Word dictionaries	pig_strip_word_dictionaries	13 (internal/wordsegmenter)
 Piglet builder	pig_strip_piglet_builder	3 (just coding/cli piglet build/publish command - the piglet runtime is much larger, see below)
-Llama.cpp	pig_strip_llama_cpp	0 production files - dead build tag. Referenced only in tests and internal/pigstrip
 
 3. CUT CANDIDATES: in default binary with no build tag
 component	LOC	note
@@ -107,7 +106,7 @@ coding root files session_graph.go, session_tree.go, session_boundaries.go, sess
 ~9000 LOC in coding/session_graph*.go and coding/session_extension*.go are coupled to extensions/sdk and session core
 Suggested cut order
 Start with "not in the binary" - piglets/standard, examples/extensions/plan-mode, cmd/generate-schemas, internal/evals
-Then the "strippable" features - mcp, syntax highlighting, Go SDK, tool search, word dictionaries. Also remove the dead pig_strip_llama_cpp build tag (0 production files)
+Then the "strippable" features - mcp, syntax highlighting, Go SDK, tool search, word dictionaries. (The dead pig_strip_llama_cpp build tag and its strip ID were removed.)
 Then verify the purpose of internal/photonimage, internal/latex, chord, telemetry and ai/auth_*
 Remove coding/piglet, coding/pigletbuild and coding/piglogin
 Last, attempt to decouple the extension system from the coding agent session

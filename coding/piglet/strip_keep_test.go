@@ -186,8 +186,8 @@ func TestStripKeepModeExtendsAlgebra(t *testing.T) {
 		wantKeep(t, strip, "mcp")
 	})
 	t.Run("keep base, child keeps an ID outside K: error pointing to remove.strip", func(t *testing.T) {
-		_, err := resolve(t, "row2err", "name: row2err\nextends:\n  source: local:./keepbase.yaml\nstrip:\n  keep:\n    extensions: [mcp, llama.cpp]\n")
-		if err == nil || !strings.Contains(err.Error(), `strip.keep.extensions: "llama.cpp" is stripped by the base; re-enable it with extends.remove.strip.extensions and extends.allowWiden`) {
+		_, err := resolve(t, "row2err", "name: row2err\nextends:\n  source: local:./keepbase.yaml\nstrip:\n  keep:\n    extensions: [mcp, sprite]\n")
+		if err == nil || !strings.Contains(err.Error(), `strip.keep.extensions: "sprite" is stripped by the base; re-enable it with extends.remove.strip.extensions and extends.allowWiden`) {
 			t.Fatalf("error = %v", err)
 		}
 	})
@@ -205,17 +205,17 @@ func TestStripKeepModeExtendsAlgebra(t *testing.T) {
 		}
 	})
 	t.Run("keep base, remove.strip x needs allowWiden", func(t *testing.T) {
-		_, err := resolve(t, "row4narrow", "name: row4narrow\nextends:\n  source: local:./keepbase.yaml\n  remove:\n    strip:\n      extensions: [llama.cpp]\n")
-		if err == nil || !strings.Contains(err.Error(), "strip.extensions/llama.cpp") || !strings.Contains(err.Error(), "allowWiden") {
+		_, err := resolve(t, "row4narrow", "name: row4narrow\nextends:\n  source: local:./keepbase.yaml\n  remove:\n    strip:\n      extensions: [sprite]\n")
+		if err == nil || !strings.Contains(err.Error(), "strip.extensions/sprite") || !strings.Contains(err.Error(), "allowWiden") {
 			t.Fatalf("error = %v", err)
 		}
 	})
 	t.Run("keep base, remove.strip x with allowWiden: keep K plus x", func(t *testing.T) {
-		strip, err := resolve(t, "row4", "name: row4\nextends:\n  source: local:./keepbase.yaml\n  allowWiden: true\n  remove:\n    strip:\n      extensions: [llama.cpp]\n")
+		strip, err := resolve(t, "row4", "name: row4\nextends:\n  source: local:./keepbase.yaml\n  allowWiden: true\n  remove:\n    strip:\n      extensions: [sprite]\n")
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantKeep(t, strip, "llama.cpp", "mcp", "tool-search")
+		wantKeep(t, strip, "mcp", "sprite", "tool-search")
 	})
 	t.Run("keep base, remove.strip of a kept ID: absent", func(t *testing.T) {
 		_, err := resolve(t, "row4absent", "name: row4absent\nextends:\n  source: local:./keepbase.yaml\n  allowWiden: true\n  remove:\n    strip:\n      extensions: [mcp]\n")

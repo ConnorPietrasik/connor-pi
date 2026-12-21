@@ -102,7 +102,7 @@ func collect() table {
 		commands = append(commands, "/"+command.Name)
 	}
 	commands = append(commands, "/"+piglet.InspectCommand)
-	extensions := []string{strings.TrimPrefix(codingagent.LlamaExtensionPath, codingagent.BuiltinPathPrefix)}
+	var extensions []string
 	for _, entry := range builtin.All(builtin.Options{}) {
 		extensions = append(extensions, entry.Name)
 	}

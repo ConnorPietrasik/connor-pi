@@ -30,12 +30,12 @@ func TestBakePigletKeepsStrip(t *testing.T) {
 // the effective strip list's build tags to go build, and none without one.
 func TestPigletBinaryBuildArgsPassStripTags(t *testing.T) {
 	t.Parallel()
-	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  extensions: [mcp, llama.cpp]\n  apis: [anthropic-messages]\n  features: [themes, node-extensions]\n"))
+	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  extensions: [mcp, sprite]\n  apis: [anthropic-messages]\n  features: [themes, node-extensions]\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	tags := p.Strip.BuildTags()
-	want := []string{"pig_strip_anthropic_messages", "pig_strip_llama_cpp", "pig_strip_mcp", "pig_strip_node_extensions"}
+	want := []string{"pig_strip_anthropic_messages", "pig_strip_mcp", "pig_strip_node_extensions", "pig_strip_sprite"}
 	if !slices.Equal(tags, want) {
 		t.Fatalf("BuildTags = %v, want %v", tags, want)
 	}

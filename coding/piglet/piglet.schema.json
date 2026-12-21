@@ -354,7 +354,6 @@
     "stripExtensionId": {
       "type": "string",
       "enum": [
-        "llama.cpp",
         "mcp",
         "sprite",
         "tool-search"

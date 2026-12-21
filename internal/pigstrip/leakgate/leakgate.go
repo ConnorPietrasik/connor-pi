@@ -45,8 +45,7 @@ var FeatureNames = map[string][]string{
 
 // ExtensionNames are names a built-in extension shows besides its own: its commands and providers.
 var ExtensionNames = map[string][]string{
-	"llama.cpp": {`/llama\b`},
-	"mcp":       {`(?i)\bmcp\b`},
+	"mcp": {`(?i)\bmcp\b`},
 }
 
 // Bounded matches name as a whole token: not inside a longer identifier, path segment or hyphenated word.

@@ -1,4 +1,4 @@
-//go:build !pig_strip_llama_cpp || !pig_strip_mcp || !pig_strip_tool_search
+//go:build !pig_strip_mcp || !pig_strip_tool_search
 
 package cli
 

@@ -145,7 +145,7 @@ func TestApplyPigletStripRecordsEveryList(t *testing.T) {
 			t.Skipf("this build compiles %s out", name)
 		}
 	}
-	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  commands: [/share]\n  extensions: [mcp, llama.cpp]\n  apis: [anthropic-messages]\n  features: [themes]\n"))
+	p, err := piglet.ParseBytes([]byte("name: lean\nstrip:\n  tools: [grep]\n  commands: [/share]\n  extensions: [mcp, sprite]\n  apis: [anthropic-messages]\n  features: [themes]\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
