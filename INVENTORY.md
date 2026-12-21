@@ -58,7 +58,6 @@ ai/classifier*	958	classifier models (catalog is empty, so these reach accessors
 ai/faux*	1370	fake/test provider - not verified if linked into the binary
 internal/packagemanager	3501	
 coding/packagecontent	5798	
-chord	6444	found only 1 non-test importer outside of chord/ - internal/codingagent/uncaught_goroutine.go - verify before cutting
 internal/photonimage	17069	linked into the binary. verify before cutting
 internal/latex	2072	linked into the binary. verify before cutting
 ai/auth_*	fair bit of 46993	credential store, reload, locking - scope beyond env-key/models.json not audited
@@ -106,7 +105,7 @@ coding root files session_graph.go, session_tree.go, session_boundaries.go, sess
 Suggested cut order
 Start with "not in the binary" - piglets/standard, examples/extensions/plan-mode, cmd/generate-schemas, internal/evals
 Then the "strippable" features - mcp, syntax highlighting, Go SDK, tool search, word dictionaries. (The dead pig_strip_llama_cpp build tag and its strip ID were removed.)
-Then verify the purpose of internal/photonimage, internal/latex, chord, telemetry and ai/auth_*
+Then verify the purpose of internal/photonimage, internal/latex, telemetry and ai/auth_*
 Remove coding/piglet, coding/pigletbuild and coding/piglogin
 Last, attempt to decouple the extension system from the coding agent session
 

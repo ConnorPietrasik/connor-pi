@@ -8,25 +8,44 @@ package codingagent
 // pig additive (D102).
 
 import (
+	"fmt"
+	"os"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
-
-	"github.com/Pi-in-Go/PiG/chord"
 )
 
 var uncaughtGoroutineHandler atomic.Pointer[func(value any, stack []byte)]
 
+// uncaughtErrorReporter receives a failure nobody handled. The default prints it to standard error and exits with
+// status 1, as Node does for an uncaught exception, from its own goroutine so the reporting call is not interrupted.
+var uncaughtErrorReporter atomic.Pointer[func(error)]
+
+func init() {
+	report := func(err error) {
+		go func() {
+			fmt.Fprintf(os.Stderr, "%s\n", err)
+			os.Exit(1)
+		}()
+	}
+	uncaughtErrorReporter.Store(&report)
+}
+
+// setUncaughtErrorReporter replaces the receiver of failures nobody handled and returns the previous receiver. It is
+// safe to call concurrently.
+func setUncaughtErrorReporter(report func(error)) (previous func(error)) {
+	return *uncaughtErrorReporter.Swap(&report)
+}
+
 // SetUncaughtGoroutineHandler installs the handler that RecoverUncaught calls and returns a function that removes it.
 func SetUncaughtGoroutineHandler(handler func(value any, stack []byte)) (restore func()) {
 	uncaughtGoroutineHandler.Store(&handler)
-	previous := chord.SetUncaughtErrorReporter(func(err error) {
-		//portlint:allow golifetime the handler ends the process, as the rethrow of an unhandled failure reaches uncaughtException; nothing outlives it
+	previous := setUncaughtErrorReporter(func(err error) {
 		go handler(err, nil)
 	})
 	return func() {
 		uncaughtGoroutineHandler.CompareAndSwap(&handler, nil)
-		chord.SetUncaughtErrorReporter(previous)
+		setUncaughtErrorReporter(previous)
 	}
 }
 
