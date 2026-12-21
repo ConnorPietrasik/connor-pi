@@ -53,7 +53,6 @@ var knownIDs = map[string][]string{
 		"pi-messages",
 	},
 	ListFeatures: {
-		"export-html",
 		"extension-sdk-go",
 		"extension-sdk-lisp",
 		"extension-sdk-python",

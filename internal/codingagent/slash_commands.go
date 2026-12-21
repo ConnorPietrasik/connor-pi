@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
@@ -154,8 +153,6 @@ type SlashContext struct {
 	// SelectedModelKey is `provider/id` of the session's selected model, the key of a single-model /session cost total.
 	SelectedModelKey func() string
 	ToolNames        func() []string
-	// ToolRenderers returns how HTML exports draw tool calls; see [ExportToolRenderers].
-	ToolRenderers func() func(name string) *extension.ToolRenderers
 	// ShareState returns the system prompt and active tool schemas for the
 	// pi.share entry attached to exported transcripts.
 	ShareState func() ShareState
@@ -656,7 +653,7 @@ func defaultBuiltins() []BuiltinSlashCommand {
 		{Name: "tree", Description: "Navigate session tree (switch branches)", Handler: treeHandler},
 		{Name: "thinking", Description: "Set thinking level", ArgumentHint: "<level>", TakesArguments: true, Handler: thinkingHandler},
 		{Name: "scoped-models", Description: "Enable/disable models for Ctrl+P cycling", Handler: scopedModelsHandler},
-		{Name: "export", Description: "Export session (HTML default, or specify path: .html/.jsonl)", TakesArguments: true, Handler: exportHandler},
+		{Name: "export", Description: "Export session to JSONL", TakesArguments: true, Handler: exportHandler},
 		{Name: "import", Description: "Import a JSONL session, preserving its ID and working directory", TakesArguments: true, Handler: importHandler},
 		// pig divergence (D64): PiG shares through its own expiring gateway, not a GitHub gist.
 		{Name: "share", Description: "Share session with an unlisted 30-day link", Handler: shareHandler},

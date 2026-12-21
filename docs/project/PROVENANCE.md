@@ -37,16 +37,6 @@ removed, and the files are not regenerable in this tree. Do not repopulate
 them: models come from the agent directory's `models.json`, an extension, or a
 models store.
 
-## Embedded browser assets
-
-Exported HTML can embed:
-
-- Highlight.js 11.9.0;
-- Marked 15.0.4; and
-- Markdown-derived material distributed with Marked.
-
-The exact distributed files and license texts are listed in [`NOTICE`](../../NOTICE) and [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
-
 ## Other adapted source
 
 PiG ports Pi code that identifies material from:

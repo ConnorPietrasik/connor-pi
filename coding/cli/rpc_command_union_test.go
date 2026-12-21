@@ -46,8 +46,9 @@ func TestEveryRPCCommandTypeHasAMemberStructThatImplementsRPCCommand(t *testing.
 			}
 		}
 	}
-	if len(literals) != 33 {
-		t.Fatalf("RPCCommandType constants = %d, want the 33 members of rpc-types.ts RpcCommand", len(literals))
+	// Upstream has 33; PiG drops export_html (HTML export is cut).
+	if len(literals) != 32 {
+		t.Fatalf("RPCCommandType constants = %d, want the 32 members of rpc-types.ts RpcCommand minus export_html", len(literals))
 	}
 	for literal := range literals {
 		if !structs[literal] || !implementers[literal] {

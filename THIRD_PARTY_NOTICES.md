@@ -211,7 +211,6 @@ Sources:
 
 Distributed files:
 
-- `internal/codingagent/export/ansi_html.go`
 - `internal/codingagent/tools/sanitize.go`
 
 - Copyright (c) Sindre Sorhus (<https://sindresorhus.com>)
@@ -306,7 +305,7 @@ This software is provided by the copyright holders and contributors “as is” 
 
 Source: <https://github.com/tats-u/markdown-cjk-friendly/tree/main/packages/marked-cjk-friendly>
 
-Distributed files: `internal/codingagent/export/assets/src/marked-cjk-friendly.min.js`, which the exported HTML embeds (as `internal/codingagent/export/assets/vendor/marked-cjk-friendly.min.js.gz`), and `coding/extension/host/subprocess/runtime-node/shims/marked-cjk-friendly/`, the unmodified `dist/index.js`, `package.json` and `LICENSE` that pi-tui's Markdown component imports in Node extensions. PiG's Markdown renderer ports the package's `emStrong` rules to Go in `tui/markdown_marked.go` and `tui/markdown_cjk.go`.
+Distributed files: `coding/extension/host/subprocess/runtime-node/shims/marked-cjk-friendly/`, the unmodified `dist/index.js`, `package.json` and `LICENSE` that pi-tui's Markdown component imports in Node extensions. PiG's Markdown renderer ports the package's `emStrong` rules to Go in `tui/markdown_marked.go` and `tui/markdown_cjk.go`.
 
 ```text
 MIT License

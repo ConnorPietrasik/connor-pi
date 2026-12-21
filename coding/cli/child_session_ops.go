@@ -401,20 +401,6 @@ func (c *childSession) Op(ctx context.Context, op string, args json.RawMessage) 
 			return nil, err
 		}
 		return nil, s.RecordBashResult(p.Command, p.Result, p.ExcludeFromContext)
-	case "exportToHtml":
-		var p struct {
-			OutputPath string `json:"outputPath"`
-			ThemeName  string `json:"themeName"`
-		}
-		err := opArgs(args, func(raw json.RawMessage) error { return json.Unmarshal(raw, &p) })
-		if err != nil {
-			return nil, err
-		}
-		path, err := s.ExportToHTML(p.OutputPath, coding.ExportToHTMLOptions{ThemeName: p.ThemeName})
-		if err != nil {
-			return nil, err
-		}
-		return opMarshal(path)
 	case "exportToJsonl":
 		var p struct {
 			OutputPath string `json:"outputPath"`

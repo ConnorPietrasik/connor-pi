@@ -9,7 +9,7 @@ import (
 // Calls on one session run in the order they were sent.
 const CallChildSessionOp = "childSession.op"
 
-// CallChildSessionOpAsync is CallChildSessionOp for a member Pi declares `async` (waitForIdle, compact, navigateTree, reload, executeBash, exportToHtml, summarizeForBugReport, setModel, cycleModel, sendCustomMessage, sendUserMessage): every `async` member of agent-session.ts that has no call of its own (prompt, steer, followUp, abort and bindExtensions have). It starts in order and returns when the Promise settles; the call's lane advances first, so an abort sent next never waits for it.
+// CallChildSessionOpAsync is CallChildSessionOp for a member Pi declares `async` (waitForIdle, compact, navigateTree, reload, executeBash, summarizeForBugReport, setModel, cycleModel, sendCustomMessage, sendUserMessage): every `async` member of agent-session.ts that has no call of its own (prompt, steer, followUp, abort and bindExtensions have). It starts in order and returns when the Promise settles; the call's lane advances first, so an abort sent next never waits for it.
 const CallChildSessionOpAsync = "childSession.opAsync"
 
 // ChildSessionOp is the CallChildSessionOp argument.
@@ -32,7 +32,7 @@ const CallChildSessionOpAsync = "childSession.opAsync"
 //	compact {customInstructions?}: {summary, firstKeptEntryId, tokensBefore, estimatedTokensAfter?, usage?, details?}
 //	navigateTree {targetId, summarize?, customInstructions?, replaceInstructions?, label?}: {cancelled, aborted?, editorText?, summaryEntry?}
 //	executeBash {command, excludeFromContext?}: {output, exitCode?, cancelled, truncated, fullOutputPath?}; recordBashResult {command, result, excludeFromContext?}
-//	exportToHtml {outputPath?, themeName?}: string; exportToJsonl {outputPath?}: string; summarizeForBugReport {hint?}: string
+//	exportToJsonl {outputPath?}: string; summarizeForBugReport {hint?}: string
 //	sendCustomMessage {message: {customType, content, display, details?}, options?: {triggerTurn?, deliverAs?}}; sendUserMessage {content, options?: {deliverAs?, expandPromptTemplates?}}
 //
 // A member Pi types `X | undefined` answers null for undefined. An unknown Op fails the call with ChildSessionUnknownOpMessage.

@@ -14,7 +14,7 @@ import (
 // piAsyncMembers are the AgentSession members Pi 1.5.0 declares `async` (agent-session.ts) that reach childSession.op/opAsync; prompt, steer, followUp, abort and bindExtensions have calls of their own. An awaited member sent over the synchronous childSession.op holds the call lane, so an abort sent while it waits queues behind it; a synchronous member sent over opAsync loses its call order.
 var piAsyncMembers = map[string]bool{
 	"sendCustomMessage": true, "sendUserMessage": true, "waitForIdle": true, "setModel": true, "cycleModel": true, "compact": true,
-	"reload": true, "executeBash": true, "navigateTree": true, "exportToHtml": true, "summarizeForBugReport": true,
+	"reload": true, "executeBash": true, "navigateTree": true, "summarizeForBugReport": true,
 }
 
 // TestChildSessionMembersRideTheirPiLane calls every AgentSession member against a recording host and checks the call method it used: opAsync exactly for Pi's async members.
@@ -111,7 +111,6 @@ func TestChildSessionMembersRideTheirPiLane(t *testing.T) {
 		"navigateTree":               func() { _, _ = s.NavigateTree(ctx, "id") },
 		"executeBash":                func() { _, _ = s.ExecuteBash(ctx, "true") },
 		"recordBashResult":           func() { _ = s.RecordBashResult("c", BashResult{}) },
-		"exportToHtml":               func() { _, _ = s.ExportToHTML(ctx, "") },
 		"exportToJsonl":              func() { _, _ = s.ExportToJsonl("") },
 		"summarizeForBugReport":      func() { _, _ = s.SummarizeForBugReport(ctx, "") },
 		"sendCustomMessage": func() {

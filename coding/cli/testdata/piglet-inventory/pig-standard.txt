@@ -51,7 +51,6 @@ commands./trust kept
 apis.mistral-conversations kept
 features.changelog kept
 features.docs kept
-features.export-html kept
 features.extension-sdk-go kept
 features.extension-sdk-lisp kept
 features.extension-sdk-python kept

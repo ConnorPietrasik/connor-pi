@@ -125,9 +125,6 @@ type Args struct {
 	ViewEndpoint bool
 	// packages is how the package installs of the process's loads run: where git and npm write and how an install is announced. The builder sets it on the resource flags of every load; nil inherits the output and announces nothing.
 	packages *packageRun
-	// Export exports a session file to HTML and exits.
-	// Mirrors upstream --export (args.ts:106).
-	Export string
 	// APIKey overrides the API key.
 	// Mirrors upstream --api-key (args.ts:82).
 	APIKey string
@@ -353,9 +350,6 @@ func parseArgs(args []string) Args {
 			flags.NoThemes = true
 		case arg == "--no-context-files" || arg == "-nc":
 			flags.NoContextFiles = true
-		case arg == "--export" && i+1 < len(args):
-			i++
-			flags.Export = args[i]
 		case arg == "--list-models":
 			// Optional search pattern (not a flag or @file).
 			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") && !strings.HasPrefix(args[i+1], "@") {

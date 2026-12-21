@@ -41,7 +41,6 @@ func TestRPCModeSessionReplacementAndExport(t *testing.T) {
 		t.Fatalf("seed session was not persisted: %v", err)
 	}
 
-	exportPath := filepath.Join(home, "session.html")
 	if err := os.MkdirAll(filepath.Join(home, "agent"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +57,6 @@ func TestRPCModeSessionReplacementAndExport(t *testing.T) {
 		{"id": "abort-retry", "type": "abort_retry"},
 		{"id": "clone", "type": "clone"},
 		{"id": "switch", "type": "switch_session", "sessionPath": session.Path()},
-		{"id": "export", "type": "export_html", "outputPath": exportPath},
 		{"id": "compact", "type": "compact", "customInstructions": "Keep the resume marker"},
 		{"id": "fork", "type": "fork", "entryId": userID},
 		{"id": "state", "type": "get_state"},
@@ -94,7 +92,7 @@ func TestRPCModeSessionReplacementAndExport(t *testing.T) {
 		data, _ := json.Marshal(response)
 		stdout.WriteString(id + ": " + string(data) + "\n")
 	}
-	for _, id := range []string{"messages", "stats", "models", "set-model", "cycle-model", "levels", "abort-retry", "clone", "switch", "export", "compact", "fork", "state", "new", "new-state"} {
+	for _, id := range []string{"messages", "stats", "models", "set-model", "cycle-model", "levels", "abort-retry", "clone", "switch", "compact", "fork", "state", "new", "new-state"} {
 		if response := responses[id]; response == nil || response["success"] != true {
 			t.Fatalf("response %s = %#v\n%s", id, response, stdout.String())
 		}
@@ -134,8 +132,5 @@ func TestRPCModeSessionReplacementAndExport(t *testing.T) {
 	if newState["messageCount"] != float64(0) || newState["sessionId"] == stateData["sessionId"] {
 		t.Fatalf("new Session state = %#v after fork state %#v", newState, stateData)
 	}
-	if _, err := os.Stat(exportPath); err != nil {
-		t.Fatalf("RPC export was not written: %v", err)
-	}
-	p.closeAndWait("after the replacement and export commands")
+	p.closeAndWait("after the replacement commands")
 }

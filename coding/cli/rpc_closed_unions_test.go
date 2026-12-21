@@ -14,7 +14,7 @@ func TestRPCClosedUnionConstantsAreTheUpstreamLiterals(t *testing.T) {
 		RPCCommandGetAvailableModels: "get_available_models", RPCCommandSetThinkingLevel: "set_thinking_level", RPCCommandCycleThinkingLevel: "cycle_thinking_level",
 		RPCCommandGetAvailableThinkingLevels: "get_available_thinking_levels", RPCCommandSetSteeringMode: "set_steering_mode", RPCCommandSetFollowUpMode: "set_follow_up_mode",
 		RPCCommandCompact: "compact", RPCCommandSetAutoCompaction: "set_auto_compaction", RPCCommandSetAutoRetry: "set_auto_retry", RPCCommandAbortRetry: "abort_retry",
-		RPCCommandBash: "bash", RPCCommandAbortBash: "abort_bash", RPCCommandGetSessionStats: "get_session_stats", RPCCommandExportHtml: "export_html",
+		RPCCommandBash: "bash", RPCCommandAbortBash: "abort_bash", RPCCommandGetSessionStats: "get_session_stats",
 		RPCCommandSwitchSession: "switch_session", RPCCommandFork: "fork", RPCCommandClone: "clone", RPCCommandGetForkMessages: "get_fork_messages",
 		RPCCommandGetEntries: "get_entries", RPCCommandGetTree: "get_tree", RPCCommandGetLastAssistantText: "get_last_assistant_text",
 		RPCCommandSetSessionName: "set_session_name", RPCCommandGetMessages: "get_messages", RPCCommandGetCommands: "get_commands",
@@ -28,8 +28,9 @@ func TestRPCClosedUnionConstantsAreTheUpstreamLiterals(t *testing.T) {
 			t.Errorf("type %q decoded to %q (%v)", literal, env.Type, err)
 		}
 	}
-	if len(commands) != 33 {
-		t.Errorf("RpcCommand has %d distinct commands, want 33", len(commands))
+	// Upstream has 33; PiG drops export_html (HTML export is cut).
+	if len(commands) != 32 {
+		t.Errorf("RpcCommand has %d distinct commands, want 32", len(commands))
 	}
 	methods := map[RPCUIMethod]string{
 		RPCUIMethodSelect: "select", RPCUIMethodConfirm: "confirm", RPCUIMethodInput: "input", RPCUIMethodEditor: "editor", RPCUIMethodNotify: "notify",

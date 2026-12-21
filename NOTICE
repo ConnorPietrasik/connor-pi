@@ -17,11 +17,6 @@ PiG is not an official release of the upstream Pi project. The upstream maintain
 Embedded third-party software
 -----------------------------
 
-PiG embeds the following third-party browser assets in exported HTML transcripts:
-
-- Highlight.js 11.9.0, Copyright (c) 2006, Ivan Sagalaev, BSD-3-Clause.
-- Marked 15.0.4, Copyright (c) 2018+, MarkedJS and Copyright (c) 2011-2018, Christopher Jeffrey, MIT; bundled Markdown material is Copyright 2004 John Gruber, BSD-3-Clause.
-
 The Node extension runtime embeds the third-party packages Pi 0.87.1 depends on for the Pi code it serves to extensions:
 
 - `yaml` 2.9.0, Copyright Eemeli Aro, ISC.

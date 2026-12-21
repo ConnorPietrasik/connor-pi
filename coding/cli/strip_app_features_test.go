@@ -20,12 +20,6 @@ func assertStripBuildOmits(t *testing.T, feature, pkg string) {
 	}
 }
 
-// A pig_strip_export_html build compiles internal/codingagent's session_export_html.go and coding/cli's export_flag.go out,
-// so it does not link internal/codingagent/export with its HTML template, CSS, JS and vendored marked/highlight.js embeds.
-func TestStripExportHTMLBuildOmitsExportPackage(t *testing.T) {
-	assertStripBuildOmits(t, pigstrip.ExportHTML, "github.com/Pi-in-Go/PiG/internal/codingagent/export")
-}
-
 // A pig_strip_piglet_builder build compiles coding/cli's piglet_builder_command.go out, so it does not link
 // coding/pigletbuild.
 func TestStripPigletBuilderBuildOmitsPigletbuild(t *testing.T) {

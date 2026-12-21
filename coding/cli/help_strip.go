@@ -88,8 +88,6 @@ func stripHelpLine(line string) (string, bool) {
 		return line, !feature(pigstrip.Skills)
 	case name == "--prompt-template" || name == "--no-prompt-templates,":
 		return line, !feature(pigstrip.PromptTemplates)
-	case name == "--export" || strings.HasPrefix(trimmed, "pig --export "):
-		return line, !feature(pigstrip.ExportHTML)
 	case strings.HasPrefix(trimmed, "pig --tools "):
 		tools, _, _ := strings.Cut(strings.TrimPrefix(trimmed, "pig --tools "), " ")
 		for tool := range strings.SplitSeq(tools, ",") {

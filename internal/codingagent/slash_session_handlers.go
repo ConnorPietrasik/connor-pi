@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding/extension"
 	jsjson "github.com/Pi-in-Go/PiG/extensions/sdk/json"
 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
@@ -957,11 +956,11 @@ func shortHash(hash, fallback string) string {
 	return h
 }
 
-// exportHandler implements /export [path]. The first argument, which may be
-// quoted, selects the output: a .jsonl path writes the current branch
-// (upstream session.exportToJsonl), and any other path, or none, writes HTML
-// (upstream session.exportToHtml). A failure returns upstream's "Failed to
-// export session" error. Mirrors upstream handleExportCommand.
+// exportHandler implements /export [path.jsonl]: the first argument, which
+// may be quoted, selects the output path for the current branch as JSONL
+// (upstream session.exportToJsonl); an empty path gets a timestamped default.
+// HTML export is gone, so an .html path is refused. A failure returns
+// "Failed to export session".
 func exportHandler(sc *SlashContext) error {
 	if sc.CurrentSession == nil {
 		sc.Append("Session unavailable in this build.")
@@ -973,28 +972,15 @@ func exportHandler(sc *SlashContext) error {
 		return nil
 	}
 	outputPath := pathCommandArgument(sc.Args)
+	if strings.HasSuffix(outputPath, ".html") {
+		return fmt.Errorf("Failed to export session: HTML export is not supported; use a .jsonl path")
+	}
 	var filePath string
 	var err error
-	if strings.HasSuffix(outputPath, ".jsonl") {
-		if sc.ExportToJsonl != nil {
-			filePath, err = sc.ExportToJsonl(outputPath)
-		} else {
-			filePath, err = ExportSessionToJsonl(s, outputPath, nil)
-		}
+	if sc.ExportToJsonl != nil {
+		filePath, err = sc.ExportToJsonl(outputPath)
 	} else {
-		var tools func(name string) *extension.ToolRenderers
-		if sc.ToolRenderers != nil {
-			tools = sc.ToolRenderers()
-		}
-		var state ShareState
-		if sc.ShareState != nil {
-			state = sc.ShareState()
-		}
-		var settingsTheme string
-		if sc.SettingsManager != nil {
-			settingsTheme = sc.SettingsManager.GetTheme()
-		}
-		filePath, err = ExportSessionToHTML(s.Path(), outputPath, tools, s.CWD(), state, ExportThemeName(settingsTheme))
+		filePath, err = ExportSessionToJsonl(s, outputPath, nil)
 	}
 	if err != nil {
 		return fmt.Errorf("Failed to export session: %w", err)

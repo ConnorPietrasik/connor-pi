@@ -15,7 +15,6 @@ func TestStrippedBinaryAppFeaturesReportStripped(t *testing.T) {
 		id   string
 		hint string
 	}{
-		{[]string{"--export", "session.jsonl"}, "HTML export", pigstrip.ExportHTML, ""},
 		{[]string{"update", "self"}, "self-update", pigstrip.SelfUpdate, "; update it through its Piglet distribution"},
 		{[]string{"piglet", "build", "demo", "--format", "script", "--out", "-"}, "pig piglet build", pigstrip.PigletBuilder, "; use stock pig"},
 		{[]string{"piglet", "publish", "demo"}, "pig piglet publish", pigstrip.PigletBuilder, "; use stock pig"},

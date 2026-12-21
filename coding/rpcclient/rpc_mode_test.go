@@ -360,28 +360,6 @@ func TestRpcModeShouldCreateNewSession(t *testing.T) {
 	}
 }
 
-// mutation-checked: zeroing the results of RpcClient.ExportHtml fails it
-// Pi: packages/coding-agent/src/modes/rpc/rpc-client.ts:376 (exportHtml)
-// packages/coding-agent/src/modes/rpc/rpc-client.ts:376 (RpcClient.exportHtml).
-func TestRpcModeShouldExportToHTML(t *testing.T) {
-	f := newFauxFixture(t)
-	f.promptAndWait(t, "reply with exactly: hello")
-	result, err := f.client.ExportHtml(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := result.Path
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(f.cwd, path)
-	}
-	if !strings.HasSuffix(result.Path, ".html") {
-		t.Fatalf("export path = %q", result.Path)
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("exported file: %v", err)
-	}
-}
-
 // mutation-checked: zeroing the results of RpcClient.GetLastAssistantText fails it
 // Pi: packages/coding-agent/src/modes/rpc/rpc-client.ts:435 (getLastAssistantText)
 // packages/coding-agent/src/modes/rpc/rpc-client.ts:435 (RpcClient.getLastAssistantText).

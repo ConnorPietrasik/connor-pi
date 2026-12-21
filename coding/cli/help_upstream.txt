@@ -52,7 +52,6 @@ Options:
   --use-theme <name[/name]>      Set the initial interactive theme for this run
   --no-themes                    Disable theme discovery and loading
   --no-context-files, -nc        Disable AGENTS.md and CLAUDE.md discovery and loading
-  --export <file> [output]       Export session file to HTML and exit
   --list-models [search]         List available models (with optional fuzzy search)
   --verbose                      Force verbose startup (overrides quietStartup setting)
   --approve, -a                  Trust project-local files for this run
@@ -127,10 +126,6 @@ Examples:
 
   # Disable one tool while keeping the rest available
   pig --exclude-tools ask_question
-
-  # Export a session file to HTML
-  pig --export ~/.pig/agent/sessions/--path--/session.jsonl
-  pig --export session.jsonl output.html
 
 Environment Variables:
   ANTHROPIC_AUTH_TOKEN             - Anthropic bearer auth token

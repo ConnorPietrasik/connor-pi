@@ -52,9 +52,6 @@ func TestStripHasAndUndo(t *testing.T) {
 	if Has(ListFeatures, Mermaid) {
 		t.Fatal("undo left features/mermaid stripped")
 	}
-	if got, want := Error("HTML export", ListFeatures, ExportHTML).Error(), "HTML export is stripped from this Piglet (strip.features: export-html)"; got != want {
-		t.Fatalf("Error = %q, want %q", got, want)
-	}
 }
 
 // TestFeatureIDsAreStable pins the published feature IDs Piglets name.
@@ -62,7 +59,7 @@ func TestFeatureIDsAreStable(t *testing.T) {
 	want := []string{
 		"themes", "skills", "prompt-templates",
 		"node-extensions", "extension-sdk-go", "extension-sdk-rust", "extension-sdk-python", "extension-sdk-lisp",
-		"syntax-highlight", "word-dictionaries", "export-html", "self-update", "mermaid", "piglet-builder",
+		"syntax-highlight", "word-dictionaries", "self-update", "mermaid", "piglet-builder",
 	}
 	if got := Features(); !slices.Equal(got, want) {
 		t.Fatalf("Features() = %v, want %v", got, want)

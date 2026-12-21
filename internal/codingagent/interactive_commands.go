@@ -334,10 +334,7 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 			}
 			return names
 		},
-		ToolRenderers: func() func(name string) *extension.ToolRenderers {
-			return ExportToolRenderers(m.newRunner)
-		},
-		// Pi's /export, /share and /bug read session.state (agent-session.ts:3921, session-share.ts:38): the transcript's system prompt and the active tools.
+		// Pi's /share and /bug read session.state (agent-session.ts:3921, session-share.ts:38): the transcript's system prompt and the active tools.
 		ShareState: func() ShareState {
 			if m.agent == nil {
 				return NewShareState("", nil)

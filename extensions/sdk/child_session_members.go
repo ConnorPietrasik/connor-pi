@@ -8,7 +8,7 @@ import (
 
 // The members of Pi's AgentSession that an extension reaches over the wire, after the ones in child_session.go. Each one is the host's own AgentSession member (CallChildSessionOp): the value is read from, or the change made on, the session the host owns, so a call returns what the session holds now. A member Pi types `X | undefined` returns a nil pointer, map or an empty string for undefined, as noted on it.
 //
-// Async contract. A member Pi declares `async` blocks until its Promise settles and returns its value or error (Compact, NavigateTree, Reload, WaitForIdle, ExecuteBash, ExportToHTML, SummarizeForBugReport, SetModel, CycleModel, SendCustomMessage, SendUserMessage); it starts in call order, and a later call (an abort from another goroutine) never waits for it. Cancelling the ctx of Compact, NavigateTree and ExecuteBash runs Pi's abort for the work (AbortCompaction, AbortBranchSummary, AbortBash); the other awaited members have no abort in Pi and ctx ends only the wait before they start. A member Pi declares synchronous is a blocking call that returns the host's error with its value.
+// Async contract. A member Pi declares `async` blocks until its Promise settles and returns its value or error (Compact, NavigateTree, Reload, WaitForIdle, ExecuteBash, SummarizeForBugReport, SetModel, CycleModel, SendCustomMessage, SendUserMessage); it starts in call order, and a later call (an abort from another goroutine) never waits for it. Cancelling the ctx of Compact, NavigateTree and ExecuteBash runs Pi's abort for the work (AbortCompaction, AbortBranchSummary, AbortBash); the other awaited members have no abort in Pi and ctx ends only the wait before they start. A member Pi declares synchronous is a blocking call that returns the host's error with its value.
 
 // SessionStatsTokens is Pi's SessionStats.tokens.
 type SessionStatsTokens struct {
@@ -503,21 +503,6 @@ func (s *AgentSession) RecordBashResult(command string, result BashResult, optio
 		args["excludeFromContext"] = *options[0].ExcludeFromContext
 	}
 	return s.run("recordBashResult", args)
-}
-
-// ExportHTMLOptions is the options of ExportToHTML.
-type ExportHTMLOptions struct {
-	// ThemeName exports with this theme when it is registered.
-	ThemeName string
-}
-
-// ExportToHTML is `session.exportToHtml(outputPath, options)`: it writes the session as an HTML file and returns its path. An empty outputPath is Pi's default location.
-func (s *AgentSession) ExportToHTML(ctx context.Context, outputPath string, options ...ExportHTMLOptions) (string, error) {
-	args := map[string]any{"outputPath": outputPath}
-	if len(options) > 0 {
-		args["themeName"] = options[0].ThemeName
-	}
-	return memberAsync[string](ctx, s, "exportToHtml", args, "")
 }
 
 // ExportToJsonl is `session.exportToJsonl(outputPath)`: it writes the session as JSONL and returns its path.

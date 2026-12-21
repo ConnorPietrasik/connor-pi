@@ -59,7 +59,7 @@ func TestRPCCloneAfterNewSessionOfOneBatchBranchesTheRequestingInMemorySession(t
 }
 
 // A replacement starts after every line of its input batch was dispatched (rpc-mode.ts:808-810: Pi handles the whole chunk before the
-// replacement's createRuntime resumes). An export of a large Session keeps the input loop busy for longer than the replacement needs, so a
+// replacement's createRuntime resumes). A slow bash command keeps the input loop busy for longer than the replacement needs, so a
 // replacement that started at once would be applied before the get_state behind it was handled.
 func TestRPCReplacementStartsAfterItsBatchWasDispatched(t *testing.T) {
 	dir := t.TempDir()
@@ -81,7 +81,7 @@ func TestRPCReplacementStartsAfterItsBatchWasDispatched(t *testing.T) {
 	}
 	p := startRPCProcess(t, []string{"PIG_TEST_FAUX=1", "PIG_HOME=" + dir}, "--offline", "--no-extensions", "--model", "test-faux/faux-1", "--session", current, "--session-dir", filepath.Join(dir, "sessions"))
 	batch := `{"id":"new","type":"new_session"}` + "\n" +
-		`{"id":"export","type":"export_html","outputPath":` + jsonString(filepath.Join(dir, "export.html")) + `}` + "\n" +
+		`{"id":"work","type":"bash","command":"sleep 1"}` + "\n" +
 		`{"id":"state","type":"get_state"}` + "\n"
 	if _, err := io.WriteString(p.stdin, batch); err != nil {
 		t.Fatal(err)

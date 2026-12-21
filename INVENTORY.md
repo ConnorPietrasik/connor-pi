@@ -46,7 +46,6 @@ Syntax highlighting	pig_strip_syntax_highlight	33 (tui/internal/hljs and tui hig
 Extension Go SDK	pig_strip_extension_sdk_go	22 (coding/extension/pigsdk and internal/gosdkbundle sdk.zst)
 Tool search	pig_strip_tool_search	15 (coding/extension/builtin/toolsearch)
 Word dictionaries	pig_strip_word_dictionaries	13 (internal/wordsegmenter)
-Export to HTML	pig_strip_export_html	12 (internal/codingagent/export, 1008 LOC, and coding/cli export flag)
 Piglet builder	pig_strip_piglet_builder	3 (just coding/cli piglet build/publish command - the piglet runtime is much larger, see below)
 Llama.cpp	pig_strip_llama_cpp	0 production files - dead build tag. Referenced only in tests and internal/pigstrip
 
@@ -55,7 +54,6 @@ component	LOC	note
 Extension system	coding/extension 70923 + coding/extensionset 216 + extensions/sdk 57793	see below for coupling and breakdown
 Piglet runtime	coding/piglet 13881 + coding/pigletbuild 6062 + internal/pigstrip 399	piglet runtime woven into startup - coding/cli/active_piglet_source.go sets env from piglet.ActiveSource* and binarypiglet reports closed/piglet-binary state
 coding/piglogin	1492	cosmetic "mascot/art" login extension - login flow itself is separate
-Telemetry	package 3137 + ai/telemetry.go 345	CUT 2026-12-21: no exporter, no caller ever set a parent span; only the in-memory test adapter existed. Removed telemetry/, ai/telemetry.go and the Telemetry option fields.
 ai/images*	223	image generation registry
 ai/classifier*	958	classifier models (catalog is empty, so these reach accessors only via extension registration)
 ai/faux*	1370	fake/test provider - not verified if linked into the binary
@@ -109,7 +107,7 @@ coding root files session_graph.go, session_tree.go, session_boundaries.go, sess
 ~9000 LOC in coding/session_graph*.go and coding/session_extension*.go are coupled to extensions/sdk and session core
 Suggested cut order
 Start with "not in the binary" - piglets/standard, examples/extensions/plan-mode, cmd/generate-schemas, internal/evals
-Then the "strippable" features - mcp, syntax highlighting, Go SDK, tool search, word dictionaries, HTML export. Also remove the dead pig_strip_llama_cpp build tag (0 production files)
+Then the "strippable" features - mcp, syntax highlighting, Go SDK, tool search, word dictionaries. Also remove the dead pig_strip_llama_cpp build tag (0 production files)
 Then verify the purpose of internal/photonimage, internal/latex, chord, telemetry and ai/auth_*
 Remove coding/piglet, coding/pigletbuild and coding/piglogin
 Last, attempt to decouple the extension system from the coding agent session

@@ -230,4 +230,4 @@ var bundledFiles = []string{
 }
 
 // stagedHash is the staging hash of the files, as pigsdk names a staged SDK by it: the first 16 hex digits.
-const stagedHash = "cf72d04aac81dcfa"
+const stagedHash = "9f4e149cfd0ad486"

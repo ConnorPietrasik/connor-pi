@@ -114,18 +114,6 @@ func TestCLINameEarlyExitPrecedenceUpstream(t *testing.T) {
 				t.Fatalf("Session selection did not own the failure: exit=%d stderr=%q", code, stderr)
 			}
 		})
-		t.Run(name+"/export with help", func(t *testing.T) {
-			_, stderr, code := runNameWhitespaceCLI(t, bin, name, "--export", "missing-session.jsonl", "--help")
-			if code != 1 || !strings.Contains(stderr, "missing-session.jsonl") || strings.Contains(stderr, "--name requires") {
-				t.Fatalf("export did not precede help/name: exit=%d stderr=%q", code, stderr)
-			}
-		})
-		t.Run(name+"/export", func(t *testing.T) {
-			_, stderr, code := runNameWhitespaceCLI(t, bin, name, "--export", "missing-session.jsonl")
-			if code != 1 || !strings.Contains(stderr, "missing-session.jsonl") || strings.Contains(stderr, "--name requires") {
-				t.Fatalf("export did not own the failure: exit=%d stderr=%q", code, stderr)
-			}
-		})
 	}
 }
 

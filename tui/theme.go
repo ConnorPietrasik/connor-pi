@@ -109,7 +109,7 @@ type Theme struct {
 	BgClose string
 	Reset   string
 
-	// colorKeys lists the color tokens in upstream's Theme construction order: concrete tokens (foregrounds, then backgrounds), then the tokens set to "" (terminal default). The HTML export emits CSS vars in this order.
+	// colorKeys lists the color tokens in upstream's Theme construction order: concrete tokens (foregrounds, then backgrounds), then the tokens set to "" (terminal default).
 	colorKeys []string
 	// fgAnsi and bgAnsi hold the precomputed escape sequences, keeping Fg and Bg on the render hot path to a lookup.
 	fgAnsi, bgAnsi map[string]string
@@ -417,7 +417,7 @@ func ActiveTheme() *Theme {
 	return activeTheme.Load()
 }
 
-// GetResolvedThemeColors returns the resolved theme colors as CSS values keyed by token name: the concrete colors as hex, and tokens set to "" as the terminal's default colors (theme.ts getResolvedThemeColors). Used by HTML export to mirror upstream CSS variable generation.
+// GetResolvedThemeColors returns the resolved theme colors as CSS values keyed by token name: the concrete colors as hex, and tokens set to "" as the terminal's default colors (theme.ts getResolvedThemeColors).
 func (t *Theme) GetResolvedThemeColors() map[string]string {
 	if t == nil || t.fgAnsi == nil {
 		return nil
@@ -431,7 +431,6 @@ func (t *Theme) GetResolvedThemeColors() map[string]string {
 }
 
 // ColorKeys returns the color token names in upstream's Theme construction order.
-// Used by HTML export to emit CSS variables in the same order as upstream.
 func (t *Theme) ColorKeys() []string {
 	if t == nil {
 		return nil
@@ -985,23 +984,4 @@ func FgClose(prefix string) string {
 // ThemeByName is theme.ts getThemeByName: the registered theme with the name, or nil when there is none.
 func ThemeByName(name string) *Theme {
 	return ActiveThemeRegistry().Get(name)
-}
-
-// ExportThemeNamed is the theme HTML export reads for an export theme name (theme.ts getResolvedThemeColors(themeName)): the named
-// theme, or [ExportTheme] when the name is empty or names no theme.
-func ExportThemeNamed(name string) *Theme {
-	if name != "" {
-		if t := ThemeByName(name); t != nil {
-			return t
-		}
-	}
-	return ExportTheme()
-}
-
-// ExportTheme is the theme HTML export reads: the selected theme, or a generated system theme until one is selected (theme.ts getResolvedThemeColors).
-func ExportTheme() *Theme {
-	if selectedThemeName.Load() == nil {
-		return createSystemTheme(currentColorMode())
-	}
-	return ActiveTheme()
 }

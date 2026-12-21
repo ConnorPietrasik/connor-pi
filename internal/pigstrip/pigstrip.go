@@ -67,9 +67,6 @@ const (
 	// WordDictionaries are the dictionaries that find word boundaries in CJK,
 	// Thai, Lao, Khmer and Burmese text for word navigation.
 	WordDictionaries = "word-dictionaries"
-	// ExportHTML is the HTML session export (/export to .html, --export,
-	// RPC export_html).
-	ExportHTML = "export-html"
 	// SelfUpdate is `pig update` of the pig binary and the startup new
 	// version notice.
 	SelfUpdate = "self-update"
@@ -90,7 +87,7 @@ func Features() []string {
 func BinaryFeatures() []string {
 	return []string{
 		NodeExtensions, ExtensionSDKGo, ExtensionSDKRust, ExtensionSDKPython, ExtensionSDKLisp,
-		SyntaxHighlight, WordDictionaries, ExportHTML, SelfUpdate, Mermaid, PigletBuilder,
+		SyntaxHighlight, WordDictionaries, SelfUpdate, Mermaid, PigletBuilder,
 	}
 }
 

@@ -38,7 +38,6 @@ var FeatureNames = map[string][]string{
 	pigstrip.ExtensionSDKLisp:   {`extension init.*\bLisp\b`},
 	pigstrip.SyntaxHighlight:    {},
 	pigstrip.WordDictionaries:   {},
-	pigstrip.ExportHTML:         {`--export\b`},
 	pigstrip.SelfUpdate:         {`\bupdate self\b`, `\|self\]`},
 	pigstrip.Mermaid:            {`(?i)\bmermaid\b`},
 	pigstrip.PigletBuilder:      {`\bpiglet build\b`, `\bpiglet publish\b`, `\bbuild Piglets\b`},

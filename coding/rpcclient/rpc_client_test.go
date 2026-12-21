@@ -273,7 +273,7 @@ func TestRpcClientRejectsInFlightRequestWhenChildExits(t *testing.T) {
 	}
 }
 
-// packages/coding-agent/src/modes/rpc/rpc-client.ts:74 (RpcClient.start); packages/coding-agent/src/modes/rpc/rpc-client.ts:198 (RpcClient.prompt); packages/coding-agent/src/modes/rpc/rpc-client.ts:210 (RpcClient.steer); packages/coding-agent/src/modes/rpc/rpc-client.ts:218 (RpcClient.followUp); packages/coding-agent/src/modes/rpc/rpc-client.ts:243 (RpcClient.newSession); packages/coding-agent/src/modes/rpc/rpc-client.ts:259 (RpcClient.setModel); packages/coding-agent/src/modes/rpc/rpc-client.ts:287 (RpcClient.setThinkingLevel); packages/coding-agent/src/modes/rpc/rpc-client.ts:324 (RpcClient.compact); packages/coding-agent/src/modes/rpc/rpc-client.ts:332 (RpcClient.setAutoCompaction); packages/coding-agent/src/modes/rpc/rpc-client.ts:376 (RpcClient.exportHtml).
+// packages/coding-agent/src/modes/rpc/rpc-client.ts:74 (RpcClient.start); packages/coding-agent/src/modes/rpc/rpc-client.ts:198 (RpcClient.prompt); packages/coding-agent/src/modes/rpc/rpc-client.ts:210 (RpcClient.steer); packages/coding-agent/src/modes/rpc/rpc-client.ts:218 (RpcClient.followUp); packages/coding-agent/src/modes/rpc/rpc-client.ts:243 (RpcClient.newSession); packages/coding-agent/src/modes/rpc/rpc-client.ts:259 (RpcClient.setModel); packages/coding-agent/src/modes/rpc/rpc-client.ts:287 (RpcClient.setThinkingLevel); packages/coding-agent/src/modes/rpc/rpc-client.ts:324 (RpcClient.compact); packages/coding-agent/src/modes/rpc/rpc-client.ts:332 (RpcClient.setAutoCompaction); 
 func TestRpcClientSerializesCommandsLikeJSONStringify(t *testing.T) {
 	client, logPath := childClient(t, "canned")
 	if err := client.Start(); err != nil {
@@ -294,7 +294,6 @@ func TestRpcClientSerializesCommandsLikeJSONStringify(t *testing.T) {
 		func() error { _, err := client.SetModel("openai", "gpt-5"); return err },
 		func() error { return client.SetThinkingLevel("high") },
 		func() error { return client.SetAutoCompaction(false) },
-		func() error { _, err := client.ExportHtml(nil); return err },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -311,7 +310,6 @@ func TestRpcClientSerializesCommandsLikeJSONStringify(t *testing.T) {
 		`{"type":"set_model","provider":"openai","modelId":"gpt-5","id":"req_7"}`,
 		`{"type":"set_thinking_level","level":"high","id":"req_8"}`,
 		`{"type":"set_auto_compaction","enabled":false,"id":"req_9"}`,
-		`{"type":"export_html","id":"req_10"}`,
 	}
 	if got := loggedCommands(t, logPath); !slices.Equal(got, want) {
 		t.Fatalf("sent\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

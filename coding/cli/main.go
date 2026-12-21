@@ -903,17 +903,6 @@ func Main(cliArgs []string, options *MainOptions) {
 	// extension-contributed providers appear in the catalog, matching upstream
 	// which lists against the extension-populated modelRuntime.
 
-	// --export: export session file to HTML and exit.
-	// Mirrors upstream main.ts:459-466.
-	if flags.Export != "" {
-		outputPath := ""
-		if len(flags.Messages) > 0 {
-			outputPath = flags.Messages[0]
-		}
-		// pig additive (D92): HTML export is a shim a Piglet Binary can compile out.
-		runExportFlag(flags.Export, outputPath)
-	}
-
 	runMode := processAppMode(flags)
 	if flags.Listen != "" {
 		// pig additive (D232): a --listen server runs many sessions, so it ends D174's cap of 2 Ps: sessions that start together do their server-side work on every P.

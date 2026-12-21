@@ -213,21 +213,3 @@ func TestVersionPrecedesForkConflictCheck(t *testing.T) {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }
-
-// Pi exports before validateForkFlags runs, so a conflicting --fork does not
-// stop --export (main.ts order).
-func TestExportPrecedesForkConflictCheck(t *testing.T) {
-	bin := buildPigBinaryForSignalTest(t)
-	dir := t.TempDir()
-	session := filepath.Join(dir, "s.jsonl")
-	header := `{"type":"session","version":3,"id":"s1","timestamp":"2026-01-01T00:00:00.000Z","cwd":"/tmp"}` + "\n"
-	if err := os.WriteFile(session, []byte(header), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out := filepath.Join(dir, "out.html")
-	stdout, stderr, code := runPigForModeTest(t, bin, nil, nil, "--export", session, out, "--fork", "x", "--no-session")
-	// main.ts:647 console.log: the status line is stdout.
-	if code != 0 || !strings.HasPrefix(stdout, "Exported to: ") || stderr != "" {
-		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
-	}
-}
