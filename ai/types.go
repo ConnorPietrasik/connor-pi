@@ -19,7 +19,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/jsonwire"
 	"github.com/Pi-in-Go/PiG/internal/jsparity"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
-	"github.com/Pi-in-Go/PiG/telemetry"
 )
 
 // ─── Provider API kind ────────────────────────────────────────────────────────
@@ -862,8 +861,6 @@ func toolChoiceName(choice any) (string, bool) {
 
 // StreamOptions are the options for a streaming LLM call.
 type StreamOptions struct {
-	// Telemetry is the explicit parent span for telemetry produced by this logical request; nil is Pi's omitted option, which uses the no-op span.
-	Telemetry telemetry.TelemetrySpan
 	// Deferred preserves the deferred-generation boolean or window object.
 	Deferred *DeferredOption
 	// Fetch replaces HTTP execution with a caller-owned client, preserving its redirect policy and request context.

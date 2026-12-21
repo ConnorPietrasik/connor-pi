@@ -14,8 +14,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 	"github.com/Pi-in-Go/PiG/internal/sortx"
-
-	"github.com/Pi-in-Go/PiG/telemetry"
 )
 
 // ClassifierQuestion is the closed union of classifier questions: ClassifierChoiceQuestion, ClassifierScoreQuestion and
@@ -156,8 +154,6 @@ type ClassifierResult struct {
 
 // ClassifierOptions configures classifier provider requests. Cancellation comes from the request context.
 type ClassifierOptions struct {
-	// Telemetry is the explicit parent span for telemetry produced by this logical request; nil is Pi's omitted option, which uses the no-op span.
-	Telemetry telemetry.TelemetrySpan
 	// Fetch replaces HTTP execution without changing the caller's request context or redirect policy.
 	Fetch  *http.Client
 	APIKey string

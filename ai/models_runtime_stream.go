@@ -166,7 +166,7 @@ func (m *Models) stream(ctx context.Context, model *Model, request Context, simp
 			return nil, NewModelsError(ModelsErrorStream, "Provider "+provider.ID+" has no stream implementation", nil)
 		}
 		return stream(ctx, prepared, transcript, params)
-	}, observeModelRequest(model, &opts, false, m.operations.Go))
+	}, nil)
 }
 
 func (m *Models) Complete(ctx context.Context, model *Model, request Context, options ...StreamOptions) *AssistantMessage {
@@ -197,7 +197,7 @@ func (m *Models) StreamDeferred(ctx context.Context, model *Model, handle Deferr
 		}
 		opts.StreamOptions = params
 		return provider.FetchDeferred(ctx, prepared, handle, opts)
-	}, observeModelRequest(model, &opts.StreamOptions, true, m.operations.Go))
+	}, nil)
 }
 
 func (m *Models) FetchDeferred(ctx context.Context, model *Model, handle DeferredHandle, options ...DeferredFetchOptions) *AssistantMessage {
