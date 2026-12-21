@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Pi-in-Go/PiG/coding/piglet/signature"
 )
 
 func TestSetupStatusNamesTheSetupCommandForMissingGo(t *testing.T) {
@@ -95,70 +93,6 @@ func TestVerifyChecksumsRequireAListedMatchingDigest(t *testing.T) {
 	write("not a checksum line\n")
 	if code, _, errOut := runVerify(t, "--checksums", sums, artifact); code != 1 || !strings.Contains(errOut, "not a SHA-256 checksum line") {
 		t.Fatalf("malformed checksums: exit %d\n%s", code, errOut)
-	}
-}
-
-func TestVerifyReportsPigletSignatureStatusAndRefusesTampering(t *testing.T) {
-	t.Setenv("PIG_HOME", t.TempDir())
-	keyPath := filepath.Join(t.TempDir(), "author.key")
-	if _, err := signature.GenerateKey(keyPath); err != nil {
-		t.Fatal(err)
-	}
-	private, err := signature.ReadPrivateKey(keyPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	binary := filepath.Join(t.TempDir(), "pig-signed")
-	if err := os.WriteFile(binary, []byte("executable bytes"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if code, out, errOut := runVerify(t, binary); code != 0 || errOut != "" || !strings.Contains(out, "n/a  piglet signature: unsigned") {
-		t.Fatalf("unsigned: exit %d stdout=%q stderr=%q", code, out, errOut)
-	}
-	if _, err := signature.Sign(binary, signature.Manifest{Piglet: "test"}, private); err != nil {
-		t.Fatal(err)
-	}
-	if code, out, errOut := runVerify(t, binary); code != 0 || errOut != "" || !strings.Contains(out, "ok   piglet signature: signed by") {
-		t.Fatalf("signed: exit %d stdout=%q stderr=%q", code, out, errOut)
-	}
-	signed, err := os.ReadFile(binary)
-	if err != nil {
-		t.Fatal(err)
-	}
-	signed[0] ^= 1
-	if err := os.WriteFile(binary, signed, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if code, out, errOut := runVerify(t, binary); code != 1 || errOut != "" || !strings.Contains(out, "FAIL piglet signature") || !strings.Contains(out, "executable bytes changed") {
-		t.Fatalf("tampered: exit %d stdout=%q stderr=%q", code, out, errOut)
-	}
-}
-
-func TestVerifyAppliesPigletRequireSignaturePolicyToSignedFiles(t *testing.T) {
-	t.Setenv("PIG_HOME", t.TempDir())
-	if err := signature.SetRequireSignature(signature.TrustDir(), true); err != nil {
-		t.Fatal(err)
-	}
-	binary := filepath.Join(t.TempDir(), "pig")
-	if err := os.WriteFile(binary, []byte("unsigned"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if code, out, errOut := runVerify(t, binary); code != 0 || errOut != "" || !strings.Contains(out, "n/a  piglet signature: unsigned") {
-		t.Fatalf("unsigned generic file: exit %d stdout=%q stderr=%q", code, out, errOut)
-	}
-	keyPath := filepath.Join(t.TempDir(), "author.key")
-	if _, err := signature.GenerateKey(keyPath); err != nil {
-		t.Fatal(err)
-	}
-	private, err := signature.ReadPrivateKey(keyPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := signature.Sign(binary, signature.Manifest{Piglet: "test"}, private); err != nil {
-		t.Fatal(err)
-	}
-	if code, out, errOut := runVerify(t, binary); code != 1 || errOut != "" || !strings.Contains(out, "policy requires a trusted signature") {
-		t.Fatalf("required trusted signature: exit %d stdout=%q stderr=%q", code, out, errOut)
 	}
 }
 

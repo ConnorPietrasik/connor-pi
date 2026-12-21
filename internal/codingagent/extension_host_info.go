@@ -202,8 +202,8 @@ func (c SlashCommandCatalog) recordedSourceInfo(path string) (PiSourceInfo, bool
 // defaultSourceInfo is resource-loader.ts getDefaultSourceInfoForPath: a user or project resource by directory, else a temporary one.
 func (c SlashCommandCatalog) defaultSourceInfo(path, kind string) PiSourceInfo {
 	info := CreateSyntheticSourceInfo(path, SyntheticSourceInfoOptions{Source: "local"})
-	if path == "builtin:piglet" {
-		info.Source = "piglet"
+	if path == "builtin:inline" {
+		info.Source = "inline"
 		return info
 	}
 	if path != "" {

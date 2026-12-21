@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
@@ -178,29 +177,6 @@ func TestResolveProjectTrustedTreatsAProjectMcpJSONAsUntrustedUntilDecided(t *te
 	}
 	if trusted {
 		t.Fatal("a project with only a project mcp.json was trusted without a decision")
-	}
-}
-
-func TestTrustPromptNamesTheShadowedWorkspacePiglet(t *testing.T) {
-	project := trustProjectFixture(t)
-	ui := &projectTrustTestUI{UIContext: extension.NoopUIContext, selected: "No"}
-	_, err := resolveProjectTrusted(context.Background(), projectTrustResolutionOptions{
-		CWD: project, Store: codingagent.NewProjectTrustStore(t.TempDir()), Default: "ask", UI: ui, HasUI: true, ShadowedPiglet: "demo",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(ui.title, `Piglet "demo"`) || !strings.Contains(ui.title, "not used for this run") {
-		t.Fatalf("trust prompt does not name the shadowed Piglet:\n%s", ui.title)
-	}
-	ui.title = ""
-	if _, err := resolveProjectTrusted(context.Background(), projectTrustResolutionOptions{
-		CWD: project, Store: codingagent.NewProjectTrustStore(t.TempDir()), Default: "ask", UI: ui, HasUI: true,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(ui.title, "defines the Piglet") {
-		t.Fatalf("trust prompt names a Piglet when none is shadowed:\n%s", ui.title)
 	}
 }
 

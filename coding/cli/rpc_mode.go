@@ -27,7 +27,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/invocation"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/coding/rpcclient"
 	json "github.com/Pi-in-Go/PiG/extensions/sdk/json"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
@@ -198,20 +197,14 @@ func rpcExtensionConfigs(configs []subprocess.ExtConfig, cwd, agentDir string, s
 	return out
 }
 
-func rpcResolvedSkills(skills []*codingagent.SkillDef, activePiglet *piglet.Piglet) []*codingagent.SkillDef {
+func rpcResolvedSkills(skills []*codingagent.SkillDef) []*codingagent.SkillDef {
 	out := make([]*codingagent.SkillDef, len(skills))
 	for i, skill := range skills {
 		copy := *skill
-		if copy.FilePath == "" && activePiglet != nil {
-			// pig additive (D18): the synthesized path identifies the inline skill's manifest, not a file to reload as Markdown.
+		if copy.FilePath == "" {
+			// An inline skill has no file; the synthesized path identifies its manifest, not a file to reload as Markdown.
 			copy.SourceInfo.Source = "inline"
-			// pig additive (D202): a skill the Binary baked has no file even when an overlay file is the Piglet's source.
-			if !activePiglet.BakedSkill(copy.Name) {
-				copy.FilePath = activePiglet.SourcePath()
-			}
-			if copy.FilePath == "" {
-				copy.FilePath = "builtin:piglet"
-			}
+			copy.FilePath = "builtin:inline"
 			copy.BaseDir = filepath.Dir(copy.FilePath)
 		}
 		out[i] = &copy
@@ -220,7 +213,7 @@ func rpcResolvedSkills(skills []*codingagent.SkillDef, activePiglet *piglet.Pigl
 }
 
 // runRPCMode owns the `--mode rpc` runtime. EOF and termination triggers dispose and exit the process; startup failures and caller cancellation return to main. Protocol records bypass startup's stdout redirection.
-func runRPCMode(ctx context.Context, flags Args, activePiglet *piglet.Piglet, resources rpcModeResources) (exitCode int) {
+func runRPCMode(ctx context.Context, flags Args, resources rpcModeResources) (exitCode int) {
 	transport := resources.transport()
 	if transport.processOwned {
 		defer func() {

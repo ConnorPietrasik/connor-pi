@@ -33,7 +33,7 @@ func TestStatusJSONReportsHealthyEmptyState(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertNoTopLevelVersionJSON(t, stdout)
-	if !status.Healthy || status.Packages.Total != 0 || status.Resources.Total != 0 || status.Piglets.Total != 0 || len(status.Errors) != 0 {
+	if !status.Healthy || status.Packages.Total != 0 || status.Resources.Total != 0 || len(status.Errors) != 0 {
 		t.Fatalf("status = %#v", status)
 	}
 	if status.Paths.Home != canonicalStatusPath(root) || status.Paths.Agent != canonicalStatusPath(agentDir) || status.Paths.Project != canonicalStatusPath(filepath.Join(cwd, ".pig")) {

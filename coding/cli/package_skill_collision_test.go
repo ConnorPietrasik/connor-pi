@@ -57,7 +57,7 @@ func TestSkillCollisionPrecedenceUpstream(t *testing.T) {
 			if err := validateConfiguredPackagesForStartup(cwd, sm, func(string) bool { return true }); err != nil {
 				t.Fatal(err)
 			}
-			loaded, err := resolveAndLoadSkills(nil, collectSkillInputs(cwd, agentDir, sm, Args{}, nil))
+			loaded, err := resolveAndLoadSkills(collectSkillInputs(cwd, agentDir, sm, Args{}, nil))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -99,7 +99,7 @@ func TestConfiguredPackageSkillCollisionFirstWins(t *testing.T) {
 		t.Fatal(err)
 	}
 	inputs := collectSkillInputs(cwd, agentDir, sm, Args{}, nil)
-	loaded, err := resolveAndLoadSkills(nil, inputs)
+	loaded, err := resolveAndLoadSkills(inputs)
 	if err != nil {
 		t.Fatal(err)
 	}

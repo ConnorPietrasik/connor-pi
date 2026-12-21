@@ -6,9 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
 )
 
 // introspectionFixture is a user config root with one ambient skill and a project that holds an extension, a skill, a prompt, a
@@ -77,29 +75,6 @@ func TestReportProjectTrustNamesTheDeciding(t *testing.T) {
 }
 
 // Bug 4: the session exports its Piglet to the processes its tools start.
-func TestExportActivePigletSourceReachesToolProcesses(t *testing.T) {
-	toolEnv := func() string {
-		for _, kv := range tools.GetShellEnv("") {
-			if value, ok := strings.CutPrefix(kv, piglet.ActiveSourceEnv+"="); ok {
-				return value
-			}
-		}
-		return ""
-	}
-	file := &piglet.Piglet{Name: "reviewer"}
-	exportActivePigletSource(file, false)
-	if got := toolEnv(); got != "reviewer" {
-		t.Fatalf("a Piglet without a source file exports its name, got %q", got)
-	}
-	exportActivePigletSource(nil, false)
-	if got := toolEnv(); got != "" {
-		t.Fatalf("no active Piglet must clear a value inherited from a parent session, got %q", got)
-	}
-	exportActivePigletSource(file, true)
-	if got := toolEnv(); got != "reviewer" {
-		t.Fatalf("a Piglet Binary exports its name, got %q", got)
-	}
-}
 
 const benchModelsJSON = `{"providers":{"bench":{"baseUrl":"http://127.0.0.1:1/v1","api":"openai-completions","apiKey":"synthetic-test-key","models":[` +
 	`{"id":"bench-1","name":"Bench 1","reasoning":false,"input":["text"],"contextWindow":128000,"maxTokens":1024,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0}},` +

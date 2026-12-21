@@ -114,13 +114,13 @@ type Args struct {
 	// NoContextFiles disables AGENTS.md/CLAUDE.md discovery.
 	// Mirrors upstream --no-context-files (args.ts:116).
 	NoContextFiles bool
-	// ContextFilesTrustedOnly withholds the project's context files until the project is trusted. A Piglet's contextFiles: trusted-only sets it; no command-line flag does.
+	// ContextFilesTrustedOnly withholds the project's context files until the project is trusted. No command-line flag sets it.
 	// pig additive (D211).
 	ContextFilesTrustedOnly bool
-	// TerminalViewClient attaches the TUI as a client of the interactive session's plugin view registry. A Piglet's viewClient: terminal sets it; no command-line flag does.
+	// TerminalViewClient attaches the TUI as a client of the interactive session's plugin view registry. No command-line flag sets it.
 	// pig additive (D614).
 	TerminalViewClient bool
-	// ViewEndpoint serves the view carrier of an interactive session on a Unix socket. A Piglet's viewEndpoint: socket sets it; no command-line flag does. Print, JSON and RPC mode do not read it.
+	// ViewEndpoint serves the view carrier of an interactive session on a Unix socket. No command-line flag sets it. Print, JSON and RPC mode do not read it.
 	// pig additive (D614).
 	ViewEndpoint bool
 	// packages is how the package installs of the process's loads run: where git and npm write and how an install is announced. The builder sets it on the resource flags of every load; nil inherits the output and announces nothing.
@@ -446,21 +446,18 @@ var upstreamHelp string
 const pigCommands = `PiG Commands:
   pig login [provider]          Sign in to a provider
   pig logout [provider]         Sign out of a provider
-  pig piglet <command>          List, show, validate, and build Piglets (run without arguments for usage)
   pig package <command>         List, validate, and publish Packages
   pig extension init <path>     Create a Go, Python, Rust, or Lisp extension
   pig extension upgrade         Rewrite Go extensions written for an older SDK
   pig reload                    Stage the extension SDKs and drop builds an older SDK produced
-  pig setup [go|container]      Show or install the toolchains that extensions and Piglet builds use
+  pig setup [go|container]      Show or install the toolchains that extensions use
   pig verify [path...]          Verify this binary, downloads, installed Packages, and Resources
-  pig status [--json]           Show Resources, Packages, and Piglets
+  pig status [--json]           Show Resources and Packages
   pig docs [show <topic>]       Read the local PiG documentation
   pig version                   Show PiG, pinned Pi, Go, and platform versions
   pig diagnose                  Show resolved configuration and binary identity
 
 PiG Options:
-  --piglet <name|path>           Run the named Piglet, or the Piglet file at path; a Piglet Binary
-                                 merges it onto its own Piglet as an extends child unless built with build.closed
   --no-stdin                     Ignore piped stdin (for a stdin pipe that never closes)
   --listen <path>                Serve one RPC session per connection on the Unix socket at path (with --mode rpc);
                                  every session has its own extension processes
@@ -479,17 +476,12 @@ func (f *Args) setUnknownFlag(name string, value any) {
 	f.UnknownFlags[name] = value
 }
 
-// pigClaimedFlags are the flags PiG itself reads from UnknownFlags; they are not extension flags.
-var pigClaimedFlags = map[string]bool{"piglet": true, "unsafe-host": true, "container-engine": true, "workspace": true}
-
 // extensionFlagValues is upstream's `extensionFlagValues: parsed.unknownFlags` (main.ts:753): the unclaimed flags in
 // command-line order.
 func (f Args) extensionFlagValues() []coding.ExtensionFlagValue {
 	var values []coding.ExtensionFlagValue
 	for _, name := range f.UnknownFlagOrder {
-		if !pigClaimedFlags[name] {
-			values = append(values, coding.ExtensionFlagValue{Name: name, Value: f.UnknownFlags[name]})
-		}
+		values = append(values, coding.ExtensionFlagValue{Name: name, Value: f.UnknownFlags[name]})
 	}
 	return values
 }

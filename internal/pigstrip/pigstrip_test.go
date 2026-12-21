@@ -59,7 +59,7 @@ func TestFeatureIDsAreStable(t *testing.T) {
 	want := []string{
 		"themes", "skills", "prompt-templates",
 		"node-extensions", "extension-sdk-go", "extension-sdk-rust", "extension-sdk-python", "extension-sdk-lisp",
-		"syntax-highlight", "word-dictionaries", "self-update", "mermaid", "piglet-builder",
+		"syntax-highlight", "word-dictionaries", "self-update", "mermaid",
 	}
 	if got := Features(); !slices.Equal(got, want) {
 		t.Fatalf("Features() = %v, want %v", got, want)

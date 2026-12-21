@@ -16,7 +16,6 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/Pi-in-Go/PiG/coding/piglet/signature"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
@@ -28,12 +27,10 @@ const defaultVerifyRepo = "Pi-in-Go/PiG"
 const verifyUsage = `Usage: pig verify [--json] [--checksums FILE] [--provenance] [--repo OWNER/NAME] [--signer-workflow WORKFLOW] [--packages] [path...]
 
 Verification starts from the SHA-256 of the bytes on disk. A version string,
-file name, or download URL proves nothing. Piglet Binary signature blocks are
-checked offline against the local Piglet trust and revocation policy.
+file name, or download URL proves nothing.
 
   (no path)          verify this pig binary
-  path               a file is verified by digest; a Piglet file (*.yaml, *.yml)
-                     is validated with ` + "`pig piglet validate`" + `, and a Package or
+  path               a file is verified by digest, and a Package or
                      extension directory with ` + "`pig install --validate-only`" + `
   --checksums FILE   require each file's digest to match its entry in a SHA256SUMS file
   --provenance       check GitHub build provenance with ` + "`gh attestation verify`" + `,
@@ -62,13 +59,12 @@ type verifyTarget struct {
 }
 
 type verifyIdentity struct {
-	PigVersion    string `json:"pigVersion"`
-	Go            string `json:"go"`
-	Platform      string `json:"platform"`
-	Build         string `json:"build"`
-	Revision      string `json:"revision,omitempty"`
-	Modified      bool   `json:"modified,omitempty"`
-	PigletRelease string `json:"pigletRelease,omitempty"`
+	PigVersion string `json:"pigVersion"`
+	Go         string `json:"go"`
+	Platform   string `json:"platform"`
+	Build      string `json:"build"`
+	Revision   string `json:"revision,omitempty"`
+	Modified   bool   `json:"modified,omitempty"`
 }
 
 type verifyReport struct {
@@ -85,7 +81,6 @@ type verifyOptions struct {
 	signerWorkflow string
 	packages       bool
 	paths          []string
-	pigletTrust    signature.Trust
 }
 
 // runVerifyCommand handles `pig verify`. It reports -1 for other commands.
@@ -137,11 +132,6 @@ func runVerifyCommand(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "pig verify: %v\n", err)
 		return 1
 	}
-	opts.pigletTrust, err = signature.LoadTrust(signature.TrustDir())
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "pig verify: load Piglet trust policy: %v\n", err)
-		return 1
-	}
 	report := verifyReport{Identity: binaryIdentity()}
 	if len(opts.paths) == 0 {
 		report.Targets = append(report.Targets, verifyFile(self, "binary", sums, opts))
@@ -176,7 +166,7 @@ func runVerifyCommand(args []string, stdout, stderr io.Writer) int {
 func binaryIdentity() verifyIdentity {
 	identity := verifyIdentity{
 		PigVersion: PigVersion, Go: runtime.Version(),
-		Platform: runtime.GOOS + "/" + runtime.GOARCH, Build: Build, PigletRelease: PigletBinaryVersion,
+		Platform: runtime.GOOS + "/" + runtime.GOARCH, Build: Build,
 	}
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, setting := range info.Settings {
@@ -242,27 +232,6 @@ func verifyFile(path, kind string, sums map[string]string, opts verifyOptions) v
 		return target
 	}
 	target.SHA256 = digest
-	// pig additive (D18): report and enforce a Piglet Binary signature block
-	// without executing the target.
-	// Required-signature policy applies after a trailer identifies a Piglet
-	// Binary. An unsigned generic file cannot be identified as one.
-	checkTrust := opts.pigletTrust
-	checkTrust.RequireSignature = false
-	status, signatureErr := signature.Check(path, signature.Policy{Trust: checkTrust})
-	if signatureErr == nil && status.Signed && opts.pigletTrust.RequireSignature {
-		status, signatureErr = signature.Check(path, signature.Policy{Trust: opts.pigletTrust})
-	}
-	signatureCheck := verifyCheck{Name: "piglet signature", Detail: status.Describe()}
-	switch {
-	case signatureErr != nil:
-		signatureCheck.Status = "failed"
-		signatureCheck.Detail = signatureErr.Error()
-	case status.Signed:
-		signatureCheck.Status = "ok"
-	default:
-		signatureCheck.Status = "unavailable"
-	}
-	target.Checks = append(target.Checks, signatureCheck)
 	if sums != nil {
 		switch want, ok := sums[filepath.Base(path)]; {
 		case !ok:
@@ -305,14 +274,10 @@ func verifyPath(self, path string, sums map[string]string, opts verifyOptions) v
 	if err != nil {
 		return verifyTarget{Path: path, Kind: "missing", Checks: []verifyCheck{{Name: "exists", Status: "failed", Detail: err.Error()}}}
 	}
-	switch ext := strings.ToLower(filepath.Ext(path)); {
-	case info.IsDir():
+	if info.IsDir() {
 		return delegate(self, path, "resource", "install", "--validate-only", path)
-	case ext == ".yaml" || ext == ".yml":
-		return delegate(self, path, "piglet", "piglet", "validate", path)
-	default:
-		return verifyFile(path, "file", sums, opts)
 	}
+	return verifyFile(path, "file", sums, opts)
 }
 
 // delegate runs the owning structural validator in a child process so it

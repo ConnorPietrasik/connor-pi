@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/coding/packagecontent"
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 	"github.com/Pi-in-Go/PiG/internal/packagemanager"
@@ -20,15 +19,13 @@ import (
 )
 
 type statusOutput struct {
-	Healthy      bool                `json:"healthy"`
-	Paths        statusPaths         `json:"paths"`
-	Trust        projectTrustReport  `json:"trust"`
-	ActivePiglet *statusActivePiglet `json:"activePiglet,omitempty"`
-	Packages     statusPackages      `json:"packages"`
-	Resources    statusResources     `json:"resources"`
-	Piglets      statusPiglets       `json:"piglets"`
-	Errors       []string            `json:"errors"`
-	Warnings     []string            `json:"warnings"`
+	Healthy   bool               `json:"healthy"`
+	Paths     statusPaths        `json:"paths"`
+	Trust     projectTrustReport `json:"trust"`
+	Packages  statusPackages     `json:"packages"`
+	Resources statusResources    `json:"resources"`
+	Errors    []string           `json:"errors"`
+	Warnings  []string           `json:"warnings"`
 }
 
 type statusPaths struct {
@@ -60,24 +57,9 @@ type statusResourceItem struct {
 	Origin  string `json:"origin"`
 	Source  string `json:"source"`
 	Enabled bool   `json:"enabled"`
-	// Ignored is why this run does not load the resource although it exists: "untrusted" (its project is not trusted) or
-	// "piglet-discovery" (the active Piglet's discovery excludes its scope). Empty when it applies. An ignored resource is never enabled.
+	// Ignored is why this run does not load the resource although it exists: "untrusted" (its project is not trusted). Empty when it applies. An ignored resource is never enabled.
 	Ignored string `json:"ignored,omitempty"`
 	Health  string `json:"health"`
-}
-
-type statusPiglets struct {
-	Total      int `json:"total"`
-	WithSource int `json:"withSource"`
-	WithBinary int `json:"withBinary"`
-}
-
-// statusActivePiglet is the Piglet the session that started this command runs, read from PIG_ACTIVE_PIGLET_SOURCE (or this
-// process's own Piglet Binary). Its discovery marks ambient extensions and skills as ignored.
-type statusActivePiglet struct {
-	Name   string `json:"name"`
-	Source string `json:"source"`
-	Binary bool   `json:"binary"`
 }
 
 // statusResourceEntry is one inventory item with the reason this run ignores it, empty when it applies.
@@ -86,19 +68,8 @@ type statusResourceEntry struct {
 	ignored string
 }
 
-// Reasons status gives for a resource the run does not load.
-const (
-	statusIgnoredUntrusted = "untrusted"
-	statusIgnoredPiglet    = "piglet-discovery"
-)
-
-// statusIgnoredReason reports why the active Piglet's discovery leaves resource out, or "".
-func statusIgnoredReason(active *inspectedPiglet, resource tui.ResourceItem) string {
-	if active.excludes(string(resource.ResourceType), resource.Scope) {
-		return statusIgnoredPiglet
-	}
-	return ""
-}
+// statusIgnoredUntrusted is the reason status gives for a resource of a project the run does not trust.
+const statusIgnoredUntrusted = "untrusted"
 
 // collectIgnoredProjectResources lists the project-scope resources an untrusted project holds, as ignored entries.
 func collectIgnoredProjectResources(cwd, agentDir string) ([]statusResourceEntry, error) {
@@ -195,19 +166,12 @@ func collectStatus() statusOutput {
 		Errors:    []string{},
 		Warnings:  []string{},
 	}
-	// pig additive (D41): the report follows the trust decision and the active Piglet of the run it describes. A project this
-	// process does not trust contributes no settings, Packages or errors; its resources are listed as ignored.
+	// pig additive (D41): the report follows the trust decision of the run it describes. A project this process does not
+	// trust contributes no settings, Packages or errors; its resources are listed as ignored.
 	trust := reportProjectTrust(cwd, agentDir)
 	status.Trust = trust
 	if trust.Error != "" {
 		status.Warnings = append(status.Warnings, "project trust: "+trust.Error)
-	}
-	active := inspectActivePiglet(cwd)
-	if active != nil {
-		status.ActivePiglet = &statusActivePiglet{Name: active.Name, Source: active.Source, Binary: active.Baked}
-		if active.Err != nil {
-			status.Warnings = append(status.Warnings, active.Err.Error())
-		}
 	}
 	settings := codingagent.NewSettingsManagerWithProjectTrust(cwd, agentDir, trust.Trusted())
 	for _, settingsError := range settings.DrainErrors() {
@@ -238,7 +202,7 @@ func collectStatus() statusOutput {
 	} else {
 		entries := make([]statusResourceEntry, 0, len(resources))
 		for _, resource := range resources {
-			entries = append(entries, statusResourceEntry{ResourceItem: resource, ignored: statusIgnoredReason(active, resource)})
+			entries = append(entries, statusResourceEntry{ResourceItem: resource})
 		}
 		if !trust.Trusted() {
 			ignoredProject, listErr := collectIgnoredProjectResources(cwd, agentDir)
@@ -321,19 +285,6 @@ func collectStatus() statusOutput {
 			return 0
 		})
 	}
-	if piglets, err := piglet.List(); err != nil {
-		status.Errors = append(status.Errors, "Piglet inventory: "+err.Error())
-	} else {
-		status.Piglets.Total = len(piglets)
-		for _, item := range piglets {
-			if item.Path != "" {
-				status.Piglets.WithSource++
-			}
-			if len(item.Records) > 0 {
-				status.Piglets.WithBinary++
-			}
-		}
-	}
 	for i, message := range status.Errors {
 		status.Errors[i] = redactStatusText(message)
 	}
@@ -354,9 +305,6 @@ func renderStatus(status statusOutput) {
 	fmt.Printf("PiG status: %s\n", state)
 	fmt.Printf("  paths: home=%s agent=%s project=%s\n", status.Paths.Home, status.Paths.Agent, status.Paths.Project)
 	fmt.Printf("  project trust: %s (%s)\n", status.Trust.State, status.Trust.Reason)
-	if status.ActivePiglet != nil {
-		fmt.Printf("  active Piglet: %s (%s)\n", status.ActivePiglet.Name, status.ActivePiglet.Source)
-	}
 	fmt.Printf("  packages: %d (user=%d project=%d)\n", status.Packages.Total, status.Packages.User, status.Packages.Project)
 	fmt.Printf("  resources: %d (enabled=%d disabled=%d ignored=%d)\n", status.Resources.Total, status.Resources.Enabled, status.Resources.Disabled, status.Resources.Ignored)
 	for _, item := range status.Resources.Items {
@@ -364,7 +312,6 @@ func renderStatus(status statusOutput) {
 			fmt.Printf("    ignored (%s): %s %s (%s scope) %s\n", item.Ignored, item.Kind, item.Name, item.Scope, item.Path)
 		}
 	}
-	fmt.Printf("  piglets: %d (source=%d binary=%d)\n", status.Piglets.Total, status.Piglets.WithSource, status.Piglets.WithBinary)
 	for _, message := range status.Errors {
 		printCLIError("%s", message)
 	}

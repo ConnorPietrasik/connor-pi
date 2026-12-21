@@ -58,26 +58,17 @@ func runDiagnose(w io.Writer, binaryPath string) {
 		_ = probe.Close()
 		_ = os.Remove(probe.Name())
 	} else if isReadOnlyConfigRootError(err) {
-		_, _ = fmt.Fprintln(w, "                   read-only: no docs bundle, staged extension SDKs or Piglet Binary verification cache are written; a signed Piglet Binary checks itself in full at every start")
+		_, _ = fmt.Fprintln(w, "                   read-only: no docs bundle or staged extension SDKs are written")
 	}
 	_, _ = fmt.Fprintf(w, "agent dir:         %s\n", agentDirForModel())
 	_, _ = fmt.Fprintf(w, "auth.json:         %s\n", agentDirForModel()+"/auth.json")
 	if cwd, err := os.Getwd(); err == nil {
 		_, _ = fmt.Fprintf(w, "cwd:               %s\n", cwd)
 	}
-	// pig additive (D41): the report states the project trust decision and the active Piglet of the session that started it.
+	// pig additive (D41): the report states the project trust decision of the session that started it.
 	workDir, _ := os.Getwd()
 	trust := reportProjectTrust(workDir, agentDirForModel())
 	_, _ = fmt.Fprintf(w, "project trust:     %s (%s)\n", trust.State, trust.Reason)
-	active := inspectActivePiglet(workDir)
-	switch {
-	case active == nil:
-		_, _ = fmt.Fprintf(w, "active Piglet:     none\n")
-	case active.Err != nil:
-		_, _ = fmt.Fprintf(w, "active Piglet:     %s (%v)\n", active.Source, active.Err)
-	default:
-		_, _ = fmt.Fprintf(w, "active Piglet:     %s (%s); its discovery excludes ambient extensions and skills it does not list\n", active.Name, active.Source)
-	}
 	// pig additive (D102): where a vanished session leaves its trace.
 	_, _ = fmt.Fprintf(w, "crash log:         %s\n", codingagent.CrashLogPath(agentDirForModel()))
 	_, _ = fmt.Fprintf(w, "exit log:          %s\n", codingagent.ExitLogPath(agentDirForModel()))
@@ -146,7 +137,7 @@ func runDiagnose(w io.Writer, binaryPath string) {
 
 	// ─── Default model ────────────────────────────────────
 	_, _ = fmt.Fprintf(w, "\ndefault model\n%s\n", hr)
-	writeDiagnoseDefaultModel(w, workDir, agentDirForModel(), trust, active)
+	writeDiagnoseDefaultModel(w, workDir, agentDirForModel(), trust)
 
 	// ─── Env vars ─────────────────────────────────────────
 	_, _ = fmt.Fprintf(w, "\nenvironment\n%s\n", hr)

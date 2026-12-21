@@ -8,17 +8,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
+	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
-// strippedTestBinary is cmd/pig built with every Piglet strip build tag, the
-// most a Piglet Binary can compile out (D92).
+// strippedTestBinary is cmd/pig built with every strip build tag.
 var strippedTestBinary = sync.OnceValues(func() (string, error) {
 	binDir := filepath.Join(fixtureRoot, "bin")
 	if err := os.MkdirAll(binDir, 0o700); err != nil {
@@ -27,7 +27,18 @@ var strippedTestBinary = sync.OnceValues(func() (string, error) {
 	out := testExecutable(filepath.Join(binDir, "pig-stripped"))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "build", "-tags", strings.Join(piglet.StripBuildTags(), ","), "-o", out, ".")
+	var tags []string
+	for _, list := range []string{pigstrip.ListExtensions, pigstrip.ListAPIs} {
+		for _, id := range pigstrip.Known(list) {
+			tags = append(tags, pigstrip.Tag(id))
+		}
+	}
+	for _, id := range pigstrip.BinaryFeatures() {
+		tags = append(tags, pigstrip.Tag(id))
+	}
+	slices.Sort(tags)
+	tags = slices.Compact(tags)
+	cmd := exec.CommandContext(ctx, "go", "build", "-tags", strings.Join(tags, ","), "-o", out, ".")
 	cmd.Dir = filepath.Join(fixtureSourceRoot, "cmd", "pig")
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if data, err := cmd.CombinedOutput(); err != nil {

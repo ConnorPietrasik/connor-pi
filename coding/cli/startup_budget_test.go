@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -14,8 +13,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/ignorerules"
-	"github.com/Pi-in-Go/PiG/internal/pigsdklock"
-	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
 // TestStartupSkillsIgnoreWorkBudget drives startup's skill loader with rules
@@ -155,69 +152,3 @@ func shimInvocations(t *testing.T, log string) []string {
 // for the whole run. The startup must acquire no SDK lock (an acquisition
 // would block until the test deadline), run no compiler, and still load every
 // extension.
-func TestWarmStandardStartupWorkBudgetWithHeldSDKLock(t *testing.T) {
-	binary := buildPigBinaryForSignalTest(t)
-	standard, err := filepath.Abs(filepath.Join("..", "..", "piglets", "standard", "pig-standard.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	home := t.TempDir()
-	project := t.TempDir()
-	agentDir := filepath.Join(home, "agent")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	models := `{"providers":{"test-faux":{"baseUrl":"http://localhost:0","api":"test-faux","authHeader":false,"models":[{"id":"faux-1","name":"Test Faux","api":"test-faux","input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":128000,"maxTokens":4096}]}}}`
-	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(models), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	run := func(extraEnv ...string) string {
-		t.Helper()
-		command := exec.CommandContext(testbudget.Context(t), binary, "--piglet", standard, "--model", "test-faux/faux-1", "--no-session", "--print", "What is 20+22?")
-		command.Dir = project
-		command.Env = append(os.Environ(), append([]string{"PIG_HOME=" + home, "PIG_TEST_FAUX=1", "PIG_TEST_FAUX_SCENARIO=parity-basic", "PIG_STARTUP_TRACE=1"}, extraEnv...)...)
-		var stderr strings.Builder
-		command.Stderr = &stderr
-		if err := command.Run(); err != nil {
-			t.Fatalf("pig startup: %v\nstderr:\n%s", err, stderr.String())
-		}
-		return stderr.String()
-	}
-	// The first run stages the SDK and builds the packed cell.
-	run()
-
-	release, err := pigsdklock.AcquireStage(context.Background(), home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = release() }()
-	shims := t.TempDir()
-	goLog := filepath.Join(t.TempDir(), "go.log")
-	shimEnv := writeCommandShim(t, shims, "go", goLog)
-	stderr := run(append(shimEnv, "PATH="+shims+string(os.PathListSeparator)+os.Getenv("PATH"))...)
-
-	for _, name := range []string{"piglogin", "pigrunner", "angrypigs"} {
-		if !strings.Contains(stderr, "extension."+name+".handshake-done") {
-			t.Errorf("extension %s did not load on the warm run:\n%s", name, stderr)
-		}
-	}
-	if strings.Contains(stderr, "transaction lock") {
-		t.Errorf("warm startup reported an SDK lock wait:\n%s", stderr)
-	}
-	invocations := shimInvocations(t, goLog)
-	if len(invocations) == 0 {
-		t.Fatal("the go shim saw no invocation; the budget would not observe a build")
-	}
-	var builds []string
-	for _, invocation := range invocations {
-		if strings.HasPrefix(invocation, "build") {
-			builds = append(builds, invocation)
-		}
-	}
-	if len(builds) != 0 {
-		t.Errorf("warm startup ran the Go compiler %d times: %q", len(builds), builds)
-	}
-	if count := strings.Count(stderr, "[startup] sdk-sync-start"); count != 1 {
-		t.Errorf("SDK synchronization passes = %d, want 1", count)
-	}
-}

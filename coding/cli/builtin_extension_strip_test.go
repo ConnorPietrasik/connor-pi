@@ -7,7 +7,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
 
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
@@ -15,7 +14,7 @@ import (
 // A stripped built-in extension leaves the built-in extension paths silently, as upstream's `--no-mcp` drops a disabled built-in
 // (`--no-mcp`, disabledBuiltinExtensions in resource-loader.ts) before loading: the settings default and an explicit
 // `-e builtin:<name>` both go, while a name that was never a built-in stays for the loader to report. A Binary that compiled
-// the built-in out records it in pigstrip (its OFF shim's init); applyPigletStrip records the runtime strip list there too.
+// the built-in out records it in pigstrip (its OFF shim's init).
 func TestStrippedBuiltinExtensionPathsAreFilteredSilently(t *testing.T) {
 	names := []string{"sprite", "tool-search", "mcp"}
 	explicit := []string{"builtin:mcp", "builtin:missing"}
@@ -26,9 +25,6 @@ func TestStrippedBuiltinExtensionPathsAreFilteredSilently(t *testing.T) {
 	}{
 		{"stock", func(*Args) func() { return func() {} }, []string{"builtin:mcp", "builtin:missing", "builtin:sprite", "builtin:tool-search"}},
 		{"compiled out", func(*Args) func() { return pigstrip.Strip(pigstrip.ListExtensions, "mcp") }, []string{"builtin:missing", "builtin:sprite", "builtin:tool-search"}},
-		{"piglet strip list", func(flags *Args) func() {
-			return applyPigletStrip(&piglet.Piglet{Name: "lean", Strip: &piglet.StripSpec{Extensions: []string{"mcp"}}}, flags)
-		}, []string{"builtin:missing", "builtin:sprite", "builtin:tool-search"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, cwd, agentDir := resourceExtensionFixture(t)
@@ -50,11 +46,11 @@ func withoutCompiledOutBuiltins(paths []string) []string {
 	})
 }
 
-// The production built-in pass loads no stripped built-in and reports no error for `-e builtin:<name>` of one, whether the
-// Piglet strips it at runtime (the inline list still has it; the path filter drops it) or the Binary compiled it out
-// (absent from the inline list and recorded in pigstrip). An unknown name still fails with Pi's message.
+// The production built-in pass loads no stripped built-in and reports no error for `-e builtin:<name>` of one: a
+// build that compiled it out drops it from the inline list and records it in pigstrip. An unknown name still fails
+// with Pi's message.
 func TestStrippedExplicitBuiltinLoadsNothingAndReportsNoError(t *testing.T) {
-	strip := &piglet.StripSpec{Extensions: []string{"tool-search", "mcp"}}
+	strip := []string{"tool-search", "mcp"}
 	explicit := []string{"builtin:tool-search", "builtin:mcp", "builtin:missing"}
 	unknown := []extensionSetError{{Path: "builtin:missing", Error: "Unknown built-in extension: builtin:missing"}}
 	for _, tc := range []struct {
@@ -63,15 +59,12 @@ func TestStrippedExplicitBuiltinLoadsNothingAndReportsNoError(t *testing.T) {
 		flags  Args
 		strip  func(*Args) func()
 	}{
-		{"runtime strip", slices.Clone(builtInExtensions), Args{NoExtensions: true, Extensions: explicit}, func(flags *Args) func() {
-			return applyPigletStrip(&piglet.Piglet{Name: "lean", Strip: strip}, flags)
-		}},
 		{"compiled out", slices.DeleteFunc(slices.Clone(builtInExtensions), func(entry extension.InlineExtension) bool {
 			named, ok := entry.(extension.NamedInlineExtension)
-			return ok && named.Builtin && slices.Contains(strip.Extensions, named.Name)
+			return ok && named.Builtin && slices.Contains(strip, named.Name)
 		}), Args{NoExtensions: true, Extensions: explicit}, func(*Args) func() {
 			var undo []func()
-			for _, name := range strip.Extensions {
+			for _, name := range strip {
 				undo = append(undo, pigstrip.Strip(pigstrip.ListExtensions, name))
 			}
 			return func() {

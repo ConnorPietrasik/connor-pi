@@ -155,8 +155,8 @@ func enabledBuiltinExtensionPaths(sm *codingagent.SettingsManager, flags Args, n
 	return paths
 }
 
-// builtinExtensionStripped reports whether the built-in extension at path is stripped: a Piglet Binary compiled it out (its OFF
-// shim records it in pigstrip) or the active Piglet's strip list names it (applyPigletStrip records it in pigstrip). Like
+// builtinExtensionStripped reports whether the built-in extension at path is stripped: a build that compiled it out records
+// it in pigstrip. Like
 // upstream's disabledBuiltinExtensions filter in resource-loader.ts (`--no-mcp`), a stripped built-in path is dropped before
 // loading, so it neither loads nor reports `Unknown built-in extension`; a name that was never a built-in still reaches the
 // loader and fails with that message.

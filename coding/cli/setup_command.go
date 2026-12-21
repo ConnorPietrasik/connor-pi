@@ -20,7 +20,7 @@ import (
 
 const setupUsage = `Usage: pig setup [status|go|container]
 
-  status      Show the toolchains PiG uses for extensions and Piglet builds (default)
+  status      Show the toolchains PiG uses for extensions (default)
   go          Install a verified Go toolchain under $PIG_HOME/toolchains/go
               --version goX.Y.Z   Go release to install (default: this binary's Go)
   container   Show how to install a container runtime on this system
@@ -69,7 +69,7 @@ func onPath(name string) func() (string, bool) {
 
 func setupTools() []setupTool {
 	return []setupTool{
-		{name: "go", purpose: "Go extension cells and native Piglet builds", remedy: goRemedy(), find: func() (string, bool) {
+		{name: "go", purpose: "Go extension cells", remedy: goRemedy(), find: func() (string, bool) {
 			path, err := toolchain.Go()
 			return path, err == nil
 		}, problem: func() string {
@@ -78,7 +78,7 @@ func setupTools() []setupTool {
 			}
 			return ""
 		}},
-		{name: "container", purpose: "container Piglet builds", remedy: "pig setup container", find: func() (string, bool) {
+		{name: "container", purpose: "container extension builds", remedy: "pig setup container", find: func() (string, bool) {
 			name, path, ok := toolchain.ContainerRuntime()
 			return name + " (" + path + ")", ok
 		}},
@@ -124,7 +124,7 @@ func setupStatus(stdout io.Writer) int {
 	for _, tool := range missing {
 		_, _ = fmt.Fprintf(stdout, "  %-10s %s\n", tool.name, tool.remedy)
 	}
-	_, _ = io.WriteString(stdout, "\nPiG runs without these tools. They are needed only for the extension languages and Piglet builds listed above.\n")
+	_, _ = io.WriteString(stdout, "\nPiG runs without these tools. They are needed only for the extension languages listed above.\n")
 	return 0
 }
 
@@ -165,7 +165,7 @@ func setupGo(args []string, stdout, stderr io.Writer) int {
 }
 
 func containerGuide() string {
-	const image = "The built-in container builder (--builder container) pulls a pinned public Go image and installs this PiG release in it. PIG_CONTAINER_ENGINE selects docker or podman. To use your own image, configure a digest-pinned builder image in PIG_BUILDERS_FILE; see `pig docs show piglet-binaries`.\n"
+	const image = "The built-in container builder (--builder container) pulls a pinned public Go image and installs this PiG release in it. PIG_CONTAINER_ENGINE selects docker or podman. To use your own image, configure a digest-pinned builder image in PIG_BUILDERS_FILE.\n"
 	return "Install one container runtime:\n" +
 		"  Docker Engine   https://docs.docker.com/engine/install/\n" +
 		"  Podman          sudo apt install podman   (Debian, Ubuntu)\n" +

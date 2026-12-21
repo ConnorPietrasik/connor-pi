@@ -29,7 +29,6 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -55,17 +54,13 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension/host/fusepack"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
 	"github.com/Pi-in-Go/PiG/coding/extension/pigsdk"
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
-	"github.com/Pi-in-Go/PiG/coding/pigletbuild/binarypiglet"
 	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/codingagent/prompts"
 	"github.com/Pi-in-Go/PiG/internal/codingagent/timings"
 	"github.com/Pi-in-Go/PiG/internal/frontendpack"
 	_ "github.com/Pi-in-Go/PiG/internal/memprofrate" // pig additive (D627): its init turns heap-profile sampling off
 	"github.com/Pi-in-Go/PiG/internal/nativeplatform"
 	"github.com/Pi-in-Go/PiG/internal/packagemanager"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 	"github.com/Pi-in-Go/PiG/internal/procpolicy"
 	"github.com/Pi-in-Go/PiG/internal/profiling"
 	"github.com/Pi-in-Go/PiG/internal/resolvepath"
@@ -106,9 +101,6 @@ func resolveBuildIdentity(linkerBuild, moduleVersion string) string {
 	}
 	return moduleVersion
 }
-
-// pig divergence (D39): PigletBinaryVersion is the baked release identity.
-var PigletBinaryVersion string
 
 // cliVersionString is the `pig --version` output: PiG's own release.
 func cliVersionString() string {
@@ -246,368 +238,14 @@ func prepareInitialMessage(cwd string, messages, fileArgs []string, stdinContent
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 func runPigPreSessionCommand(args []string) int {
-	// pig additive (D92): the Piglet builder and `pig docs` are shims a Piglet Binary can compile out.
-	if code := runPigletBuilderCommand(args); code >= 0 {
-		return code
-	}
 	for _, run := range []func([]string, io.Writer, io.Writer) int{
 		pigsdk.RunCommand,
-		piglet.RunCommand,
 	} {
 		if code := run(args, os.Stdout, os.Stderr); code >= 0 {
 			return code
 		}
 	}
 	return -1
-}
-
-// pigletBinary is what the running executable says about its baked Piglet. The production path passes runningPigletBinary();
-// tests pass their own value, so the guard and the overlay resolution run unchanged without package state to swap.
-type pigletBinary struct {
-	// Is reports whether the executable is a Piglet Binary.
-	Is bool
-	// Name is the baked Piglet's name; it is read only to word a refusal.
-	Name func() string
-	// OverlayBase is the baked Piglet as the base of an overlay when the Binary accepts overlays (D202), else nil. It is read
-	// only when a Piglet was selected.
-	OverlayBase func() *piglet.OverlayBase
-}
-
-func runningPigletBinary() pigletBinary {
-	return pigletBinary{Is: binarypiglet.IsPigletBinary(), Name: binarypiglet.Name, OverlayBase: binarypiglet.OverlayBase}
-}
-
-// pigletBinaryOverlayRefusal returns the refusal for a Piglet requested from a Piglet Binary that does not accept
-// overlays, or "" when the run may go on. A Piglet Binary is bound to one immutable composition when its Piglet set
-// build.closed (D202); then running another Piglet is out of scope, so it names the Binary and points at the setting and at
-// raw pig.
-func pigletBinaryOverlayRefusal(flags map[string]any, binary pigletBinary) string {
-	if !binary.Is || !pigletWasRequested(flags) || binary.OverlayBase() != nil {
-		return ""
-	}
-	return fmt.Sprintf("pig: this Piglet Binary (%s) was built with build.closed: true, so it runs only its built-in Piglet and does not accept --piglet overlays (nor PIG_PIGLET_PATH or PIG_PIGLET_NAME); rebuild its Piglet without build.closed to accept them, or run the Piglet with stock pig (pig --piglet <name|path>)", binary.Name())
-}
-
-// pigletBinarySystemPromptRefusal returns the refusal for --system-prompt on a Piglet Binary, or "" when the run may go on. A Piglet
-// Binary built with build.closed (D202) keeps its baseline system prompt; every other Piglet Binary takes the flag as stock pig does.
-func pigletBinarySystemPromptRefusal(baked, acceptsOverlays bool, systemPrompt string) string {
-	if !baked || acceptsOverlays || systemPrompt == "" {
-		return ""
-	}
-	return "pig: this Piglet Binary was built with build.closed: true, so its baseline system prompt cannot be replaced; use --append-system-prompt for an additive prompt"
-}
-
-// enforcePigletBinaryScope fails closed when a Piglet Binary is asked to run a
-// different Piglet than the one it was built with and does not accept overlays.
-func enforcePigletBinaryScope(flags map[string]any) {
-	if message := pigletBinaryOverlayRefusal(flags, runningPigletBinary()); message != "" {
-		fmt.Fprintln(os.Stderr, message)
-		exitProcess(1)
-	}
-}
-
-// resolvePiglet reads the piglet from --piglet flag or
-// PIG_PIGLET_NAME/PIG_PIGLET_PATH env vars. Returns nil if no piglet.
-// This is called early in startup: before model resolution, extension
-// loading, and discovery: so that piglet fields can drive those steps.
-// requestedPigletName is the name or path --piglet, PIG_PIGLET_PATH or PIG_PIGLET_NAME selects, in resolvePiglet's order, or "".
-func requestedPigletName(unknownFlags map[string]any) string {
-	if v, ok := unknownFlags["piglet"].(string); ok && strings.TrimSpace(v) != "" {
-		return v
-	}
-	if os.Getenv("PIG_PIGLET_PATH") != "" {
-		return ""
-	}
-	return os.Getenv("PIG_PIGLET_NAME")
-}
-
-func resolvePiglet(unknownFlags map[string]any, trustOverride *bool) (*piglet.Piglet, bool) {
-	return resolvePigletOn(unknownFlags, trustOverride, runningPigletBinary())
-}
-
-// resolvePigletOn is resolvePiglet for the given Piglet Binary identity.
-func resolvePigletOn(unknownFlags map[string]any, trustOverride *bool, binary pigletBinary) (*piglet.Piglet, bool) {
-	// pig additive (D202): a Piglet Binary that accepts overlays resolves the selected Piglet on top of its baked one. A run that
-	// selects no Piglet does no overlay work.
-	var base *piglet.OverlayBase
-	if binary.Is && pigletWasRequested(unknownFlags) {
-		base = binary.OverlayBase()
-	}
-	// Find the piglet path from flag or env.
-	var pigletPath string
-	if v, ok := unknownFlags["piglet"]; ok {
-		s, valid := v.(string)
-		if !valid || strings.TrimSpace(s) == "" {
-			fmt.Fprintln(os.Stderr, "warning: --piglet requires a name or path")
-			return nil, false
-		}
-		pigletPath = s
-	}
-
-	// A path (a separator or a .yaml/.yml name) is used as given; a bare name is searched in the workspace (only when the project is trusted), the
-	// user's Piglets and the system's. A bare name is never a file in the working directory: a checkout could plant one. Resolve's descriptive
-	// "not found in search paths" error is surfaced instead of parsing the bare name.
-	if pigletPath != "" {
-		resolved, rerr := piglet.ResolveWithTrust(pigletPath, trustOverride)
-		if rerr != nil {
-			fmt.Fprintf(os.Stderr, "warning: piglet %q: %v\n", pigletPath, rerr)
-			return nil, false
-		}
-		pigletPath = resolved
-	}
-
-	// Check env vars if no flag.
-	if pigletPath == "" {
-		if p := os.Getenv("PIG_PIGLET_PATH"); p != "" {
-			pigletPath = p
-		} else if name := os.Getenv("PIG_PIGLET_NAME"); name != "" {
-			resolved, err := piglet.ResolveWithTrust(name, trustOverride)
-			if err == nil {
-				pigletPath = resolved
-			} else if base != nil {
-				// An overlay that does not resolve never falls back to the Binary's own Piglet; the caller reports the Piglet as not loaded, as for stock pig.
-				return nil, false
-			}
-		}
-	}
-
-	if pigletPath == "" {
-		// A Piglet Binary's baked Piglet has precedence over host/platform
-		// defaults and cannot be replaced by an ambient /opt piglet.
-		if p := binarypiglet.Default(); p != nil {
-			return p, true
-		}
-		// The ambient Piglet is no selection: it is never laid over a Binary's Piglet.
-		base = nil
-		if pigletPath = piglet.AmbientPigletPath(); pigletPath == "" {
-			return nil, false
-		}
-	}
-
-	workspace, _ := os.Getwd()
-	if value, ok := unknownFlags["workspace"]; ok {
-		configured, valid := value.(string)
-		if !valid || strings.TrimSpace(configured) == "" {
-			fmt.Fprintln(os.Stderr, "warning: --workspace requires a directory")
-			return nil, false
-		}
-		workspace = configured
-	}
-	resolution, err := piglet.ResolveEffectiveWithOptions(pigletPath, piglet.ResolveOptions{Workspace: workspace, Base: base})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: piglet %s: %v\n", pigletPath, err)
-		return nil, false
-	}
-	// An overlay on a Piglet Binary is still the Binary's Piglet: its closure is verified and its baseline holds.
-	return resolution.Piglet, base != nil
-}
-
-func inlinePigletSystemPrompt(p *piglet.Piglet) {
-	if p == nil || p.SystemPrompt == nil || p.SystemPrompt.File == "" {
-		return
-	}
-	promptPath := p.SystemPrompt.File
-	if !filepath.IsAbs(promptPath) {
-		promptPath = filepath.Join(filepath.Dir(p.SourcePath()), promptPath)
-	}
-	if data, err := os.ReadFile(promptPath); err == nil {
-		p.SystemPrompt = &piglet.PromptRef{Text: string(data)}
-	} else {
-		fmt.Fprintf(os.Stderr, "warning: piglet %s: system prompt %s: %v\n", p.Name, p.SystemPrompt.File, err)
-	}
-}
-
-// resolvePigletExtConfigs resolves a piglet's extension origins to
-// subprocess.ExtConfig entries. An extension that does not resolve stays in the
-// result as an unresolved config, so the host reports it as an extension load
-// failure beside the ones that loaded, as Pi's loadExtensions records every
-// failed extension in path order (loader.ts:684-696) and main.ts reports each
-// one (main.ts:799-802). The configs keep the Piglet's declaration order.
-// Returns nil if no extensions have origins.
-func resolvePigletExtConfigs(p *piglet.Piglet) []subprocess.ExtConfig {
-	// ResolveExtensions yields one resolved extension or one error for each
-	// entry with origins, in declaration order.
-	resolved, errs := piglet.ResolveExtensions(p)
-	var configs []subprocess.ExtConfig
-	for _, ext := range p.Extensions {
-		if len(ext.Origins) == 0 {
-			continue
-		}
-		if len(resolved) > 0 && resolved[0].Entry.Name == ext.Name {
-			r := resolved[0]
-			resolved = resolved[1:]
-			cfg, _, err := subprocess.ResolveExtConfigWithIdentity(r.Path, r.Entry.Name)
-			if err != nil {
-				cfg = subprocess.UnresolvedExtConfig(r.Path, err)
-			}
-			configs = append(configs, cfg)
-			continue
-		}
-		if len(errs) > 0 {
-			configs = append(configs, unresolvedPigletExtConfig(p, ext.Name, errs[0]))
-			errs = errs[1:]
-		}
-	}
-	return configs
-}
-
-// unresolvedPigletExtConfig reports an extension whose origins did not resolve
-// at the Piglet file. Its name stays unique per entry, so merging the startup
-// configs keeps one failure for each unresolved extension.
-func unresolvedPigletExtConfig(p *piglet.Piglet, name string, err error) subprocess.ExtConfig {
-	path := pigletExtensionFailurePath(p)
-	cfg := subprocess.UnresolvedExtConfig(path, err)
-	cfg.Name = path + "#" + name
-	return cfg
-}
-
-// pigletExtensionFailurePath names the Piglet file for an extension that has no
-// resolved path to report.
-func pigletExtensionFailurePath(p *piglet.Piglet) string {
-	if path := p.SourcePath(); path != "" {
-		return path
-	}
-	return p.Name
-}
-
-// undoBinaryStrip removes the runtime strip entries the Binary recorded from its baked Piglet at startup; entries a strip build
-// tag compiled out stay, since their shims recorded them first.
-var undoBinaryStrip = func() {}
-
-// droppedBinaryMembers names the extensions compiled into the Binary (fused, or embedded as prebuilt cells) that an overlay
-// removed with extends.remove.extensions, so the Binary does not start them. It is process-fixed like pigstrip's state and nil
-// unless an overlay was resolved.
-//
-// pig additive (D202): an overlay removes a baked member as an extends child removes an inherited one.
-var droppedBinaryMembers map[string]bool
-
-// setDroppedBinaryMembers records which compiled-in extensions the active Piglet no longer declares, when it is an overlay.
-func setDroppedBinaryMembers(p *piglet.Piglet) {
-	droppedBinaryMembers = nil
-	if p == nil {
-		return
-	}
-	if _, overlay := p.OverlayOf(); !overlay {
-		return
-	}
-	kept := make(map[string]bool, len(p.Extensions))
-	for _, ext := range p.Extensions {
-		kept[ext.Name] = true
-	}
-	drop := func(name string) {
-		if !kept[name] {
-			if droppedBinaryMembers == nil {
-				droppedBinaryMembers = map[string]bool{}
-			}
-			droppedBinaryMembers[name] = true
-		}
-	}
-	for _, cfg := range fusepack.FusedConfigs() {
-		drop(cfg.Name)
-	}
-	for _, cell := range cellpack.LoadedCells() {
-		for _, ext := range cell.Extensions {
-			drop(ext.Name)
-		}
-	}
-}
-
-// overlayRemovedFrontend reports whether the active Piglet is an overlay that removed the frontend the Binary compiled in.
-func overlayRemovedFrontend(p *piglet.Piglet) bool {
-	if p == nil {
-		return false
-	}
-	_, overlay := p.OverlayOf()
-	return overlay && !p.HasFrontend()
-}
-
-func fusedConfigsForPiglet(p *piglet.Piglet) []subprocess.ExtConfig {
-	if p == nil || len(p.Extensions) == 0 {
-		return nil
-	}
-	wanted := make(map[string]struct{}, len(p.Extensions))
-	for _, ext := range p.Extensions {
-		wanted[ext.Name] = struct{}{}
-	}
-	var out []subprocess.ExtConfig
-	for _, cfg := range fusepack.FusedConfigs() {
-		if _, ok := wanted[cfg.Name]; ok {
-			out = append(out, cfg)
-		}
-	}
-	return out
-}
-
-// withoutDroppedMembers removes the members an overlay removed from the embedded cells, and the cells left with none.
-func withoutDroppedMembers(cells []subprocess.EmbeddedCell) []subprocess.EmbeddedCell {
-	if len(droppedBinaryMembers) == 0 {
-		return cells
-	}
-	out := make([]subprocess.EmbeddedCell, 0, len(cells))
-	for _, cell := range cells {
-		cell.Extensions = slices.DeleteFunc(slices.Clone(cell.Extensions), func(ext subprocess.EmbeddedExtension) bool { return droppedBinaryMembers[ext.Name] })
-		if len(cell.Extensions) > 0 {
-			out = append(out, cell)
-		}
-	}
-	return out
-}
-
-func embeddedCellsFromCellpack(cells []cellpack.LoadedCell) []subprocess.EmbeddedCell {
-	out := make([]subprocess.EmbeddedCell, 0, len(cells))
-	for _, cell := range cells {
-		exts := make([]subprocess.EmbeddedExtension, len(cell.Extensions))
-		for i, ext := range cell.Extensions {
-			exts[i] = subprocess.EmbeddedExtension{Name: ext.Name, Hash: ext.Hash, Source: ext.Source}
-		}
-		out = append(out, subprocess.EmbeddedCell{Language: cell.Language, Key: cell.Key, Strategy: cell.Strategy, BinaryPath: cell.BinaryPath, Extensions: exts})
-	}
-	return out
-}
-
-// pigletModelSpec returns a model spec string from the piglet's model
-// config, or "" if not set. The returned spec follows the standard
-// "provider/name" convention and can be passed to resolveModel().
-func pigletModelSpec(p *piglet.Piglet) string {
-	if p == nil || p.Model == nil {
-		return ""
-	}
-	name := p.Model.Name
-	if name == "" {
-		return ""
-	}
-	if p.Model.Provider != "" && !strings.Contains(name, "/") {
-		return p.Model.Provider + "/" + name
-	}
-	return name
-}
-
-// applyPigletPreStart applies Piglet defaults needed before model/session setup.
-func applyPigletPreStart(p *piglet.Piglet, flags *Args) {
-	if p == nil {
-		return
-	}
-
-	// Apply the piglet's system prompt as the base prompt (like
-	// --system-prompt) unless the user passed one explicitly. resolvePiglet
-	// inlines a file: reference to Text, so this is path-independent.
-	if flags.SystemPrompt == "" && p.SystemPrompt != nil && p.SystemPrompt.Text != "" {
-		flags.SystemPrompt = p.SystemPrompt.Text
-	}
-}
-
-func pigletAmbientSources(p *piglet.Piglet, kind string) *[]string {
-	if p == nil {
-		return nil
-	}
-	empty := []string{}
-	if p.Discovery == nil {
-		return &empty
-	}
-	if kind == "extensions" {
-		return &p.Discovery.Extensions
-	}
-	return &p.Discovery.Skills
 }
 
 func runRetiredCommand(args []string) int {
@@ -622,18 +260,6 @@ func runRetiredCommand(args []string) int {
 // permission denial.
 func isReadOnlyConfigRootError(err error) bool {
 	return errors.Is(err, syscall.EROFS) || errors.Is(err, fs.ErrPermission)
-}
-
-// reportVerifyCacheError tells the user that a passing Piglet Binary check could not be remembered, so the next start
-// checks it in full again. A config root this user cannot write is a deployment choice such as a read-only image, so the
-// miss is silent there and `pig diagnose` reports the read-only root; every other write error warns.
-func reportVerifyCacheError(stderr io.Writer, cacheErr error) {
-	// pig divergence (D157): a read-only config root costs each start a full check without a warning on every start.
-	if cacheErr == nil || isReadOnlyConfigRootError(cacheErr) {
-		return
-	}
-	_, _ = fmt.Fprintf(stderr, "pig: warning: %v\n", cacheErr)
-	_, _ = fmt.Fprintln(stderr, "pig: startup will continue; the next start verifies this Piglet Binary in full again")
 }
 
 // stageExtensionSDKsAtStartup stages the embedded extension SDKs into this build's own directories. A failure warns, because extensions that
@@ -727,24 +353,6 @@ func Main(cliArgs []string, options *MainOptions) {
 
 	codingagent.InstalledPigVersion = PigVersion
 
-	// pig additive (D18): a Piglet Binary verifies its baked closure and
-	// signature before any command or session behavior. Stock Pig has no baked
-	// closure, so this is a no-op there.
-	if cacheErr, err := binarypiglet.Verify(); err != nil {
-		fmt.Fprintf(os.Stderr, "pig: Piglet Binary verification failed: %v\n", err)
-		exitProcess(1)
-	} else {
-		reportVerifyCacheError(os.Stderr, cacheErr)
-	}
-	// pig additive (D92): a Piglet Binary records its baked strip list in pigstrip before command dispatch, so its subcommands
-	// see the strip its session sees.
-	if binarypiglet.IsPigletBinary() {
-		if p := binarypiglet.Default(); p != nil {
-			pigstrip.SetPiglet(p.Name)
-			undoBinaryStrip = p.Strip.Record()
-		}
-	}
-
 	// pig additive (D653): a fused member's CLI hook owns the command line before PiG parses any of it (extensions/sdk/clihook).
 	var ownPrintOutput bool
 	if hook := clihook.Registered(); hook != nil {
@@ -783,7 +391,7 @@ func Main(cliArgs []string, options *MainOptions) {
 		}
 	}
 
-	// Subcommands run before a Piglet Binary initializes session extensions.
+	// Subcommands run before session extensions initialize.
 	if len(args) > 0 {
 		if code := runAuthCommand(args); code >= 0 {
 			exitProcess(code)
@@ -868,34 +476,11 @@ func Main(cliArgs []string, options *MainOptions) {
 		exitProcess(0)
 	}
 
-	// pig additive (D202): a Piglet Binary built with build.closed runs only the extensions its signed closure lists.
-	if message := pigletBinaryExtensionFlagRefusal(currentPigletBinary(), flags.Extensions); message != "" {
-		fmt.Fprintln(os.Stderr, message)
-		exitProcess(1)
-	}
-
-	// A Piglet Binary embeds prebuilt cells and may link fused extensions. Register
-	// both only when starting a session (after --version); stock Pig carries empty registries.
+	// Register embedded cells and fused extensions only when starting a session (after --version); a stock build carries empty registries.
 	if err := cellpack.Register(); err != nil {
-		fmt.Fprintf(os.Stderr, "pig: Piglet Binary cells: %v\n", err)
+		fmt.Fprintf(os.Stderr, "pig: embedded cells: %v\n", err)
 	}
 	fusepack.Register()
-
-	// pig additive (D18): verify the baked extension closure before startup.
-	fusedNames := make([]string, 0)
-	for _, cfg := range fusepack.FusedConfigs() {
-		fusedNames = append(fusedNames, cfg.Name)
-	}
-	packedNames := make([]string, 0)
-	for _, cell := range cellpack.LoadedCells() {
-		for _, ext := range cell.Extensions {
-			packedNames = append(packedNames, ext.Name)
-		}
-	}
-	if err := binarypiglet.VerifyRegisteredClosure(fusedNames, packedNames); err != nil {
-		fmt.Fprintf(os.Stderr, "pig: %v\n", err)
-		exitProcess(1)
-	}
 
 	exportOfflineMode(flags.Offline)
 
@@ -988,50 +573,6 @@ func Main(cliArgs []string, options *MainOptions) {
 		cancel()
 	}()
 
-	// A required Piglet environment must own the whole coding-agent process,
-	// so resolve and enter it before services, model, extensions, or tools start.
-	var activePiglet *piglet.Piglet
-	var activePigletBaked bool
-	enforcePigletBinaryScope(flags.UnknownFlags)
-	activePiglet, activePigletBaked = resolvePiglet(flags.UnknownFlags, flags.ProjectTrustOverride)
-	exportActivePigletSource(activePiglet, activePigletBaked)
-	// pig additive (D23): an active Piglet adds the Piglets topic to the docs section of the system prompt.
-	prompts.SetPigletDocsTopic(activePiglet != nil)
-	// pig additive (D202): a Piglet Binary that is not built closed takes --system-prompt as stock pig does, so the flag replaces the
-	// Piglet's own prompt; a closed Piglet Binary keeps its baseline.
-	activePigletOpen := activePigletBaked && runningPigletBinary().OverlayBase() != nil
-	if message := pigletBinarySystemPromptRefusal(activePigletBaked, activePigletOpen, flags.SystemPrompt); message != "" {
-		fmt.Fprintln(os.Stderr, message)
-		exitProcess(1)
-	}
-	if activePiglet == nil && pigletWasRequested(flags.UnknownFlags) {
-		fmt.Fprintln(os.Stderr, "pig: the requested Piglet could not be loaded")
-		exitProcess(1)
-	}
-	handled, exitCode, environmentErr := runPigletAgentEnvironment(ctx, activePiglet, flags, initialCWD)
-	if environmentErr != nil {
-		fmt.Fprintf(os.Stderr, "pig: %v\n", environmentErr)
-		exitProcess(1)
-	}
-	if handled {
-		exitProcess(exitCode)
-	}
-	inlinePigletSystemPrompt(activePiglet)
-	setDroppedBinaryMembers(activePiglet)
-	if _, overlay := activePiglet.OverlayOf(); overlay {
-		// The overlay's strip list replaces the one the Binary recorded at startup, so a runtime entry the overlay removed is enabled.
-		undoBinaryStrip()
-	}
-	applyPigletStrip(activePiglet, &flags)
-	if activePiglet != nil && (activePiglet.AgentEnv == nil || piglet.ActiveAgentEnvironmentIdentity() != "") {
-		resolvedSecrets, err := piglet.ResolveRequiredSecrets(ctx, activePiglet)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "pig: Piglet secrets: %v\n", err)
-			exitProcess(1)
-		}
-		resolvedSecrets.Clear()
-	}
-
 	// pig does not use undici's default 300s body/header timeouts. Our
 	// streaming HTTP clients are built on Go's net/http with no overall client
 	// timeout and ResponseHeaderTimeout explicitly disabled for long-lived SSE
@@ -1068,9 +609,6 @@ func Main(cliArgs []string, options *MainOptions) {
 
 	// Bootstrap global proxy settings before constructing any provider clients; Session-local settings are resolved after Session selection.
 	startupSettingsManager := codingagent.NewSettingsManager(cwd, agentDir)
-	if baseDefaults := pigletBaseSettingsDefaults(activePiglet); baseDefaults != nil {
-		startupSettingsManager.SetBaseDefaults(baseDefaults)
-	}
 	if err := ai.ApplyHTTPProxySettings(startupSettingsManager.GetGlobalSettings().HTTPProxy); err != nil {
 		printCLIError("%v", err)
 		exitProcess(1)
@@ -1084,13 +622,13 @@ func Main(cliArgs []string, options *MainOptions) {
 	// Pi runs first-time setup on its own screen before any runtime service, then applies --theme over the saved settings
 	// (main.ts:672-680).
 	if firstTimeSetup && !flags.Help && flags.ListModels == "" && !flags.ListModelsAll {
-		_, setupErr := codingagent.ShowFirstTimeSetup(startupSettingsManager, startupUIOptions(flags, false, initialCWD, agentDir, startupSettingsManager, activePiglet))
+		_, setupErr := codingagent.ShowFirstTimeSetup(startupSettingsManager, startupUIOptions(flags, false, initialCWD, agentDir, startupSettingsManager))
 		if setupErr != nil {
 			printCLIError("first-time setup: %v", setupErr)
 		}
 		timings.Time("firstTimeSetup")
 	}
-	startupUIOpts := startupUIOptions(flags, processAppMode(flags) == appModeInteractive, initialCWD, agentDir, startupSettingsManager, activePiglet)
+	startupUIOpts := startupUIOptions(flags, processAppMode(flags) == appModeInteractive, initialCWD, agentDir, startupSettingsManager)
 	// Pi createSessionManager selects in-memory modes before considering the resume picker.
 	if flags.Resume && !flags.NoSession && !flags.Help && flags.ListModels == "" && !flags.ListModelsAll {
 		if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
@@ -1203,19 +741,11 @@ func Main(cliArgs []string, options *MainOptions) {
 		sessionName = ""
 	}
 	flags.Name = sessionName
-	// pig additive (D211): the active Piglet decides whether an untrusted project loads its context files.
-	flags.ContextFilesTrustedOnly = activePiglet.WithholdsUntrustedContextFiles()
-	// pig additive (D614): the active Piglet decides whether the TUI draws the views extensions mount.
-	flags.TerminalViewClient = activePiglet.TerminalViewClient()
-	// pig additive (D614): the active Piglet decides whether an interactive session serves its view carrier on a Unix socket. Stock PiG has no Piglet key, so nothing listens.
-	flags.ViewEndpoint = activePiglet.ViewEndpointSocket()
 	timings.Time("createSessionManager")
 	// The builder is Pi's createRuntime closure: every mode builds its first Session
 	// and every replacement Session from the same process-fixed inputs.
 	builder := &cliRuntimeBuilder{
 		mode: processAppMode(flags), packages: newPackageRun(processAppMode(flags)), flags: flags, agentDir: agentDir, launchCWD: initialCWD,
-		activePiglet: activePiglet, activePigletBaked: activePigletBaked, activePigletOpen: activePigletOpen,
-		shadowedPiglet:  piglet.ShadowedWorkspacePiglet(requestedPigletName(flags.UnknownFlags), flags.ProjectTrustOverride),
 		settingsManager: startupSettingsManager, settingsDiagnostics: startupSettingsDiagnostics,
 		startupUIOptions: startupUIOpts, trustStore: codingagent.NewProjectTrustStore(agentDir),
 		trustByCWD: map[string]bool{}, extensionFactories: programExtensions,
@@ -1260,7 +790,6 @@ func Main(cliArgs []string, options *MainOptions) {
 	}
 
 	// Resolve model
-	// Piglet model acts as a fallback: --model flag > piglet.model > settings.defaultModel
 	if err := startupSession.loadSession(flags); err != nil {
 		printCLIError("open selected session: %v", err)
 		exitProcess(1)
@@ -1419,11 +948,11 @@ func Main(cliArgs []string, options *MainOptions) {
 		startAutomaticExtensionCacheGC(ctx)
 		if flags.Listen != "" {
 			// pig additive (D232): --listen serves one rpc session per connection.
-			exitProcess(runRPCListen(ctx, flags, activePiglet, rpcModeResources{
+			exitProcess(runRPCListen(ctx, flags, rpcModeResources{
 				Builder: builder, Build: build, SessionManager: startupSession.manager, ResumePath: resumePath,
 			}))
 		}
-		exitProcess(runRPCMode(ctx, flags, activePiglet, rpcModeResources{
+		exitProcess(runRPCMode(ctx, flags, rpcModeResources{
 			Builder: builder, Build: build, SessionManager: startupSession.manager, ResumePath: resumePath,
 		}))
 	}
@@ -1575,8 +1104,6 @@ func Main(cliArgs []string, options *MainOptions) {
 		PromptPaths:            promptPaths,
 		CLIPromptTemplatePaths: additionalPromptTemplatePaths(resourceFlags),
 		ThemePaths:             themePaths,
-		BundledThemes:          pigletBundledThemes(activePiglet),
-		KeybindingDefaults:     pigletKeybindingDefaults(activePiglet),
 		NoPromptTemplates:      flags.NoPromptTemplates,
 		NoThemes:               flags.NoThemes,
 		UnknownFlags:           build.ExtensionFlagValues,
@@ -1587,9 +1114,7 @@ func Main(cliArgs []string, options *MainOptions) {
 		AppVersion:             Version,
 		// A frame comes due between the stream's wake-ups; the runtime's timer would draw it up to a millisecond late (codingagent kernelFrameTimer).
 		KernelFrameDeadline: true,
-		// pig additive (D91): a Piglet Binary's fused frontend member.
-		// pig additive (D202): an overlay that removes the frontend slot starts the Binary without it.
-		Frontend: frontendpack.SelectedIf(!overlayRemovedFrontend(activePiglet)),
+		Frontend:            frontendpack.Selected(),
 		PackageUpdateChecker: func() []string {
 			updates := packagemanager.NewPackageManager(packagemanager.PackageManagerOptions{CWD: cwd, SettingsManager: services.SettingsManager()}).CheckForAvailableUpdates()
 			names := make([]string, 0, len(updates))
@@ -1607,7 +1132,6 @@ func Main(cliArgs []string, options *MainOptions) {
 		RebuildSystemPrompt:        systemPromptRebuilder(cwd, agentDir, projectTrusted, flags, agentToolNames),
 		BridgeExtensionTools:       coding.BridgeNewRunnerTools,
 		SkillPaths:                 skillInputs,
-		LoadSkills:                 pigletSkillLoader(activePiglet, cwd, agentDir),
 		NoSkills:                   flags.NoSkills,
 		ContextFiles:               projectCtxFiles,
 		ContextFilesTrustedOnly:    flags.ContextFilesTrustedOnly,
@@ -1670,9 +1194,6 @@ func Main(cliArgs []string, options *MainOptions) {
 	iopts.InitialThemeSetting = flags.UseTheme
 	iopts.ProgramResumeToken = programResumeToken
 	iopts.ProgramResumeFlags = flags.ResumeFlags
-	if name := currentPigletBinary().Name(); name != "" {
-		iopts.ResumeProgramName = name
-	}
 	iopts.TerminateExtensionProcesses = sessionFactory.TerminateProcesses
 	interactive := codingagent.NewInteractiveMode(interactiveRuntime{rt}, iopts)
 	// main.ts: the TUI draws from here on, so an install is no longer announced on stderr.

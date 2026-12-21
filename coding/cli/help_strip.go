@@ -78,8 +78,6 @@ func stripHelpLine(line string) (string, bool) {
 		return strings.Replace(line, ", MCP tools included\n", "\n", 1), true
 	case strings.HasPrefix(line, "  pig update [source|self|pig] ") && feature(pigstrip.SelfUpdate):
 		return "  pig update [source]           Update extensions or model catalogs\n", true
-	case strings.HasPrefix(line, "  pig piglet <command> ") && feature(pigstrip.PigletBuilder):
-		return strings.Replace(line, "List, show, validate, and build Piglets", "List, show, and validate Piglets", 1), true
 	case strings.HasPrefix(line, "  pig extension init "):
 		return stripHelpExtensionInit(line)
 	case name == "--theme" || name == "--no-themes":

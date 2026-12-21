@@ -32,7 +32,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding"
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	codingcompaction "github.com/Pi-in-Go/PiG/internal/codingagent/compaction"
 )
@@ -1104,7 +1103,7 @@ func TestRPCPromptRoutingPriorityAndInvocationConsistency(t *testing.T) {
 }
 
 // Pi: packages/coding-agent/src/cli/args.ts:44 (Args.noPromptTemplates).
-func TestRPCResourceHandoffFlagsTrustExplicitAndPiglet(t *testing.T) {
+func TestRPCResourceHandoffFlagsTrustExplicit(t *testing.T) {
 	cwd, agentDir := t.TempDir(), t.TempDir()
 	userPrompt := filepath.Join(agentDir, "prompts", "user.md")
 	projectPrompt := filepath.Join(cwd, ".pig", "prompts", "project.md")
@@ -1141,7 +1140,7 @@ func TestRPCResourceHandoffFlagsTrustExplicitAndPiglet(t *testing.T) {
 		t.Fatalf("templates=%#v", templates)
 	}
 	skillPaths := collectSkillInputs(cwd, agentDir, sm, flags, nil)
-	loaded, err := resolveAndLoadSkills(nil, skillPaths)
+	loaded, err := resolveAndLoadSkills(skillPaths)
 	if err != nil || len(loaded.Defs) != 1 || loaded.Defs[0].Name != "explicit" {
 		t.Fatalf("skills=%#v error=%v", loaded, err)
 	}
@@ -1149,12 +1148,12 @@ func TestRPCResourceHandoffFlagsTrustExplicitAndPiglet(t *testing.T) {
 	if !slices.Contains(trustedPaths, userPrompt) || slices.Contains(trustedPaths, projectPrompt) {
 		t.Fatalf("project trust paths=%v", trustedPaths)
 	}
-	inline := rpcResolvedSkills([]*codingagent.SkillDef{{Name: "inline", Description: "piglet", Body: "body"}}, &piglet.Piglet{Name: "demo"})
-	if len(inline) != 1 || inline[0].FilePath != "builtin:piglet" || inline[0].BaseDir != "." {
-		t.Fatalf("Piglet inline source=%#v", inline)
+	inline := rpcResolvedSkills([]*codingagent.SkillDef{{Name: "inline", Description: "inline", Body: "body"}})
+	if len(inline) != 1 || inline[0].FilePath != "builtin:inline" || inline[0].BaseDir != "." {
+		t.Fatalf("inline source=%#v", inline)
 	}
 	got, expanded, failure := codingagent.ExpandSkillCommand("/skill:inline", inline)
-	if !expanded || failure != nil || got != "<skill name=\"inline\" location=\"builtin:piglet\">\nReferences are relative to ..\n\nbody\n</skill>" {
+	if !expanded || failure != nil || got != "<skill name=\"inline\" location=\"builtin:inline\">\nReferences are relative to ..\n\nbody\n</skill>" {
 		t.Fatalf("inline invocation=%q expanded=%v failure=%v", got, expanded, failure)
 	}
 }

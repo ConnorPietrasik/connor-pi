@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/coding"
-	"github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
@@ -17,7 +16,7 @@ import (
 // names no available model shows the model startup falls back to.
 //
 // pig additive (D41): diagnose reports the effective default and its source, not the setting alone.
-func writeDiagnoseDefaultModel(w io.Writer, cwd, agentDir string, trust projectTrustReport, active *inspectedPiglet) {
+func writeDiagnoseDefaultModel(w io.Writer, cwd, agentDir string, trust projectTrustReport) {
 	trusted := trust.Trusted()
 	services, err := coding.CreateAgentSessionServices(coding.CreateAgentSessionServicesOptions{CWD: cwd, AgentDir: agentDir, ProjectTrusted: &trusted})
 	if err != nil {
@@ -71,16 +70,5 @@ func writeDiagnoseDefaultModel(w io.Writer, cwd, agentDir string, trust projectT
 			_, _ = fmt.Fprintln(w)
 		}
 	}
-	if spec := pigletModelSpec(activePigletOf(active)); spec != "" {
-		_, _ = fmt.Fprintf(w, "  active Piglet:  %s sets model %s, which replaces this default for its session\n", active.Name, spec)
-	}
 	_, _ = fmt.Fprintln(w, "  A --model flag, an enabledModels scope or a resumed session can replace this default.")
-}
-
-// activePigletOf returns the loaded Piglet of active, or nil.
-func activePigletOf(active *inspectedPiglet) *piglet.Piglet {
-	if active == nil {
-		return nil
-	}
-	return active.Piglet
 }

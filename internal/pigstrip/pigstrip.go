@@ -72,8 +72,6 @@ const (
 	SelfUpdate = "self-update"
 	// Mermaid draws mermaid code blocks as diagrams.
 	Mermaid = "mermaid"
-	// PigletBuilder is `pig piglet build` and `pig piglet publish`.
-	PigletBuilder = "piglet-builder"
 )
 
 // Features lists every feature ID a Piglet can strip: the runtime-only
@@ -87,7 +85,7 @@ func Features() []string {
 func BinaryFeatures() []string {
 	return []string{
 		NodeExtensions, ExtensionSDKGo, ExtensionSDKRust, ExtensionSDKPython, ExtensionSDKLisp,
-		SyntaxHighlight, WordDictionaries, SelfUpdate, Mermaid, PigletBuilder,
+		SyntaxHighlight, WordDictionaries, SelfUpdate, Mermaid,
 	}
 }
 

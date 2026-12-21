@@ -18,8 +18,6 @@ func nativeBuiltInExtensions(settings *codingagent.SettingsManager) []extension.
 		agentDir = dir
 	}
 	options.ConfigureMcp(agentDir, codingagent.ConfigDirName(), codingagent.OpenBrowser, codingagent.CopyToClipboard)
-	// pig additive (D202): a closed Piglet Binary starts no server from the user or project mcp.json.
-	options.RefuseMcpConfigFiles(pigletBinaryMcpConfigRefusal(currentPigletBinary()))
 	var inline []extension.InlineExtension
 	for _, entry := range builtin.All(options) {
 		inline = append(inline, extension.NamedInlineExtension{Name: entry.Name, Factory: entry.Factory, Replaceable: entry.Replaceable, Builtin: true})

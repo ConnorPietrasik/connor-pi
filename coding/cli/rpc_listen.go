@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 )
 
 // pig additive (D232): connectionFlushTimeout bounds how long a connection's exit waits for its pending records to reach a peer that may have stopped reading.
@@ -270,7 +269,7 @@ func removeOwnSocket(path string, created os.FileInfo) {
 }
 
 // runRPCListen serves one RPC session per connection accepted on the Unix socket at flags.Listen until a termination signal, and returns the process exit code. pig additive (D232).
-func runRPCListen(ctx context.Context, flags Args, activePiglet *piglet.Piglet, resources rpcModeResources) (exitCode int) {
+func runRPCListen(ctx context.Context, flags Args, resources rpcModeResources) (exitCode int) {
 	path := flags.Listen
 	if _, err := os.Lstat(path); err == nil { //perf:ok cold: one stat per server start
 		fmt.Fprintf(os.Stderr, "pig --listen: %s exists\n", path)
@@ -392,7 +391,7 @@ func runRPCListen(ctx context.Context, flags Args, activePiglet *piglet.Piglet, 
 					exit:     func(int) { _ = conn.Close() },
 					register: controls.add,
 				}
-				code := runRPCMode(ctx, flags, activePiglet, connResources)
+				code := runRPCMode(ctx, flags, connResources)
 				slog.Debug("rpc connection ended", "exit", code)
 			})
 		}

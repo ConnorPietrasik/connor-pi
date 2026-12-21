@@ -2,7 +2,6 @@ package cli
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
@@ -22,28 +21,9 @@ func assertStripBuildOmits(t *testing.T, feature, pkg string) {
 
 // A pig_strip_piglet_builder build compiles coding/cli's piglet_builder_command.go out, so it does not link
 // coding/pigletbuild.
-func TestStripPigletBuilderBuildOmitsPigletbuild(t *testing.T) {
-	assertStripBuildOmits(t, pigstrip.PigletBuilder, "github.com/Pi-in-Go/PiG/coding/pigletbuild")
-}
 
 // A Piglet that strips the Piglet builder, at runtime or by compiling it out of its Binary, answers `pig piglet build`
 // and `pig piglet publish` with the stripped message and exit 1. Stock runs the builder.
-func TestStripPigletBuilderCommandReportsStripped(t *testing.T) {
-	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.PigletBuilder) {
-		stdout, _, code := captureStdoutStderr(t, func() int { return runPigPreSessionCommand([]string{"piglet", "build", "--help"}) })
-		if code != 0 || !strings.Contains(stdout, "pig piglet build <name>") {
-			t.Fatalf("stock `pig piglet build --help`: exit %d, stdout %q", code, stdout)
-		}
-	}
-	t.Cleanup(pigstrip.Strip(pigstrip.ListFeatures, pigstrip.PigletBuilder))
-	for _, sub := range []string{"build", "publish"} {
-		stdout, stderr, code := captureStdoutStderr(t, func() int { return runPigPreSessionCommand([]string{"piglet", sub, "--help"}) })
-		want := "pig: pig piglet " + sub + " is stripped from this Piglet (strip.features: piglet-builder); use stock pig\n"
-		if code != 1 || stdout != "" || stderr != want {
-			t.Fatalf("stripped `pig piglet %s`: exit %d, stdout %q, stderr %q, want %q", sub, code, stdout, stderr, want)
-		}
-	}
-}
 
 // This build carries no updater, so `pig update` of the binary refuses with the
 // stripped message and exit 1.

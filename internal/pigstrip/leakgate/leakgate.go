@@ -40,7 +40,6 @@ var FeatureNames = map[string][]string{
 	pigstrip.WordDictionaries:   {},
 	pigstrip.SelfUpdate:         {`\bupdate self\b`, `\|self\]`},
 	pigstrip.Mermaid:            {`(?i)\bmermaid\b`},
-	pigstrip.PigletBuilder:      {`\bpiglet build\b`, `\bpiglet publish\b`, `\bbuild Piglets\b`},
 }
 
 // ExtensionNames are names a built-in extension shows besides its own: its commands and providers.

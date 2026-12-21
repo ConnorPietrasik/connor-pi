@@ -84,7 +84,7 @@ func TestCLIPackageSkillWinsSameNameCollision(t *testing.T) {
 	f := newCLIPackageFixture(t)
 	sm := codingagent.NewSettingsManager(f.cwd, f.agentDir)
 	inputs := collectSkillInputs(f.cwd, f.agentDir, sm, Args{Extensions: []string{f.pkg}}, nil)
-	loaded, err := resolveAndLoadSkills(nil, inputs)
+	loaded, err := resolveAndLoadSkills(inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestCLIPackageSkillSurvivesNoSkills(t *testing.T) {
 	f := newCLIPackageFixture(t)
 	sm := codingagent.NewSettingsManager(f.cwd, f.agentDir)
 	inputs := collectSkillInputs(f.cwd, f.agentDir, sm, Args{Extensions: []string{f.pkg}, NoSkills: true}, nil)
-	loaded, err := resolveAndLoadSkills(nil, inputs)
+	loaded, err := resolveAndLoadSkills(inputs)
 	if err != nil {
 		t.Fatal(err)
 	}

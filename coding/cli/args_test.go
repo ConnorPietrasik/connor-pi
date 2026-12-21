@@ -6,20 +6,6 @@ import (
 	"testing"
 )
 
-func TestHelpTextMentionsPiglets(t *testing.T) {
-	help := captureStdout(func() { printHelp(os.Stdout, false) })
-	for _, want := range []string{"--piglet <name|path>", "pig piglet <command>"} {
-		if !strings.Contains(help, want) {
-			t.Fatalf("help text missing %q:\n%s", want, help)
-		}
-	}
-	for _, removed := range []string{"  --piglets", "  pig piglets"} {
-		if strings.Contains(help, removed) {
-			t.Fatalf("help text contains removed piglet syntax %q:\n%s", removed, help)
-		}
-	}
-}
-
 // Pi main c23b9ec1 args.ts: the auth line reads "Log in or out, print credentials, or check provider readiness" now that auth login and logout exist.
 func TestHelpTextDescribesAuthLoginLogoutAndStatus(t *testing.T) {
 	help := captureStdout(func() { printHelp(os.Stdout, false) })

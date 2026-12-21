@@ -16,8 +16,6 @@ func TestStrippedBinaryAppFeaturesReportStripped(t *testing.T) {
 		hint string
 	}{
 		{[]string{"update", "self"}, "self-update", pigstrip.SelfUpdate, "; update it through its Piglet distribution"},
-		{[]string{"piglet", "build", "demo", "--format", "script", "--out", "-"}, "pig piglet build", pigstrip.PigletBuilder, "; use stock pig"},
-		{[]string{"piglet", "publish", "demo"}, "pig piglet publish", pigstrip.PigletBuilder, "; use stock pig"},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			stdout, stderr, code := runStrippedPig(t, "", tc.args...)

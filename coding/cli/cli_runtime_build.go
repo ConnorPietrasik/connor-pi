@@ -19,7 +19,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
 	"github.com/Pi-in-Go/PiG/coding/extensionset"
-	piglet "github.com/Pi-in-Go/PiG/coding/piglet"
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 	"github.com/Pi-in-Go/PiG/internal/codingagent/prompts"
 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
@@ -43,19 +42,12 @@ func cliPigError(format string, args ...any) *cliStartupFailure {
 	return &cliStartupFailure{message: fmt.Sprintf(format, args...), report: func(message string) { fmt.Fprintf(os.Stderr, "pig: %s\n", message) }}
 }
 
-// ambientScopes returns the ambient scopes extensions and skills are discovered from. A Piglet Binary discovers none, because its
-// extensions and skills are baked in, unless it accepts overlays (D202): then, as for stock pig running a Piglet, the Piglet's own discovery
-// decides.
+// ambientScopes returns the ambient scopes extensions and skills are discovered from: all of them when the project is
+// trusted, the user scope only when it is not.
 func (b *cliRuntimeBuilder) ambientScopes(projectTrusted bool) (extensions, skills *[]string) {
-	extensions = pigletAmbientSources(b.activePiglet, "extensions")
-	skills = pigletAmbientSources(b.activePiglet, "skills")
 	if !projectTrusted {
-		extensions = trustedAmbientScopes(extensions)
-		skills = trustedAmbientScopes(skills)
-	}
-	if b.activePigletBaked && !b.activePigletOpen {
-		empty := []string{}
-		extensions, skills = &empty, &empty
+		extensions = trustedAmbientScopes(nil)
+		skills = trustedAmbientScopes(nil)
 	}
 	return extensions, skills
 }
@@ -64,15 +56,10 @@ func (b *cliRuntimeBuilder) ambientScopes(projectTrusted bool) (extensions, skil
 type cliRuntimeBuilder struct {
 	mode appMode
 	// packages is how this process's package installs run (main.ts packageCommandOutput, onPackageProgress); nil outside interactive mode.
-	packages          *packageRun
-	flags             Args
-	agentDir          string
-	launchCWD         string
-	activePiglet      *piglet.Piglet
-	activePigletBaked bool
-	// activePigletOpen is true for a Piglet Binary that accepts overlays (D202): it behaves as stock pig running a Piglet except for what it compiled in.
-	activePigletOpen    bool
-	shadowedPiglet      string
+	packages            *packageRun
+	flags               Args
+	agentDir            string
+	launchCWD           string
 	settingsManager     *codingagent.SettingsManager
 	settingsDiagnostics []codingagent.AgentSessionRuntimeDiagnostic
 	startupUIOptions    codingagent.StartupUIOptions
@@ -166,7 +153,7 @@ type cliBuild struct {
 	// InitialActiveToolNames are the Session's initial active tools in order (sdk.ts:274-276).
 	InitialActiveToolNames []string
 	ExcludedTools          map[string]struct{}
-	// ToolScope is the active Piglet's tool scope; nil without a Piglet.
+
 	ToolScope        *extension.ToolScope
 	SkipBuiltinTools bool
 	// DefaultToolModifiers are the --tools +name/-name entries (sdk.ts:285).
@@ -194,7 +181,7 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 	}
 	build := &cliBuild{CWD: cwd, ResourceFlags: resourceFlags}
 	hasTrustResources := codingagent.HasTrustRequiringProjectResources(cwd)
-	// pig additive (D211): a Piglet that withholds an untrusted project's context files makes a project that has one need a decision.
+
 	if !hasTrustResources && flags.ContextFilesTrustedOnly {
 		hasTrustResources = codingagent.HasProjectContextFile(cwd)
 	}
@@ -217,10 +204,9 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 	traceSDKLockWaits()
 	trace.Mark("pre-services")
 	services, err := coding.CreateAgentSessionServices(coding.CreateAgentSessionServicesOptions{
-		CWD:                  cwd,
-		AgentDir:             b.agentDir,
-		ProjectTrusted:       new(projectTrusted),
-		BaseSettingsDefaults: pigletBaseSettingsDefaults(b.activePiglet),
+		CWD:            cwd,
+		AgentDir:       b.agentDir,
+		ProjectTrusted: new(projectTrusted),
 		// main.ts:753-754: the model runtime lives as long as the run; extension flags are checked once the extensions load.
 		ModelRuntimeSignal:  ctx,
 		ExtensionFlagValues: flags.extensionFlagValues(),
@@ -284,7 +270,7 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 			return nil, cliCLIError("%v", err)
 		}
 		trace.Mark("trust-preload-start")
-		// Pi's pre-trust pass reads the user scope only. A Piglet narrows it further: its discovery decides, and a closed Binary discovers nothing.
+
 		preTrustScopes, _ := b.ambientScopes(false)
 		preTrustConfigs := collectExtensionConfigs(cwd, b.agentDir, services.SettingsManager(), resourceFlags, preTrustScopes, resolver.Resolve)
 		if err := cliPackageSourceError(preTrustConfigs); err != nil {
@@ -341,7 +327,6 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 			CWD:                     cwd,
 			Store:                   b.trustStore,
 			Default:                 globalDefaultTrust,
-			ShadowedPiglet:          b.shadowedPiglet,
 			ContextFilesTrustedOnly: flags.ContextFilesTrustedOnly,
 			Runner:                  trustRunner,
 			UI:                      trustUI,
@@ -394,10 +379,6 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 	build.ThemePaths = collectThemePaths(cwd, b.agentDir, services.SettingsManager(), resourceFlags, projectTrusted, resolver.Resolve)
 	extensionScopes, skillScopes := b.ambientScopes(projectTrusted)
 	build.ExtensionScopes, build.SkillScopes = extensionScopes, skillScopes
-	// pig additive (D202): a closed Piglet Binary loads no settings.extensions entry and says so.
-	if message := pigletBinarySettingsExtensionsRefusal(currentPigletBinary(), services.SettingsManager().GetGlobalSettings().Extensions, projectSettingsExtensions(services.SettingsManager(), projectTrusted)); message != "" {
-		build.StartupDiagnostics = append(build.StartupDiagnostics, codingagent.AgentSessionRuntimeDiagnostic{Type: "warning", Message: message})
-	}
 	if err := validateConfiguredPackagesForStartup(cwd, services.SettingsManager(), func(scope string) bool {
 		return !resourceFlags.NoExtensions && packagemanager.PackageScopeEnabled(extensionScopes, scope)
 	}, resolver.Resolve); err != nil {
@@ -418,24 +399,11 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 	// The resources' source metadata reuses the -e sources resolved above: Pi resolves them once per load.
 	build.SourceInfo = resourceSourceInfosIn(skillScan, cwd, b.agentDir, services.SettingsManager(), resourceFlags, collectExtensionConfigsWith(cliExtensions, cwd, b.agentDir, services.SettingsManager(), resourceFlags, nil, resolver.Resolve), resolver.Resolve)
 
-	applyPigletPreStart(b.activePiglet, &flags)
-
 	if in.Startup {
 		trace.Mark("services-init")
 	}
 	registry := services.Registry()
 
-	if b.activePiglet != nil {
-		pigletExtConfigs := resolvePigletExtConfigs(b.activePiglet)
-		if b.activePigletBaked && len(b.activePiglet.Extensions) > 0 {
-			// A Binary's own extensions are fused or embedded; an overlay's (D202) have origins and resolve like a stock --piglet's.
-			flags.NoExtensions = true
-			extraExtConfigs = mergeExtConfigs(append(append(fusedConfigsForPiglet(b.activePiglet), pigletExtConfigs...), extraExtConfigs...))
-		} else if len(pigletExtConfigs) > 0 {
-			flags.NoExtensions = true
-			extraExtConfigs = mergeExtConfigs(append(pigletExtConfigs, extraExtConfigs...))
-		}
-	}
 	build.ExtraExtConfigs = extraExtConfigs
 	// A package manifest that lists host-provided packages under `dependencies` warns; one that cannot be parsed fails the load (resource-loader.ts:66-93,576-577).
 	packageWarnings, err := extensionPackageWarnings(extraExtConfigs)
@@ -445,18 +413,10 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 	// A Package or -e source that could not be installed warns before the package warnings and the load goes on (resource-loader.ts [...installWarnings, ...packageWarnings], Pi 6dfb54678).
 	packageWarnings = mergeExtensionWarnings(fromCodingAgentWarnings(packagemanager.PackageInstallWarnings(installFailures, missingLocal, cliExtensions.installFailures)), packageWarnings)
 
-	var embeddedCells []subprocess.EmbeddedCell
-	if b.activePigletBaked {
-		embeddedCells = withoutDroppedMembers(embeddedCellsFromCellpack(cellpack.LoadedCells()))
-	}
+	embeddedCells := embeddedCellsFromCellpack(cellpack.LoadedCells())
 	build.EmbeddedCells = embeddedCells
-	activePiglet := b.activePiglet
 	build.ReloadExtensionConfigs = func() []subprocess.ExtConfig {
-		configs := collectExtensionConfigs(cwd, b.agentDir, services.SettingsManager(), resourceFlags, extensionScopes)
-		if activePiglet != nil {
-			configs = append(resolvePigletExtConfigs(activePiglet), configs...)
-		}
-		return mergeExtConfigs(configs)
+		return mergeExtConfigs(collectExtensionConfigs(cwd, b.agentDir, services.SettingsManager(), resourceFlags, extensionScopes))
 	}
 	// Every mode, RPC included, loads its final extension set here once, as upstream createAgentSessionServices does before model resolution.
 	finalExtConfigs, reloadFinalExtConfigs := extraExtConfigs, build.ReloadExtensionConfigs
@@ -549,25 +509,13 @@ func (b *cliRuntimeBuilder) buildResources(ctx context.Context, in cliBuildInput
 	}
 	builtinExtensions, builtinErrs, replacementWarnings := loadBuiltins(preTrustInline)
 	builtinErrs = append(inlineErrs, builtinErrs...)
-	owner := pigletToolOwner(func() []extension.Extension { return build.Extensions })
-	if activePiglet != nil {
-		// The Piglet's tool scope bounds the Session's tool registry, not only its active tools (pig additive, D23).
-		build.ToolScope = piglet.CompileToolScope(activePiglet, owner)
-		piglet.SetSuppressHiddenNotice(services.SettingsManager().Get().GetQuietStartup() == codingagent.QuietStartupTrue && !flags.Verbose)
-	}
-	withPiglet := func(builtins []extension.Extension) []extension.Extension {
-		if activePiglet == nil {
-			return builtins
-		}
-		return append([]extension.Extension{piglet.BuildExtensionWithToolScope(activePiglet, build.ToolScope)}, builtins...)
-	}
 	// The program's own factories load even when every built-in is stripped (D92).
-	if activePiglet != nil || len(builtInExtensions) > 0 || extensionset.HasInline(b.extensionFactories) {
+	if len(builtInExtensions) > 0 || extensionset.HasInline(b.extensionFactories) {
 		build.ReloadBuiltinExtensions = func() []extension.Extension {
 			reloaded, _, _ := loadBuiltins(nil)
-			return withPiglet(reloaded)
+			return reloaded
 		}
-		build.BuiltinExtensions = withPiglet(builtinExtensions)
+		build.BuiltinExtensions = builtinExtensions
 	}
 	build.ExplicitBuiltinPaths = explicitBuiltinPaths(flags)
 	build.Extensions = codingagent.ExtensionsInLoadOrderWithExplicit(build.SubprocessExtensions, build.BuiltinExtensions, build.ExplicitBuiltinPaths)
@@ -612,9 +560,6 @@ func (b *cliRuntimeBuilder) buildSession(ctx context.Context, build *cliBuild, i
 	settings := build.Settings
 	trace.Mark("pre-model")
 	modelFlag := flags.Model
-	if modelFlag == "" {
-		modelFlag = pigletModelSpec(b.activePiglet)
-	}
 	selected, modelErr := selectStartupModel(ctx, startupModelOptions{
 		SessionManager: in.Manager,
 		CLIProvider:    flags.Provider,
@@ -632,9 +577,6 @@ func (b *cliRuntimeBuilder) buildSession(ctx context.Context, build *cliBuild, i
 	}
 	if selected.Thinking != "" && flags.Thinking == "" {
 		flags.Thinking = selected.Thinking
-	}
-	if flags.Thinking == "" && b.activePiglet != nil && b.activePiglet.Model != nil && b.activePiglet.Model.Thinking != "" {
-		flags.Thinking = b.activePiglet.Model.Thinking
 	}
 	trace.Mark("model-resolved")
 
@@ -656,12 +598,11 @@ func (b *cliRuntimeBuilder) buildSession(ctx context.Context, build *cliBuild, i
 // loadPromptResources discovers the build's skills and context files and derives the system prompt from them, as the resource loader and AgentSession._rebuildSystemPrompt do. sourceInfo is the provenance of the resolved resource entries. build.SkillInputs, build.Flags and build.ProjectTrusted select what is read; agentToolNames are the tools the prompt lists.
 func (b *cliRuntimeBuilder) loadPromptResources(build *cliBuild, agentToolNames []string, sourceInfo map[string]codingagent.ResourceSourceInfo) error {
 	cwd := build.CWD
-	slr, err := resolveAndLoadSkills(b.activePiglet, build.SkillInputs)
+	slr, err := resolveAndLoadSkills(build.SkillInputs)
 	if err != nil {
 		return cliCLIError("%v", err)
 	}
-	// An inline Piglet skill has no file; every mode names the Piglet it comes from, so its invocation block carries a location.
-	slr.Defs = rpcResolvedSkills(slr.Defs, b.activePiglet)
+	slr.Defs = rpcResolvedSkills(slr.Defs)
 	build.SkillLoad = slr
 	build.SkillCatalog = codingagent.SlashCommandCatalog{CWD: cwd, AgentDir: b.agentDir, SourceInfo: sourceInfo}
 	skillDefs := build.SkillCatalog.WithSkillSources(slr.Defs)
@@ -843,4 +784,17 @@ func resolveToolSelection(flags Args, defaultTools, registryToolNames []string) 
 		initialActive = slices.DeleteFunc(initialActive, isExcluded)
 	}
 	return toolSelection{agentToolNames: agentToolNames, allowed: allowed, activeBuiltin: activeBuiltin, initialActive: initialActive, excluded: excludedTools, skipBuiltin: skipBuiltinTools, modifiers: toolModifiers, noTools: noTools}
+}
+
+// embeddedCellsFromCellpack converts the cell pack's loaded cells to the host's embedded-cell form.
+func embeddedCellsFromCellpack(cells []cellpack.LoadedCell) []subprocess.EmbeddedCell {
+	out := make([]subprocess.EmbeddedCell, 0, len(cells))
+	for _, cell := range cells {
+		exts := make([]subprocess.EmbeddedExtension, len(cell.Extensions))
+		for i, ext := range cell.Extensions {
+			exts[i] = subprocess.EmbeddedExtension{Name: ext.Name, Hash: ext.Hash, Source: ext.Source}
+		}
+		out = append(out, subprocess.EmbeddedCell{Language: cell.Language, Key: cell.Key, Strategy: cell.Strategy, BinaryPath: cell.BinaryPath, Extensions: exts})
+	}
+	return out
 }

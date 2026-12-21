@@ -45,7 +45,7 @@ func (b *cliRuntimeBuilder) buildResourceLoader(owner context.Context, build *cl
 		return build.SkillCatalog.SourceInfo
 	}
 	skills := func() []*codingagent.SkillDef {
-		return build.SkillCatalog.WithSkillSources(rpcResolvedSkills(build.skills(), b.activePiglet))
+		return build.SkillCatalog.WithSkillSources(rpcResolvedSkills(build.skills()))
 	}
 	loader := newCLIResourceLoader(build.CWD, b.agentDir)
 	loader.set(codingagent.LoadPromptTemplates("", "", build.PromptPaths...).Templates, skills(), sourceInfo())

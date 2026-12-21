@@ -90,7 +90,7 @@ func TestResourceLoaderUpstreamProjectPrecedence(t *testing.T) {
 	if len(prompts.Templates) != 1 || prompts.Templates[0].FilePath != filepath.Join(projectRoot, "prompts", "commit.md") {
 		t.Fatalf("winning prompt = %#v", prompts)
 	}
-	skills, err := resolveAndLoadSkills(nil, snapshot.SkillPaths)
+	skills, err := resolveAndLoadSkills(snapshot.SkillPaths)
 	if err != nil || len(skills.Defs) != 1 || skills.Defs[0].FilePath != filepath.Join(projectRoot, "skills", "collision-skill", "SKILL.md") {
 		t.Fatalf("winning skill = %#v, error = %v", skills, err)
 	}

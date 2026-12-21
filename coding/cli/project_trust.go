@@ -26,9 +26,7 @@ type projectTrustResolutionOptions struct {
 	// LiveUI marks UI as the live UI of a replacement that interactive mode drives (interactive-mode.ts:2609 createProjectTrustContext).
 	LiveUI           bool
 	OnExtensionError func(string)
-	// ShadowedPiglet names a Piglet the project defines under the name this run selected and that project trust withheld.
-	ShadowedPiglet string
-	// ContextFilesTrustedOnly is set when the Piglet withholds an untrusted project's context files (D211).
+	// ContextFilesTrustedOnly withholds an untrusted project's context files.
 	ContextFilesTrustedOnly bool
 }
 
@@ -94,7 +92,7 @@ func resolveProjectTrusted(ctx context.Context, opts projectTrustResolutionOptio
 	for _, option := range options {
 		labels = append(labels, option.Label)
 	}
-	selected, err := opts.UI.Select(ctx, formatProjectTrustPrompt(opts.CWD, opts.ShadowedPiglet), labels, extension.ExtensionUIDialogOptions{BlockedKind: tui.ProgramStatusKindPermission})
+	selected, err := opts.UI.Select(ctx, formatProjectTrustPrompt(opts.CWD), labels, extension.ExtensionUIDialogOptions{BlockedKind: tui.ProgramStatusKindPermission})
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return false, nil
@@ -115,14 +113,9 @@ func resolveProjectTrusted(ctx context.Context, opts projectTrustResolutionOptio
 	return false, nil
 }
 
-func formatProjectTrustPrompt(cwd, shadowedPiglet string) string {
+func formatProjectTrustPrompt(cwd string) string {
 	// pig divergence (D2): the prompt names PiG's command and configuration directory.
-	prompt := fmt.Sprintf("Trust project folder?\n%s\n\nThis allows pig to load %s settings and resources, install missing project packages, and execute project extensions.", cwd, codingagent.ConfigDirName())
-	if shadowedPiglet != "" {
-		// A Piglet is chosen before startup can ask, so the prompt says what trusting the project changes for it (Pi has no Piglets).
-		prompt += fmt.Sprintf("\n\nThis project also defines the Piglet %q in %s/piglets. It was not used for this run; once you trust the project it replaces the Piglet of that name.", shadowedPiglet, codingagent.ConfigDirName())
-	}
-	return prompt
+	return fmt.Sprintf("Trust project folder?\n%s\n\nThis allows pig to load %s settings and resources, install missing project packages, and execute project extensions.", cwd, codingagent.ConfigDirName())
 }
 
 type startupTrustUI struct {

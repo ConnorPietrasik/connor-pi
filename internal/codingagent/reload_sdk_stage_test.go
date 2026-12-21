@@ -447,7 +447,7 @@ func TestReloadIncludesBuiltinExtensionsInLoadOrderAndConflicts(t *testing.T) {
 		Name: "subprocess", Path: "/configured.ts", Tools: tool("shared"), Flags: flag("mode"),
 	}}}
 	builtin := extension.Extension{
-		Name: "piglet", Path: "builtin:piglet", Tools: tool("shared"), Flags: flag("mode"),
+		Name: "piglet", Path: "builtin:inline", Tools: tool("shared"), Flags: flag("mode"),
 	}
 	m := reloadTestMode(InteractiveModeOptions{
 		CWD:               t.TempDir(),
@@ -459,8 +459,8 @@ func TestReloadIncludesBuiltinExtensionsInLoadOrderAndConflicts(t *testing.T) {
 	}
 
 	wantIssues := []ExtensionConflict{
-		{Path: "builtin:piglet", Message: `Tool "shared" conflicts with /configured.ts`},
-		{Path: "builtin:piglet", Message: `Flag "--mode" conflicts with /configured.ts`},
+		{Path: "builtin:inline", Message: `Tool "shared" conflicts with /configured.ts`},
+		{Path: "builtin:inline", Message: `Flag "--mode" conflicts with /configured.ts`},
 	}
 	if !slices.Equal(m.extensionConflicts, wantIssues) {
 		t.Errorf("extension conflicts = %#v, want %#v", m.extensionConflicts, wantIssues)

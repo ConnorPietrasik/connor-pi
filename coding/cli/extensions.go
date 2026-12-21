@@ -101,7 +101,7 @@ func normalizeRuntimeExtensionConfigs(configs []subprocess.ExtConfig) []subproce
 	return withFusedExtensionConfigs(fusepack.FusedConfigs(), configs, fusepack.BakedSource)
 }
 
-// withFusedExtensionConfigs puts the Binary's fused extensions ahead of configs, less the ones an overlay removed (D202).
+// withFusedExtensionConfigs puts fused extensions ahead of configs.
 //
 // pig additive (D31): for a member the Binary baked a source digest for (bakedSource; `build.fusedReload: source`), the first
 // configuration of the member's name that carries a source takes the member's place, so the host has one configuration of that name
@@ -109,15 +109,12 @@ func normalizeRuntimeExtensionConfigs(configs []subprocess.ExtConfig) []subproce
 func withFusedExtensionConfigs(fused, configs []subprocess.ExtConfig, bakedSource func(name string) bool) []subprocess.ExtConfig {
 	all := make([]subprocess.ExtConfig, 0, len(configs)+len(fused))
 	for _, cfg := range fused {
-		if droppedBinaryMembers[cfg.Name] {
-			continue
-		}
 		if bakedSource != nil && bakedSource(cfg.Name) {
 			if i := slices.IndexFunc(configs, func(candidate subprocess.ExtConfig) bool {
 				return candidate.Name == cfg.Name && candidate.Source != ""
 			}); i >= 0 {
 				all = append(all, configs[i])
-				// The source configuration and the member's own name-only entries (the active Piglet lists its fused members too) are one extension.
+				// The source configuration and the member's own name-only entries are one extension.
 				source := configs[i].Source
 				configs = slices.DeleteFunc(slices.Clone(configs), func(candidate subprocess.ExtConfig) bool {
 					return candidate.Name == cfg.Name && (candidate.Source == source || candidate.Source == "" && candidate.Path == "")
