@@ -108,7 +108,7 @@ func TestADeferredRetirementLeavesTheSocketOfTheGenerationStagedAfterIt(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		listener, address, err := ListenExtension(nextPath, false)
+		listener, address, err := ListenExtension(nextPath)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestAStopRemovesTheSocketFileOfItsOwnGenerationOnly(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			listener, _, err := ListenExtension(nextPath, false)
+			listener, _, err := ListenExtension(nextPath)
 			if err != nil {
 				t.Fatalf("round %d: %v", round, err)
 			}
@@ -182,7 +182,7 @@ func TestAStopRemovesTheSocketFileOfItsOwnGenerationOnly(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		staged, _, err := ListenExtension(path, false)
+		staged, _, err := ListenExtension(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -211,7 +211,7 @@ func TestAHeldRetiredGenerationOwnsItsSocketFileUntilTheSessionEnds(t *testing.T
 			if err != nil {
 				t.Fatal(err)
 			}
-			listener, _, err := ListenExtension(path, false)
+			listener, _, err := ListenExtension(path)
 			if err != nil {
 				t.Fatalf("round %d: %v", round, err)
 			}

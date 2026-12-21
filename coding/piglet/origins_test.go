@@ -71,7 +71,10 @@ func TestResolvePackageMembersMaterializesOnce(t *testing.T) {
 	if err := os.MkdirAll(extensionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(extensionDir, "index.js"), []byte("export default function extension(pi) {}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(extensionDir, "go.mod"), []byte("module example.com/trace\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extensionDir, "extension.go"), []byte("package trace\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	skillDir := filepath.Join(packageRoot, "skills", "review-source")
@@ -107,7 +110,7 @@ func TestResolvePackageMembersMaterializesOnce(t *testing.T) {
 	if len(extensionErrors) != 0 || len(skillErrors) != 0 || len(extensions) != 1 || len(skills) != 1 {
 		t.Fatalf("extensions=%v skills=%v errors=%v/%v", extensions, skills, extensionErrors, skillErrors)
 	}
-	if extensions[0].Path != filepath.Join(extensionDir, "index.js") || skills[0].Path != skillDir || calls != 1 {
+	if extensions[0].Path != extensionDir || skills[0].Path != skillDir || calls != 1 {
 		t.Fatalf("extensions=%v skills=%v calls=%d", extensions, skills, calls)
 	}
 }
@@ -211,7 +214,10 @@ func TestResolveExtensionsContributedSource(t *testing.T) {
 	if err := os.MkdirAll(extensionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(extensionDir, "index.js"), []byte("export default function extension(pi) {}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(extensionDir, "go.mod"), []byte("module example.com/trace\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extensionDir, "extension.go"), []byte("package trace\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	installresolver.SetMaterializer(func(_, source, _ string, _ installresolver.MaterializeOptions, _, _ io.Writer) (string, error) {
@@ -223,7 +229,7 @@ func TestResolveExtensionsContributedSource(t *testing.T) {
 	t.Cleanup(func() { installresolver.SetMaterializer(nil) })
 	piglet := &Piglet{Extensions: []ExtensionEntry{{Name: "subagent", Origins: []string{scheme + ":catalog/subagent"}}}}
 	resolved, errs := ResolveExtensions(piglet)
-	if len(errs) != 0 || len(resolved) != 1 || resolved[0].Path != filepath.Join(extensionDir, "index.js") {
+	if len(errs) != 0 || len(resolved) != 1 || resolved[0].Path != extensionDir {
 		t.Fatalf("resolved=%+v errors=%v", resolved, errs)
 	}
 }

@@ -2945,12 +2945,9 @@ func (c *Conn) clearLoopDrained() {
 // A command of a native runtime that waits on nothing holds the quit where Pi's process exits at once: the host cannot tell that wait from a timer's.
 //
 // pig divergence (D650): a command of a native runtime (Go, Rust, Python, Lisp) that waits on nothing holds a quit whose dispose cannot return, where Pi's process exits at once; ctrl+c and the signals end it (docs/parity/divergences/D650.md).
-func (c *Conn) holdsLoop(node bool) bool {
+func (c *Conn) holdsLoop() bool {
 	c.pendingMu.Lock()
 	defer c.pendingMu.Unlock()
-	if node {
-		return !c.loopDrained
-	}
 	for id := range c.commands {
 		if count := c.requestCalls[id]; count == nil || count.dialogs == 0 || count.calls > 0 {
 			return true

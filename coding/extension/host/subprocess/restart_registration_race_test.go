@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -78,7 +77,6 @@ var restartReaders = []restartReader{
 		_ = r.h.ProviderNames(r.name)
 		_ = r.h.MemberProcessID(r.name)
 		_ = r.h.IsShuttingDown()
-		r.h.notifyReloadStarted()
 	}},
 	{"stop check", func(r *restartReaderEnv) {
 		_ = r.me.stoppedByOwner()
@@ -115,44 +113,6 @@ func newGoRestartRig(t *testing.T) *restartRig {
 		return func(ctx context.Context) {
 			if crash, ok := held.Command("crash"); ok {
 				_ = crash.Handler(ctx, "")
-			}
-		}
-	})
-}
-
-// newNodeRestartRig is an isolated Node extension: its process is a factory launcher's, so a restart also replaces the process share it runs in.
-func newNodeRestartRig(t *testing.T) *restartRig {
-	t.Helper()
-	skipWithoutNodeExtensions(t)
-	nodeCellRequireNode(t)
-	counter := filepath.Join(t.TempDir(), "generation")
-	source := fmt.Sprintf(`import {existsSync, readFileSync, writeFileSync} from "node:fs";
-export default function(pi) {
- const generation = existsSync(%[1]q) ? Number(readFileSync(%[1]q, "utf8")) + 1 : 1;
- writeFileSync(%[1]q, String(generation));
- const label = "gen " + generation;
- pi.registerCommand("probe", {description: label, handler: async () => {}});
- pi.registerFlag("probe-flag", {description: label, type: "string", default: label});
- pi.registerTool({name: "greet", label: "greet", description: label, parameters: {type: "object", properties: {}}, execute: async () => ({content: [{type: "text", text: "hello"}]})});
- pi.registerTool({name: "crash", label: "crash", description: label, parameters: {type: "object", properties: {}}, execute: async () => { process.exit(23); }});
- pi.on("session_start", async () => {});
-}`, counter)
-	entry := filepath.Join(t.TempDir(), "node-rig.mjs")
-	if err := os.WriteFile(entry, []byte(source), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	h := NewHost(t.TempDir())
-	h.SetUIBridge(newTestBridge(&mockUIContext{}))
-	t.Cleanup(func() { h.Shutdown("test done") })
-	recordCrashNotices(t, h)
-	cfg := ExtConfig{Name: "noderig", Source: entry, Enabled: true, Isolation: "strict", RuntimeKind: "subprocess", RuntimeLanguage: "node", EntrypointKind: "factory", SDKName: "pi-node", SupervisorConfig: restartSupervisor}
-	if _, errs := h.LoadAll(t.Context(), []ExtConfig{cfg}); len(errs) > 0 {
-		t.Fatal(errs)
-	}
-	return newRestartRig(t, h, "noderig", func(held *extension.Extension) func(context.Context) {
-		return func(ctx context.Context) {
-			if crash, ok := held.RegisteredTool("crash"); ok {
-				_, _ = crash.Definition.Execute(ctx, "crash", []byte(`{}`), nil)
 			}
 		}
 	})
@@ -245,7 +205,7 @@ func TestRestartReplacesRegistrationBesideEveryReader(t *testing.T) {
 	for _, mode := range []struct {
 		name string
 		rig  func(*testing.T) *restartRig
-	}{{"go isolated", newGoRestartRig}, {"node isolated", newNodeRestartRig}, {"fused", newFusedRestartRig}} {
+	}{{"go isolated", newGoRestartRig}, {"fused", newFusedRestartRig}} {
 		t.Run(mode.name, func(t *testing.T) {
 			for _, kind := range restartReaders {
 				t.Run(kind.name, func(t *testing.T) { driveRestartsBesideReader(t, mode.rig(t), kind) })

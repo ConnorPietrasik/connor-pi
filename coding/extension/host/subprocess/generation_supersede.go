@@ -32,14 +32,9 @@ type unacknowledgedGeneration struct {
 //
 // The returned function ends it. Reload defers it, so the generations are superseded for the length of that reload only: one that a reload leaves registered is in service again when the reload returns, and a later crash recovery finds nothing marked.
 func (h *Host) supersedeGenerations(ctx context.Context) (unacknowledged []unacknowledgedGeneration, end func()) {
-	h.mu.Lock()
+	// Native runtimes are served from the reload start; only Node runtimes
+	// needed an invalidation acknowledgement, and there are none.
 	members := make(map[*managedExt]struct{})
-	for _, me := range h.exts {
-		if me.hostsNodeRuntime() {
-			members[me] = struct{}{}
-		}
-	}
-	h.mu.Unlock()
 	message := (&inproc.StaleError{}).Error()
 	// Every runtime is told before any is waited for, so the deadlines of runtimes that never acknowledge run together.
 	type invalidation struct {

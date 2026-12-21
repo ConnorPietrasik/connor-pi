@@ -48,9 +48,8 @@ func buildPigletComponentPlan(cells []subprocess.CellSpec, delivery Plan, inputs
 			case DecisionSidecar:
 				component.Materialization = sidecarMaterialization(cell.Language, extension)
 				// An interpreted component records the runtime it runs on: Python's
-				// comes from the agent environment, and an embedded Node cell runs with
-				// the user's installed Node, as Stock PiG runs it.
-				if cell.Language == string(Python) || cell.Language == string(Node) {
+				// comes from the agent environment.
+				if cell.Language == string(Python) {
 					component.Runtime = &pigletartifact.RuntimeRequirement{Name: cell.Language}
 				}
 			default:

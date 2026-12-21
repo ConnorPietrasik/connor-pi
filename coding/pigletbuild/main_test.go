@@ -238,3 +238,11 @@ func TestLoadPigletResolvesExtends(t *testing.T) {
 		t.Fatalf("build Piglet = %#v", p)
 	}
 }
+
+// nativeBinaryName is the --out name of a native Piglet Binary: Windows rejects an output without an executable extension, so a build test that names its output adds .exe there.
+func nativeBinaryName(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
+}

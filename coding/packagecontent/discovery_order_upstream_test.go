@@ -33,7 +33,9 @@ func TestDiscoveryKeepsNodesReaddirOrder(t *testing.T) {
 	prompts := unixFirst(write("prompts/Zp.md"), write("prompts/ap.md"))
 	themes := unixFirst(write("themes/Zt.json"), write("themes/at.json"))
 	skills := unixFirst(filepath.Dir(write("skills/Zs/SKILL.md")), filepath.Dir(write("skills/as/SKILL.md")))
-	extensions := unixFirst(write("extensions/Zx.ts"), write("extensions/ax.ts"))
+	write("extensions/Zx/go.mod")
+	write("extensions/ax/go.mod")
+	extensions := unixFirst(filepath.Join(root, "extensions", "Zx"), filepath.Join(root, "extensions", "ax"))
 	nested := unixFirst(write("nested/Zn.md"), write("nested/an.md"))
 	for _, tc := range []struct {
 		name string

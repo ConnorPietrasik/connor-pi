@@ -18,18 +18,14 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
-	"github.com/Pi-in-Go/PiG/coding/extension/host/tsruntime"
 	"github.com/Pi-in-Go/PiG/internal/installchange"
 )
 
 type packedProcessState struct {
 	configs          []ExtConfig
 	originalOwner    context.Context
-	recoveryLifetime *nodeRecoveryLifetime
-	node             bool
+	recoveryLifetime *recoveryLifetime
 	members          []*managedExt
-	factoryOwner     atomic.Pointer[string]
-	lastOwner        atomic.Pointer[string]
 	key              string
 	cmd              *exec.Cmd
 	parent           context.Context
@@ -70,7 +66,7 @@ type packedProcessState struct {
 	releaseLease    sync.Once
 	releaseRecovery sync.Once
 	stderrLog       *processStderrLog
-	// console is the pipe of a Go, Rust or Python runner's output; a Node runner's output is copied by exec.
+	// console is the pipe of a runner's output.
 	console *consolePipe
 }
 
@@ -83,13 +79,9 @@ type processShare struct {
 	refs   atomic.Int32
 	parked atomic.Bool
 	// dead is set when the host saw a connection to the process close without the host closing it. A process that was killed but is not yet reaped still takes control lines, so dead, not exit timing, keeps a retention claim off it.
-	dead atomic.Bool
-	// parkedBy is the epoch of the Host that parked the process. node marks a Node runtime process, whose socket addresses differ on Windows.
+	dead     atomic.Bool
 	parkedBy atomic.Int64
-	node     bool
-	// tier is the executable of the ahead-of-time host the process runs, or "" for any other runtime. Such a process holds compiled copies of its extensions, so it cannot run an edited extension again.
-	tier string
-	kill func()
+	kill     func()
 	// turns holds the file mutation queue tickets of the connections of a packed Go, Rust or Python process (host_file_mutation.go); a Node process keeps its tickets per connection.
 	turns fileMutationTurns
 	// admitMu serializes control lines on the process's stdin.
@@ -419,15 +411,8 @@ func (h *Host) LoadGoPackedCell(ctx context.Context, cell *runtimecell.GoPackedC
 
 func (h *Host) startGoPackedCell(ctx context.Context, cell *runtimecell.GoPackedCell) ([]stagedManagedExt, []extension.Extension, error) {
 	staged, registered, err := h.startGoPackedCellOnce(ctx, cell)
-	// pig additive (D19): a Node cell whose first member failed to start on a slot runtime, before any member's result was
-	// published, starts again, whole, on the next runtime, ending on Node (startGoPackedCellOnce decides under per-member
-	// admission). A later member's failure stays this launch's load error, because a retry would run the earlier factories twice.
 	joinRetried := false
 	for {
-		if _, next := errors.AsType[*errStartOnNextRuntime](err); next {
-			staged, registered, err = h.startGoPackedCellOnce(ctx, cell)
-			continue
-		}
 		// pig additive (D232): a process joined through the cell registry can end between the lookup and the admission, because its runner exits when its last generation ends; the cell starts once more, on a fresh process the registry then offers to the other Hosts.
 		if _, gone := errors.AsType[*errJoinedProcessGone](err); gone && !joinRetried {
 			joinRetried = true
@@ -436,13 +421,10 @@ func (h *Host) startGoPackedCell(ctx context.Context, cell *runtimecell.GoPacked
 		}
 		break
 	}
-	if cell != nil {
-		h.rememberNodeOnly(cell.Key, err)
-	}
 	return staged, registered, err
 }
 
-// admissionWriteError is a Node cell member's error when the host could not write its admission to the cell's process, which has
+// admissionWriteError is a cell member's error when the host could not write its admission to the cell's process, which has
 // exited. Its message is the write error's.
 type admissionWriteError struct{ err error }
 
@@ -457,9 +439,6 @@ func (e *errJoinedProcessGone) Unwrap() error { return e.err }
 
 // joinedProcessGone reports whether err, a failure to admit or accept the first member of a registry-joined cell, comes from a process that has ended.
 func joinedProcessGone(processState *packedProcessState, err error) bool {
-	if errors.Is(err, errNodeCellExitedBeforeAdmission) {
-		return true
-	}
 	if _, write := errors.AsType[*admissionWriteError](err); write {
 		return true
 	}
@@ -470,9 +449,6 @@ func joinedProcessGone(processState *packedProcessState, err error) bool {
 		return false
 	}
 }
-
-// errNodeCellExitedBeforeAdmission is a Node cell member's error when the cell's process exited before the host admitted it.
-var errNodeCellExitedBeforeAdmission = errors.New("Node cell exited before member admission")
 
 func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPackedCell) ([]stagedManagedExt, []extension.Extension, error) {
 	if cell == nil {
@@ -496,22 +472,6 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 		return nil, nil, newLoadError(cell.Key, "spawn", "load_cancelled", err)
 	}
 
-	nodeRuntime := usesNodeRuntime(cell.BinaryPath, "")
-	tsSelection, tsSet := nodeSelection, tsruntime.Set{}
-	if nodeRuntime {
-		var err error
-		if set, ok := nodeLauncherSet(cell.BinaryPath, cell.Key); ok {
-			tsSet = set
-			tsSelection, err = h.selectTypeScriptRuntime(ctx, cell.Key, set)
-		} else {
-			err = h.ensureNodeRuntime(ctx)
-		}
-		if err != nil {
-			return nil, nil, newLoadError(cell.Key, "spawn", "runtime_unavailable", err)
-		}
-	}
-	// pig additive (D19): the selection holds the verified executable open; every return releases it, whether or not a process was started.
-	defer releaseVerified(tsSelection)
 	pendingExts := make([]packedPendingExt, 0, len(cell.Extensions))
 	harnessEnv, err := h.harnessEnv()
 	if err != nil {
@@ -519,10 +479,6 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 	}
 	env := append(os.Environ(), harnessEnv...)
 	env = append(env, h.hostInfoEnv()...)
-	if nodeRuntime {
-		env = h.withNodeRuntimeEnv(env)
-		env = append(env, typeScriptRuntimeEnv(tsSelection, tsSet)...)
-	}
 	var recoveryConfigs []ExtConfig
 	originalConfigs, _ := ctx.Value(packedConfigsKey{}).([]ExtConfig)
 	for _, desc := range cell.Extensions {
@@ -533,7 +489,7 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 		if err != nil {
 			return nil, nil, newLoadError(desc.Name, "spawn", "socket_dir_failed", fmt.Errorf("create socket dir: %w", err))
 		}
-		ln, address, err := ListenExtension(sockPath, nodeRuntime)
+		ln, address, err := ListenExtension(sockPath)
 		if err != nil {
 			closePendingListeners(pendingExts)
 			return nil, nil, newLoadError(desc.Name, "spawn", "listen_failed", fmt.Errorf("listen %s: %w", sockPath, err))
@@ -555,7 +511,7 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 		config.selectedPath = h.configuredSelectedPath(desc.Name)
 		recoveryConfigs = append(recoveryConfigs, config)
 		config.Path = cell.BinaryPath
-		me := &managedExt{config: config, nodeEntry: desc.Root, host: h, supervisor: NewSupervisor(config.SupervisorConfig), sockPath: sockPath, packedCellKey: cell.Key}
+		me := &managedExt{config: config, host: h, supervisor: NewSupervisor(config.SupervisorConfig), sockPath: sockPath, packedCellKey: cell.Key}
 		// As for an isolated extension (startExt), an exit after the owner cancelled ctx is teardown, not a crash.
 		me.setStartContext(nil, runtimeParent(ctx))
 		pendingExts = append(pendingExts, packedPendingExt{desc: desc, me: me, ln: ln, address: sockPath})
@@ -565,22 +521,17 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 
 	var retained *packedProcessState
 	joined := false
-	share := h.claimRetainedProcess(ctx, cell.BinaryPath, nodeRuntime)
+	share := h.claimRetainedProcess(ctx, cell.BinaryPath)
 	if share == nil && h.sharesCells(ctx) {
 		// pig additive (D232): without a parked process of its own, a Host that joined a CellRegistry admits into the live process another Host runs for this cell; it holds the key's start lock until the cell it spawns is registered.
-		if key := h.cellRegistryKey(h.retentionKey(ctx, cell.BinaryPath, nodeRuntime)); key != "" {
+		if key := h.cellRegistryKey(h.retentionKey(ctx, cell.BinaryPath)); key != "" {
 			defer h.cells.startLock(key)()
 			share = h.cells.lookup(key)
 			joined = share != nil
 		}
 	}
 	if share != nil {
-		if share.tier != "" && share.tier != tsSelection.Executable {
-			// pig additive (D19): the compiled host the retained process runs no longer matches the cell's runtime: /reload starts the cell on the runtime its set resolves to now.
-			share.release()
-		} else {
-			retained, _ = share.origin.(*packedProcessState)
-		}
+		retained, _ = share.origin.(*packedProcessState)
 	}
 	extCtx, cancel := context.WithCancel(h.processParent(ctx))
 	var lease *runtimecell.UsageLease
@@ -596,13 +547,13 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 			installchange.TrackFile(cell.BinaryPath)
 		}
 	}
-	processState := &packedProcessState{key: cell.Key, parent: h.processParent(ctx), cancel: cancel, lease: lease, generation: cell.Generation, node: nodeRuntime, originalOwner: runtimeParent(ctx), configs: recoveryConfigs, released: make(chan struct{})}
+	processState := &packedProcessState{key: cell.Key, parent: h.processParent(ctx), cancel: cancel, lease: lease, generation: cell.Generation, originalOwner: runtimeParent(ctx), configs: recoveryConfigs, released: make(chan struct{})}
 	if retained != nil {
 		// pig additive (D20): the process that already holds this cell's modules re-invokes the factories, as Pi's loader does inside one runtime.
 		processState.adopt(retained)
 		cancel()
 	}
-	if lifetime, _ := ctx.Value(recoveryLifetimeKey{}).(*nodeRecoveryLifetime); lifetime != nil {
+	if lifetime, _ := ctx.Value(recoveryLifetimeKey{}).(*recoveryLifetime); lifetime != nil {
 		processState.recoveryLifetime = lifetime
 		processState.originalOwner = lifetime.original
 		lifetime.refs.Add(1)
@@ -628,23 +579,13 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 			cancel()
 		}
 	}()
-	busRouted := nodeRuntime && h.busRoutedForSpawn()
-	if busRouted {
-		env = append(env, eventBusRoutedEnv)
-	}
-	if nodeRuntime {
-		for _, pending := range pendingExts {
-			pending.me.setNodeRealm()
-		}
-		h.noteNodeRealm(pendingExts[0].me, busRouted)
-	}
 	env = append(env,
 		fmt.Sprintf("PIG_EXT_PACKED_CELL=%s", cell.Key),
 		fmt.Sprintf("PIG_EXT_PACKED_CELL_HASH=%s", cell.Hash),
 		"PIG_EXT_ACTIVE_MEMBERS="+strings.Join(cellExtensionNames(cell.Extensions), ","),
 	)
 	if retained == nil {
-		if loadErr := h.spawnPackedProcess(ctx, extCtx, cancel, cell, processState, pendingExts, env, nodeRuntime, tsSelection); loadErr != nil {
+		if loadErr := h.spawnPackedProcess(ctx, extCtx, cancel, cell, processState, pendingExts, env); loadErr != nil {
 			return nil, nil, loadErr
 		}
 	}
@@ -674,26 +615,7 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 		}
 		var ext *extension.Extension
 		var err error
-		if nodeRuntime {
-			select {
-			case <-processState.startWait():
-				err = errNodeCellExitedBeforeAdmission
-			default:
-			}
-			memberCtx := ctx
-			if admission != nil {
-				memberCtx = withStartTurn(ctx, admission.turn)
-			}
-			if err == nil {
-				err = waitStartTurn(memberCtx)
-			}
-			if err == nil {
-				processState.factoryOwner.Store(&me.config.Name)
-				if sendErr := processState.share.send(factoryAdmission{Name: me.config.Name, Entry: me.nodeEntry, Socket: pendingExts[i].address, ReloadPass: reloadPass(ctx), Cwd: h.cwd, Group: h.Group()}); sendErr != nil {
-					err = &admissionWriteError{err: sendErr}
-				}
-			}
-		} else if retained != nil {
+		if retained != nil {
 			// Pi runs one factory at a time, and a factory may call the host before it returns (a subscription on the event bus). The host serves that call only on the connection it is accepting, so the runner is told of a member once the members before it have registered: its factories run in separate goroutines and the one that takes the runner's factory turn first would otherwise be a later member, while the host waits for an earlier one. The reload pass tells the Python runner when to re-import an edited extension.
 			if sendErr := processState.share.send(factoryAdmission{Name: me.config.Name, Socket: pendingExts[i].address, ReloadPass: reloadPass(ctx), Group: h.Group()}); sendErr != nil {
 				if i == 0 {
@@ -713,22 +635,12 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 		if err == nil {
 			ext, err = h.acceptPackedExt(ctx, me, pendingExts[i].ln)
 		}
-		if err == nil {
-			processState.factoryOwner.Store(nil)
-		} else if _, factoryFailure := errors.AsType[*FactoryLoadError](err); factoryFailure {
-			processState.factoryOwner.Store(nil)
-		}
 		if err != nil && i == 0 && joined && joinedProcessGone(processState, err) {
 			// pig additive (D232): no factory ran in a process that was already gone, so the cell starts again, whole, on a fresh process.
 			h.stopFailedPackedMember(me)
 			processState.share.dead.Store(true)
 			processState.stopAndReap()
 			return nil, nil, &errJoinedProcessGone{err: err}
-		}
-		if err != nil && i == 0 && admission != nil && h.retryOnNextRuntime(ctx, cell.Key, err) {
-			h.stopFailedPackedMember(me)
-			processState.stopAndReap()
-			return nil, nil, &errStartOnNextRuntime{err: err}
 		}
 		if admission != nil {
 			if err != nil {
@@ -749,22 +661,20 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 				acceptErr = &packedAcceptError{perMember: make(map[string]error, len(pendingExts))}
 			}
 			acceptErr.perMember[me.config.Name] = err
-			// pig additive (D19): the cell cannot start again on the next runtime without running its admitted members' factories twice, so a member that failed to start on a slot runtime keeps the whole set on Node from its next launch.
-			h.rememberMemberStartFailure(cell.Key, me.config.Name, err)
 			h.stopFailedPackedMember(me)
 			continue
 		}
 		staged = append(staged, stagedManagedExt{name: me.config.Name, me: me})
 		registered = append(registered, *ext)
 	}
-	if len(registered) == 0 && acceptErr != nil && (!nodeRuntime || processState.factoryOwner.Load() == nil) {
+	if len(registered) == 0 && acceptErr != nil {
 		// Nothing survived to keep the process alive for.
 		processState.stopAndReap()
 		return nil, nil, acceptErr
 	}
-	if nodeRuntime && !nodeReadyDeferred(ctx) && admissionFor(ctx, cell.Extensions[0].Name) == nil {
+	if !readyDeferred(ctx) {
 		for _, item := range staged {
-			if err := item.me.activateNode(); err != nil {
+			if err := item.me.activateReady(); err != nil {
 				h.rollbackPartialPackedCell(staged)
 				return nil, nil, err
 			}
@@ -789,8 +699,8 @@ func (h *Host) startGoPackedCellOnce(ctx context.Context, cell *runtimecell.GoPa
 }
 
 // spawnPackedProcess starts the runner process of a packed cell. Its stdin stays open for the life of the process: it carries the admission of each further factory generation.
-func (h *Host) spawnPackedProcess(ctx, extCtx context.Context, cancel context.CancelFunc, cell *runtimecell.GoPackedCell, processState *packedProcessState, pendingExts []packedPendingExt, env []string, nodeRuntime bool, tsSelection tsruntime.Selection) error {
-	cmd := buildExtCommandSelected(extCtx, cell.BinaryPath, "", exec.LookPath, tsSelection)
+func (h *Host) spawnPackedProcess(ctx, extCtx context.Context, cancel context.CancelFunc, cell *runtimecell.GoPackedCell, processState *packedProcessState, pendingExts []packedPendingExt, env []string) error {
+	cmd := buildExtCommand(extCtx, cell.BinaryPath, "")
 	admissionWriter, err := cmd.StdinPipe()
 	if err != nil {
 		processState.releaseUsageLease()
@@ -809,9 +719,7 @@ func (h *Host) spawnPackedProcess(ctx, extCtx context.Context, cancel context.Ca
 		stderrLog = processState.stderrLog
 	}
 	cmd.Env = withExtLog(env, extLogPath)
-	if nodeRuntime {
-		cmd.Stdout, cmd.Stderr = h.extensionOutput(stderrLog)
-	} else {
+	{
 		// A Go, Rust or Python runner writes a failed member's cause to stderr and then closes the member's socket while the process serves its siblings. The host reads the cause from the log on that close, so the host keeps the pipe's write end and flushes it first (consolePipe).
 		stdout, stderr := h.extensionOutput(stderrLog)
 		console, err := newConsolePipe(stderr)
@@ -835,7 +743,6 @@ func (h *Host) spawnPackedProcess(ctx, extCtx context.Context, cancel context.Ca
 		h.markExtension(pending.me.config.Name, "spawn-start")
 	}
 	processTree, err := startProcessTree(cmd)
-	releaseVerified(tsSelection)
 	if err != nil {
 		// No Cmd.Wait runs after a failed start, so nothing else ends the host-side copies that own the log's writer.
 		processState.console.finish(0)
@@ -864,7 +771,7 @@ func (h *Host) spawnPackedProcess(ctx, extCtx context.Context, cancel context.Ca
 			_ = cmd.Process.Kill()
 		}
 	}
-	processState.share = newProcessShare(h.retentionKey(ctx, cell.BinaryPath, nodeRuntime), processState, processState.startWait(), admissionWriter, func() {
+	processState.share = newProcessShare(h.retentionKey(ctx, cell.BinaryPath), processState, processState.startWait(), admissionWriter, func() {
 		cancel()
 		if processTree != nil {
 			_ = processTree.Kill()
@@ -872,8 +779,6 @@ func (h *Host) spawnPackedProcess(ctx, extCtx context.Context, cancel context.Ca
 			_ = cmd.Process.Kill()
 		}
 	})
-	processState.share.node = nodeRuntime
-	processState.share.tier = tierOf(tsSelection)
 	h.retention().register(processState.share)
 	// pig additive (D232): a Host that joined a CellRegistry offers this process to the other Hosts of the registry.
 	if h.sharesCells(ctx) {
@@ -930,8 +835,7 @@ func (h *Host) stopFailedPackedMember(me *managedExt) {
 // reporting exactly the members named here as failed and leaving every
 // other member - already staged/registered by the same call - untouched.
 //
-// A direct LoadGoPackedCell/LoadRustPackedCell/LoadPythonPackedCell/
-// LoadNodePackedCell caller (not the cell planner) keeps its own documented
+// A direct LoadGoPackedCell caller (not the cell planner) keeps its own documented
 // atomic contract instead: each checks for this error type itself and
 // rolls the partial success back, matching its "all contained extensions
 // register, or none do" promise.
@@ -967,7 +871,7 @@ func (e *packedAcceptError) Unwrap() []error {
 
 // rollbackPartialPackedCell tears down every staged member and the shared
 // process they belong to. A direct LoadGoPackedCell/LoadRustPackedCell/
-// LoadPythonPackedCell/LoadNodePackedCell caller (unlike the cell planner's
+// caller (unlike the cell planner's
 // LoadAll/Reload path) documents an atomic "all contained extensions
 // register, or none do" contract, so on a packedAcceptError it calls this to
 // restore that contract instead of keeping startGoPackedCell's partial
@@ -1028,10 +932,6 @@ func (h *Host) watchPackedProcess(process *packedProcessState) {
 	if err != nil {
 		reason += ": " + err.Error()
 	}
-	if process.node {
-		h.recoverNodeProcess(process, reason)
-		return
-	}
 	// A trace that names one member of a shared native process blames that member only: the others restart in a shared process, and the culprit runs isolated.
 	if culprit := process.nativeCulprit(err); culprit != "" && len(process.members) > 1 {
 		h.recoverNativeProcess(process, culprit, reason)
@@ -1091,11 +991,7 @@ func (h *Host) acceptPackedExt(ctx context.Context, me *managedExt, ln net.Liste
 	if turns := me.processFileMutations(); turns != nil {
 		conn.shareFileMutations(turns)
 	}
-	if me.packedProcess.node {
-		conn.onDispatch = func() { me.packedProcess.lastOwner.Store(&me.config.Name) }
-	}
 	h.observeXref(conn)
-	// A Node member is already an in-heap realm, so another connection's close compares its connection (forgetLocalRealm). Adopt before Start so this connection's own close finds it.
 	h.mu.Lock()
 	me.setConnLocked(conn)
 	h.mu.Unlock()
@@ -1134,8 +1030,7 @@ func (h *Host) acceptPackedExt(ctx context.Context, me *managedExt, ln net.Liste
 	}
 	registered := newRegisteredState(reg)
 	me.setRegistration(registered)
-	h.joinRoutedBus(ctx, me)
-	// sendReady, or activateNode for a deferred Node payload, fills the geometry.
+	// sendReady fills the geometry.
 	readyPayload := &ReadyPayload{Group: h.Group(), Cwd: h.cwd, Mode: h.mode, SourceInfo: h.readySourceInfo(me)}
 	var stateEpoch uint64
 	if h.uiBridge != nil {
@@ -1151,9 +1046,7 @@ func (h *Host) acceptPackedExt(ctx context.Context, me *managedExt, ln net.Liste
 		}
 		me.entryCursorMu.Unlock()
 	}
-	if me.packedProcess.node {
-		me.pendingReady = &Envelope{Type: MsgReady, Ready: readyPayload}
-	} else if err := h.sendReady(me, conn, &Envelope{Type: MsgReady, Ready: readyPayload}, stateEpoch); err != nil {
+	if err := h.sendReady(me, conn, &Envelope{Type: MsgReady, Ready: readyPayload}, stateEpoch); err != nil {
 		loadErr := newLoadError(me.config.Name, "ready", "send_ready_failed", fmt.Errorf("send ready: %w", err))
 		loadErr.StderrLog = me.stderrLogPath
 		return nil, loadErr

@@ -19,13 +19,13 @@ type quitPeer struct {
 	done   chan struct{}
 }
 
-func newQuitPeer(t *testing.T, h *Host, name string, node bool) *quitPeer {
+func newQuitPeer(t *testing.T, h *Host, name string) *quitPeer {
 	t.Helper()
 	hostSide, extSide := net.Pipe()
 	ctx, cancel := context.WithCancel(t.Context())
 	conn := NewConn(name, hostSide)
 	conn.Start(ctx)
-	me := withConn(&managedExt{config: ExtConfig{Name: name}, host: h, nodeRuntime: node, nodeRealm: node}, conn)
+	me := withConn(&managedExt{config: ExtConfig{Name: name}, host: h}, conn)
 	me.shuttingDown.Store(true)
 	h.mu.Lock()
 	h.exts[name] = me
@@ -96,37 +96,10 @@ func quitDrainHost(t *testing.T) (*Host, *atomic.Int32) {
 	return h, handled
 }
 
-// Pi's one event loop holds every extension's timers and sockets: a quit whose dispose cannot return exits only when nothing holds it (Pi 1.5.2 under tmux: a silent
-// session_shutdown handler beside an extension with an interval does not exit; beside a 3 s timer it exits after 3.09 s). pig's Node extensions can run in several
-// processes, so the drained loop of the process whose handler is pending is not Pi's drained loop while another Node process has not reported its own.
-func TestQuitDrainWaitsForEveryNodeProcess(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, handled := quitDrainHost(t)
-		silent, timer := newQuitPeer(t, h, "silent", true), newQuitPeer(t, h, "timer", true)
-		defer silent.end()
-		defer timer.end()
-		h.EndInput()
-		silent.notify(notifyRuntimeDrained)
-		synctest.Wait()
-		if n := handled.Load(); n != 0 {
-			t.Fatalf("the host acted %d times on the drained loop of one Node process while another Node process had not reported its own", n)
-		}
-		// The timer ended: the second process has nothing unanswered and reports its drained loop.
-		timer.notify(notifyRuntimeCommandsDrained)
-		synctest.Wait()
-		if n := handled.Load(); n != 1 {
-			t.Fatalf("the host acted %d times once every Node process had reported its drained loop, want once", n)
-		}
-	})
-}
-
-// A Go, Rust, Python or Lisp runtime has no event loop to report. What the host can see of it is a command it has not answered, which in Pi would hold the loop
-// through whatever it waits on (Pi 1.5.2 under tmux: a command in flight on a TCP read holds the quit; the process exits 53 ms after the read ends). The quit is
-// evaluated again when the command ends.
 func TestQuitDrainWaitsForANativeCommandInFlight(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, handled := quitDrainHost(t)
-		silent, native := newQuitPeer(t, h, "silent", true), newQuitPeer(t, h, "native", false)
+		silent, native := newQuitPeer(t, h, "silent"), newQuitPeer(t, h, "native")
 		defer silent.end()
 		defer native.end()
 		answered := native.request("held", RequestPayload{Method: "command", Tool: "hold"})
@@ -148,119 +121,20 @@ func TestQuitDrainWaitsForANativeCommandInFlight(t *testing.T) {
 	})
 }
 
-// A Node process that reported its drained loop runs again when the host sends it a request, and what it starts then (a timer, a socket) holds the quit like anything
-// else. So the report counts only until the next request: one sent after it, or one that crossed it on the wire and that the process had therefore not seen. The
-// process reports again once it answered and its loop drained again.
-func TestQuitDrainReportEndsWithALaterRequest(t *testing.T) {
-	for _, crossing := range []bool{false, true} {
-		name := "a request sent after the report"
-		if crossing {
-			name = "a request that crossed the report"
-		}
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				h, handled := quitDrainHost(t)
-				silent, other := newQuitPeer(t, h, "silent", true), newQuitPeer(t, h, "other", true)
-				defer silent.end()
-				defer other.end()
-				h.EndInput()
-				var answered <-chan error
-				if crossing {
-					answered = other.request("later", RequestPayload{Method: "event", Event: "turn_end"})
-					synctest.Wait()
-					other.notify(notifyRuntimeCommandsDrained)
-				} else {
-					other.notify(notifyRuntimeCommandsDrained)
-					synctest.Wait()
-					answered = other.request("later", RequestPayload{Method: "event", Event: "turn_end"})
-				}
-				synctest.Wait()
-				silent.notify(notifyRuntimeDrained)
-				synctest.Wait()
-				if n := handled.Load(); n != 0 {
-					t.Fatalf("the host acted %d times while a Node process ran a request it received after its report", n)
-				}
-				other.respond("later")
-				synctest.Wait()
-				if err := <-answered; err != nil {
-					t.Fatalf("the later request: %v", err)
-				}
-				if n := handled.Load(); n != 0 {
-					t.Fatalf("the host acted %d times on the answer alone: the process has not reported its loop drained since it ran", n)
-				}
-				other.notify(notifyRuntimeCommandsDrained)
-				synctest.Wait()
-				if n := handled.Load(); n != 1 {
-					t.Fatalf("the host acted %d times once the process had reported again, want once", n)
-				}
-			})
-		})
-	}
-}
-
-// A call of the extension is the process running too: a report before it no longer counts.
-func TestQuitDrainReportEndsWithALaterCall(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, handled := quitDrainHost(t)
-		h.SetCallHandler(func(string, *CallPayload) (*CallResultPayload, error) { return &CallResultPayload{}, nil })
-		silent, other := newQuitPeer(t, h, "silent", true), newQuitPeer(t, h, "other", true)
-		defer silent.end()
-		defer other.end()
-		h.EndInput()
-		other.notify(notifyRuntimeCommandsDrained)
-		synctest.Wait()
-		other.write(Envelope{Type: MsgCall, ID: "call-1", Call: &CallPayload{Method: "ui.notify", Args: json.RawMessage(`{"message":"still here"}`)}})
-		synctest.Wait()
-		silent.notify(notifyRuntimeDrained)
-		synctest.Wait()
-		if n := handled.Load(); n != 0 {
-			t.Fatalf("the host acted %d times though a Node process had made a call after its report", n)
-		}
-		other.notify(notifyRuntimeCommandsDrained)
-		synctest.Wait()
-		if n := handled.Load(); n != 1 {
-			t.Fatalf("the host acted %d times once the process had reported again, want once", n)
-		}
-	})
-}
-
-// A process that ended holds nothing.
-func TestQuitDrainCountsAProcessThatEnded(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, handled := quitDrainHost(t)
-		silent, timer := newQuitPeer(t, h, "silent", true), newQuitPeer(t, h, "timer", true)
-		defer silent.end()
-		h.EndInput()
-		silent.notify(notifyRuntimeDrained)
-		synctest.Wait()
-		if n := handled.Load(); n != 0 {
-			timer.end()
-			t.Fatalf("the host acted %d times while another Node process had not reported", n)
-		}
-		timer.end()
-		synctest.Wait()
-		if n := handled.Load(); n != 1 {
-			t.Fatalf("the host acted %d times once the other process had ended, want once", n)
-		}
-	})
-}
-
-// A quit yield is Pi's RPC exit at the stdout flush: only the handler of both kinds takes it. The handler of a drained loop, which the interactive quit installs,
-// does not, and the drained loop is handed over once.
 func TestQuitYieldRunsOnlyTheHandlerOfBothKinds(t *testing.T) {
 	h := NewHost(t.TempDir())
 	both, loop := 0, 0
 	h.SetRuntimeDrainHandler(func() { both++ })
 	h.SetRuntimeLoopDrainHandler(func() { loop++ })
-	h.applyRuntimeDrain(&managedExt{nodeRuntime: true}, notifyRuntimeQuitYield)
+	h.applyRuntimeDrain(&managedExt{}, notifyRuntimeQuitYield)
 	if both != 1 || loop != 0 {
 		t.Fatalf("after a quit yield the handler of both kinds ran %d times and the handler of a drained loop %d times, want 1 and 0", both, loop)
 	}
-	h.applyRuntimeDrain(&managedExt{nodeRuntime: true}, notifyRuntimeDrained)
+	h.applyRuntimeDrain(&managedExt{}, notifyRuntimeDrained)
 	if both != 2 || loop != 1 {
 		t.Fatalf("after a drained loop the handlers ran %d and %d times, want 2 and 1", both, loop)
 	}
-	h.applyRuntimeDrain(&managedExt{nodeRuntime: true}, notifyRuntimeDrained)
+	h.applyRuntimeDrain(&managedExt{}, notifyRuntimeDrained)
 	if both != 2 || loop != 1 {
 		t.Fatalf("a second drained loop ran the handlers again (%d and %d times): the drained loop is handed over once", both, loop)
 	}
@@ -272,7 +146,7 @@ func TestQuitYieldRunsOnlyTheHandlerOfBothKinds(t *testing.T) {
 func TestQuitDrainDoesNotWaitForANativeSettleTailHandler(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, handled := quitDrainHost(t)
-		silent, native := newQuitPeer(t, h, "silent", true), newQuitPeer(t, h, "native", false)
+		silent, native := newQuitPeer(t, h, "silent"), newQuitPeer(t, h, "native")
 		defer silent.end()
 		defer native.end()
 		answered := native.request("settled", RequestPayload{Method: "event", Event: "agent_settled"})

@@ -45,7 +45,8 @@ func writeNPMPiglet(t *testing.T, packageJSON string) string {
 	root := t.TempDir()
 	files := map[string]string{
 		"pkgs/review/package.json":               packageJSON,
-		"pkgs/review/extensions/runner/index.js": "export default function extension(pi) {}\n",
+		"pkgs/review/extensions/runner/go.mod": "module example.com/runner\n\ngo 1.26\n",
+		"pkgs/review/extensions/runner/extension.go": "package runner\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n",
 		"README.md":                              "# Porter\n",
 		"LICENSE":                                "MIT\n",
 		"porter.yaml":                            releasedPorter + "description: Hauls things\npackages:\n  review: local:./pkgs/review\nextensions:\n  - name: runner\n    origins: [package:review]\n",

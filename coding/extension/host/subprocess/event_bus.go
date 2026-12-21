@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -47,7 +46,6 @@ func loadingBusCall(method string) bool {
 // forwarding, the view diagnostic and the inbound and outbound observers to a connection
 // before it starts reading.
 func (h *Host) observeXref(conn *Conn) {
-	conn.onLoopTurned = func(args json.RawMessage) { h.forwardLoopTurned(conn, args) }
 	conn.onLoopTurnTaken = func(args json.RawMessage) { h.loopTurns.take(conn, args) }
 	conn.onTimerDeferAck = func(args json.RawMessage) { conn.timerDefer.ack(args) }
 	conn.emissionsCreated = h.eventBus.emissionsCreated
@@ -76,7 +74,6 @@ func (h *Host) observeXref(conn *Conn) {
 	conn.inboundWantsResponse = func(id string) bool { return observe != nil || h.xref.expects(conn, id) }
 	conn.onClosed = func() {
 		h.eventBus.closed(conn)
-		h.forgetLocalRealm(conn)
 		h.xref.closed(conn)
 		h.loopTurns.closed(conn)
 		h.syncRuns.closed(conn)
@@ -129,11 +126,9 @@ type hostEventBus struct {
 	mu      sync.Mutex
 	routed  bool
 	// routeDone is set once a native realm's first call has finished moving the in-heap node listeners to the registry.
-	routeDone bool
-	listeners map[string][]*busListener
-	handlers  map[busHandlerKey]*busListener
-	// local lists live Node processes that still keep their listeners in their own EventEmitter.
-	local        map[any]*managedExt
+	routeDone    bool
+	listeners    map[string][]*busListener
+	handlers     map[busHandlerKey]*busListener
 	emissions    map[string]*busEmission
 	nextEmission uint64
 }
@@ -239,131 +234,7 @@ func (b *hostEventBus) initLocked() {
 		b.listeners = make(map[string][]*busListener)
 		b.emissions = make(map[string]*busEmission)
 		b.handlers = make(map[busHandlerKey]*busListener)
-		b.local = make(map[any]*managedExt)
 	}
-}
-
-// busRoutedForSpawn reports whether a newly spawned Node realm starts with the Host registry.
-func (h *Host) busRoutedForSpawn() bool {
-	h.eventBus.mu.Lock()
-	defer h.eventBus.mu.Unlock()
-	return h.eventBus.routed
-}
-
-// noteNodeRealm records a spawned Node realm's starting mode.
-func (h *Host) noteNodeRealm(me *managedExt, routed bool) {
-	if routed {
-		return
-	}
-	h.eventBus.mu.Lock()
-	defer h.eventBus.mu.Unlock()
-	h.eventBus.initLocked()
-	h.eventBus.local[processIdentity(me)] = me
-}
-
-// planEventBus runs before cells are staged. When the plan and the Node realms that survive it make more than one realm, every realm uses the Host registry: new realms start routed and surviving in-heap realms hand their listeners over first, in their EventEmitter order.
-func (h *Host) planEventBus(ctx context.Context, cells []CellSpec) {
-	planned := map[string]bool{}
-	newRealms := 0
-	for _, cell := range cells {
-		for _, cfg := range cell.Extensions {
-			planned[cfg.Name] = true
-		}
-		// A prebuilt Node launcher spawns a Node realm even when its config names no language.
-		node := cell.Strategy == CellStrategyPackedNode || cell.Language == "node"
-		for _, cfg := range cell.Extensions {
-			node = node || (cfg.Path != "" && usesNodeRuntime(cfg.Path, cfg.RuntimeLanguage))
-		}
-		if node {
-			newRealms++
-		}
-	}
-	h.mu.Lock()
-	surviving := map[any]*managedExt{}
-	replaced := map[any]bool{}
-	for name, me := range h.exts {
-		if conn := me.connection(); conn == nil || conn.closed.Load() || !me.inNodeRealm() {
-			continue
-		}
-		process := processIdentity(me)
-		if planned[name] {
-			replaced[process] = true
-		}
-		surviving[process] = me
-	}
-	h.mu.Unlock()
-	for process := range replaced {
-		delete(surviving, process)
-	}
-	h.eventBus.mu.Lock()
-	h.eventBus.initLocked()
-	if !h.eventBus.routed && newRealms+len(surviving) < 2 {
-		h.eventBus.mu.Unlock()
-		return
-	}
-	h.eventBus.routed = true
-	var migrate []*managedExt
-	for process, me := range h.eventBus.local {
-		delete(h.eventBus.local, process)
-		if surviving[process] != nil {
-			migrate = append(migrate, me)
-		}
-	}
-	h.eventBus.mu.Unlock()
-	for _, me := range migrate {
-		if err := h.migrateEventBus(ctx, me); err != nil {
-			reportEventBusError("migrate", err)
-		}
-	}
-}
-
-func (h *Host) migrateEventBus(ctx context.Context, me *managedExt) error {
-	conn := me.connection()
-	response, err := conn.Request(ctx, &Envelope{Type: MsgRequest, Request: &RequestPayload{Method: methodEventsMigrate}})
-	if err != nil {
-		return err
-	}
-	if response.Response == nil || response.Response.Error != nil {
-		if response.Response != nil {
-			return response.Response.Error.ToError()
-		}
-		return errors.New("event bus migration returned no response")
-	}
-	var result struct {
-		Realm     string `json:"realm"`
-		Listeners []struct {
-			Channel   string `json:"channel"`
-			HandlerID string `json:"handlerId"`
-			Extension string `json:"extension"`
-		} `json:"listeners"`
-	}
-	if err := json.Unmarshal(response.Response.Result, &result); err != nil {
-		return err
-	}
-	for _, listener := range result.Listeners {
-		h.mu.Lock()
-		member := h.exts[listener.Extension]
-		if listener.Extension == me.config.Name {
-			// me may still be loading, before the Host lists it.
-			member = me
-		}
-		var memberConn *Conn
-		if member != nil {
-			memberConn = member.connection()
-		}
-		h.mu.Unlock()
-		if memberConn == nil || processIdentity(member) != processIdentity(me) {
-			continue
-		}
-		if err := h.xref.bind(memberConn, member, result.Realm); err != nil {
-			return err
-		}
-		migrated := &busListener{conn: memberConn, realm: result.Realm, handlerID: listener.HandlerID, channel: listener.Channel, owner: member}
-		// A migrated listener is retained and released like one events.on registered (loader.ts:201 trackEventBusSubscription), so a later events.off or invalidate finds its unsubscribe.
-		migrated.untrack = h.providerRuntime.TrackEventBusSubscription(func() { h.removeBusListener(context.WithoutCancel(ctx), migrated) })
-		h.eventBus.add(migrated)
-	}
-	return nil
 }
 
 func (b *hostEventBus) add(listener *busListener) {
@@ -444,31 +315,6 @@ func (b *hostEventBus) remove(listener *busListener) (*busListener, bool) {
 		delete(b.listeners, listener.channel)
 	}
 	return listener, release
-}
-
-// forgetLocalRealm drops the in-heap realm whose current connection closed. Holding h.mu keeps each member's connection stable while the comparison runs; eventBus.mu is never held at the same time.
-func (h *Host) forgetLocalRealm(conn *Conn) {
-	h.eventBus.mu.Lock()
-	local := maps.Clone(h.eventBus.local)
-	h.eventBus.mu.Unlock()
-	var closed []any
-	h.mu.Lock()
-	for process, me := range local {
-		if me.connection() == conn {
-			closed = append(closed, process)
-		}
-	}
-	h.mu.Unlock()
-	if len(closed) == 0 {
-		return
-	}
-	h.eventBus.mu.Lock()
-	for _, process := range closed {
-		if h.eventBus.local[process] == local[process] {
-			delete(h.eventBus.local, process)
-		}
-	}
-	h.eventBus.mu.Unlock()
 }
 
 // closed drops a closed connection's listeners and forgets their runtime-retained unsubscribes, so the runtime does not keep a closed generation's listeners until it is invalidated. A process that exits has no Pi counterpart, so no removeListener event is emitted.
@@ -737,9 +583,6 @@ func (h *Host) reportExtensionError(owner *managedExt, event, message, stack str
 // A report is never lost for the extension it names: a name (ReportErrorPayload.Extension) that is no extension of this connection's own process is ignored, the report is applied as the connection's own extension's, in its place in the order, and the refused name is reported first as an error of the connection's extension, through the runner's error listeners (the same mode-aware path as the report itself).
 func (h *Host) applyReportError(me *managedExt, conn *Conn, args json.RawMessage) {
 	defer conn.reportApplied()
-	if !h.acceptsNodeGeneration(me) {
-		return
-	}
 	var report ReportErrorPayload
 	if json.Unmarshal(args, &report) != nil || report.Event == "" {
 		return

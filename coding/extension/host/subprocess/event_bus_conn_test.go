@@ -31,64 +31,11 @@ func startedPipeConn(t *testing.T, name string) (*Conn, net.Conn) {
 	return conn, extSide
 }
 
-// An adoption replaces managedExt.conn while the connection's own read loop, the close hook and event-bus migration read it. Every writer stores under Host.mu and every reader loads it atomically; the race detector reports any plain access.
-func TestManagedConnAdoptionRacesItsReaders(t *testing.T) {
-	h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
-	newClosedConn := func(name string) *Conn {
-		hostSide, peer := net.Pipe()
-		_ = peer.Close()
-		t.Cleanup(func() { _ = hostSide.Close() })
-		return NewConn(name, hostSide)
-	}
-	first, second := newClosedConn("first"), newClosedConn("second")
-	me := withConn(&managedExt{config: ExtConfig{Name: "member"}, host: h, nodeRealm: true}, first)
-	h.mu.Lock()
-	h.exts["member"] = me
-	h.mu.Unlock()
-	h.eventBus.mu.Lock()
-	h.eventBus.initLocked()
-	h.eventBus.local[processIdentity(me)] = me
-	h.eventBus.mu.Unlock()
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	var wg sync.WaitGroup
-	wg.Go(func() {
-		for i := range 200 {
-			next := first
-			if i%2 == 0 {
-				next = second
-			}
-			h.mu.Lock()
-			me.setConnLocked(next)
-			h.mu.Unlock()
-		}
-	})
-	wg.Go(func() {
-		for range 200 {
-			_ = h.migrateEventBus(ctx, me)
-		}
-	})
-	wg.Go(func() {
-		for range 200 {
-			h.forgetLocalRealm(second)
-		}
-	})
-	wg.Go(func() {
-		for range 200 {
-			if conn := me.connection(); conn != first && conn != second {
-				t.Errorf("connection() = %p, want first or second", conn)
-			}
-		}
-	})
-	wg.Wait()
-}
-
-// A host call is answered on the connection that delivered it, and an event-bus listener it registers belongs to that connection, even after an adoption has made another connection current.
 func TestHostCallAnswersOnDeliveringConn(t *testing.T) {
 	h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
 	delivering, deliveringPeer := startedPipeConn(t, "delivering")
 	replacement, replacementPeer := startedPipeConn(t, "replacement")
-	me := withConn(&managedExt{config: ExtConfig{Name: "caller"}, host: h, nodeRealm: true}, delivering)
+	me := withConn(&managedExt{config: ExtConfig{Name: "caller"}, host: h}, delivering)
 
 	h.runCall(me, delivering, "hello", &CallPayload{Method: callXrefHello, Args: []byte(`{"realm":"realm-a"}`)}, nil)
 	if env := readFramed(t, deliveringPeer); env.Type != MsgCallResult || env.ID != "hello" || env.CallResult == nil || env.CallResult.Error != nil {
@@ -201,50 +148,6 @@ func hostLockHeldAt(body *ast.BlockStmt, pos token.Pos) bool {
 	return held
 }
 
-// A packed Node member is listed as an in-heap realm before its socket is accepted, so another connection's close reads its managedExt.conn (forgetLocalRealm, under Host.mu) while acceptPackedExt adopts the member's connection. The adoption must write under the same lock: the race detector reports the unlocked write against the locked read.
-func TestPackedAcceptWritesConnUnderHostLock(t *testing.T) {
-	h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
-	process := &packedProcessState{node: true, waitDone: make(chan struct{})}
-	process.waitOnce.Do(func() {})
-	me := &managedExt{config: ExtConfig{Name: "member"}, host: h, packedProcess: process, nodeRealm: true}
-	h.noteNodeRealm(me, false)
-	other := func() *Conn {
-		hostSide, peer := net.Pipe()
-		_ = peer.Close()
-		t.Cleanup(func() { _ = hostSide.Close() })
-		return NewConn("other", hostSide)
-	}()
-	for range 50 {
-		ln, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		accepted := make(chan struct{})
-		go func() {
-			defer close(accepted)
-			_, _ = h.acceptPackedExt(context.Background(), me, ln)
-		}()
-		client, err := net.Dial("tcp", ln.Addr().String())
-		if err != nil {
-			t.Fatal(err)
-		}
-		// The member closes before it registers, so the accept ends after adopting the connection.
-		_ = client.Close()
-		done := false
-		for !done {
-			h.forgetLocalRealm(other)
-			select {
-			case <-accepted:
-				done = true
-			default:
-			}
-		}
-		_ = ln.Close()
-		h.noteNodeRealm(me, false)
-	}
-}
-
-// The cross-process reference call handler binds, holds and releases on the connection that delivered the call while an adoption replaces the current one.
 func TestXrefCallUsesItsDeliveringConn(t *testing.T) {
 	h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
 	newClosedConn := func(name string) *Conn {
@@ -254,7 +157,7 @@ func TestXrefCallUsesItsDeliveringConn(t *testing.T) {
 		return NewConn(name, hostSide)
 	}
 	delivering, replacement := newClosedConn("delivering"), newClosedConn("replacement")
-	me := withConn(&managedExt{config: ExtConfig{Name: "caller"}, host: h, nodeRealm: true}, delivering)
+	me := withConn(&managedExt{config: ExtConfig{Name: "caller"}, host: h}, delivering)
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for i := range 200 {
@@ -311,7 +214,7 @@ func TestHostCallAnswersOnDeliveringConnDuringAdoption(t *testing.T) {
 func TestHostEventBusListenerIsRetiredByRuntimeInvalidate(t *testing.T) {
 	h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
 	conn, peer := startedPipeConn(t, "listener")
-	me := withConn(&managedExt{config: ExtConfig{Name: "listener"}, host: h, nodeRealm: true}, conn)
+	me := withConn(&managedExt{config: ExtConfig{Name: "listener"}, host: h}, conn)
 	h.runCall(me, conn, "hello", &CallPayload{Method: callXrefHello, Args: []byte(`{"realm":"realm-a"}`)}, nil)
 	readFramed(t, peer)
 	for _, id := range []string{"kept", "dropped"} {
@@ -335,7 +238,7 @@ func TestHostEventBusListenerIsRetiredByRuntimeInvalidate(t *testing.T) {
 func TestHostEventBusClosedConnectionForgetsRetainedSubscriptions(t *testing.T) {
 	h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
 	conn, peer := startedPipeConn(t, "listener")
-	me := withConn(&managedExt{config: ExtConfig{Name: "listener"}, host: h, nodeRealm: true}, conn)
+	me := withConn(&managedExt{config: ExtConfig{Name: "listener"}, host: h}, conn)
 	h.runCall(me, conn, "hello", &CallPayload{Method: callXrefHello, Args: []byte(`{"realm":"realm-a"}`)}, nil)
 	readFramed(t, peer)
 	h.runCall(me, conn, "on", &CallPayload{Method: callEventsOn, Args: []byte(`{"channel":"c","handlerId":"h1"}`)}, nil)

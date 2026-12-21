@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
-	extsource "github.com/Pi-in-Go/PiG/coding/extension/source"
 )
 
 // CellStrategy describes how a group of extension configs should be started.
@@ -20,11 +19,6 @@ const (
 	CellStrategyPackedRust   CellStrategy = "packed-rust"
 	CellStrategyPackedPython CellStrategy = "packed-python"
 	CellStrategyPackedLisp   CellStrategy = "packed-lisp"
-	// CellStrategyPackedNode hosts every packable TS/JS extension in one Node
-	// process, the way upstream pi loads all its extensions in one process
-	// (N8). Unlike the other packed strategies this needs no compiled runner:
-	// the jiti loader reads each member's source fresh at start.
-	CellStrategyPackedNode CellStrategy = "packed-node"
 )
 
 // CellSpec is the runtime planner output consumed by reload/startup code.
@@ -40,11 +34,11 @@ type CellSpec struct {
 	Isolation  string
 	Order      int
 	Extensions []ExtConfig
-	// Group names the plan group whose factories share one runtime process; a Node cell re-invokes its factories in the process that already ran the group.
+	// Group names the plan group whose factories share one runtime process.
 	Group string
 }
 
-// PlanCells groups compatible factories. Native packed factories form contiguous runs because their runners execute all factories together. Node members share one process across intervening native cells; host admission runs each Node factory in configured order.
+// PlanCells groups compatible factories. Packed factories form contiguous runs because their runners execute all factories together.
 // pig additive (D20): process sharing preserves one registration per extension.
 func PlanCells(configs []ExtConfig, quarantined map[string]string) []CellSpec {
 	type indexedConfig struct {
@@ -76,23 +70,9 @@ func PlanCells(configs []ExtConfig, quarantined map[string]string) []CellSpec {
 		cells = append(cells, cell)
 	}
 
-	nodes := map[string]*packRun{}
 	var current *packRun
 	for index, cfg := range configs {
 		if !cfg.Enabled || cfg.resolveErr != nil {
-			continue
-		}
-		cfg = normalizeUnresolvedNodeConfig(cfg)
-		if isPackableNode(cfg) {
-			flush(current)
-			current = nil
-			key := cfg.nodeRecoveryGroup
-			node := nodes[key]
-			if node == nil {
-				node = &packRun{key: packGroupKey(cfg) + ":" + key, first: index}
-				nodes[key] = node
-			}
-			node.configs = append(node.configs, indexedConfig{config: cfg, index: index})
 			continue
 		}
 		if isPackableFactory(cfg) {
@@ -130,9 +110,6 @@ func PlanCells(configs []ExtConfig, quarantined map[string]string) []CellSpec {
 		cells = append(cells, isolatedCellAt(cfg, "not-packable", index))
 	}
 	flush(current)
-	for _, node := range nodes {
-		flush(node)
-	}
 
 	sort.SliceStable(cells, func(i, j int) bool {
 		if cells[i].Order != cells[j].Order {
@@ -183,40 +160,6 @@ func packageNamespace(cfg ExtConfig) string {
 	return cfg.Package
 }
 
-// isPackableNode reports whether cfg is a TS/JS extension the Node cell can
-// host. Only the conventional factory form (a default export) packs; a
-// standalone Node script (an exact executable) always stays isolated,
-// matching every other language's standalone form.
-func isPackableNode(cfg ExtConfig) bool {
-	return isShareableIsolation(cfg.Isolation) &&
-		cfg.RuntimeKind == "subprocess" && cfg.RuntimeLanguage == "node" &&
-		cfg.EntrypointKind == "factory" && cfg.Source != ""
-}
-
-// normalizeUnresolvedNodeConfig fills RuntimeKind/RuntimeLanguage/EntrypointKind
-// for a config a caller never resolved through ResolveExtConfigWithIdentity
-// (all three fields left at their zero value, as from a bare
-// ExtConfig{Source: path}: every direct Host.LoadAll/Reload caller in this
-// package's tests, and any future caller that skips the resolver). Without
-// this, packedCellAt cannot tell such a config is a Node factory (it reads
-// RuntimeLanguage, not source content) and a bare Node extension would either
-// silently join the wrong-language pack group or fall back to one process
-// per extension. A config that already carries any of the three fields (the
-// normal ResolveExtConfigWithIdentity path) is returned unchanged.
-func normalizeUnresolvedNodeConfig(cfg ExtConfig) ExtConfig {
-	if cfg.RuntimeKind != "" || cfg.RuntimeLanguage != "" || cfg.EntrypointKind != "" || cfg.Source == "" {
-		return cfg
-	}
-	definition, err := extsource.Resolve(cfg.Source)
-	if err != nil || definition.Language != "node" {
-		return cfg
-	}
-	cfg.RuntimeKind = "subprocess"
-	cfg.RuntimeLanguage = "node"
-	cfg.EntrypointKind = string(definition.Form)
-	return cfg
-}
-
 func packGroupKey(cfg ExtConfig) string {
 	sdk := cfg.SDKName
 	if sdk == "" {
@@ -258,10 +201,6 @@ func packedCellAt(groupKey string, configs []ExtConfig, order int) CellSpec {
 	first := configs[0]
 	strategy := CellStrategyPackedGo
 	prefix := "packed-go"
-	if first.RuntimeLanguage == "node" {
-		strategy = CellStrategyPackedNode
-		prefix = "packed-node"
-	}
 	hash := cellHash(prefix+":"+groupKey, configs)
 	return CellSpec{
 		Key:        prefix + ":" + hash[:16],

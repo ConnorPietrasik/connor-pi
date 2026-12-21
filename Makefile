@@ -57,7 +57,7 @@ tidy: ## Tidy the root module and the workspace sums
 go-fix: ## Fail when go fix would change any file of the root module or a nested module
 	@status=0; diff=$$(go fix -diff ./... 2>&1); \
 	if [ -n "$$diff" ]; then echo "$$diff"; status=1; fi; \
-	for module in extensions/sdk piglets/pig-bolt; do \
+	for module in extensions/sdk; do \
 		out=$$(cd $$module && GOWORK=off go fix -diff ./... 2>&1); \
 		if [ -n "$$out" ]; then echo "$$module: $$out"; status=1; fi; \
 	done; exit $$status

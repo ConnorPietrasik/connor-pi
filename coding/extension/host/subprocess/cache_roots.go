@@ -57,13 +57,6 @@ func CurrentCacheEntries(configs []ExtConfig, cacheRoot string) (map[string]stru
 			if err == nil {
 				entry, valid, err = runtimecell.CurrentGoPackedCellEntry(cacheRoot, cell.Key, exts)
 			}
-		case CellStrategyPackedNode:
-			exts, convertErr := cell.NodeExtensions()
-			if convertErr != nil {
-				err = convertErr
-			} else {
-				entry, valid, err = CurrentNodePackedCellEntry(cacheRoot, cell.Key, exts)
-			}
 		}
 		if err != nil {
 			errs = append(errs, err)

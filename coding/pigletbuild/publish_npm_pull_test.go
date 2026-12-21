@@ -139,7 +139,8 @@ func writeNamedNPMPiglet(t *testing.T, name, version, packageJSON string) string
 	root := t.TempDir()
 	files := map[string]string{
 		"pkgs/tools/package.json":               packageJSON,
-		"pkgs/tools/extensions/runner/index.js": "export default function extension(pi) {}\n",
+		"pkgs/tools/extensions/runner/go.mod": "module example.com/runner\n\ngo 1.26\n",
+		"pkgs/tools/extensions/runner/extension.go": "package runner\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n",
 		"LICENSE":                               "MIT\n",
 		name + ".yaml":                          "name: " + name + "\nrelease:\n  version: " + version + "\npackages:\n  tools: local:./pkgs/tools\nextensions:\n  - name: runner\n    origins: [package:tools]\n",
 	}

@@ -53,10 +53,10 @@ func TestAutoloadFalseKeepsALocalFileSource(t *testing.T) {
 
 // upstream: package-manager.ts:1742-1762 dedupePackages keeps the seen index on a project entry with autoload: false, so every user entry for that Package is kept, the repeated one included.
 func TestProjectAutoloadFalseKeepsRepeatedUserEntries(t *testing.T) {
-	files := []string{"work/pkg/extensions/e1.ts", "work/pkg/extensions/e2.ts"}
-	user := `{"packages":[{"source":"../work/pkg","autoload":false,"extensions":["!nothing.ts"]},"../work/pkg"]}`
+	files := []string{"work/pkg/extensions/e1/go.mod", "work/pkg/extensions/e2/go.mod"}
+	user := `{"packages":[{"source":"../work/pkg","autoload":false,"extensions":["!nothing"]},"../work/pkg"]}`
 	_, got := resolveExtensionsForSettings(t, user, `{"packages":[{"source":"../../pkg","autoload":false,"extensions":[]}]}`, files...)
-	if !slices.Equal(got, []string{"work/pkg/extensions/e1.ts", "work/pkg/extensions/e2.ts"}) {
+	if !slices.Equal(got, []string{"work/pkg/extensions/e1", "work/pkg/extensions/e2"}) {
 		t.Fatalf("enabled extensions = %q, want the repeated user entry's resources", got)
 	}
 	// Without the project entry the repeated user entry is ignored: the first, autoload: false, touches nothing.

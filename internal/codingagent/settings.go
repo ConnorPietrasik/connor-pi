@@ -495,7 +495,6 @@ type settingsWire struct {
 	DeviceID                    string                  `json:"deviceId,omitempty"`
 	MaskSecretInput             *bool                   `json:"maskSecretInput,omitempty"`
 	ExtensionsAutoUpgrade       *bool                   `json:"extensionsAutoUpgrade,omitempty"`
-	ExtensionsTypescriptRuntime *string                 `json:"extensionsTypescriptRuntime,omitempty"`
 	Theme                       *string                 `json:"theme,omitempty"`
 	Compaction                  *CompactionSettingsJSON `json:"compaction,omitempty"`
 	BranchSummary               *branchSummaryWire      `json:"branchSummary,omitempty"`
@@ -752,9 +751,6 @@ type Settings struct {
 	// pig additive (D109): Pi loads extension source in process and has no SDK to drift from. Pi's `extensions` setting is an array, so the key cannot nest under it.
 	ExtensionsAutoUpgrade *bool `json:"extensionsAutoUpgrade,omitempty"`
 
-	// ExtensionsTypescriptRuntime names the runtime that runs TypeScript and JavaScript extensions: "node" (the default) or a runtime an extension or Piglet installed into the runtime slot. PIG_TS_RUNTIME overrides it. Global setting only.
-	// pig additive (D19): Pi runs extensions inside its own Node process. Pi's `extensions` setting is an array, so the key cannot nest under it.
-	ExtensionsTypescriptRuntime *string `json:"extensionsTypescriptRuntime,omitempty"`
 
 	// CollapseChangelog shows condensed startup update notices. The /changelog command always shows every released entry.
 	CollapseChangelog    bool `json:"collapseChangelog,omitempty"`
@@ -1116,7 +1112,6 @@ func cloneSettings(s Settings) Settings {
 		DeviceID:                    s.DeviceID,
 		MaskSecretInput:             cloneBoolPtr(s.MaskSecretInput),
 		ExtensionsAutoUpgrade:       cloneBoolPtr(s.ExtensionsAutoUpgrade),
-		ExtensionsTypescriptRuntime: cloneStringPtr(s.ExtensionsTypescriptRuntime),
 		CollapseChangelog:           s.CollapseChangelog,
 		collapseChangelogSet:        s.collapseChangelogSet,
 		ShowCacheMissNotices:        s.ShowCacheMissNotices,
@@ -1176,7 +1171,6 @@ func (s Settings) MarshalJSON() ([]byte, error) {
 		DeviceID:                    s.DeviceID,
 		MaskSecretInput:             s.MaskSecretInput,
 		ExtensionsAutoUpgrade:       s.ExtensionsAutoUpgrade,
-		ExtensionsTypescriptRuntime: s.ExtensionsTypescriptRuntime,
 		Theme:                       s.themeSetting(),
 		Compaction:                  s.Compaction,
 		Retry:                       s.Retry,
@@ -1348,7 +1342,6 @@ func (s *Settings) UnmarshalJSON(data []byte) error {
 	s.DeviceID = w.DeviceID
 	s.MaskSecretInput = w.MaskSecretInput
 	s.ExtensionsAutoUpgrade = w.ExtensionsAutoUpgrade
-	s.ExtensionsTypescriptRuntime = w.ExtensionsTypescriptRuntime
 	s.Theme = ""
 	s.themeEmpty = w.Theme != nil && *w.Theme == ""
 	s.themeNonString = themePresent && !themeIsString
@@ -3462,15 +3455,6 @@ func (sm *SettingsManager) SetBlockImages(blocked bool) error {
 // SetEnabledModels sets the list of enabled models for Ctrl+P cycling.
 func (sm *SettingsManager) SetEnabledModels(patterns []string) error {
 	return sm.UpdateGlobal(func(s *Settings) { s.EnabledModels = patterns })
-}
-
-// GetExtensionsTypescriptRuntime returns the global extensionsTypescriptRuntime setting, or "" when it is unset. A project file cannot set it.
-// pig additive (D19): see Settings.ExtensionsTypescriptRuntime.
-func (sm *SettingsManager) GetExtensionsTypescriptRuntime() string {
-	if runtime := sm.GetGlobalSettings().ExtensionsTypescriptRuntime; runtime != nil {
-		return *runtime
-	}
-	return ""
 }
 
 // GetTerminalScreenWriter returns the global terminal.screenWriter setting, normalized as Settings.GetTerminalScreenWriter does. A project file cannot set it.

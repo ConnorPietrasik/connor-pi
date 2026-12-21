@@ -12,6 +12,34 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
 )
 
+// supersedeHost returns a host with one generation on a manual clock, the peer
+// end the test drives as that generation's process, and a channel that closes
+// when the host's read loop of the connection has ended and handled its end.
+func supersedeHost(t *testing.T, clock *manualLivenessClock) (*Host, *managedExt, net.Conn, <-chan struct{}) {
+	t.Helper()
+	hostEnd, peer := net.Pipe()
+	t.Cleanup(func() { _ = peer.Close() })
+	conn := newConnWithOptions("old", hostEnd, connOptions{Clock: clock, HeartbeatInterval: 2 * time.Second, HeartbeatTimeout: time.Second})
+	conn.Start(t.Context())
+	<-conn.heartbeatReady
+	h := NewHost(t.TempDir())
+	me := withConn(&managedExt{
+		config:     ExtConfig{Name: "old", Path: "/does/not/run"},
+		host:       h,
+		supervisor: NewSupervisor(SupervisorConfig{MaxCrashes: 1, InitialDelay: time.Hour}),
+	}, conn)
+	h.exts["old"] = me
+	handled := make(chan struct{})
+	go func() {
+		defer close(handled)
+		h.handleIncoming(me, conn)
+	}()
+	if err := peer.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	return h, me, peer, handled
+}
+
 // NotifyReportError (Pi 18e99051be24, runtime.reportError): the host reports what a connection sends as one of that extension's errors, and drops a report
 // from a generation a reload replaced and a malformed one without ending the connection.
 

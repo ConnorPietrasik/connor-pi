@@ -20,34 +20,34 @@ func TestResolveExtensionSourcesExposesThePackageChangelogPath(t *testing.T) {
 		{
 			name: "manifest changelogPath",
 			files: map[string]string{
-				"package.json":      `{"name":"changelog-manifest-package","pi":{"extensions":["src/index.ts"],"changelogPath":"docs/CHANGELOG.md"}}`,
-				"src/index.ts":      "export default function() {}",
+				"package.json":      `{"name":"changelog-manifest-package","pi":{"extensions":["src"],"changelogPath":"docs/CHANGELOG.md"}}`,
+				"src/go.mod":        "module example.com/src\n\ngo 1.26\n",
 				"docs/CHANGELOG.md": changelog,
 			},
-			want: "docs/CHANGELOG.md", ext: "src/index.ts",
+			want: "docs/CHANGELOG.md", ext: "src",
 		},
 		{
 			name:  "CHANGELOG.md by convention",
-			files: map[string]string{"extensions/index.ts": "export default function() {}", "CHANGELOG.md": changelog},
-			want:  "CHANGELOG.md", ext: "extensions/index.ts",
+			files: map[string]string{"extensions/hello/go.mod": "module example.com/hello\n\ngo 1.26\n", "CHANGELOG.md": changelog},
+			want:  "CHANGELOG.md", ext: "extensions/hello",
 		},
 		{
 			name: "pi manifest that only declares changelogPath still auto-discovers",
 			files: map[string]string{
 				"package.json":        `{"name":"changelog-only-manifest-package","pi":{"changelogPath":"CHANGELOG.md"}}`,
-				"extensions/index.ts": "export default function() {}",
+				"extensions/hello/go.mod": "module example.com/hello\n\ngo 1.26\n",
 				"CHANGELOG.md":        changelog,
 			},
-			want: "CHANGELOG.md", ext: "extensions/index.ts",
+			want: "CHANGELOG.md", ext: "extensions/hello",
 		},
 		{
 			name: "changelogPath outside the package root is ignored",
 			files: map[string]string{
-				"package.json": `{"name":"unsafe-changelog-package","pi":{"extensions":["src/index.ts"],"changelogPath":"../CHANGELOG.md"}}`,
-				"src/index.ts": "export default function() {}",
+				"package.json": `{"name":"unsafe-changelog-package","pi":{"extensions":["src"],"changelogPath":"../CHANGELOG.md"}}`,
+				"src/go.mod": "module example.com/src\n\ngo 1.26\n",
 				"CHANGELOG.md": "## [1.0.0]\n\n- Fallback should not be used",
 			},
-			want: "", ext: "src/index.ts",
+			want: "", ext: "src",
 		},
 	}
 	for _, tc := range cases {

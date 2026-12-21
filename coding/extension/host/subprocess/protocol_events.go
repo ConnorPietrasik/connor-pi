@@ -110,7 +110,7 @@ func (h *Host) bindNativeRealm(conn *Conn, me *managedExt) (string, error) {
 	return id, nil
 }
 
-// routeEventBus makes the Host registry the bus of every realm. A session with one node realm keeps that realm's in-heap EventEmitter until a native realm first subscribes or emits; the in-heap listeners then move to the registry in their EventEmitter order. Node realms spawned afterwards start routed.
+// routeEventBus makes the Host registry the bus of every realm.
 func (h *Host) routeEventBus(ctx context.Context) {
 	b := &h.eventBus
 	b.routeMu.Lock()
@@ -118,46 +118,8 @@ func (h *Host) routeEventBus(ctx context.Context) {
 	b.mu.Lock()
 	b.initLocked()
 	b.routed = true
-	var migrate []*managedExt
-	for process, me := range b.local {
-		if conn := me.connection(); conn == nil || conn.closed.Load() {
-			continue
-		}
-		delete(b.local, process)
-		migrate = append(migrate, me)
-	}
-	b.mu.Unlock()
-	for _, me := range migrate {
-		if err := h.migrateEventBus(ctx, me); err != nil {
-			reportEventBusError("migrate", err)
-		}
-	}
-	b.mu.Lock()
 	b.routeDone = true
 	b.mu.Unlock()
-}
-
-// joinRoutedBus moves a registered Node realm onto the Host registry when routeEventBus switched the registry on while the realm was spawned in-heap but had no connection yet, so routeEventBus could not migrate it. Pi has one EventEmitter per loader (event-bus.ts:12-33), so that realm's listeners must hear native emits too.
-func (h *Host) joinRoutedBus(ctx context.Context, me *managedExt) {
-	if !me.inNodeRealm() {
-		return
-	}
-	b := &h.eventBus
-	b.routeMu.Lock()
-	defer b.routeMu.Unlock()
-	process := processIdentity(me)
-	b.mu.Lock()
-	late := b.routed && b.local[process] != nil
-	if late {
-		delete(b.local, process)
-	}
-	b.mu.Unlock()
-	if !late {
-		return
-	}
-	if err := h.migrateEventBus(context.WithoutCancel(ctx), me); err != nil {
-		reportEventBusError("migrate", err)
-	}
 }
 
 // nodeJSONView returns JSON.stringify of a node emitter's payload. A primitive is its own JSON; an object is read in the realm that owns it, once per native listener.

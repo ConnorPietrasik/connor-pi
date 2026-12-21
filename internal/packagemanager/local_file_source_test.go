@@ -48,8 +48,11 @@ func TestLocalDirectoryPackageSourceHasAPackageRoot(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "extensions"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	entry := filepath.Join(root, "extensions", "hello.ts")
-	if err := os.WriteFile(entry, []byte("export default function () {}\n"), 0o644); err != nil {
+	entry := filepath.Join(root, "extensions", "hello")
+	if err := os.MkdirAll(entry, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(entry, "go.mod"), []byte("module example.com/hello\n\ngo 1.26\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := sm.SetPackages([]codingagent.PackageSource{{Source: root}}); err != nil {

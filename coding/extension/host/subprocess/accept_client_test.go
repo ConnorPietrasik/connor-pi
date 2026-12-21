@@ -14,14 +14,14 @@ import (
 
 // extensionListener listens the way a host does for one extension process and
 // returns the address its runner connects to.
-func extensionListener(t *testing.T, node bool) (net.Listener, string) {
+func extensionListener(t *testing.T) (net.Listener, string) {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "pl")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	ln, address, err := ListenExtension(filepath.Join(dir, "e.sock"), node)
+	ln, address, err := ListenExtension(filepath.Join(dir, "e.sock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,15 +32,11 @@ func extensionListener(t *testing.T, node bool) (net.Listener, string) {
 // reportAndExit is what a Node runner whose factory failed does to the host:
 // it connects, writes one frame, and closes the connection. Its process then
 // exits.
-func reportAndExit(t *testing.T, address string, node bool, frame string) {
+func reportAndExit(t *testing.T, address string, frame string) {
 	t.Helper()
 	var client io.WriteCloser
 	var err error
-	if node && runtime.GOOS == "windows" {
-		client, err = os.OpenFile(address, os.O_RDWR, 0)
-	} else {
-		client, err = net.Dial("unix", address)
-	}
+	client, err = net.Dial("unix", address)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,9 +57,7 @@ func exitedProcess() <-chan struct{} {
 
 func eachListenerKind(t *testing.T, run func(t *testing.T, node bool)) {
 	t.Helper()
-	for _, node := range []bool{false, true} {
-		t.Run(fmt.Sprintf("node=%t", node), func(t *testing.T) { run(t, node) })
-	}
+	run(t, false)
 }
 
 // A runner that reported its factory's error and exited has already connected,
@@ -93,8 +87,8 @@ func TestAwaitConnectionHonorsAConnectionMadeBeforeTheExit(t *testing.T) {
 				}
 				// Repeats cover both orders of the host's Accept and the exit watcher.
 				for range 50 {
-					ln, address := extensionListener(t, node)
-					reportAndExit(t, address, node, frame)
+					ln, address := extensionListener(t)
+					reportAndExit(t, address, frame)
 					host := &Host{acceptGate: gate(ln)}
 					conn, outcome, err := host.awaitConnection(t.Context(), ln, exitedProcess())
 					if outcome != acceptConnected || err != nil {
@@ -116,7 +110,7 @@ func TestAwaitConnectionReportsAProcessThatExitedWithoutConnecting(t *testing.T)
 	t.Parallel()
 	eachListenerKind(t, func(t *testing.T, node bool) {
 		for range 20 {
-			ln, _ := extensionListener(t, node)
+			ln, _ := extensionListener(t)
 			conn, outcome, err := (&Host{}).awaitConnection(t.Context(), ln, exitedProcess())
 			if outcome != acceptProcessExited || err != nil || conn != nil {
 				t.Fatalf("awaitConnection = %v, %v, %v; want the process exit", conn, outcome, err)
@@ -130,7 +124,7 @@ func TestAwaitConnectionReportsAProcessThatExitedWithoutConnecting(t *testing.T)
 func TestAwaitConnectionEndsWhenTheProcessExitsWhileWaiting(t *testing.T) {
 	t.Parallel()
 	eachListenerKind(t, func(t *testing.T, node bool) {
-		ln, _ := extensionListener(t, node)
+		ln, _ := extensionListener(t)
 		exited := make(chan struct{})
 		type result struct {
 			conn    net.Conn
@@ -152,7 +146,7 @@ func TestAwaitConnectionEndsWhenTheProcessExitsWhileWaiting(t *testing.T) {
 func TestAwaitConnectionReturnsTheConnectionOfALiveProcess(t *testing.T) {
 	t.Parallel()
 	eachListenerKind(t, func(t *testing.T, node bool) {
-		ln, address := extensionListener(t, node)
+		ln, address := extensionListener(t)
 		type result struct {
 			conn    net.Conn
 			outcome acceptOutcome
@@ -163,7 +157,7 @@ func TestAwaitConnectionReturnsTheConnectionOfALiveProcess(t *testing.T) {
 			conn, outcome, err := (&Host{}).awaitConnection(t.Context(), ln, make(chan struct{}))
 			done <- result{conn, outcome, err}
 		}()
-		reportAndExit(t, address, node, "register")
+		reportAndExit(t, address, "register")
 		got := <-done
 		if got.outcome != acceptConnected || got.err != nil {
 			t.Fatalf("awaitConnection = %+v; want the connection", got)
@@ -175,7 +169,7 @@ func TestAwaitConnectionReturnsTheConnectionOfALiveProcess(t *testing.T) {
 func TestAwaitConnectionEndsWhenTheCallerCancels(t *testing.T) {
 	t.Parallel()
 	eachListenerKind(t, func(t *testing.T, node bool) {
-		ln, _ := extensionListener(t, node)
+		ln, _ := extensionListener(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error, 1)
 		go func() {
@@ -196,7 +190,7 @@ func TestAwaitConnectionEndsWhenTheCallerCancels(t *testing.T) {
 func TestAwaitConnectionReportsAListenerThatFailed(t *testing.T) {
 	t.Parallel()
 	eachListenerKind(t, func(t *testing.T, node bool) {
-		ln, _ := extensionListener(t, node)
+		ln, _ := extensionListener(t)
 		done := make(chan acceptOutcome, 1)
 		go func() {
 			_, outcome, _ := (&Host{}).awaitConnection(t.Context(), ln, make(chan struct{}))

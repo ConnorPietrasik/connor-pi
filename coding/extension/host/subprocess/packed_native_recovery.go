@@ -36,7 +36,7 @@ func (p *packedProcessState) nativeMembers() []nativeMember {
 // nativeCulprit is the member the process's crash trace names, or "" when it names none or more than one, or when the process did not end the way that trace
 // says: waitErr is what the process's wait returned.
 func (p *packedProcessState) nativeCulprit(waitErr error) string {
-	if p.node || len(p.members) == 0 {
+	if len(p.members) == 0 {
 		return ""
 	}
 	members := p.nativeMembers()
@@ -351,7 +351,6 @@ func (h *Host) recoverNativeProcess(failed *packedProcessState, culprit, reason 
 		return
 	}
 	cells := h.planCells(configs)
-	h.planEventBus(ctx, cells)
 	var replacement []stagedManagedExt
 	h.stageCellsInOrder(ctx, cells, func(cell CellSpec, outcome stageOutcome, err error) {
 		outcomes, failures := h.isolateCellFailure(ctx, cell, nil, outcome, err)

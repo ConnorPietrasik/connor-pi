@@ -258,7 +258,8 @@ func TestValidateRejectsNonPortableDevContainer(t *testing.T) {
 func TestFindMemberUsesPathAndSkillIdentity(t *testing.T) {
 	root := t.TempDir()
 	extensionDir := filepath.Join(root, "extensions", "trace")
-	writeTestFile(t, filepath.Join(extensionDir, "index.js"), "export default function extension(pi) {}\n")
+	writeTestFile(t, filepath.Join(extensionDir, "go.mod"), "module example.com/trace\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(extensionDir, "extension.go"), "package dist\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n")
 	skillDir := filepath.Join(root, "skills", "directory-name")
 	writeTestFile(t, filepath.Join(skillDir, "SKILL.md"), "---\nname: review\ndescription: Review code\n---\n# Review\n")
 
@@ -266,7 +267,7 @@ func TestFindMemberUsesPathAndSkillIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := FindMember(resources, Extensions, "trace"); err != nil || got != filepath.Join(extensionDir, "index.js") {
+	if got, err := FindMember(resources, Extensions, "trace"); err != nil || got != extensionDir {
 		t.Fatalf("extension member = %q, %v", got, err)
 	}
 	if got, err := FindMember(resources, Skills, "review"); err != nil || got != skillDir {
@@ -284,7 +285,7 @@ func TestFindMemberRejectsAmbiguousIdentity(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"pkg","pi":{"extensions":["one/duplicate","two/duplicate"]}}`)
 	for _, parent := range []string{"one", "two"} {
-		writeTestFile(t, filepath.Join(root, parent, "duplicate", "index.js"), "export default function extension(pi) {}\n")
+		writeTestFile(t, filepath.Join(root, parent, "duplicate", "go.mod"), "module example.com/"+parent+"\n\ngo 1.26\n")
 	}
 	resources, err := Discover(root)
 	if err != nil {
@@ -341,7 +342,7 @@ func TestDiscoverMergesPiAndPigPluginManifests(t *testing.T) {
 	writeTestFile(t, filepath.Join(root, "package.json"), `{
   "name": "pkg",
   "pi": {
-    "extensions": ["./ext/index.ts"],
+    "extensions": ["./ext"],
     "skills": ["skills/alpha"],
     "prompts": ["docs/*.md", "!docs/private.md"],
     "themes": ["themes/*.json"]
@@ -353,7 +354,7 @@ func TestDiscoverMergesPiAndPigPluginManifests(t *testing.T) {
   "agents": "agents/",
   "mcpServers": ".mcp.json"
 }`)
-	writeTestFile(t, filepath.Join(root, "ext", "index.ts"), "export default {};\n")
+	writeTestFile(t, filepath.Join(root, "ext", "go.mod"), "module example.com/ext\n\ngo 1.26\n")
 	writeTestFile(t, filepath.Join(root, "docs", "public.md"), "# public\n")
 	writeTestFile(t, filepath.Join(root, "docs", "private.md"), "# private\n")
 	writeTestFile(t, filepath.Join(root, "docs", "nested", "ignored.md"), "# nested\n")
@@ -368,7 +369,7 @@ func TestDiscoverMergesPiAndPigPluginManifests(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "ext", "index.ts"))
+	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "ext"))
 	if slices.Contains(resources.ExtensionEntries, root) {
 		t.Fatalf("package root should not be auto-added as extension: %v", resources.ExtensionEntries)
 	}
@@ -386,8 +387,8 @@ func TestDiscoverPigPluginAugmentationOverridesSharedPluginKind(t *testing.T) {
 	root := t.TempDir()
 	shared := filepath.Join(root, "extensions", "shared")
 	pig := filepath.Join(root, "extensions", "pig")
-	writeTestFile(t, filepath.Join(shared, "index.js"), "export default function extension(pi) {}\n")
-	writeTestFile(t, filepath.Join(pig, "index.js"), "export default function extension(pi) {}\n")
+	writeTestFile(t, filepath.Join(shared, "go.mod"), "module example.com/shared\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(pig, "go.mod"), "module example.com/pig\n\ngo 1.26\n")
 	writeTestFile(t, filepath.Join(root, "plugin.json"), `{"extensions":["extensions/shared"]}`)
 	writeTestFile(t, filepath.Join(root, ".pig-plugin", "plugin.json"), `{"extensions":["extensions/pig"]}`)
 
@@ -395,14 +396,15 @@ func TestDiscoverPigPluginAugmentationOverridesSharedPluginKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertContains(t, resources.ExtensionEntries, filepath.Join(pig, "index.js"))
-	assertNotContains(t, resources.ExtensionEntries, filepath.Join(shared, "index.js"))
+	assertContains(t, resources.ExtensionEntries, pig)
+	assertNotContains(t, resources.ExtensionEntries, shared)
 }
 
 func TestDiscoverUsesConventionalDirectories(t *testing.T) {
 	root := t.TempDir()
 	extensionDir := filepath.Join(root, "extensions", "trace")
-	writeTestFile(t, filepath.Join(extensionDir, "index.js"), "export default function extension(pi) {}\n")
+	writeTestFile(t, filepath.Join(extensionDir, "go.mod"), "module example.com/trace\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(extensionDir, "extension.go"), "package dist\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n")
 	writeTestFile(t, filepath.Join(root, "skills", "review", "SKILL.md"), "# review\n")
 	writeTestFile(t, filepath.Join(root, "prompts", "review.md"), "# prompt\n")
 	writeTestFile(t, filepath.Join(root, "themes", "dark.json"), `{}`)
@@ -413,7 +415,7 @@ func TestDiscoverUsesConventionalDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertContains(t, resources.ExtensionEntries, filepath.Join(extensionDir, "index.js"))
+	assertContains(t, resources.ExtensionEntries, extensionDir)
 	assertContains(t, resources.SkillDirs, filepath.Join(root, "skills", "review"))
 	assertContains(t, resources.PromptFiles, filepath.Join(root, "prompts", "review.md"))
 	assertContains(t, resources.ThemeFiles, filepath.Join(root, "themes", "dark.json"))
@@ -426,8 +428,8 @@ func TestDiscoverUsesConventionalDirectories(t *testing.T) {
 // ships skills/mcp-scripting, which only its resources_discover handler adds.
 func TestDiscoverPiManifestLoadsNoUndeclaredKind(t *testing.T) {
 	root := t.TempDir()
-	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"adapter","pi":{"extensions":["./index.ts"]}}`)
-	writeTestFile(t, filepath.Join(root, "index.ts"), "export default function extension(pi) {}\n")
+	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"adapter","pi":{"extensions":["./ext"]}}`)
+	writeTestFile(t, filepath.Join(root, "ext", "go.mod"), "module example.com/ext\n\ngo 1.26\n")
 	writeTestFile(t, filepath.Join(root, "skills", "mcp-scripting", "SKILL.md"), "# scripting\n")
 	writeTestFile(t, filepath.Join(root, "prompts", "review.md"), "# prompt\n")
 	writeTestFile(t, filepath.Join(root, "themes", "dark.json"), `{}`)
@@ -436,7 +438,7 @@ func TestDiscoverPiManifestLoadsNoUndeclaredKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "index.ts"))
+	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "ext"))
 	if len(resources.SkillDirs) != 0 || len(resources.PromptFiles) != 0 || len(resources.ThemeFiles) != 0 {
 		t.Fatalf("undeclared kinds loaded: skills %v prompts %v themes %v", resources.SkillDirs, resources.PromptFiles, resources.ThemeFiles)
 	}
@@ -861,11 +863,12 @@ func TestValidateConfiguredForStartupResolvesEachEnabledExtensionOnce(t *testing
 func TestStartupAcceptsPiPackageResourceShapes(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"pkg","pi":{`+
-		`"extensions":["./dist/index.js","./gone.js"],`+
+		`"extensions":["./dist","./gone.js"],`+
 		`"skills":["./skills","./no-skills"],`+
 		`"prompts":["./prompts","./no-prompts"],`+
 		`"themes":["./themes","./no-themes"]}}`)
-	writeTestFile(t, filepath.Join(root, "dist", "index.js"), "export default function (pi) {}\n")
+	writeTestFile(t, filepath.Join(root, "dist", "go.mod"), "module example.com/dist\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(root, "dist", "extension.go"), "package dist\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n")
 	for _, skill := range []string{"ast-grep", "lsp-navigation"} {
 		writeTestFile(t, filepath.Join(root, "skills", skill, "SKILL.md"), "---\nname: "+skill+"\ndescription: d\n---\n")
 	}
@@ -886,7 +889,7 @@ func TestStartupAcceptsPiPackageResourceShapes(t *testing.T) {
 	}
 
 	resources, _, issues, err := ValidateConfiguredForStartupWithResolver(root, nil, func(string) (extsource.Definition, error) {
-		return extsource.Definition{Language: "node", Form: extsource.Factory}, nil
+		return extsource.Definition{Language: "go", Form: extsource.Factory}, nil
 	})
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("startup refused a Package upstream accepts: issues = %#v, err = %v", issues, err)
@@ -903,14 +906,14 @@ func TestStartupAcceptsPiPackageResourceShapes(t *testing.T) {
 // manifest, PiG's conventional directories still apply.
 func TestPiManifestPackageSkipsPigConventionDirectories(t *testing.T) {
 	root := t.TempDir()
-	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"pkg","pi":{"extensions":["./pi-extension/index.js"],"skills":["./skills"]}}`)
-	writeTestFile(t, filepath.Join(root, "pi-extension", "index.js"), "export default function (pi) {}\n")
+	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"pkg","pi":{"extensions":["./pi-extension"],"skills":["./skills"]}}`)
+	writeTestFile(t, filepath.Join(root, "pi-extension", "go.mod"), "module example.com/pi-extension\n\ngo 1.26\n")
 	writeTestFile(t, filepath.Join(root, "skills", "one", "SKILL.md"), "---\nname: one\ndescription: d\n---\n")
 	writeTestFile(t, filepath.Join(root, "hooks", "claude-codex-hooks.json"), `{"hooks":{"SubagentStart":[{"hooks":[{"type":"command","command":"node hooks/x.js"}]}]}}`)
 	writeTestFile(t, filepath.Join(root, "mcp", "servers.json"), `{"mcpServers":{}}`)
 
 	resources, _, issues, err := ValidateConfiguredForStartupWithResolver(root, nil, func(string) (extsource.Definition, error) {
-		return extsource.Definition{Language: "node", Form: extsource.Factory}, nil
+		return extsource.Definition{Language: "go", Form: extsource.Factory}, nil
 	})
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("startup refused a Package upstream loads: issues = %#v, err = %v", issues, err)
@@ -927,60 +930,6 @@ func TestPiManifestPackageSkipsPigConventionDirectories(t *testing.T) {
 	}
 }
 
-// Upstream resolveExtensionEntries loads each existing entry an extension
-// directory's Pi manifest declares as its own extension, falls back to the
-// index when none exists, and loads nothing when neither exists. PiG used to
-// return the directory itself, which then failed to resolve to one entry.
-func TestDiscoverAutomaticLoadsEachDeclaredEntryOfAnExtensionDirectory(t *testing.T) {
-	dir := t.TempDir()
-	extension := "export default function extension(pi) {}\n"
-	two := filepath.Join(dir, "two")
-	writeTestFile(t, filepath.Join(two, "package.json"), `{"pi":{"extensions":["./a.ts","./b.js","./gone.ts"]}}`)
-	writeTestFile(t, filepath.Join(two, "a.ts"), extension)
-	writeTestFile(t, filepath.Join(two, "b.js"), extension)
-	fallback := filepath.Join(dir, "fallback")
-	writeTestFile(t, filepath.Join(fallback, "package.json"), `{"pi":{"extensions":["./gone.ts"]}}`)
-	writeTestFile(t, filepath.Join(fallback, "index.ts"), extension)
-	missing := filepath.Join(dir, "missing")
-	writeTestFile(t, filepath.Join(missing, "package.json"), `{"pi":{"extensions":["./gone.ts"]}}`)
-	writeTestFile(t, filepath.Join(missing, "main.ts"), extension)
-
-	got := DiscoverAutomatic(dir, Extensions)
-	want := []string{filepath.Join(fallback, "index.ts"), filepath.Join(two, "a.ts"), filepath.Join(two, "b.js")}
-	if !slices.Equal(got, want) {
-		t.Fatalf("DiscoverAutomatic = %v, want %v", got, want)
-	}
-}
-
-// A Package's pi.extensions directory entry expands the way upstream
-// collectAutoExtensionEntries does: every .ts/.js file and every subdirectory
-// entry is its own extension, and a directory without entries yields none.
-func TestDiscoverExpandsPiManifestDirectoryEntries(t *testing.T) {
-	root := t.TempDir()
-	extension := "export default function extension(pi) {}\n"
-	writeTestFile(t, filepath.Join(root, "package.json"), `{"pi":{"extensions":["./extensions","./empty"]}}`)
-	writeTestFile(t, filepath.Join(root, "extensions", "alpha.ts"), extension)
-	writeTestFile(t, filepath.Join(root, "extensions", "beta.js"), extension)
-	writeTestFile(t, filepath.Join(root, "extensions", "gamma", "index.ts"), extension)
-	writeTestFile(t, filepath.Join(root, "extensions", ".hidden.ts"), extension)
-	writeTestFile(t, filepath.Join(root, "extensions", "notes.md"), "notes\n")
-	writeTestFile(t, filepath.Join(root, "empty", "README.md"), "nothing here\n")
-
-	resources, err := Discover(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
-		filepath.Join(root, "extensions", "alpha.ts"),
-		filepath.Join(root, "extensions", "beta.js"),
-		filepath.Join(root, "extensions", "gamma", "index.ts"),
-	}
-	if !slices.Equal(resources.ExtensionEntries, want) {
-		t.Fatalf("ExtensionEntries = %v, want %v", resources.ExtensionEntries, want)
-	}
-}
-
-// Pi's validateDescription limits description.length, a count of UTF-16 units, to 1024: a 600-character CJK description is 1800 bytes and valid, 513 astral characters are 1026 units and invalid.
 func TestAgentPluginsV1DescriptionLimitCountsUTF16Units(t *testing.T) {
 	cases := []struct {
 		name        string

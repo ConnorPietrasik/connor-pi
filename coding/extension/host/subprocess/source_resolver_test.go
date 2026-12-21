@@ -143,35 +143,6 @@ func TestResolveExtConfigBuildsLinkedGoFactoryInTargetWorkspace(t *testing.T) {
 	}
 }
 
-// TestResolveExtConfigPacksNodeFactoryByDefault pins N8's intentional
-// default: a conventional Node factory (a default export, whether resolved
-// for a project-discovered extension or a `-e` command-line path -
-// ResolveExtConfig is the exact resolver pig's `-e` handling uses,
-// coding/cli/configured_resources.go's pathToExtConfigs) packs into the
-// session's one shared Node cell, matching Go/Rust/Python factories. This
-// mirrors upstream: Pi's cli/args.ts merges a `-e`/`--extension` path into
-// the same extension list as every other discovered extension with no
-// special isolation, and loader.ts loads that whole list into its single
-// process. Before N8, every Node factory defaulted to Isolation: "isolated"
-// (one process each); this test used to pin that old default under the name
-// TestResolveExtConfigKeepsNodeFactoryIsolated. definition.Packable stays
-// false for node regardless: that field also drives Piglet Binary
-// fusibility, which Node components never support (D19); packing and
-// fusibility are separate questions. The standalone/exact-executable form
-// (a shebang script, not a factory) is unaffected and still isolated - see
-// TestResolveExtConfigMapsExactExecutableToStandalone.
-func TestResolveExtConfigPacksNodeFactoryByDefault(t *testing.T) {
-	root := t.TempDir()
-	writeResolverFile(t, filepath.Join(root, "index.js"), "export default function extension(pi) {}\n")
-	config, definition, err := ResolveExtConfig(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.RuntimeLanguage != "node" || config.EntrypointKind != "factory" || config.Isolation != "shared-ok" || definition.Packable {
-		t.Fatalf("node config/definition = %#v / %#v", config, definition)
-	}
-}
-
 func TestResolveExtConfigMapsExactExecutableToStandalone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "standalone")
 	writeResolverFile(t, path, "binary")

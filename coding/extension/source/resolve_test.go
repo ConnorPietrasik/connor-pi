@@ -36,24 +36,6 @@ func TestResolveConventionalForms(t *testing.T) {
 				return root
 			},
 		},
-		{
-			name: "node factory stays isolated", language: "node", form: Factory,
-			prepare: func(t *testing.T, root string) string {
-				writeSourceTestFile(t, filepath.Join(root, "index.js"), "export default function extension(pi) {}\n")
-				return root
-			},
-		},
-		{
-			name: "node executable standalone", language: "node", form: Standalone,
-			prepare: func(t *testing.T, root string) string {
-				path := filepath.Join(root, "run.mjs")
-				writeSourceTestFile(t, path, "#!/usr/bin/env node\n")
-				if err := os.Chmod(path, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				return path
-			},
-		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -96,25 +78,10 @@ func TestResolveRejectsAmbiguousAndNonstandardFactories(t *testing.T) {
 		want    string
 	}{
 		{
-			name: "multiple languages", want: "multiple extension languages",
-			prepare: func(t *testing.T, root string) {
-				writeSourceTestFile(t, filepath.Join(root, "go.mod"), "module example.com/x\n")
-				writeSourceTestFile(t, filepath.Join(root, "package.json"), `{"name":"x"}`)
-			},
-		},
-		{
 			name: "go nonstandard", want: "func Extension() *sdk.Extension",
 			prepare: func(t *testing.T, root string) {
 				writeSourceTestFile(t, filepath.Join(root, "go.mod"), "module example.com/x\n")
 				writeSourceTestFile(t, filepath.Join(root, "extension.go"), "package x\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\nfunc NewExtension() *sdk.Extension { return nil }\n")
-			},
-		},
-		{
-			name: "node multiple package entries", want: "resolves to 2 entrypoints",
-			prepare: func(t *testing.T, root string) {
-				writeSourceTestFile(t, filepath.Join(root, "package.json"), `{"pi":{"extensions":["one.js","two.js"]}}`)
-				writeSourceTestFile(t, filepath.Join(root, "one.js"), "export default function one(pi) {}\n")
-				writeSourceTestFile(t, filepath.Join(root, "two.js"), "export default function two(pi) {}\n")
 			},
 		},
 	}
@@ -186,148 +153,6 @@ func TestResolveGoFactoryRejectsUnrelatedExtensionType(t *testing.T) {
 	}
 }
 
-// Upstream imports the module and reads its default export; it never scans the
-// text. Bundled (`export { x as default }`) and CommonJS entries resolve as
-// factories, and the Node runtime reports a module without a default export.
-func TestResolveNodeEntriesWithoutLiteralExportDefault(t *testing.T) {
-	for _, tc := range []struct {
-		name, file, source string
-		manifest           string
-	}{
-		{name: "bundled export list", file: "dist/index.js", manifest: `{"pi":{"extensions":["./dist"]}}`,
-			source: "var index_default = function(pi) {};\nexport {\n  index_default as default,\n  helper\n};\n"},
-		{name: "commonjs", file: "index.js", source: "module.exports = function (pi) {};\n"},
-		{name: "no default export", file: "index.js", source: "export function extension(pi) {}\n"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			if tc.manifest != "" {
-				writeSourceTestFile(t, filepath.Join(root, "package.json"), tc.manifest)
-			}
-			writeSourceTestFile(t, filepath.Join(root, tc.file), tc.source)
-			def, err := Resolve(root)
-			if err != nil {
-				t.Fatalf("Resolve: %v", err)
-			}
-			want := tc.file
-			if def.Language != "node" || def.Form != Factory || def.Entrypoint != filepath.Join(root, want) {
-				t.Fatalf("Resolve = %+v, want node factory at %s", def, want)
-			}
-		})
-	}
-}
-
-// A directory named in package.json "pi.extensions" expands as upstream Pi's
-// package manager expands it (collectAutoExtensionEntries in
-// core/package-manager.ts): the directory's own pi.extensions, else index.ts,
-// else index.js, else its .ts and .js files and subdirectory entries. The
-// runtime imports a file; Node refuses a directory import.
-func TestResolveNodeManifestDirectoryEntries(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		files map[string]string
-		want  []string
-		err   string
-	}{
-		{name: "index.js", files: map[string]string{"dist/index.js": "", "dist/chunk.js": ""}, want: []string{"dist/index.js"}},
-		{name: "index.ts before index.js", files: map[string]string{"dist/index.ts": "", "dist/index.js": ""}, want: []string{"dist/index.ts"}},
-		{name: "nested manifest before index", files: map[string]string{
-			"dist/package.json": "\ufeff{\"pi\":{\"extensions\":[\"./main.js\",\"./absent.js\"]}}", "dist/main.js": "", "dist/index.js": "",
-		}, want: []string{"dist/main.js"}},
-		{name: "no index: the directory's single file", files: map[string]string{"dist/tool.js": "", "dist/notes.md": "", "dist/.hidden.js": ""}, want: []string{"dist/tool.js"}},
-		{name: "no index: ignored files and node_modules skipped", files: map[string]string{
-			"dist/tool.ts": "", "dist/gen.js": "", "dist/.gitignore": "gen.js\n", "dist/node_modules/dep/index.js": "",
-		}, want: []string{"dist/tool.ts"}},
-		{name: "no index: a subdirectory's index", files: map[string]string{"dist/sub/index.js": "", "dist/empty/readme.md": ""}, want: []string{"dist/sub/index.js"}},
-		{name: "no index: several files", files: map[string]string{"dist/a.js": "", "dist/b.ts": ""}, err: "resolves to 2 entrypoints"},
-		{name: "no entry at all", files: map[string]string{"dist/readme.md": ""}, err: "no extension entry file"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			writeSourceTestFile(t, filepath.Join(root, "package.json"), `{"pi":{"extensions":["./dist"]}}`)
-			writeSourceTestFile(t, filepath.Join(root, "index.js"), "export default function root(pi) {}\n")
-			for name, content := range tc.files {
-				writeSourceTestFile(t, filepath.Join(root, filepath.FromSlash(name)), content)
-			}
-			entries, _, declared, err := NodeManifestEntries(root)
-			if err != nil || !declared {
-				t.Fatalf("NodeManifestEntries: declared=%t err=%v", declared, err)
-			}
-			def, err := Resolve(root)
-			if tc.err != "" {
-				if err == nil || !strings.Contains(err.Error(), tc.err) {
-					t.Fatalf("Resolve error = %v (entries %v), want %q", err, entries, tc.err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("Resolve: %v", err)
-			}
-			want := make([]string, 0, len(tc.want))
-			for _, name := range tc.want {
-				want = append(want, filepath.Join(root, filepath.FromSlash(name)))
-			}
-			if !slices.Equal(entries, want) || def.Entrypoint != want[0] {
-				t.Fatalf("entries = %v, Entrypoint = %s, want %v", entries, def.Entrypoint, want)
-			}
-		})
-	}
-}
-
-// A "pi.extensions" entry may name a directory that upstream keeps as the
-// extension path, such as "./" naming the package itself
-// (@plannotator/pi-extension). Upstream loader.ts imports that path with
-// jiti 2.7.0, which resolves a directory to <dir><ext>, then <dir>/index<ext>
-// over .js, .mjs, .cjs, .ts, .tsx, .mts, .cts, .mtsx, .ctsx, and then as
-// require.resolve does through package.json "main". Node's own import refuses
-// a directory, so the runtime is given the file jiti would load (probed on
-// jiti 2.7.0 from Pi 0.87.1's dependencies).
-func TestResolveNodeDirectoryEntryImportsAsJiti(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		files map[string]string
-		want  string
-		err   string
-	}{
-		{name: "index.ts", files: map[string]string{"index.ts": ""}, want: "index.ts"},
-		{name: "index.js before index.ts", files: map[string]string{"index.ts": "", "index.js": ""}, want: "index.js"},
-		{name: "index.mjs before index.ts", files: map[string]string{"index.ts": "", "index.mjs": ""}, want: "index.mjs"},
-		{name: "index.cjs before index.ts", files: map[string]string{"index.ts": "", "index.cjs": ""}, want: "index.cjs"},
-		{name: "index.mts", files: map[string]string{"index.mts": ""}, want: "index.mts"},
-		{name: "index before main", files: map[string]string{"package.json": `{"main":"lib/x.js","pi":{"extensions":["./"]}}`, "lib/x.js": "", "index.js": ""}, want: "index.js"},
-		{name: "main without index", files: map[string]string{"package.json": `{"main":"lib/x.ts","pi":{"extensions":["./"]}}`, "lib/x.ts": ""}, want: "lib/x.ts"},
-		{name: "main without extension", files: map[string]string{"package.json": `{"main":"lib/x","pi":{"extensions":["./"]}}`, "lib/x.js": ""}, want: "lib/x.js"},
-		{name: "nothing to import", files: map[string]string{"readme.md": ""}, err: "cannot be imported"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			writeSourceTestFile(t, filepath.Join(root, "package.json"), `{"pi":{"extensions":["./"]}}`)
-			for name, content := range tc.files {
-				writeSourceTestFile(t, filepath.Join(root, filepath.FromSlash(name)), content)
-			}
-			def, err := Resolve(root)
-			if tc.err != "" {
-				if err == nil || !strings.Contains(err.Error(), tc.err) {
-					t.Fatalf("Resolve error = %v, want %q", err, tc.err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("Resolve: %v", err)
-			}
-			if want := filepath.Join(root, filepath.FromSlash(tc.want)); def.Entrypoint != want {
-				t.Fatalf("Entrypoint = %s, want %s", def.Entrypoint, want)
-			}
-		})
-	}
-}
-
-// Upstream package-manager.ts collectAutoExtensionEntries stats a symbolic
-// link and treats a linked directory as a directory, and collectFilesFromPaths
-// stats each manifest entry the same way. A Go extension selected through a
-// directory link (extensions/x -> ../x/extension) resolves exactly like its
-// target, under the selected path. filepath.WalkDir does not traverse a link
-// used as its root, so the factory and main scans saw no sources.
 func TestResolveGoModuleThroughDirectoryLink(t *testing.T) {
 	for _, tc := range []struct {
 		name, file, source string

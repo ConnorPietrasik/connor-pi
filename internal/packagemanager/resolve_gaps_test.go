@@ -106,8 +106,8 @@ func TestResolveValidatesEntriesAppliesProjectTrustAndOrdersBuiltinsLast(t *test
 		t.Fatal(err)
 	}
 
-	writeResolveFile(t, filepath.Join(agentDir, "extensions", "user.ts"), "export default function() {}")
-	writeResolveFile(t, filepath.Join(codingagent.ProjectConfigDir(cwd), "extensions", "project.ts"), "export default function() {}")
+	writeResolveFile(t, filepath.Join(agentDir, "extensions", "user", "go.mod"), "module example.com/user\n\ngo 1.26\n")
+	writeResolveFile(t, filepath.Join(codingagent.ProjectConfigDir(cwd), "extensions", "project", "go.mod"), "module example.com/project\n\ngo 1.26\n")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	writeResolveFile(t, filepath.Join(home, ".agents", "skills", "home-skill", "SKILL.md"), "---\nname: home-skill\ndescription: d\n---\nContent")
@@ -125,7 +125,7 @@ func TestResolveValidatesEntriesAppliesProjectTrustAndOrdersBuiltinsLast(t *test
 			t.Errorf("builtin metadata = %+v", r.Metadata)
 		}
 	}
-	if got := strings.Join(paths, ","); !strings.HasSuffix(got, ",builtin:mcp") || !strings.Contains(got, "user.ts") || !strings.Contains(got, "project.ts") {
+	if got := strings.Join(paths, ","); !strings.HasSuffix(got, ",builtin:mcp") || !strings.Contains(got, "user") || !strings.Contains(got, "project") {
 		t.Errorf("extensions = %s, want the ambient ones first and builtin:mcp last", got)
 	}
 	if findResolved(resolved.Skills, "home-skill/SKILL.md") == nil {
@@ -137,7 +137,7 @@ func TestResolveValidatesEntriesAppliesProjectTrustAndOrdersBuiltinsLast(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if findResolved(untrusted.Extensions, "project.ts") != nil || findResolved(untrusted.Extensions, "user.ts") == nil {
+	if findResolved(untrusted.Extensions, "project") != nil || findResolved(untrusted.Extensions, "user") == nil {
 		t.Errorf("untrusted extensions = %+v, want the user's and none of the Project's", untrusted.Extensions)
 	}
 }
@@ -221,7 +221,7 @@ func TestResolveInstallsAMissingGitPackageIntoItsConfiguredScope(t *testing.T) {
 	gitConfig := filepath.Join(t.TempDir(), "gitconfig")
 	writeResolveFile(t, gitConfig, "[url \"file://"+filepath.ToSlash(remote)+"\"]\n insteadOf = https://fixture.invalid/owner/repo\n")
 	t.Setenv("GIT_CONFIG_GLOBAL", gitConfig)
-	writeResolveFile(t, filepath.Join(remote, "extensions", "main.ts"), "export default function() {}")
+	writeResolveFile(t, filepath.Join(remote, "extensions", "main", "go.mod"), "module example.com/main\n\ngo 1.26\n")
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init"}} {
 		cmd := exec.CommandContext(t.Context(), "git", args...)
 		cmd.Dir = remote
@@ -250,7 +250,7 @@ func TestResolveInstallsAMissingGitPackageIntoItsConfiguredScope(t *testing.T) {
 		if project {
 			want, scope = filepath.Join(codingagent.ProjectConfigDir(cwd), "git"), "project"
 		}
-		r := findResolved(resolved.Extensions, "extensions/main.ts")
+		r := findResolved(resolved.Extensions, "extensions/main")
 		if r == nil || !strings.HasPrefix(r.Path, want+string(filepath.Separator)) || r.Metadata.Scope != scope {
 			t.Errorf("project=%v: extension = %+v, want one below %s with scope %s", project, r, want, scope)
 		}

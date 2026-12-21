@@ -183,14 +183,14 @@ func TestHostEventBusEmitCallSettlesAfterEveryListenerRealm(t *testing.T) {
 			h := NewHost(t.TempDir())
 			t.Cleanup(func() { h.Shutdown("test done") })
 			emitterConn, emitterPeer := wiredPipeConn(t, h, "emitter")
-			emitter := withConn(&managedExt{config: ExtConfig{Name: "emitter"}, host: h, nodeRealm: true}, emitterConn)
+			emitter := withConn(&managedExt{config: ExtConfig{Name: "emitter"}, host: h}, emitterConn)
 			h.runCall(emitter, emitterConn, "hello", &CallPayload{Method: callXrefHello, Args: []byte(`{"realm":"re"}`)}, nil)
 			readFramed(t, emitterPeer)
 			var served []<-chan dispatchArgs
 			for i, behaviour := range test.listeners {
 				name := string(rune('a' + i))
 				conn, side := wiredPipeConn(t, h, "listener-"+name)
-				member := withConn(&managedExt{config: ExtConfig{Name: "listener-" + name}, host: h, nodeRealm: true}, conn)
+				member := withConn(&managedExt{config: ExtConfig{Name: "listener-" + name}, host: h}, conn)
 				h.runCall(member, conn, "hello", &CallPayload{Method: callXrefHello, Args: []byte(`{"realm":"r` + name + `"}`)}, nil)
 				readFramed(t, side)
 				h.runCall(member, conn, "on", &CallPayload{Method: callEventsOn, Args: []byte(`{"channel":"ch","handlerId":"` + name + `"}`)}, nil)

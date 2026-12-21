@@ -72,30 +72,6 @@ func TestPlanCellsPreservesConfiguredCellAndMemberOrder(t *testing.T) {
 	}
 }
 
-// Node factories share a process across native cells. Ordered admission, rather than separate processes, preserves the configured factory order (TestNodeCellInterleavedGoFactoryKeepsOrderAndBus).
-func TestPlanCellsKeepsNodeGroupAcrossInterleavedIsolatedCell(t *testing.T) {
-	middle := packableConfig("go-mid-isolated", "hmid")
-	middle.Isolation = "isolated"
-	configs := []ExtConfig{
-		packableNodeConfig("node-a", "hnode-a"),
-		middle,
-		packableNodeConfig("node-c", "hnode-c"),
-	}
-	cells := PlanCells(configs, nil)
-	if len(cells) != 2 {
-		t.Fatalf("cells = %+v, want one Node cell and one isolated native cell", cells)
-	}
-	if cells[0].Strategy != CellStrategyPackedNode || !slices.Equal(cellExtNames(cells[0]), []string{"node-a", "node-c"}) {
-		t.Fatalf("first cell = %+v, want both Node members", cells[0])
-	}
-	if cells[1].Strategy != CellStrategyIsolated || cells[1].Extensions[0].Name != "go-mid-isolated" {
-		t.Fatalf("second cell = %+v, want the isolated middle extension", cells[1])
-	}
-	if cells[0].Order != 0 || cells[1].Order != 1 {
-		t.Fatalf("cell admission starts = %d, %d, want 0, 1", cells[0].Order, cells[1].Order)
-	}
-}
-
 func TestPlanCellsDoesNotPackNonFactoryOrStrictIsolation(t *testing.T) {
 	factory := packableConfig("factory", "hf")
 	strict := packableConfig("strict", "hs")

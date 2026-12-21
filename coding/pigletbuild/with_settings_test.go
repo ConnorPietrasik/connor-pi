@@ -101,7 +101,10 @@ func TestAC55BinaryBakePreservesPackageAliasesThroughResolution(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: commit\ndescription: Commit style\n---\n\nUse package commit style."), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(extensionDir, "index.js"), []byte("export default function extension(pi) {}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(extensionDir, "go.mod"), []byte("module example.com/ask\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extensionDir, "extension.go"), []byte("package ask\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pigletPath := filepath.Join(root, "piglet.yaml")

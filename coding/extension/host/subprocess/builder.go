@@ -38,7 +38,7 @@ type BuildResult struct {
 	BinaryPath string // path to the built (or cached) binary
 	Cached     bool   // true if cache hit: no rebuild needed
 	Hash       string // source content hash used for the cache key
-	Language   string // detected build type (go | rust | node)
+	Language   string // detected build type
 }
 
 // Builder handles automatic compilation and caching of source-based extensions.
@@ -108,8 +108,6 @@ func NewBuilderWithConfigRoot(cacheDir, configRoot string) *Builder {
 //
 // Detection:
 //   - go.mod present → Go extension (go build)
-
-//   - package.json / *.ts / *.js → Node/TypeScript extension (launcher script)
 //
 // The binary is cached at <cacheDir>/<name>-<hash>. If the hash matches an
 // existing cached binary, no build occurs (instant startup).
@@ -135,12 +133,6 @@ func (b *Builder) BuildContext(ctx context.Context, name, srcDir string) (*Build
 	buildType, err := detectBuildType(srcDir)
 	if err != nil {
 		return nil, err
-	}
-	if buildType == "node" {
-		// pig additive (D92): a Piglet that strips node-extensions reports it before any cache work.
-		if err := nodeRuntimeUnavailable(); err != nil {
-			return nil, err
-		}
 	}
 	// reuseOnly returns a published entry, or nil without building or waiting.
 	build := func(reuseOnly bool) (*BuildResult, error) {
@@ -177,8 +169,7 @@ func (b *Builder) BuildContext(ctx context.Context, name, srcDir string) (*Build
 		// take a per-digest lock, so exactly one compiles and the rest reuse the
 		// published binary instead of racing on a shared cache path.
 		finalDir := filepath.Join(b.cacheDir, fileNameComponent(name)+"-"+hash)
-		// A Node launcher keeps a sibling <bin>.runtime/ tree next to the launcher;
-		// every other build type publishes a single self-contained binary.
+		// Every build type publishes a single self-contained binary.
 		if reuseOnly {
 			entry, ok := runtimecell.ReusePublishedArtifact(finalDir, runtimecell.EntryIdentity{InputDigest: hash, Artifact: extensionArtifactName, Language: buildType})
 			if !ok || !fileExists(filepath.Join(finalDir, sdkFingerprintFile)) {
@@ -188,9 +179,6 @@ func (b *Builder) BuildContext(ctx context.Context, name, srcDir string) (*Build
 		}
 		artifactName := extensionArtifactName
 		var keepAlso []string
-		if buildType == "node" {
-			keepAlso = []string{artifactName + ".runtime"}
-		}
 		entry, err := runtimecell.PublishArtifact(ctx, finalDir, artifactName, hash, buildType, func(scratch string) (string, error) {
 			// Preflight the compiler toolchain before announcing a build, so a
 			// toolchain-less host gets actionable guidance instead of an opaque exec
@@ -206,15 +194,11 @@ func (b *Builder) BuildContext(ctx context.Context, name, srcDir string) (*Build
 				if err := buildGo(ctx, filepath.Dir(b.cacheDir), srcDir, out, stagedSDK); err != nil {
 					return "", err
 				}
-			case "node":
-				if err := buildNode(ctx, b.cacheDir, srcDir, out); err != nil {
-					return "", fmt.Errorf("node launcher: %w", err)
-				}
 			}
 			// The compiler read the sources after the hash, past the wait for a peer's build and through its own compile. A
 			// source edited since is compiled into an artifact its digest does not describe, which the cache would serve for
-			// the original source once the edit is reverted. A Node launcher bakes no source.
-			if buildType != "node" {
+			// the original source once the edit is reverted.
+			{
 				if err := sourceUnchanged(srcDir, buildType, stamp); err != nil {
 					return "", err
 				}
@@ -266,21 +250,15 @@ func (b *Builder) needsStagedSDK(srcDir, buildType string) bool {
 }
 
 // detectBuildType determines the build system from a source path.
-// src may be a directory (Go/Rust/Node package) or a direct .ts/.js file.
+// src may be a directory (Go package) or a direct source file.
 func detectBuildType(src string) (string, error) {
 	if info, err := os.Stat(src); err == nil && !info.IsDir() {
-		if isNodeSourcePath(src) {
-			return "node", nil
-		}
 		return "", fmt.Errorf("cannot detect build type in %s: unsupported source file", src)
 	}
 	if _, err := os.Stat(filepath.Join(src, "go.mod")); err == nil {
 		return "go", nil
 	}
-	if hasNodeSource(src) {
-		return "node", nil
-	}
-	return "", fmt.Errorf("cannot detect build type in %s: need go.mod, package.json, or a .ts/.js entrypoint", src)
+	return "", fmt.Errorf("cannot detect build type in %s: need go.mod", src)
 }
 
 // sourceUnchanged reports an error when the source files of srcDir no longer hash to the stamp read before the build. Nothing is
@@ -319,26 +297,11 @@ func hashSourceDirStamped(src, buildType string) (digest, stamp string, err erro
 	s := sha256.New()
 	mix := func(b []byte) { h.Write(b); s.Write(b) }
 	mix([]byte(buildType))
-	if buildType == "node" {
-		// Node launchers embed the absolute entrypoint path. Include the
-		// lexical source path so a moved checkout cannot reuse a stale
-		// wrapper that points at the previous location. Source bytes and
-		// relative dependencies are read from the resolved physical root.
-		mix([]byte(lexicalRoot))
-		mix([]byte(nodeRuntimeVersion))
-		mix([]byte(nodeLauncherFormat))
-		// The embedded runtime's digest: changes to runtime.mjs, cli.mjs,
-		// the loader, or any shim invalidate cached launchers without
-		// requiring a manual nodeRuntimeVersion bump.
-		mix(nodeRuntimeDigest())
-	}
 
 	var exts []string
 	switch buildType {
 	case "go":
 		exts = []string{".go", ".mod", ".sum"}
-	case "node":
-		exts = []string{".ts", ".js", ".mjs", ".cjs", ".json"}
 	}
 
 	info, err := os.Stat(src)
@@ -694,8 +657,6 @@ func sdkSourceExts(buildType string) []string {
 		return []string{".py", ".toml", ".lock"}
 	case "lisp":
 		return []string{".lisp", ".asd"}
-	case "node":
-		return []string{".js", ".mjs", ".cjs", ".ts", ".json"}
 	}
 	return []string{".go", ".mod", ".sum"}
 }
@@ -791,14 +752,6 @@ func sdkStampsMatch(root string, exts []string, files []sdkFileStamp) bool {
 // the toolchain or run the extension from a Piglet Binary or prebuilt package, which
 // ship a compiled binary and need no toolchain. Unknown build types are a no-op.
 func ensureBuildToolchain(ctx context.Context, buildType string) error {
-	if buildType == "node" {
-		// pig additive (D19): a process that requests another TypeScript runtime checks Node only when a launch falls back to it.
-		if !typeScriptBuildNeedsNode() {
-			return nodeRuntimeUnavailable()
-		}
-		_, err := ensureNodeRuntime(ctx)
-		return err
-	}
 	return missingCompiler(buildType)
 }
 
@@ -1145,4 +1098,9 @@ func hasLispSource(dir string) bool {
 		}
 	}
 	return false
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

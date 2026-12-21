@@ -132,8 +132,9 @@ func TestPromptAndThemeDirectoriesFollowUpstreamCollection(t *testing.T) {
 // additive and so is skipped for such a package, whatever the overlay holds.
 func TestPiManifestIgnoresVendorPluginOverlays(t *testing.T) {
 	root := t.TempDir()
-	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"pkg","pi":{"extensions":["./ext/index.js"]}}`)
-	writeTestFile(t, filepath.Join(root, "ext", "index.js"), "export default function extension(pi) {}\n")
+	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"pkg","pi":{"extensions":["./ext"]}}`)
+	writeTestFile(t, filepath.Join(root, "ext", "go.mod"), "module example.com/ext\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(root, "ext", "extension.go"), "package ext\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n")
 	writeTestFile(t, filepath.Join(root, ".claude-plugin", "plugin.json"), `{
   "name": "pkg",
   "author": {"name": "someone"},
@@ -157,7 +158,7 @@ func TestPiManifestIgnoresVendorPluginOverlays(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		assertContains(t, resources.ExtensionEntries, filepath.Join(root, "ext", "index.js"))
+		assertContains(t, resources.ExtensionEntries, filepath.Join(root, "ext"))
 		if len(resources.SkillDirs)+len(resources.HookFiles)+len(resources.MCPFiles)+len(resources.AgentFiles) != 0 {
 			t.Fatalf("%s loaded overlay resources: %+v", name, resources)
 		}
@@ -219,36 +220,17 @@ func TestClaudePluginInlineConfigurationDoesNotFailLoad(t *testing.T) {
 func TestExtensionDirectoryFollowsSymlinksAndIgnoreFiles(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"pkg","pi":{"extensions":["./extensions"]}}`)
-	writeTestFile(t, filepath.Join(root, "shared", "linked.ts"), "export default function extension(pi) {}\n")
-	writeTestFile(t, filepath.Join(root, "extensions", "kept.ts"), "export default function extension(pi) {}\n")
-	writeTestFile(t, filepath.Join(root, "extensions", "skipped.ts"), "export default function extension(pi) {}\n")
-	writeTestFile(t, filepath.Join(root, "extensions", ".gitignore"), "skipped.ts\n")
-	testenv.Symlink(t, filepath.Join(root, "shared", "linked.ts"), filepath.Join(root, "extensions", "linked.ts"))
+	writeTestFile(t, filepath.Join(root, "shared", "linked", "go.mod"), "module example.com/linked\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(root, "extensions", "kept", "go.mod"), "module example.com/kept\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(root, "extensions", "skipped", "go.mod"), "module example.com/skipped\n\ngo 1.26\n")
+	writeTestFile(t, filepath.Join(root, "extensions", ".gitignore"), "skipped\n")
+	testenv.Symlink(t, filepath.Join(root, "shared", "linked"), filepath.Join(root, "extensions", "linked"))
 
 	resources, err := Discover(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "extensions", "kept.ts"))
-	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "extensions", "linked.ts"))
-	assertNotContains(t, resources.ExtensionEntries, filepath.Join(root, "extensions", "skipped.ts"))
-}
-
-// A directory extension and its own index entry are one extension (pi-web-access
-// declares both "dist" and "dist/index.js").
-func TestFindMemberTreatsDirectoryAndIndexEntryAsOneExtension(t *testing.T) {
-	root := t.TempDir()
-	dist := filepath.Join(root, "dist")
-	index := filepath.Join(dist, "index.js")
-	resources := Resources{ExtensionEntries: []string{dist, index}}
-	got, err := FindMember(resources, Extensions, "dist")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != index {
-		t.Fatalf("FindMember = %q, want %q", got, index)
-	}
-	if err := validateUniqueMemberNames(resources, Extensions); err != nil {
-		t.Fatalf("duplicate check: %v", err)
-	}
+	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "extensions", "kept"))
+	assertContains(t, resources.ExtensionEntries, filepath.Join(root, "extensions", "linked"))
+	assertNotContains(t, resources.ExtensionEntries, filepath.Join(root, "extensions", "skipped"))
 }

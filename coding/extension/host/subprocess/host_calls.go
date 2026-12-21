@@ -420,9 +420,6 @@ func (h *Host) runCallWithContext(me *managedExt, conn *Conn, callID string, cal
 			}
 			return
 		}
-	} else if !h.acceptsNodeGeneration(me) {
-		refuseReferences()
-		return
 	}
 	// A command-only session action through a context that is not a command context (an event, a tool, a shortcut: Pi's createContext() object lacks the member) is refused before it can replace the session under the emit that made it. The kind is the SDK's, sent with the call from the context the call is made through, not the live request's: a context kept past its request is the same context. A call without the mark is not from a command context.
 	if commandOnlyCall(call.Method) && !call.CommandContext {
@@ -503,8 +500,6 @@ func (h *Host) runCallWithContext(me *managedExt, conn *Conn, callID string, cal
 	case call.Method == CallYield:
 		// The hold ended above (endSyncRunHold); the call carries nothing else.
 		result = &CallResultPayload{}
-	case me.facetBridge != nil && (call.Method == "facet.host" || call.Method == "facet.host.sync"):
-		result, err = me.facetBridge.handleCall(callCtx, call)
 	case call.Method == CallRegisterTool:
 		result, err = h.handleToolRegistration(callCtx, me, conn, call)
 	case call.Method == CallRegisterDeclaration:

@@ -10,8 +10,8 @@ func TestCommandFlightsSuspendPerCommand(t *testing.T) {
 	h := NewHost(t.TempDir())
 	var counts []int
 	h.SetCommandSuspendHandler(func(n int) { counts = append(counts, n) })
-	first := h.beginCommandFlight(&managedExt{nodeRuntime: true})
-	second := h.beginCommandFlight(&managedExt{nodeRuntime: true})
+	first := h.beginCommandFlight(&managedExt{})
+	second := h.beginCommandFlight(&managedExt{})
 	h.beginCommandFlight(&managedExt{})
 
 	h.setCommandSuspended(first, true)
@@ -39,12 +39,12 @@ func TestCommandFlightsSuspendPerCommand(t *testing.T) {
 		t.Fatal("a suspended session_shutdown handler did not release the held responses")
 	}
 	h.FlushCommands()
-	if want := []int{1, 2}; !slices.Equal(counts, want) {
-		t.Fatalf("suspended counts after the checkpoint = %v, want %v: the native command runs at the checkpoint and the second Node command has not been reported", counts, want)
+	if want := []int{1, 3}; !slices.Equal(counts, want) {
+		t.Fatalf("suspended counts after the checkpoint = %v, want %v: every unanswered command runs at the checkpoint", counts, want)
 	}
 	h.endCommandFlight(second)
 	h.endCommandFlight(first)
-	if want := []int{1, 2, 1}; !slices.Equal(counts, want) {
+	if want := []int{1, 3, 2, 1}; !slices.Equal(counts, want) {
 		t.Fatalf("suspended counts after commands returned = %v, want %v", counts, want)
 	}
 }
@@ -54,7 +54,7 @@ func TestCommandFlightAnsweredIsNotSuspendedUntilHeld(t *testing.T) {
 	h := NewHost(t.TempDir())
 	var counts []int
 	h.SetCommandSuspendHandler(func(n int) { counts = append(counts, n) })
-	flight := h.beginCommandFlight(&managedExt{nodeRuntime: true})
+	flight := h.beginCommandFlight(&managedExt{})
 	h.setCommandSuspended(flight, true)
 	h.setCommandAnswered(flight)
 	h.setCommandHeld(flight, true)
@@ -74,14 +74,11 @@ func TestDrainCheckpointCountsDialogWaitsFromHostCalls(t *testing.T) {
 	concurrent := h.beginCommandFlight(&managedExt{})
 	answered := h.beginCommandFlight(&managedExt{})
 	late := h.beginCommandFlight(&managedExt{})
-	nodeExt := &managedExt{nodeRuntime: true}
-	node := h.beginCommandFlight(nodeExt)
 	h.setHostCall(dialog, true, 1)
 	h.setHostCall(concurrent, true, 1)
 	h.setHostCall(concurrent, false, 1)
 	h.setHostCall(answered, true, 1)
 	h.setCommandAnswered(answered)
-	h.setHostCall(node, true, 1)
 	if len(counts) != 0 {
 		t.Fatalf("suspended counts before the checkpoint = %v, want none: a dialog alone suspends nothing", counts)
 	}
@@ -106,39 +103,9 @@ func TestDrainCheckpointCountsDialogWaitsFromHostCalls(t *testing.T) {
 	if want := []int{1, 2, 3, 2, 3}; !slices.Equal(counts, want) {
 		t.Fatalf("suspended counts with a held response = %v, want %v", counts, want)
 	}
-	h.setCommandDrained(node)
-	if want := []int{1, 2, 3, 2, 3, 4}; !slices.Equal(counts, want) {
-		t.Fatalf("suspended counts after the Node command's own process drained = %v, want %v", counts, want)
-	}
 }
 
 // A Node process that reported its own loop drained cannot answer its unanswered commands, before the loop-drain checkpoint too: the report does not end the host, and the flush checkpoint reads the same count. An answered command counts only while its response is held.
-func TestCommandsDrainedProcessCountsItsUnansweredCommands(t *testing.T) {
-	h := NewHost(t.TempDir())
-	var counts []int
-	h.SetCommandSuspendHandler(func(n int) { counts = append(counts, n) })
-	ext := &managedExt{nodeRuntime: true}
-	other := h.beginCommandFlight(&managedExt{nodeRuntime: true})
-	first := h.beginCommandFlight(ext)
-	second := h.beginCommandFlight(ext)
-	h.setCommandAnswered(second)
-	h.setCommandDrained(first)
-	h.setCommandDrained(second)
-	if want := []int{1}; !slices.Equal(counts, want) {
-		t.Fatalf("suspended counts = %v, want %v: the unanswered command of the drained process only", counts, want)
-	}
-	if h.draining {
-		t.Fatal("a commands report took the loop-drain checkpoint")
-	}
-	h.setCommandHeld(second, true)
-	h.endCommandFlight(first)
-	h.endCommandFlight(other)
-	if want := []int{1, 2, 1}; !slices.Equal(counts, want) {
-		t.Fatalf("suspended counts = %v, want %v", counts, want)
-	}
-}
-
-// runtime_quit_yield is Pi's exit at the stdout flush, so it applies the flush checkpoint and does not take the loop-drain checkpoint: a native command that is still running counts suspended, whichever of the flush and the yield comes first.
 func TestQuitYieldKeepsTheFlushCheckpoint(t *testing.T) {
 	h := NewHost(t.TempDir())
 	var counts []int
@@ -146,18 +113,18 @@ func TestQuitYieldKeepsTheFlushCheckpoint(t *testing.T) {
 	h.beginCommandFlight(&managedExt{})
 	handled := 0
 	h.SetRuntimeDrainHandler(func() { handled++ })
-	h.applyRuntimeDrain(&managedExt{nodeRuntime: true}, notifyRuntimeQuitYield)
+	h.applyRuntimeDrain(&managedExt{}, notifyRuntimeQuitYield)
 	if handled != 1 || !slices.Equal(counts, []int{1}) {
 		t.Fatalf("handler ran %d times, suspended counts = %v, want once and [1]", handled, counts)
 	}
 	if h.draining {
 		t.Fatal("a quit yield took the loop-drain checkpoint")
 	}
-	h.applyRuntimeDrain(&managedExt{nodeRuntime: true}, notifyRuntimeCommandsDrained)
+	h.applyRuntimeDrain(&managedExt{}, notifyRuntimeCommandsDrained)
 	if handled != 1 {
 		t.Fatal("a commands report ran the host's drain handler")
 	}
-	h.applyRuntimeDrain(&managedExt{nodeRuntime: true}, notifyRuntimeDrained)
+	h.applyRuntimeDrain(&managedExt{}, notifyRuntimeDrained)
 	if handled != 2 || !h.draining {
 		t.Fatalf("handler ran %d times, draining = %v, want the loop-drain checkpoint", handled, h.draining)
 	}

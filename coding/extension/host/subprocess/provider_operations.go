@@ -269,7 +269,7 @@ func (p *nativeProviderProxy) operations(carrier *extension.NativeProvider) {
 //
 // upstream: loader.ts:217-218, agent-session-services.ts:157-169
 func (h *Host) queueLoadedProvider(me *managedExt, conn *Conn, provider ProviderDecl, cfg extension.ProviderConfig) error {
-		h.attachProviderOperations(me, provider, &cfg)
+	h.attachProviderOperations(me, provider, &cfg)
 	var withdrawRecord func()
 	if h.uiBridge != nil {
 		withdrawRecord = h.uiBridge.RecordProviderRegistration(provider.Name, provider.Config)

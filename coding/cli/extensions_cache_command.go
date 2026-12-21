@@ -22,9 +22,6 @@ func runExtensionsCommand(args []string) int {
 	if len(args) == 0 || args[0] != "extensions" {
 		return -1
 	}
-	if len(args) >= 2 && args[1] == "runtime" {
-		return runExtensionsRuntime(context.Background(), args[2:], os.Stdout, os.Stderr)
-	}
 	if len(args) < 3 || args[1] != "cache" {
 		printExtensionsCacheHelp()
 		return 2

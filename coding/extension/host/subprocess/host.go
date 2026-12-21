@@ -17,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Pi-in-Go/PiG/coding/extension/host/tsruntime"
 	"github.com/Pi-in-Go/PiG/internal/codingagent/timings"
 	"github.com/Pi-in-Go/PiG/internal/configroot"
 	"github.com/Pi-in-Go/PiG/internal/handleryield"
@@ -44,7 +43,6 @@ import (
 
 // ExtConfig describes a subprocess extension to load.
 type ExtConfig struct {
-	nodeRecoveryGroup string
 	// Name is the extension's identifier (must match the name in register).
 	Name string
 
@@ -366,12 +364,6 @@ type Host struct {
 	// builder handles auto-compilation of source-based extensions.
 	builder *Builder
 
-	// A successful Node preflight is stable for this Host's environment and
-	// applies to every Node extension it starts.
-	nodeRuntimeMu    sync.Mutex
-	nodeRuntimeReady bool
-	tsRuntimes       typeScriptRuntimes
-
 	// uiBridge handles extension→host UI calls and widget pushes.
 	uiBridge *UIBridge
 	// earlyBridge answers the load-time model stream of a Host that has no UI bridge, see SetEarlyModelStream.
@@ -420,15 +412,12 @@ type Host struct {
 	toolRendererResolutionsClosed bool
 	toolRendererResolutions       sync.WaitGroup
 
-	// transitionMu serializes startup, explicit reload and crash recovery. Node recovery owns a cancellable host lifetime and drains before Shutdown returns.
+	// transitionMu serializes startup, explicit reload and crash recovery. Recovery owns a cancellable host lifetime and drains before Shutdown returns.
 	transitionMu    sync.Mutex
 	recoveryContext context.Context
 	recoveryCancel  context.CancelFunc
-	nodeFaults      map[string]string
 	// nativeFaults names the packed Go or Lisp members whose own code ended a shared process, with the reason: they run isolated from then on. transitionMu owns it.
 	nativeFaults map[string]string
-	nodeGroups   map[string]string
-	nodeCrashes  map[string]int
 
 	// quarantinedCells records packed cells that crashed; PlanCells fissions a
 	// quarantined key back to isolated subprocesses.
@@ -659,19 +648,17 @@ type managedExt struct {
 	messageUpdates messageUpdateStream
 	// toolUpdates are the tool_execution_update payloads it last received, one for each tool call (tool_update_delta.go).
 	toolUpdates  toolUpdateStreams
-	facetBridge  *FacetBridge
 	pendingReady *Envelope
 	// earlyOwnsThinkingRuns is an ownThinkingRuns call that arrived before the registration built the Extension; Host.mu guards it.
 	// pig additive (D214)
 	earlyOwnsThinkingRuns *bool
-	nodeEntry             string
 	replacement           atomic.Pointer[managedExt]
 	config                ExtConfig
 	host                  *Host
 	supervisor            *Supervisor
 	// conn is the current connection. Only setConnLocked stores it, and only while holding Host.mu, so a Host.mu holder reads a stable value; every other reader loads it once through connection() and keeps that snapshot for the whole operation.
 	conn atomic.Pointer[Conn]
-	// procMu guards the process handle, the context the process was started under, the link to the process the extension runs in and the kind of that process: proc, processTree, cmd, exitedCh, cancel, parentCtx, share, procOwner, nodeRuntime and nodeRealm. An automatic restart replaces them in startExt while a stop, a crash handler, a status reader, a reader of the process's identity or a handler call that asks whether the host stopped the extension (stoppedByOwner) can run. cancel and parentCtx change together (setStartContext) and are used only through setStartContext, ownerContext, ownerEnded, cancelStart and releaseStart. The handle and the link are cleared together (clearProcess) and joined together (joinProcess), so a reader never pairs the handle of one process with the link of another; the link is read through processShare, processOwner and processLink, and the kind through hostsNodeRuntime and inNodeRealm. It is a leaf lock, never held while calling out: a reader copies the value under it and uses the copy after.
+	// procMu guards the process handle, the context the process was started under, the link to the process the extension runs in and the kind of that process: proc, processTree, cmd, exitedCh, cancel, parentCtx, share and procOwner. An automatic restart replaces them in startExt while a stop, a crash handler, a status reader, a reader of the process's identity or a handler call that asks whether the host stopped the extension (stoppedByOwner) can run. cancel and parentCtx change together (setStartContext) and are used only through setStartContext, ownerContext, ownerEnded, cancelStart and releaseStart. The handle and the link are cleared together (clearProcess) and joined together (joinProcess), so a reader never pairs the handle of one process with the link of another; the link is read through processShare, processOwner and processLink, and the link through processShare and processOwner. It is a leaf lock, never held while calling out: a reader copies the value under it and uses the copy after.
 	procMu      sync.Mutex
 	proc        *os.Process
 	processTree *processTree
@@ -682,12 +669,9 @@ type managedExt struct {
 	// share counts the extensions hosted by this isolated Node process, which Pi's loader re-invokes factories in across reloads. procOwner is the extension that spawned that process, nil when me spawned it or runs alone.
 	share     *processShare
 	procOwner *managedExt
-	// nodeRuntime reports an isolated extension hosted by the Node runtime; a packed one reports through packedProcess.node. nodeRealm reports that its process is one xref realm.
-	nodeRuntime bool
-	nodeRealm   bool
-	waitErr     error                // Process exit status; read only after <-exitedCh (channel close synchronizes)
-	reapedAt    time.Time            // When the reaper finished; read only after <-exitedCh (channel close synchronizes)
-	ext         *extension.Extension // Set by the first registration, under Host.mu, before the extension is published; a restart adopts into it (adoptRestartedExtension) and never stores it again
+	waitErr   error                // Process exit status; read only after <-exitedCh (channel close synchronizes)
+	reapedAt  time.Time            // When the reaper finished; read only after <-exitedCh (channel close synchronizes)
+	ext       *extension.Extension // Set by the first registration, under Host.mu, before the extension is published; a restart adopts into it (adoptRestartedExtension) and never stores it again
 	// registered is the registration the extension's process last sent. Every adoption replaces it whole (setRegistration); readers go through registration.
 	registered atomic.Pointer[registeredState]
 	// commands counts the command requests running on this generation, so a reload that replaces it waits for them (retireGeneration).
@@ -717,20 +701,20 @@ type managedExt struct {
 	// from an older generation is not trusted.
 	runtimeStateGen atomic.Uint64
 	// pushedStateEpoch is the hostStateEpoch the last state this extension received began at, a completed push or a ready payload: every change up to it is in that state.
-	pushedStateEpoch   atomic.Uint64
-	providerNames      []string
-	mcpServerNames     []string          // MCP servers this extension registered, guarded by Host.mu
-	virtualModels      []VirtualModelRef // virtual models this extension registered, guarded by Host.mu
-	stderrLogPath      string
-	stderrLog          *processStderrLog
-	sockPath           string               // This generation's own socket path, listened on at its start and removed by its stop; no other generation holds it
-	packedCellKey      string               // Non-empty when hosted by a packed runtime cell
-	packedProcess      *packedProcessState  // Shared process authority for packed-member sockets.
-	shuttingDown       atomic.Bool          // True when graceful shutdown was initiated
-	inProcServe        func(net.Conn) error // Non-nil for a fused in-process extension (D31)
-	releaseLiveness    func()               // Releases heartbeat ownership for live provider state.
-	livenessOwnerMu    sync.Mutex
-	cacheLease         *runtimecell.UsageLease
+	pushedStateEpoch atomic.Uint64
+	providerNames    []string
+	mcpServerNames   []string          // MCP servers this extension registered, guarded by Host.mu
+	virtualModels    []VirtualModelRef // virtual models this extension registered, guarded by Host.mu
+	stderrLogPath    string
+	stderrLog        *processStderrLog
+	sockPath         string               // This generation's own socket path, listened on at its start and removed by its stop; no other generation holds it
+	packedCellKey    string               // Non-empty when hosted by a packed runtime cell
+	packedProcess    *packedProcessState  // Shared process authority for packed-member sockets.
+	shuttingDown     atomic.Bool          // True when graceful shutdown was initiated
+	inProcServe      func(net.Conn) error // Non-nil for a fused in-process extension (D31)
+	releaseLiveness  func()               // Releases heartbeat ownership for live provider state.
+	livenessOwnerMu  sync.Mutex
+	cacheLease       *runtimecell.UsageLease
 	// shareReleased is set once me gave back the reference it holds on its process share (releaseShare).
 	shareReleased atomic.Bool
 	// lingerHold is set while me holds a reference on its packed cell's process: as a lingering generation (packedProcessState.holdForLinger), or as a generation whose running command keeps the process until the command returns (holdProcessForRunningCommand).
@@ -926,55 +910,6 @@ func (h *Host) Invalidate(message string) {
 	h.mu.Unlock()
 	for _, conn := range conns {
 		_ = conn.Send(&Envelope{Type: MsgNotify, Notify: &NotifyPayload{Method: NotifyInvalidate, Args: args}})
-	}
-}
-
-// notifyReloadStarted sends NotifyReloadStarted to every connected Node generation. Reload calls it before it admits a replacement generation to a running process's control channel, which a Node runtime waiting in place for the host's next step would not read. Other runtimes have no such wait.
-func (h *Host) notifyReloadStarted() {
-	h.mu.Lock()
-	conns := make([]*Conn, 0, len(h.exts))
-	for _, me := range h.exts {
-		if conn := me.connection(); conn != nil && me.inNodeRealm() {
-			conns = append(conns, conn)
-		}
-	}
-	h.mu.Unlock()
-	for _, conn := range conns {
-		_ = conn.Send(&Envelope{Type: MsgNotify, Notify: &NotifyPayload{Method: NotifyReloadStarted}})
-	}
-}
-
-// forwardLoopTurned queues NotifyLoopTurned on every connection of every Node runtime process other than from's, and answers from with NotifyLoopTurnTaken once each of those connections took the turn or closed (loopTurns). from's read loop calls it before it reads the next frame, such as the response of the handler that turned the loop, so each recipient reads the turn before any frame the host sends it after that response. The process that hosts from gets nothing on any of its connections: the turn is its own loop's, which already ran its callbacks, and a copy on a packed sibling's connection could arrive after the handler answered and end the wait that answer began. The Go, Rust and Python SDKs have nothing that waits for a turn.
-func (h *Host) forwardLoopTurned(from *Conn, raw json.RawMessage) {
-	var args LoopTurnArgs
-	// A turn without a readable number is answered as turn 0.
-	_ = json.Unmarshal(raw, &args)
-	h.mu.Lock()
-	var sender any
-	for _, me := range h.exts {
-		if me.connection() == from {
-			sender = processIdentity(me)
-			break
-		}
-	}
-	targets := make([]*Conn, 0, len(h.exts))
-	for _, me := range h.exts {
-		conn := me.connection()
-		if conn == nil || conn == from || !me.hostsNodeRuntime() {
-			continue
-		}
-		if sender != nil && processIdentity(me) == sender {
-			continue
-		}
-		targets = append(targets, conn)
-	}
-	h.mu.Unlock()
-	id, frame := h.loopTurns.forward(from, args.Turn, targets)
-	for _, conn := range targets {
-		if conn.sendEncoded(frame) != nil {
-			// A connection that can no longer be sent to never takes the turn.
-			h.loopTurns.settle(conn, id)
-		}
 	}
 }
 
@@ -1416,7 +1351,6 @@ func (h *Host) SetProviderCallbacks(register func(name string, config extension.
 func (h *Host) Load(ctx context.Context, cfg ExtConfig) (*extension.Extension, error) {
 	h.recordLoadOrder([]ExtConfig{cfg}, false)
 	// Pi hands every extension of a loader one event bus (resource-loader.ts), so a Node realm added by Load joins the realms already running.
-	h.planEventBus(ctx, PlanCells([]ExtConfig{cfg}, nil))
 	me, ext, err := h.startManaged(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -1601,7 +1535,6 @@ func (h *Host) startPlannedCells(ctx context.Context, cellConfigs []ExtConfig) (
 	h.fillContentHashes(cellConfigs, fillContentHash)
 	var errs []error
 	cells := h.planCells(cellConfigs)
-	h.planEventBus(ctx, cells)
 	h.stageCellsInOrder(ctx, cells, func(cell CellSpec, outcome stageOutcome, err error) {
 		outcomes, failures := h.isolateCellFailure(ctx, cell, nil, outcome, err)
 		for _, failure := range failures {
@@ -1921,12 +1854,8 @@ func (h *Host) pushState(ctx context.Context, me *managedExt, conn *Conn, cursor
 			includeEntries = true
 			state = h.uiBridge.Snapshot(registered.flagNames, me.entryCursor, includeEntries)
 		}
-		// A Node runtime gives the entries message_end persisted the objects its handlers held; it needs the pair whether or not it holds the log.
 		pairsNext := me.entryPairCursor
 		var pairs []sessionentry.MessageSeq
-		if state.Session != nil && me.hostsNodeRuntime() {
-			pairs, pairsNext = h.uiBridge.messageEntries(me.entryPairCursor)
-		}
 		// Omit catalog and presentation fields the recipient already holds. The
 		// runtime's applyState retains keys a state_update leaves out, so the
 		// lighter payload is unobservable: every omitted field is identical
@@ -2158,7 +2087,7 @@ func (h *Host) evaluateLoopDrain() {
 		if _, gone := h.closedConns[conn]; gone {
 			continue
 		}
-		if conn.holdsLoop(me.hostsNodeRuntime()) {
+		if conn.holdsLoop() {
 			h.mu.Unlock()
 			return
 		}
@@ -2278,8 +2207,7 @@ func (h *Host) completeRuntimeDrainLocked(key runtimeDrainKey, reports *runtimeD
 
 // commandFlight is one extension command request that has not returned. Its fields are guarded by Host.commandFlightMu.
 type commandFlight struct {
-	node bool
-	// drained records that the command's Node process reported its event loop drained after it had started the command.
+	// drained records that the command's process reported its event loop drained after it had started the command.
 	drained   bool
 	suspended bool
 	// answered records that the runtime's response reached the connection; held records that the response waits for a quit handler after stdin ended.
@@ -2298,21 +2226,18 @@ type commandFlight struct {
 //
 // After the loop-drain checkpoint Pi's single loop is alive for anything but a dialog. A Node command of a process that has not reported its loop drained still counts as able to answer, and the process reports when nothing keeps it alive. A command of another runtime counts suspended while its only outstanding host calls are dialogs, which stdin can no longer answer, and an answered command only when its response is held.
 func (h *Host) countsSuspended(f *commandFlight) bool {
-	if f.node && f.drained {
-		return !f.answered || f.held
-	}
 	if h.draining {
 		if f.answered {
 			return f.held
 		}
-		return !f.node && f.dialogs > 0 && f.calls == 0
+		return f.dialogs > 0 && f.calls == 0
 	}
 	return f.suspended && (!f.answered || f.held)
 }
 
 // unansweredAtInputEnd reports whether the command cannot answer when Pi reads stdin's end. A runtime with no microtask continuation still runs the command, so nothing is left that can settle. A Node command reports its own window, but that report follows every earlier call of its connection, including an exec that runs for seconds, so a Node command whose host call is a child process, a dialog or another call Pi's loop waits on is counted from the call frame, which precedes the report. The caller holds commandFlightMu.
 func (h *Host) unansweredAtInputEnd(f *commandFlight) bool {
-	return !f.answered && (!f.node || f.dialogs > 0 || f.calls > 0)
+	return !f.answered
 }
 
 // markLoopDrained takes the loop-drain checkpoint of a pending quit handler whose Node process reported its event loop drained. Pi runs every extension in one event loop, which drains only when nothing keeps it alive: a child process, a timer, I/O or a session change does, and a dialog, which stdin can no longer answer, does not. From the checkpoint the wait for the commands spans every process: a response still in flight from another process is awaited, and a command that waits on exec or another host call keeps answering. Unlike FlushCommands, which follows stdin's end within microtasks and one tick, it marks no command suspended by itself.
@@ -2335,26 +2260,15 @@ func (h *Host) setCommandDrained(f *commandFlight) {
 	}
 }
 
-func (me *managedExt) hostsNodeRuntime() bool {
-	if me.packedProcess != nil {
-		return me.packedProcess.node
-	}
-	me.procMu.Lock()
-	defer me.procMu.Unlock()
-	return me.nodeRuntime
-}
-
 func (h *Host) beginCommandFlight(me *managedExt) *commandFlight {
-	f := &commandFlight{node: me.hostsNodeRuntime()}
+	f := &commandFlight{}
 	h.commandFlightMu.Lock()
 	if h.commandFlights == nil {
 		h.commandFlights = make(map[*commandFlight]struct{})
 	}
 	h.commandFlights[f] = struct{}{}
 	h.commandFlightMu.Unlock()
-	if !f.node {
-		h.notifyCommandWindow()
-	}
+	h.notifyCommandWindow()
 	return f
 }
 
@@ -2520,13 +2434,12 @@ func (h *Host) SetCommandSuspendHandler(fn func(suspended int)) {
 // pig additive (D19): Pi has no window count because it exits only after the microtasks of the commands it read; the host counts them for runtimes that are other processes.
 // tailFlight is one in-flight handler request of a chain Pi awaits without reading stdin: an agent_before_settle or agent_settled handler, or a handler of a reload (reloadChainEvent).
 type tailFlight struct {
-	node      bool
 	suspended bool
 }
 
 // beginTailFlight records a settle-tail handler request of me.
 func (h *Host) beginTailFlight(me *managedExt) *tailFlight {
-	f := &tailFlight{node: me.hostsNodeRuntime()}
+	f := &tailFlight{}
 	h.commandFlightMu.Lock()
 	if h.tailFlights == nil {
 		h.tailFlights = make(map[*tailFlight]struct{})
@@ -2570,7 +2483,7 @@ func (h *Host) endTailFlight(f *tailFlight) {
 //
 // pig divergence (D649): a settle-tail handler of a runtime with no microtask continuation (Go, Rust, Python, Lisp) does not hold the RPC exit after input ended, where Pi's process stays while the handler holds a handle (docs/parity/divergences/D649.md).
 func (h *Host) tailWaitsLocked(f *tailFlight) bool {
-	return f.suspended || (!f.node && h.inputEnded)
+	return f.suspended || h.inputEnded
 }
 
 func (h *Host) notifySettleTail() {
@@ -2630,17 +2543,9 @@ func (h *Host) SetTimerTurns(turns *jsloop.Turns) {
 	}
 }
 
-// timerDeferConns returns the connections of every Node runtime of the host.
+// timerDeferConns returns no connections: native runtimes have no timer-defer hold to apply.
 func (h *Host) timerDeferConns() []*Conn {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	conns := make([]*Conn, 0, len(h.exts))
-	for _, me := range h.exts {
-		if conn := me.connection(); conn != nil && me.hostsNodeRuntime() {
-			conns = append(conns, conn)
-		}
-	}
-	return conns
+	return nil
 }
 
 // sendTimerDefer tells every Node runtime of the host whether it must hold its timer and immediate callbacks (NotifyTimerDefer). The frames of one host keep the order of the changes, and each precedes the requests the host sends after the change.
@@ -2666,7 +2571,7 @@ func (h *Host) FlushCommands() {
 	// pig additive (D19): only the host can apply Pi's flushRawStdout boundary (output-guard.ts:105-108) to a runtime that reports no event-loop window.
 	h.commandFlightMu.Lock()
 	for f := range h.commandFlights {
-		if !f.node && !f.answered {
+		if !f.answered {
 			f.suspended = true
 		}
 	}
@@ -2682,19 +2587,6 @@ func (h *Host) EndInput() {
 	h.commandFlightMu.Unlock()
 	h.notifyCommandWindow()
 	h.notifySettleTail()
-	h.mu.Lock()
-	var connections []*Conn
-	for _, me := range h.exts {
-		if me.inNodeRealm() {
-			connections = append(connections, me.connection())
-		}
-	}
-	h.mu.Unlock()
-	for _, conn := range connections {
-		if conn != nil {
-			_ = conn.Send(&Envelope{Type: MsgNotify, Notify: &NotifyPayload{Method: "runtime_input_end"}})
-		}
-	}
 }
 
 // TerminateProcesses kills hosted processes without running extension callbacks or waiting for their handlers, then waits for each process to be reaped, which includes the copy of what it wrote to its output pipes. It is only for a host process that is about to exit; ordinary owners use Shutdown to release all resources.
@@ -3041,7 +2933,7 @@ func (me *managedExt) reap() {
 // extensions run in and whose helpers take and give back a turn over whichever extension's connection is running. Nil for an extension that has its process, or
 // whose runtime (Node) asks over its own connection, so its tickets stay with that connection.
 func (me *managedExt) processFileMutations() *fileMutationTurns {
-	if me.packedProcess == nil || me.packedProcess.share == nil || me.packedProcess.share.node {
+	if me.packedProcess == nil || me.packedProcess.share == nil {
 		return nil
 	}
 	return &me.packedProcess.share.turns
@@ -3156,11 +3048,10 @@ func providerNameSet(names []string) map[string]struct{} {
 // stopped, its failure is recorded in ReloadReport.Issues, and every other
 // extension loads. Only a config loader failure fails the reload.
 func (h *Host) Reload(ctx context.Context) ([]extension.Extension, error) {
-	ctx = context.WithValue(ctx, deferNodeReadyKey{}, true)
+	ctx = context.WithValue(ctx, deferReadyKey{}, true)
 	ctx = context.WithValue(ctx, reloadingKey{}, reloadPasses.Add(1))
 	h.transitionMu.Lock()
 	defer h.transitionMu.Unlock()
-	h.notifyReloadStarted()
 	reloadStart := time.Now()
 	rep := &ReloadReport{StartedAt: reloadStart}
 	defer func() {
@@ -3180,14 +3071,9 @@ func (h *Host) Reload(ctx context.Context) ([]extension.Extension, error) {
 		rep.Error = err.Error()
 		return nil, fmt.Errorf("reload config: %w", err)
 	}
-	// pig additive (D18): a Piglet Binary's Node cells reload from their
-	// extracted sources the way Stock PiG reloads the same extensions.
 	h.mu.Lock()
-	allEmbedded := cloneEmbeddedCells(h.embeddedCells)
+	embeddedCells := cloneEmbeddedCells(h.embeddedCells)
 	h.mu.Unlock()
-	nodeConfigs, embeddedCells := embeddedNodeConfigs(allEmbedded)
-	loaderConfigs := len(cfgs)
-	cfgs = append(cfgs, nodeConfigs...)
 	// Only once config loading has actually succeeded (CNC-003): invalidate
 	// every currently-known packed process's generation (CNC-002; see
 	// armPackedProcessGenerations), then give a crashed packed cell (from an
@@ -3207,7 +3093,6 @@ func (h *Host) Reload(ctx context.Context) ([]extension.Extension, error) {
 	h.armPackedProcessGenerations()
 	h.releaseRetryableQuarantines()
 	// Explicit reload ends inconclusive diagnostic partitions; identified culprits remain quarantined.
-	clear(h.nodeGroups)
 	// pig additive (D614): the reload replaces or removes every loaded extension instance from here on, and a view mount belongs to the instance that made it.
 	h.supersedeViews()
 
@@ -3258,7 +3143,7 @@ func (h *Host) Reload(ctx context.Context) ([]extension.Extension, error) {
 	// Populate ContentHash for source-based extensions (see LoadAll).
 	fillTogether(cfgs, nil, fillContentHash)
 
-	loadOrder := append(slices.Clone(cfgs[:loaderConfigs]), embeddedLoadOrder(allEmbedded, cfgs[loaderConfigs:])...)
+	loadOrder := append(slices.Clone(cfgs), embeddedCellConfigs(embeddedCells)...)
 	h.recordLoadOrder(loadOrder, true)
 	cellConfigs := make([]ExtConfig, 0, len(cfgs))
 	for _, cfg := range cfgs {
@@ -3285,14 +3170,13 @@ func (h *Host) Reload(ctx context.Context) ([]extension.Extension, error) {
 		}
 	}
 	cells := h.planCells(cellConfigs)
-	h.planEventBus(ctx, cells)
 	var passFailures []reloadBuildFailure
 	h.stageCellsInOrder(ctx, cells, func(cell CellSpec, outcome stageOutcome, stageErr error) {
 		outcomes, failures := h.isolateCellFailure(ctx, cell, oldByName, outcome, stageErr)
 		for _, outcome := range outcomes {
 			outcome.report.Replaced = anyExisting(cell.Extensions, oldByName)
 			index := slices.IndexFunc(rep.Cells, func(existing ReloadCellReport) bool {
-				return cell.Strategy == CellStrategyPackedNode && existing.Key == outcome.report.Key
+				return existing.Key == outcome.report.Key
 			})
 			if index < 0 {
 				rep.Cells = append(rep.Cells, outcome.report)
@@ -3345,7 +3229,7 @@ func (h *Host) Reload(ctx context.Context) ([]extension.Extension, error) {
 
 	h.commitStaged(staged, removed, "reload replaced")
 	for _, item := range staged {
-		if err := item.me.activateNode(); err != nil {
+		if err := item.me.activateReady(); err != nil {
 			h.disablePackedMember(item.me, err.Error())
 			rep.Issues = append(rep.Issues, reloadIssue(item.me.config, err))
 		}
@@ -3448,13 +3332,7 @@ func (h *Host) commitStaged(staged []stagedManagedExt, removed []*managedExt, re
 // startExt spawns the binary, creates the socket listener, waits for connect,
 // performs the register handshake, and builds the extension.Extension struct.
 func (h *Host) startExt(ctx context.Context, me *managedExt, isRestart bool) (*extension.Extension, error) {
-	ext, err := h.startExtOnce(ctx, me, isRestart)
-	// pig additive (D19): a TypeScript extension that failed to start on a slot runtime starts again on the next runtime, ending on Node.
-	for h.retryOnNextRuntime(ctx, me.config.Name, err) {
-		ext, err = h.startExtOnce(ctx, me, isRestart)
-	}
-	h.rememberNodeOnly(me.config.Name, err)
-	return ext, err
+	return h.startExtOnce(ctx, me, isRestart)
 }
 
 func (h *Host) startExtOnce(ctx context.Context, me *managedExt, isRestart bool) (_ *extension.Extension, err error) {
@@ -3509,28 +3387,6 @@ func (h *Host) startExtOnce(ctx context.Context, me *managedExt, isRestart bool)
 	return ext, err
 }
 
-func (h *Host) ensureNodeRuntime(ctx context.Context) error {
-	h.nodeRuntimeMu.Lock()
-	defer h.nodeRuntimeMu.Unlock()
-	if h.nodeRuntimeReady {
-		return nil
-	}
-	if _, err := ensureNodeRuntime(ctx); err != nil {
-		return err
-	}
-	h.nodeRuntimeReady = true
-	return nil
-}
-
-// factoryLauncherEnv is what the first generation of a Node factory launcher reads from its environment: the Host's configured cwd, which keys Pi's factory cache as every later admission does (the process's own cwd is the physical path), and, pig additive (D232), the Host's group when it shares cells, passed to the first generation as every later admission passes it, because the registry offers the process to the other Hosts. cli.mjs reads and deletes both.
-func (h *Host) factoryLauncherEnv() []string {
-	env := []string{"PIG_EXT_CWD=" + h.cwd}
-	if group := h.Group(); group != "" {
-		env = append(env, "PIG_EXT_GROUP="+group)
-	}
-	return env
-}
-
 // connectExt establishes the extension connection. For a fused in-process
 // extension (D31) it serves the factory over an in-memory pipe in a host
 // goroutine, with no socket and no subprocess; otherwise it creates a Unix
@@ -3565,25 +3421,6 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 	if !filepath.IsAbs(binPath) {
 		binPath = filepath.Join(h.socketDir, "..", "extensions", binPath)
 	}
-	nodeRuntime := usesNodeRuntime(binPath, me.config.RuntimeLanguage)
-	me.setNodeRuntime(nodeRuntime)
-	tsSelection, tsSet := nodeSelection, tsruntime.Set{}
-	if nodeRuntime {
-		var err error
-		if set, ok := nodeLauncherSet(binPath, me.config.Name); ok {
-			tsSet = set
-			tsSelection, err = h.selectTypeScriptRuntime(extCtx, me.config.Name, set)
-		} else {
-			err = h.ensureNodeRuntime(extCtx)
-		}
-		if err != nil {
-			cancel()
-			return nil, newLoadError(me.config.Name, "spawn", "node_runtime_unsupported", err)
-		}
-	}
-	// pig additive (D19): the selection holds the verified executable open; every return releases it, whether or not a process was started.
-	defer releaseVerified(tsSelection)
-
 	// Create the socket path inside this Host's private runtime directory, so a
 	// parallel Pig instance running the same extension cannot collide on it.
 	sockPath, err := h.newSocketPath()
@@ -3594,7 +3431,7 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 	me.sockPath = sockPath
 
 	// Create listener.
-	listener, address, err := ListenExtension(sockPath, nodeRuntime)
+	listener, address, err := ListenExtension(sockPath)
 	if err != nil {
 		return nil, newLoadError(me.config.Name, "spawn", "listen_failed", fmt.Errorf("listen %s: %w", sockPath, err))
 	}
@@ -3602,8 +3439,7 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 
 	if share, owner := me.processLink(); owner != nil {
 		// pig additive (D20): the process that already holds this extension's modules re-invokes the factory, as Pi's loader does inside one runtime.
-		entry, _ := nodeLauncherEntry(binPath)
-		if err := share.send(factoryAdmission{Name: me.config.Name, Entry: entry, Socket: address, ReloadPass: reloadPass(ctx), Cwd: h.cwd, Group: h.Group()}); err != nil {
+		if err := share.send(factoryAdmission{Name: me.config.Name, Socket: address, ReloadPass: reloadPass(ctx), Cwd: h.cwd, Group: h.Group()}); err != nil {
 			return nil, newLoadError(me.config.Name, "spawn", "admit_failed", fmt.Errorf("admit %s to the running extension process: %w", me.config.Name, err))
 		}
 		return h.acceptExtConn(ctx, cancel, me, listener)
@@ -3615,22 +3451,12 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 		cancel()
 		return nil, newLoadError(me.config.Name, "spawn", "socket_dir_failed", fmt.Errorf("write harness arguments: %w", err))
 	}
-	cmd := buildExtCommandSelected(extCtx, binPath, me.config.RuntimeLanguage, exec.LookPath, tsSelection)
+	cmd := buildExtCommand(extCtx, binPath, me.config.RuntimeLanguage)
 	cmd.Env = append(append(os.Environ(), harnessEnv...),
 		fmt.Sprintf("PIG_EXT_SOCKET=%s", address),
 		fmt.Sprintf("PIG_EXT_NAME=%s", me.config.Name),
 	)
 	cmd.Env = append(cmd.Env, h.hostInfoEnv()...)
-	cmd.Env = append(cmd.Env, typeScriptRuntimeEnv(tsSelection, tsSet)...)
-	if nodeRuntime {
-		me.setNodeRealm()
-		busRouted := h.busRoutedForSpawn()
-		if busRouted {
-			cmd.Env = append(cmd.Env, eventBusRoutedEnv)
-		}
-		h.noteNodeRealm(me, busRouted)
-		cmd.Env = h.withNodeRuntimeEnv(cmd.Env)
-	}
 	if me.config.RuntimeLanguage == "python" || strings.HasSuffix(binPath, ".py") {
 		// A binary that embeds no Python SDK stages none, so there is nothing to put first.
 		if pythonSDK, err := pigsdklock.StagedSDKDir(h.builder.configRoot, "python"); err == nil {
@@ -3644,19 +3470,7 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 	// pipes get this long to drain before they are closed; it never bounds
 	// extension work.
 	cmd.WaitDelay = h.processWaitDelay()
-	// A factory launcher takes further generations of its factory on stdin.
 	var admissionWriter io.WriteCloser
-	entry, factoryLauncher := nodeLauncherEntry(binPath)
-	if factoryLauncher {
-		// The first generation keys Pi's factory cache by this Host's configured cwd, as every later admission does; the process's own cwd is the physical path.
-		// pig additive (D232): a PIG_EXT_GROUP the user exported is not a group: only this Host's own group reaches the launcher.
-		cmd.Env = slices.DeleteFunc(cmd.Env, func(value string) bool { return envHasKey(value, "PIG_EXT_GROUP") })
-		cmd.Env = append(cmd.Env, h.factoryLauncherEnv()...)
-		if admissionWriter, err = cmd.StdinPipe(); err != nil {
-			cancel()
-			return nil, newLoadError(me.config.Name, "spawn", "spawn_failed", fmt.Errorf("spawn %s: %w", binPath, err))
-		}
-	}
 	cacheLease, err := runtimecell.AcquireArtifactUsageLease(binPath)
 	if err != nil {
 		cancel()
@@ -3680,7 +3494,6 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 	cmd.Env = withExtLog(cmd.Env, extLogPath)
 	cmd.Stdout, cmd.Stderr = h.extensionOutput(stderrSink)
 	processTree, err := startProcessTree(cmd)
-	releaseVerified(tsSelection)
 	if err != nil {
 		// No Cmd.Wait runs to close the writer the host-side copy owns.
 		me.stderrLog.closeWriter()
@@ -3721,7 +3534,7 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 	}()
 	// The share becomes claimable by concurrent starts only once every process field it exposes is set.
 	if admissionWriter != nil {
-		share := newProcessShare("node-extension:"+me.config.Name+"\x00"+entry, me, exitedCh, admissionWriter, func() {
+		share := newProcessShare("extension:"+me.config.Name+"\x00", me, exitedCh, admissionWriter, func() {
 			cancel()
 			if processTree != nil {
 				_ = processTree.Kill()
@@ -3729,8 +3542,6 @@ func (h *Host) connectExt(ctx, extCtx context.Context, cancel context.CancelFunc
 				_ = cmd.Process.Kill()
 			}
 		})
-		share.node = true
-		share.tier = tierOf(tsSelection)
 		me.setProcessShare(share)
 		h.retention().register(share)
 		// pig additive (D232): a Host that joined a CellRegistry offers this process to the other Hosts of the registry.
@@ -3873,7 +3684,6 @@ func (h *Host) adoptConn(ctx context.Context, me *managedExt, rawConn net.Conn, 
 
 	registered := newRegisteredState(reg)
 	me.setRegistration(registered)
-	h.joinRoutedBus(ctx, me)
 
 	// Send ready. sendReady fills the geometry.
 	readyPayload := &ReadyPayload{
@@ -4351,17 +4161,6 @@ func (h *Host) buildExtension(me *managedExt, reg *RegisterPayload) *extension.E
 		h := hd // capture
 		ext.AddJSONEventHandler(h.Event, h.HandlerID, me.makeEventHandler(h.Event, h.HandlerID))
 	}
-	if me.hostsNodeRuntime() {
-		// pig additive (D19): Pi runs its tools on the extensions' event loop; a Node process takes one turn of its own before a tool's result reaches it.
-		ext.EventLoopTurn = func(ctx context.Context) error {
-			conn := me.connection()
-			if conn == nil {
-				return nil
-			}
-			return conn.awaitEventLoopTurn(ctx)
-		}
-	}
-
 	ext.InitializeToolRegistry()
 	ext.InitializeDeclarationRegistry()
 	ext.InitializeThinkingRuns()
@@ -4741,10 +4540,8 @@ func (h *Host) makeCommandHandler(me *managedExt, cmdName string) extension.Comm
 		flight := h.beginCommandFlight(me)
 		defer h.endCommandFlight(flight)
 		ctx = h.withCommandSuspension(ctx, flight)
-		if !flight.node {
-			// pig divergence (D86): a command of a runtime that cannot report its waits is suspended once it outlives the quantum, so Pi's next stdin line is admitted.
-			ctx = withRequestQuantum(ctx, nil)
-		}
+		// pig divergence (D86): a command of a runtime that cannot report its waits is suspended once it outlives the quantum, so Pi's next stdin line is admitted.
+		ctx = withRequestQuantum(ctx, nil)
 		resp, err := conn.Request(ctx, &Envelope{
 			Type: MsgRequest,
 			Request: &RequestPayload{
@@ -5018,7 +4815,7 @@ func (me *managedExt) makeEventHandler(event string, handlerID int) extension.Ha
 					handleryield.Report(dispatch)
 				}
 			}, me.host.inputHasEnded)
-			if !me.hostsNodeRuntime() {
+			{
 				// A Go, Python or Rust handler reports no window. Its Promise-shaped host call (waitForIdle, exec, setModel, a dialog) is where Pi's handler awaits and its loop turns, so the call reports the yield, as a command flight counts it (commandFlight.calls). Without it a handler that waits on the held run never returns.
 				parent = withRequestHostCalls(parent, func(_ bool, delta int) {
 					if delta > 0 {
@@ -5036,11 +4833,9 @@ func (me *managedExt) makeEventHandler(event string, handlerID int) extension.Ha
 					}
 				}, func() bool { return false })
 			}
-			if !tail.node {
-				// pig divergence (D86): a handler of a runtime that cannot report its waits is waiting once it outlives the quantum.
-				parent = withRequestQuantum(parent, func() { me.host.setTailSuspended(tail) })
-			}
-		} else if unawaitedFirstSuspension(event) && !me.hostsNodeRuntime() && invocation.Bound(parent) {
+			// pig divergence (D86): a handler of a runtime that cannot report its waits is waiting once it outlives the quantum.
+			parent = withRequestQuantum(parent, func() { me.host.setTailSuspended(tail) })
+		} else if unawaitedFirstSuspension(event) && invocation.Bound(parent) {
 			// pig divergence (D86): a handler whose caller waits for its first suspension (rpcAwaitHandler for input and before_agent_start; Session.dispatchUnawaitedEvent for the two events Pi emits with `void emit`) is suspended once it outlives the quantum. No other event carries the option: the others' callers wait for the handler's completion in Pi too.
 			parent = withRequestQuantum(parent, nil)
 		}
@@ -5071,9 +4866,6 @@ func (me *managedExt) makeEventHandler(event string, handlerID int) extension.Ha
 			}
 			// pig divergence (D541): the numbers name messages for the objects of this process only; another process holds its own object for a number.
 			// Only a Node runtime shares message objects between its payloads; numbering a message for another SDK would cost a Session allocations it has no use for.
-			if (event == "message_start" || event == "message_end" || event == "turn_end" || event == "agent_end") && me.hostsNodeRuntime() {
-				payload.MessageSeqs = extension.MessageSequences(parent)
-			}
 			envelope := &Envelope{Type: MsgRequest, Request: payload}
 			switch {
 			case update != nil:
@@ -5384,7 +5176,7 @@ func (h *Host) handleIncoming(me *managedExt, conn *Conn) {
 		log.letGo()
 	}()
 	lanes := newCallLanes()
-	if !me.hostsNodeRuntime() {
+	{
 		// A request's handler in a Go, Rust or Python extension may await a call the host holds for the loop's turn; it runs before the request does (Turns.Release).
 		release := func() { h.timerTurns.Load().Release(conn) }
 		conn.onRequestStart.Store(&release)
@@ -5409,8 +5201,8 @@ func (h *Host) handleIncoming(me *managedExt, conn *Conn) {
 			h.applyReportError(me, conn, env.Notify.Args)
 			continue
 		}
-		if !h.acceptsNodeGeneration(me) {
-			// A generation a reload replaces still runs its command, and until the commit every handler that was in flight when the reload began; runCall answers each of its calls with Pi's stale error instead of leaving the handler that waits for the call blocked.
+		if !h.acceptsGeneration(me) {
+			// A generation a reload replaced still runs its command, and until the commit every handler that was in flight when the reload began; runCall answers each of its calls with Pi's stale error instead of leaving the handler that waits for the call blocked.
 			if env.Type == MsgCall && env.Call != nil && (me.replaced.Load() || h.supersedes(me)) {
 				h.queueCallDone(me, conn, lanes, env.ID, env.Call, env.ackCounted, env.afterAck, env.afterAckCancel, nil)
 				continue
@@ -5478,7 +5270,7 @@ func (h *Host) handleIncoming(me *managedExt, conn *Conn) {
 			if call.Timer {
 				if turns := h.timerTurns.Load(); turns != nil {
 					// A Go, Rust or Python extension marks every call made through a context whose request returned, whoever makes it. A request of the connection that is still in flight may be awaiting this very call (a handler that keeps an earlier request's context), and the loop turn the hold waits for waits for that handler, so such a call runs on arrival: while a handler is pending, Pi's loop is turning. Only a Node runtime knows a callback from a handler's own call (timer-origin.mjs).
-					native := !me.hostsNodeRuntime()
+					native := true
 					if holdsForLoopTurn(call.Method) && (!native || !conn.requestsInFlight()) {
 						switch {
 						case call.Tick:
@@ -5512,7 +5304,7 @@ func (h *Host) handleIncoming(me *managedExt, conn *Conn) {
 					return
 				default:
 				}
-				if !h.acceptsNodeGeneration(me) || h.uiBridge == nil {
+				if h.uiBridge == nil {
 					return
 				}
 				defer func() {
@@ -5973,24 +5765,19 @@ func (c extensionConsole) Write(p []byte) (int, error) {
 // compiled binaries and run directly. A script that is neither Python nor a
 // launcher runs itself, and its shebang selects the interpreter.
 func buildExtCommand(ctx context.Context, binPath, runtimeLanguage string) *exec.Cmd {
-	return buildExtCommandSelected(ctx, binPath, runtimeLanguage, exec.LookPath, nodeSelection)
+	return buildExtCommandWithLookPath(ctx, binPath, runtimeLanguage, exec.LookPath)
 }
 
-// buildExtCommandSelected is buildExtCommand with the lookPath and the TypeScript runtime selection a caller overrides.
-func buildExtCommandSelected(
+func buildExtCommandWithLookPath(
 	ctx context.Context,
 	binPath, runtimeLanguage string,
 	lookPath func(string) (string, error),
-	sel tsruntime.Selection,
 ) *exec.Cmd {
 	if runtimeLanguage == "python" || strings.HasSuffix(strings.ToLower(binPath), ".py") {
 		if uvPath, err := lookPath("uv"); err == nil {
 			return linkerexec.CommandContext(ctx, uvPath, "run", binPath)
 		}
 		return linkerexec.CommandContext(ctx, toolchain.PythonExecutable(lookPath), binPath)
-	}
-	if cmd, ok := nodeLauncherCommand(ctx, binPath, sel); ok {
-		return cmd
 	}
 	return linkerexec.CommandContext(ctx, binPath)
 }
@@ -6088,27 +5875,6 @@ func (me *managedExt) processLink() (share *processShare, owner *managedExt) {
 	return me.share, me.procOwner
 }
 
-// setNodeRuntime records whether the isolated extension's process is the Node runtime.
-func (me *managedExt) setNodeRuntime(node bool) {
-	me.procMu.Lock()
-	defer me.procMu.Unlock()
-	me.nodeRuntime = node
-}
-
-// setNodeRealm records that me's Node process is one xref realm.
-func (me *managedExt) setNodeRealm() {
-	me.procMu.Lock()
-	defer me.procMu.Unlock()
-	me.nodeRealm = true
-}
-
-// inNodeRealm reports whether me's process is a Node realm.
-func (me *managedExt) inNodeRealm() bool {
-	me.procMu.Lock()
-	defer me.procMu.Unlock()
-	return me.nodeRealm
-}
-
 // setStartContext records the contexts a start gives the process: cancel ends the one it runs under, and owner is the context whose end means the host stopped the extension, so the process's exit is not a crash. The pair changes in one critical section, so a reader never pairs the new cancel with the old owner.
 func (me *managedExt) setStartContext(cancel context.CancelFunc, owner context.Context) {
 	me.procMu.Lock()
@@ -6165,4 +5931,17 @@ func (me *managedExt) setProcess(proc *os.Process) {
 	me.procMu.Lock()
 	defer me.procMu.Unlock()
 	me.proc = proc
+}
+
+// acceptsGeneration reports whether me's packed process is the current
+// generation of its cell key. A stale generation's traffic is dropped by
+// handleIncoming instead of being applied to a replacement.
+func (h *Host) acceptsGeneration(me *managedExt) bool {
+	p := me.packedProcess
+	if p == nil {
+		return true
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return !p.stopping.Load() && h.packedCellGeneration[p.key] == p.generation
 }

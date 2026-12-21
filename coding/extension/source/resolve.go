@@ -98,7 +98,7 @@ func Resolve(input string) (Definition, error) {
 		}
 	}
 	if len(languages) == 0 {
-		return Definition{}, fmt.Errorf("extension %s has no recognized factory or standalone source; use func Extension() *sdk.Extension, a Node default export, or an exact executable", absolute)
+		return Definition{}, fmt.Errorf("extension %s has no recognized factory or standalone source; use func Extension() *sdk.Extension or an exact executable", absolute)
 	}
 	if len(languages) > 1 {
 		return Definition{}, fmt.Errorf("extension %s contains multiple extension languages %v; select one exact language root", absolute, languages)
@@ -106,8 +106,6 @@ func Resolve(input string) (Definition, error) {
 	switch languages[0] {
 	case "go":
 		return resolveGo(absolute)
-	case "node":
-		return resolveNode(absolute)
 	default:
 		return Definition{}, fmt.Errorf("extension %s has unsupported language %q", absolute, languages[0])
 	}
@@ -116,17 +114,7 @@ func Resolve(input string) (Definition, error) {
 func resolveFile(path string, info os.FileInfo) (Definition, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext == ".js" || ext == ".mjs" || ext == ".cjs" || ext == ".ts" {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return Definition{}, err
-		}
-		if executableMode(info) && strings.HasPrefix(string(data), "#!") {
-			return Definition{Language: "node", Form: Standalone, Root: filepath.Dir(path), Entrypoint: path}, nil
-		}
-		// Like upstream loader.ts, the module's default export is checked when
-		// the Node runtime imports it, not by scanning its text: bundles export
-		// `export { x as default }` and CommonJS modules assign module.exports.
-		return Definition{Language: "node", Form: Factory, Root: filepath.Dir(path), Entrypoint: path}, nil
+		return Definition{}, fmt.Errorf("TypeScript and JavaScript extensions are not supported: %s", path)
 	}
 	if info.Mode().IsRegular() && !executableMode(info) && filepath.Ext(path) != "" {
 		// Upstream imports any file a source names, so a file Node has no loader
@@ -161,9 +149,6 @@ func detectLanguages(root string) []string {
 	if exists(filepath.Join(root, "go.mod")) || exists(filepath.Join(root, "go.work")) {
 		languages = append(languages, "go")
 	}
-	if exists(filepath.Join(root, "package.json")) {
-		languages = append(languages, "node")
-	}
 	if len(languages) > 0 {
 		slices.Sort(languages)
 		return languages
@@ -175,9 +160,7 @@ func detectLanguages(root string) []string {
 		}
 		switch strings.ToLower(filepath.Ext(entry.Name())) {
 		case ".js", ".mjs", ".cjs", ".ts":
-			if !slices.Contains(languages, "node") {
-				languages = append(languages, "node")
-			}
+			// TypeScript and JavaScript extensions are not supported.
 		}
 	}
 	slices.Sort(languages)
@@ -544,51 +527,6 @@ func returnsSDKExtension(fn *ast.FuncDecl, aliases map[string]string) (string, b
 	}
 	sdkModulePath, ok := aliases[alias.Name]
 	return sdkModulePath, ok
-}
-
-func resolveNode(root string) (Definition, error) {
-	entries, err := nodeEntrypoints(root)
-	if err != nil {
-		return Definition{}, err
-	}
-	if len(entries) != 1 {
-		return Definition{}, fmt.Errorf("Node extension %s resolves to %d entrypoints; select one exact Pi-compatible default export", root, len(entries))
-	}
-	// The Node runtime checks the default export on import, as upstream does.
-	return Definition{Language: "node", Form: Factory, Root: root, Entrypoint: entries[0]}, nil
-}
-
-func nodeEntrypoints(root string) ([]string, error) {
-	entries, missing, declared, err := NodeManifestEntries(root)
-	if err != nil {
-		return nil, err
-	}
-	if declared {
-		if len(missing) > 0 {
-			return nil, fmt.Errorf("Node extension %s declares missing pi.extensions entry %q", root, missing[0])
-		}
-		if len(entries) == 0 {
-			// Upstream loads only what pi.extensions names, so a declared
-			// directory without an entry file contributes nothing.
-			return nil, fmt.Errorf("Node extension %s declares pi.extensions directories with no extension entry file", root)
-		}
-		for i, entry := range entries {
-			if info, err := os.Stat(entry); err == nil && info.IsDir() {
-				file, ok := NodeDirectoryImport(entry)
-				if !ok {
-					return nil, fmt.Errorf("Node extension %s: pi.extensions directory %s cannot be imported: it has no index file or package.json main", root, entry)
-				}
-				entries[i] = file
-			}
-		}
-		return entries, nil
-	}
-	for _, name := range []string{"index.ts", "index.js", "main.ts", "main.js", "extension.ts", "extension.js", "index.mjs", "main.mjs", "extension.mjs"} {
-		if path := filepath.Join(root, name); exists(path) {
-			entries = append(entries, path)
-		}
-	}
-	return entries, nil
 }
 
 // executableMode reports whether info grants execute permission.

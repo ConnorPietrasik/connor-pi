@@ -74,7 +74,6 @@ func (w *heldDiagnosticCopy) Write(data []byte) (int, error) {
 
 // Cmd.Wait owns the host's copy goroutines, not just child exit. A diagnostic writer must stay open through their final write.
 func TestPackedDiagnosticWriterWaitsForOutputCopy(t *testing.T) {
-	nodeCellRequireNode(t)
 	file, err := os.CreateTemp(t.TempDir(), "held-copy-*.log")
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +81,7 @@ func TestPackedDiagnosticWriterWaitsForOutputCopy(t *testing.T) {
 	log := &processStderrLog{path: file.Name(), writer: file}
 	t.Cleanup(log.closeWriter)
 	writer := &heldDiagnosticCopy{entered: make(chan struct{}), release: make(chan struct{}), file: file}
-	cmd := exec.CommandContext(t.Context(), "node", "-e", `process.stderr.write("last output\n")`)
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", `printf "last output\n" >&2`)
 	cmd.Stdout, cmd.Stderr = io.Discard, writer
 	tree, err := startProcessTree(cmd)
 	if err != nil {

@@ -29,7 +29,7 @@ archive, not on the extracted Binary. The Binary reports `build: dev`; the relea
 ships a `-build-record.json` per archive with the source commit it was built from.
 
 The current composition selects `extensions/piglogin`, `extensions/pigrunner`,
-`extensions/angrypigs` and `extensions/bunruntime`. The login extension owns the PiG login, sprite
+`extensions/angrypigs`. The login extension owns the PiG login, sprite
 catalogue, `/sprite` command, and selected-sprite state. The composition strips Stock PiG's built-in `pig-login` extension, which registers `/sprite` as well (`strip.extensions`, D92). The default sprite is
 `hpe-agentic`: the green pixel pig and "PiG." wordmark from the PiG website.
 `/sprite` selects another sprite, and each sprite colors the wordmark period. The Runner extension
@@ -48,9 +48,6 @@ cap, and obstacles come faster, in groups, and flying as it speeds up.
 Both games share `internal/arcade`: PiG Runner's night sky, hills, and turf,
 the two HUD lines with score and high score, and the pixel-font title and
 game-over cards.
-The Bun runtime extension in `extensions/bunruntime` owns `/bun-runtime`. `/bun-runtime install` downloads stock Bun 1.4.2 for this platform from the Bun GitHub release, verifies the OpenPGP signature of `SHASUMS256.txt.asc` with the pinned Robobun key, checks the archive and the extracted executable against the digests pinned in `lock.go`, and installs it into PiG's TypeScript runtime slot (`<agent dir>/runtimes/typescript/bun`). `/bun-runtime verify`, `/bun-runtime remove` and `/bun-runtime status` check, delete or report it. Install, remove, verify and status take an advisory lock (`.bun-install.lock` in the slot root), so two processes never replace or check `<slot>/bun` at the same time, and an install removes the `bun.old-*` directory a killed install left. Selecting it is a separate step: `"extensionsTypescriptRuntime": "bun"` or `PIG_TS_RUNTIME=bun`. See `docs/site/docs/typescript-runtimes.md`. Bun is MIT-licensed; its executable bundles JavaScriptCore (LGPL-2.1) and other components that Bun's own license file lists.
-Stock PiG only supplies generic extension UI contracts.
-
 The composition sets `viewClient: terminal`, so the TUI draws the views its extensions mount (`ui.view`, D614). Stock PiG attaches no view client.
 
 PiG Standard sets `build.extensionRealization: fused`. A Binary build fails if

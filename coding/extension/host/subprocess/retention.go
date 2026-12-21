@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 )
 
-type retentionGroupKey struct{}
 type reloadingKey struct{}
 
 // reloadPasses numbers Host.Reload calls across every Host in the process, so a retained process shared by successive Hosts never sees one pass number twice.
@@ -221,7 +220,7 @@ func (h *Host) awaitParkAck(share *processShare, conns []*Conn) error {
 	if err != nil {
 		return err
 	}
-	listener, address, err := ListenExtension(sockPath, share.node)
+	listener, address, err := ListenExtension(sockPath)
 	if err != nil {
 		return err
 	}
@@ -262,15 +261,8 @@ func (h *Host) awaitParkAck(share *processShare, conns []*Conn) error {
 	}
 }
 
-// retentionKey names the process a cell's factories run in: a Node cell shares one runtime process per plan group, and a compiled cell runs in its artifact.
-func (h *Host) retentionKey(ctx context.Context, artifact string, node bool) string {
-	if node {
-		group, _ := ctx.Value(retentionGroupKey{}).(string)
-		if group == "" {
-			return ""
-		}
-		return "node:" + group
-	}
+// retentionKey names the process a cell's factories run in: a compiled cell runs in its artifact.
+func (h *Host) retentionKey(ctx context.Context, artifact string) string {
 	return "artifact:" + artifact
 }
 
@@ -286,6 +278,6 @@ func (me *managedExt) withdrawProcessFromRetention() {
 }
 
 // claimRetainedProcess finds the live process the cell's factories can be re-invoked in.
-func (h *Host) claimRetainedProcess(ctx context.Context, artifact string, node bool) *processShare {
-	return h.retention().claim(h.retentionKey(ctx, artifact, node))
+func (h *Host) claimRetainedProcess(ctx context.Context, artifact string) *processShare {
+	return h.retention().claim(h.retentionKey(ctx, artifact))
 }

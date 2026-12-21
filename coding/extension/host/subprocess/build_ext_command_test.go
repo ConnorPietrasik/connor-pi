@@ -53,7 +53,7 @@ func TestBuildExtCommand_PythonFallback(t *testing.T) {
 		}
 		return "", exec.ErrNotFound
 	}
-	cmd := buildExtCommandSelected(context.Background(), "/tmp/ext/main.py", "python", lookPath, nodeSelection)
+	cmd := buildExtCommandWithLookPath(context.Background(), "/tmp/ext/main.py", "python", lookPath)
 	if cmd.Path != "/usr/bin/python3" {
 		t.Errorf("python fallback: want python3, got Path=%q Args=%v", cmd.Path, cmd.Args)
 	}
@@ -68,7 +68,7 @@ func TestBuildExtCommand_NodeScriptStandalone(t *testing.T) {
 	dir := t.TempDir()
 	script := filepath.Join(dir, "run.mjs")
 	lookPath := func(name string) (string, error) { return "", exec.ErrNotFound }
-	cmd := buildExtCommandSelected(context.Background(), script, "node", lookPath, nodeSelection)
+	cmd := buildExtCommandWithLookPath(context.Background(), script, "node", lookPath)
 	if cmd.Path != script || len(cmd.Args) != 1 {
 		t.Fatalf("node standalone: Path=%q Args=%q, want the script itself", cmd.Path, cmd.Args)
 	}
@@ -93,7 +93,7 @@ func TestBuildExtCommand_PySuffixFallback(t *testing.T) {
 		}
 		return "", exec.ErrNotFound
 	}
-	cmd := buildExtCommandSelected(context.Background(), "/tmp/ext/runner.py", "", lookPath, nodeSelection)
+	cmd := buildExtCommandWithLookPath(context.Background(), "/tmp/ext/runner.py", "", lookPath)
 	if cmd.Args[0] == "/tmp/ext/runner.py" {
 		t.Error(".py suffix fallback failed: launched script directly instead of via python3")
 	}

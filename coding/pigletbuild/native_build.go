@@ -82,13 +82,9 @@ func buildNativeArtifact(ctx context.Context, source pigSource, p *piglet.Piglet
 		switch cell.Strategy {
 		case subprocess.CellStrategyPackedGo:
 			sc, err = buildGoCell(cellCtx, cell, cacheRoot, host)
-		case subprocess.CellStrategyPackedNode:
-			sc, err = buildNodeCell(cell, cacheRoot, host)
 		case subprocess.CellStrategyIsolated:
 			cfg := cell.Extensions[0]
 			switch {
-			case cfg.RuntimeLanguage == "node":
-				sc, err = buildNodeCell(cell, cacheRoot, host)
 			case cfg.EntrypointKind != "factory":
 				sc, err = buildSourceCell(cellCtx, cfg, cacheRoot, host)
 			case cfg.RuntimeLanguage == "go":
@@ -193,8 +189,6 @@ func buildNativeArtifact(ctx context.Context, source pigSource, p *piglet.Piglet
 func stripRuntimeConflict(p *piglet.Piglet, cell subprocess.CellSpec, embedded bool) error {
 	var feature string
 	switch cell.Language {
-	case "node":
-		feature = pigstrip.NodeExtensions
 	case "python":
 		feature = pigstrip.ExtensionSDKPython
 	case "go":

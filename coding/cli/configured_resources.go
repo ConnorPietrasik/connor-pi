@@ -290,9 +290,6 @@ func collectTopLevelExtensionConfigs(autoDir string, entries []string, scope str
 	}
 	for _, path := range automatic {
 		selected := path
-		if name := filepath.Base(path); (name == "index.ts" || name == "index.js") && !extsource.NodeDeclaresExtensions(filepath.Dir(path)) {
-			selected = filepath.Dir(path)
-		}
 		// Upstream loads and names the discovered entry file; PiG loads the
 		// selected directory and names the entry file in load errors.
 		for _, config := range pathToExtConfigs(selected, resolvers...) {

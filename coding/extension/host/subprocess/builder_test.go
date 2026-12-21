@@ -301,26 +301,6 @@ func TestBuilderMissingStagedGoSDKFailsBeforeCompiler(t *testing.T) {
 	}
 }
 
-func TestBuilder_NodeHashIncludesSourcePath(t *testing.T) {
-	srcA := filepath.Join(t.TempDir(), "fixture.ts")
-	srcB := filepath.Join(t.TempDir(), "fixture.ts")
-	content := []byte("export default 1\n")
-	_ = os.WriteFile(srcA, content, 0o644)
-	_ = os.WriteFile(srcB, content, 0o644)
-
-	hashA, err := hashSourceDir(srcA, "node")
-	if err != nil {
-		t.Fatalf("hash A: %v", err)
-	}
-	hashB, err := hashSourceDir(srcB, "node")
-	if err != nil {
-		t.Fatalf("hash B: %v", err)
-	}
-	if hashA == hashB {
-		t.Fatalf("node source hash ignored absolute path; moved checkouts would reuse stale launchers")
-	}
-}
-
 func TestBuilder_HashChanges(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping build test in short mode")
@@ -818,26 +798,11 @@ func TestBuilder_DetectBuildType(t *testing.T) {
 		t.Errorf("type = %q, want go", typ)
 	}
 
-	// Direct TypeScript file.
+	// Direct TypeScript file: unsupported.
 	tsFile := filepath.Join(t.TempDir(), "fixture.ts")
 	_ = os.WriteFile(tsFile, []byte("export default 1\n"), 0o644)
-	typ, err = detectBuildType(tsFile)
-	if err != nil {
-		t.Fatalf("detect node file: %v", err)
-	}
-	if typ != "node" {
-		t.Errorf("type = %q, want node", typ)
-	}
-
-	// Node directory.
-	nodeDir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(nodeDir, "index.ts"), []byte("export default 1\n"), 0o644)
-	typ, err = detectBuildType(nodeDir)
-	if err != nil {
-		t.Fatalf("detect node dir: %v", err)
-	}
-	if typ != "node" {
-		t.Errorf("type = %q, want node", typ)
+	if _, err := detectBuildType(tsFile); err == nil {
+		t.Error("detect node file: want error")
 	}
 
 	// Unknown directory.

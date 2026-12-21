@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -19,8 +16,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
-	"github.com/Pi-in-Go/PiG/internal/testbudget"
 )
 
 // greetExt is a minimal real SDK extension whose "greet" tool returns a known
@@ -170,66 +165,6 @@ func (*fusedOverlayHandle) UpdateLines([]string) {}
 func (h *fusedOverlayHandle) Close(result any) {
 	h.result = result
 	close(h.done)
-}
-
-func TestHost_LoadInProcessAndIsolatedNode(t *testing.T) {
-	if pigstrip.Has(pigstrip.ListFeatures, pigstrip.NodeExtensions) {
-		t.Skip("node-extensions is stripped (D92)")
-	}
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skipf("node not found: %v", err)
-	}
-	source := filepath.Join(t.TempDir(), "isolated.mjs")
-	module := `export default function (pi) {
-  pi.registerCommand("isolated-ping", {
-    description: "Report isolated health",
-    handler: async (_args, ctx) => ctx.ui.notify("isolated ready", "info"),
-  });
-}`
-	if err := os.WriteFile(source, []byte(module), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	notified := make(chan string, 1)
-	bridge := subprocess.NewUIBridge(func() {})
-	bridge.SetUIContext(&fusedFocusedUI{UIContext: extension.NoopUIContext, notified: notified})
-	host := subprocess.NewHost(t.TempDir())
-	host.SetUIBridge(bridge)
-	t.Cleanup(func() { host.Shutdown("test done") })
-
-	// The isolated Load can be the package's first Node build, which materializes the Node runtime (about 1,800 files); a fixed bound failed that cold build on a slow file system.
-	ctx := testbudget.Context(t)
-	fused, err := host.LoadInProcess(ctx, subprocess.ExtConfig{Name: "fused", Enabled: true}, greetExt("fused").RunWithConn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	isolated, err := host.Load(ctx, subprocess.ExtConfig{Name: "isolated", Source: source, Enabled: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if isolated == nil {
-		t.Fatal("isolated extension did not load")
-	}
-	if host.ExtensionCount() != 2 {
-		t.Fatalf("extension count = %d, want 2", host.ExtensionCount())
-	}
-	assertGreet(t, *fused)
-	command, ok := isolated.Commands["isolated-ping"]
-	if !ok {
-		t.Fatal("isolated-ping command did not register")
-	}
-	if err := command.Handler(ctx, ""); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case message := <-notified:
-		if message != "isolated ready" {
-			t.Fatalf("notification = %q", message)
-		}
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
-	}
-	assertGreet(t, *fused)
 }
 
 func TestAC59FusedFocusedComponentUsesProtocolV1(t *testing.T) {

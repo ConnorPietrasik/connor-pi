@@ -142,7 +142,7 @@ func TestReplacedGenerationCallsFailWithThePiStaleMessage(t *testing.T) {
 			defer func() { _ = conn.Close("test done") }()
 			old := withConn(&managedExt{config: ExtConfig{Name: "busy"}, host: h}, conn)
 			if node {
-				old.packedProcess = &packedProcessState{node: true, key: "cell", generation: 1}
+				old.packedProcess = &packedProcessState{key: "cell", generation: 1}
 				h.packedCellGeneration = map[string]int{"cell": 2}
 			}
 			h.exts["busy"] = old

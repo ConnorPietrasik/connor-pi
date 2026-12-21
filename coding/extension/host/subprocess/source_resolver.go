@@ -50,20 +50,11 @@ func ResolveExtConfigWithResolver(path, expectedName string, resolve extsource.R
 		Factory:            definition.Factory,
 		GoWorkspaceModules: append([]string(nil), definition.GoWorkspaceModules...),
 	}
-	// A conventional Node factory (a default export) packs into the one Node
-	// cell for the session, the way upstream pi hosts every extension in one
-	// process (N8). definition.Packable stays false for node because that
-	// field also drives Piglet Binary fusibility, which Node components never
-	// support (they stay external, D19); packing and fusibility are separate
-	// questions here.
-	if definition.Form == extsource.Factory && (definition.Packable || definition.Language == "node") {
+	if definition.Form == extsource.Factory && definition.Packable {
 		config.Isolation = "shared-ok"
 	}
 	if definition.Form == extsource.Factory {
 		config.Source = definition.Root
-		if definition.Language == "node" {
-			config.Source = path
-		}
 		return config, &definition, nil
 	}
 	switch definition.Language {
@@ -108,8 +99,6 @@ func derivedSDKName(definition extsource.Definition) string {
 		return "pig-sdk-py"
 	case "lisp":
 		return "pig-sdk-lisp"
-	case "node":
-		return "pi-node"
 	default:
 		return ""
 	}

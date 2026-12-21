@@ -42,12 +42,11 @@ type scaffoldFile struct {
 	mode os.FileMode
 }
 
-var initLanguages = []string{"go", "node"}
+var initLanguages = []string{"go"}
 
 // runExtensionInit scaffolds a minimal, self-contained extension whose
 // versioned SDK dependency is resolved by Pig to the staged copy under the
-// active config root, so a clean, binary-only host needs no source checkout. Go is fully offline;
-// Node needs only Node, which supplies the Pi API module itself and has no SDK to stage.
+// active config root, so a clean, binary-only host needs no source checkout.
 func runExtensionInit(args []string) int {
 	opts := parseExtensionInitOptions(args)
 	if opts.help {
@@ -66,18 +65,11 @@ func runExtensionInit(args []string) int {
 	if opts.lang == "" {
 		opts.lang = "go"
 	}
-	switch opts.lang {
-	case "typescript", "ts", "javascript", "js":
-		opts.lang = "node"
-	}
 	if !isInitLanguage(opts.lang) {
 		return printExtensionInitReport(extensionInitReport{Language: opts.lang, Error: fmt.Sprintf("unsupported --lang %q; supported: %s", opts.lang, strings.Join(initLanguages, ", "))}, opts.jsonOutput)
 	}
 	if opts.login && opts.lang != "go" {
 		return printExtensionInitReport(extensionInitReport{Language: opts.lang, Error: "--login currently supports --lang go only"}, opts.jsonOutput)
-	}
-	if opts.isolated && opts.lang == "node" {
-		return printExtensionInitReport(extensionInitReport{Language: opts.lang, Error: "--isolated is not available for --lang node: Node has no SDK, so an exact standalone Node script would be a native executable that speaks the wire itself; scaffold the default-export factory instead"}, opts.jsonOutput)
 	}
 	if opts.login && opts.isolated {
 		return printExtensionInitReport(extensionInitReport{Language: opts.lang, Error: "--login requires the conventional Go factory form"}, opts.jsonOutput)
@@ -100,9 +92,8 @@ func runExtensionInit(args []string) int {
 
 	// Stage the SDK for this language so the first Pig-managed cold build is
 	// ready even when no interactive session has run under this config root.
-	// Node has no SDK package: the runtime supplies Pi's API module.
 	var sdkDir string
-	if opts.lang != "node" {
+	{
 		configRoot := codingagent.ConfigRoot()
 		if err := pigsdk.EnsureSyncedLang(configRoot, opts.lang); err != nil {
 			return printExtensionInitReport(extensionInitReport{Name: name, Path: root, Language: opts.lang, Error: fmt.Sprintf("stage %s SDK: %v", opts.lang, err)}, opts.jsonOutput)
@@ -172,11 +163,6 @@ func scaffoldFiles(lang, name, dirBase, sdkDir string, isolated, login bool) []s
 		}
 	}
 	switch lang {
-	case "node":
-		return []scaffoldFile{
-			{rel: "package.json", body: nodePackageTemplate(name)},
-			{rel: "index.ts", body: nodeFactoryTemplate(name)},
-		}
 	default:
 		template := goExtensionTemplate(name)
 		if login {
@@ -412,45 +398,6 @@ func goStringMap(values map[string]string) string {
 
 // ── Lisp templates ───────────────────────────────────────────────────────────
 
-// ── Node templates ───────────────────────────────────────────────────────────
-
-func nodePackageTemplate(name string) string {
-	return fmt.Sprintf(`{
-  "name": %[1]q,
-  "private": true,
-  "type": "module"
-}
-`, name)
-}
-
-func nodeFactoryTemplate(name string) string {
-	return fmt.Sprintf(`// The Node runtime supplies "@earendil-works/pi-coding-agent" itself; the type-only import is erased when the file loads.
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
-export default function (pi: ExtensionAPI) {
-  pi.registerTool({
-    name: "%[2]s_ping",
-    label: "Ping",
-    description: "Return a short pong so you can confirm the extension is wired up.",
-    parameters: { type: "object", properties: {} },
-    async execute() {
-      return { content: [{ type: "text", text: "pong from %[1]s" }], details: {} };
-    },
-  });
-
-  pi.registerCommand(%[1]q, {
-    description: "Say hello from the %[1]s extension.",
-    handler: async (_args, ctx) => {
-      ctx.ui.notify("hello from %[1]s", "info");
-    },
-  });
-
-  pi.on("session_start", async (_event, ctx) => {
-    ctx.ui.setStatus(%[1]q, "%[1]s loaded");
-  });
-}
-`, name, strings.ReplaceAll(name, "-", "_"))
-}
 
 // ── Rust templates ───────────────────────────────────────────────────────────
 
@@ -471,16 +418,13 @@ func printExtensionInitReport(report extensionInitReport, jsonOut bool) int {
 // process, with what building an extension in it needs.
 type scaffoldLang struct{ name, needs string }
 
-// scaffoldLanguages lists those languages in help order: go first, node last. A
-// language whose SDK or runtime the process runs without is left out, so the
-// help never offers a --lang that can only fail.
+// scaffoldLanguages lists the languages `pig extension init --lang` accepts
+// in this process. A language whose SDK the process runs without is left
+// out, so the help never offers a --lang that can only fail.
 func scaffoldLanguages() []scaffoldLang {
 	var out []scaffoldLang
 	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.ExtensionSDKGo) {
 		out = append(out, scaffoldLang{"go", "builds fully offline"})
-	}
-	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.NodeExtensions) {
-		out = append(out, scaffoldLang{"node", "needs only Node (its Pi API module is supplied by PiG)"})
 	}
 	return out
 }
@@ -507,7 +451,7 @@ func printExtensionInitHelp() {
 	if slices.Contains(names, "go") {
 		fmt.Print("  --login         Scaffold a conventional Go login factory with standard PiG art.\n")
 	}
-	fmt.Print("  --isolated      Generate an exact standalone instead of a factory (not available for node).\n" +
+	fmt.Print("  --isolated      Generate an exact standalone instead of a factory .\n" +
 		"  --force, -f     Overwrite existing files.\n" +
 		"  --json          Machine-readable output.\n")
 }

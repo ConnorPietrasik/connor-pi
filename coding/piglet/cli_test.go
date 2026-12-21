@@ -230,7 +230,10 @@ func TestRunCommandAddRejectsRelativeLocalPackageSource(t *testing.T) {
 	if err := os.MkdirAll(extensionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(extensionDir, "index.js"), []byte("export default function extension(pi) {}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(extensionDir, "go.mod"), []byte("module example.com/runner\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extensionDir, "extension.go"), []byte("package runner\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "packages", "games", "package.json"), []byte(`{"name":"games"}`), 0o644); err != nil {
@@ -270,7 +273,10 @@ func TestRunCommandAddRejectsAbsoluteLocalPackageSource(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(packageRoot, "extensions", "runner"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(packageRoot, "extensions", "runner", "index.js"), []byte("export default function extension(pi) {}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(packageRoot, "extensions", "runner", "go.mod"), []byte("module example.com/runner\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(packageRoot, "extensions", "runner", "extension.go"), []byte("package runner\n\nimport sdk \"github.com/Pi-in-Go/PiG/extensions/sdk\"\n\nfunc Extension() *sdk.Extension { return nil }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(packageRoot, "package.json"), []byte(`{"name":"games"}`), 0o644); err != nil {

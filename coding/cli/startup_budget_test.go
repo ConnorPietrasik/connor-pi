@@ -196,7 +196,7 @@ func TestWarmStandardStartupWorkBudgetWithHeldSDKLock(t *testing.T) {
 	shimEnv := writeCommandShim(t, shims, "go", goLog)
 	stderr := run(append(shimEnv, "PATH="+shims+string(os.PathListSeparator)+os.Getenv("PATH"))...)
 
-	for _, name := range []string{"piglogin", "pigrunner", "angrypigs", "bunruntime"} {
+	for _, name := range []string{"piglogin", "pigrunner", "angrypigs"} {
 		if !strings.Contains(stderr, "extension."+name+".handshake-done") {
 			t.Errorf("extension %s did not load on the warm run:\n%s", name, stderr)
 		}

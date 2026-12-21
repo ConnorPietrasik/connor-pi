@@ -69,15 +69,15 @@ func TestResolveReportsSettingsEntriesAutoDiscoveryAndPatterns(t *testing.T) {
 			_ = sm.SetSkillPaths([]string{"skills"})
 		}, func(r ResolvedPaths) []codingagent.ResolvedResource { return r.Skills }, "skills/test-skill/SKILL.md", true, "local", "user"},
 		{"extension kept by a ! pattern (:1616-1628)", func(t *testing.T, _, agentDir string, sm *codingagent.SettingsManager) {
-			writeResolveFile(t, filepath.Join(agentDir, "extensions", "keep.ts"), "export default function() {}")
-			writeResolveFile(t, filepath.Join(agentDir, "extensions", "remove.ts"), "export default function() {}")
-			_ = sm.SetExtensionPaths([]string{"extensions", "!**/remove.ts"})
-		}, func(r ResolvedPaths) []codingagent.ResolvedResource { return r.Extensions }, "extensions/keep.ts", true, "local", "user"},
+			writeResolveFile(t, filepath.Join(agentDir, "extensions", "keep", "go.mod"), "module example.com/keep\n\ngo 1.26\n")
+			writeResolveFile(t, filepath.Join(agentDir, "extensions", "remove", "go.mod"), "module example.com/remove\n\ngo 1.26\n")
+			_ = sm.SetExtensionPaths([]string{"extensions", "!**/remove"})
+		}, func(r ResolvedPaths) []codingagent.ResolvedResource { return r.Extensions }, "extensions/keep", true, "local", "user"},
 		{"extension excluded by a ! pattern stays listed disabled (:1616-1628)", func(t *testing.T, _, agentDir string, sm *codingagent.SettingsManager) {
-			writeResolveFile(t, filepath.Join(agentDir, "extensions", "keep.ts"), "export default function() {}")
-			writeResolveFile(t, filepath.Join(agentDir, "extensions", "remove.ts"), "export default function() {}")
-			_ = sm.SetExtensionPaths([]string{"extensions", "!**/remove.ts"})
-		}, func(r ResolvedPaths) []codingagent.ResolvedResource { return r.Extensions }, "extensions/remove.ts", false, "local", "user"},
+			writeResolveFile(t, filepath.Join(agentDir, "extensions", "keep", "go.mod"), "module example.com/keep\n\ngo 1.26\n")
+			writeResolveFile(t, filepath.Join(agentDir, "extensions", "remove", "go.mod"), "module example.com/remove\n\ngo 1.26\n")
+			_ = sm.SetExtensionPaths([]string{"extensions", "!**/remove"})
+		}, func(r ResolvedPaths) []codingagent.ResolvedResource { return r.Extensions }, "extensions/remove", false, "local", "user"},
 		{"theme excluded by a glob (:1630-1644)", func(t *testing.T, _, agentDir string, sm *codingagent.SettingsManager) {
 			for _, name := range []string{"dark", "light", "funky"} {
 				writeResolveFile(t, filepath.Join(agentDir, "themes", name+".json"), "{}")
@@ -219,12 +219,12 @@ func TestResolveExtensionSourcesLocalSources(t *testing.T) {
 		}},
 		{"auto-discovery layout (:677-686)", func(t *testing.T, dir string) string {
 			pkg := filepath.Join(dir, "auto-pkg")
-			writeResolveFile(t, filepath.Join(pkg, "extensions", "main.ts"), ext)
+			writeResolveFile(t, filepath.Join(pkg, "extensions", "main", "go.mod"), "module example.com/main\n\ngo 1.26\n")
 			writeResolveFile(t, filepath.Join(pkg, "themes", "dark.json"), "{}")
 			return pkg
 		}, func(t *testing.T, dir string, got ResolvedPaths) {
 			pkg := filepath.Join(dir, "auto-pkg")
-			if !hasResolved(got.Extensions, filepath.Join(pkg, "extensions", "main.ts")) || !hasResolved(got.Themes, filepath.Join(pkg, "themes", "dark.json")) {
+			if !hasResolved(got.Extensions, filepath.Join(pkg, "extensions", "main")) || !hasResolved(got.Themes, filepath.Join(pkg, "themes", "dark.json")) {
 				t.Fatalf("resolved = %+v", got)
 			}
 		}},
@@ -291,7 +291,7 @@ func TestResolveExtensionSourcesInstallsGitSourcesPerScope(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	writeResolveFile(t, filepath.Join(remote, "extensions", "main.ts"), "export default function() {}")
+	writeResolveFile(t, filepath.Join(remote, "extensions", "main", "go.mod"), "module example.com/main\n\ngo 1.26\n")
 	for _, args := range [][]string{{"add", "."}, {"-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init"}} {
 		cmd := exec.CommandContext(t.Context(), "git", args...)
 		cmd.Dir = remote
@@ -317,7 +317,7 @@ func TestResolveExtensionSourcesInstallsGitSourcesPerScope(t *testing.T) {
 			if len(got.Extensions) != 1 || !got.Extensions[0].Enabled || got.Extensions[0].Metadata.Scope != tc.wantScope || got.Extensions[0].Metadata.Origin != "package" || got.Extensions[0].Metadata.PackageRoot == "" {
 				t.Fatalf("extensions = %+v", got.Extensions)
 			}
-			if path := got.Extensions[0].Path; !strings.HasPrefix(path, tc.under(agentDir)+string(filepath.Separator)) || !strings.HasSuffix(filepath.ToSlash(path), "extensions/main.ts") {
+			if path := got.Extensions[0].Path; !strings.HasPrefix(path, tc.under(agentDir)+string(filepath.Separator)) || !strings.HasSuffix(filepath.ToSlash(path), "extensions/main") {
 				t.Fatalf("extension path %s is not below %s", path, tc.under(agentDir))
 			}
 		})

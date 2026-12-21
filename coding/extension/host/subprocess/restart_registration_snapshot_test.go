@@ -219,24 +219,11 @@ func BenchmarkRegistrationReaders(b *testing.B) {
 			}
 		}
 	})
-	b.Run("node runtime", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			_ = first.hostsNodeRuntime()
-		}
-	})
 	b.Run("stopped by owner", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			_ = first.stoppedByOwner()
 		}
 	})
-	b.Run("parallel node runtime", func(b *testing.B) {
-		b.ReportAllocs()
-		b.RunParallel(func(pb *testing.PB) {
-			for pb.Next() {
-				_ = first.hostsNodeRuntime()
-			}
-		})
-	})
+
 }

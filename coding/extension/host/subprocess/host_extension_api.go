@@ -662,7 +662,7 @@ func (h *Host) makeVirtualModelRoute(me *managedExt, ref VirtualModelRef) extens
 		id, _ := routed.Model["id"].(string)
 		// upstream: model-runtime.ts:1006-1009: the router's model goes back as returned, naming its provider and id, and the model runtime resolves it to a physical catalog model or rejects it with `<name> routed to <provider>/<id>, which is not a physical model.`
 		model := &ai.Model{ID: id, ProviderMeta: ai.ProviderMetadata{ProviderID: provider}}
-		return extension.ModelRoute{Model: model, ThinkingLevel: ai.ModelThinkingLevel(routed.ThinkingLevel), State: routeState(request.State, routed, me.hostsNodeRuntime())}, nil
+		return extension.ModelRoute{Model: model, ThinkingLevel: ai.ModelThinkingLevel(routed.ThinkingLevel), State: routeState(request.State, routed, false)}, nil
 	}
 }
 

@@ -63,7 +63,6 @@ func TestStripRuntimeConflictRefusesARuntimeTheBinaryNeeds(t *testing.T) {
 		embedded bool
 		fails    bool
 	}{
-		{"node", true, true},
 		{"python", true, true},
 		{"go", true, false},
 		{"go", false, true},
@@ -77,7 +76,7 @@ func TestStripRuntimeConflictRefusesARuntimeTheBinaryNeeds(t *testing.T) {
 			t.Errorf("%s: error %q does not name the strip entry", tc.language, err)
 		}
 	}
-	if err := stripRuntimeConflict(&piglet.Piglet{}, subprocess.CellSpec{Key: "cell", Language: "node"}, true); err != nil {
+	if err := stripRuntimeConflict(&piglet.Piglet{}, subprocess.CellSpec{Key: "cell", Language: "python"}, true); err != nil {
 		t.Fatalf("a Piglet without a strip list: %v", err)
 	}
 }

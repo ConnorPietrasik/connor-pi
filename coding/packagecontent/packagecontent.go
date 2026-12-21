@@ -1376,7 +1376,6 @@ func validateUniqueMemberNames(resources Resources, kind Kind) error {
 		paths = resources.AgentEnvironments
 	}
 	if kind == Extensions {
-		paths = collapseExtensionDirEntries(paths)
 	}
 	seen := make(map[string]string, len(paths))
 	for _, resourcePath := range paths {
@@ -1524,7 +1523,6 @@ func FindMember(resources Resources, kind Kind, name string) (string, error) {
 		return "", fmt.Errorf("unsupported package member kind %q", kind)
 	}
 	if kind == Extensions {
-		paths = collapseExtensionDirEntries(paths)
 	}
 	matches := make([]string, 0, 1)
 	for _, resourcePath := range paths {
@@ -1555,41 +1553,11 @@ func PublicName(kind Kind, resourcePath, packageName string) (string, error) {
 	return memberName(kind, resourcePath, packageName)
 }
 
-// collapseExtensionDirEntries treats an extension directory and that
-// directory's own index/main/extension entry file as one extension (as Pi
-// does), dropping the directory and keeping the file entry.
-func collapseExtensionDirEntries(paths []string) []string {
-	drop := make(map[string]struct{})
-	for _, p := range paths {
-		ext := strings.ToLower(filepath.Ext(p))
-		name := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
-		if (ext == ".ts" || ext == ".js" || ext == ".mjs" || ext == ".cjs") && (name == "index" || name == "main" || name == "extension") {
-			drop[filepath.Clean(filepath.Dir(p))] = struct{}{}
-		}
-	}
-	if len(drop) == 0 {
-		return paths
-	}
-	out := make([]string, 0, len(paths))
-	for _, p := range paths {
-		if _, ok := drop[filepath.Clean(p)]; ok {
-			continue
-		}
-		out = append(out, p)
-	}
-	return out
-}
-
 func memberName(kind Kind, resourcePath, packageName string) (string, error) {
 	switch kind {
 	case Extensions:
 		base := filepath.Base(filepath.Clean(resourcePath))
-		extension := strings.ToLower(filepath.Ext(base))
-		name := strings.TrimSuffix(base, filepath.Ext(base))
-		if (extension == ".ts" || extension == ".js" || extension == ".mjs" || extension == ".cjs") && (name == "index" || name == "main" || name == "extension") {
-			return filepath.Base(filepath.Dir(resourcePath)), nil
-		}
-		return name, nil
+		return strings.TrimSuffix(base, filepath.Ext(base)), nil
 	case Skills:
 		// Upstream loadSkillFromFile: the frontmatter name, else the name of
 		// the directory holding the skill file.
@@ -2668,7 +2636,7 @@ func discoverExtensionEntries(dir string, root extensionRoot) []string {
 			continue
 		}
 		full := filepath.Join(dir, entry.Name())
-		isDir, isFile, ok := nodefs.EntryKind(dir, entry)
+		isDir, _, ok := nodefs.EntryKind(dir, entry)
 		if !ok {
 			continue
 		}
@@ -2678,9 +2646,6 @@ func discoverExtensionEntries(dir string, root extensionRoot) []string {
 		if isDir {
 			paths = append(paths, resolveExtensionEntries(full, true)...)
 			continue
-		}
-		if isFile && (strings.HasSuffix(entry.Name(), ".ts") || strings.HasSuffix(entry.Name(), ".js")) {
-			paths = append(paths, full)
 		}
 	}
 	return paths
@@ -2693,12 +2658,6 @@ func discoverExtensionEntries(dir string, root extensionRoot) []string {
 // A directory holding go.work without go.mod is ambiguous: source.Resolve loads it as one extension that selects the modules it uses, but it is also the usual development workspace over sibling extension modules. It is one extension only when none of its children is an extension entry, so a workspace over extensions/a and extensions/b still yields both.
 func resolveExtensionEntries(dir string, python bool) []string {
 	if dir == "" {
-		return nil
-	}
-	if entries := extsource.NodeRootEntries(dir); len(entries) > 0 {
-		return entries
-	}
-	if extsource.NodeDeclaresExtensions(dir) {
 		return nil
 	}
 	if hasBuildFile(dir) {
@@ -2745,13 +2704,10 @@ func hasChildExtensionEntry(dir string) bool {
 			continue
 		}
 		if info.IsDir() {
-			if len(extsource.NodeRootEntries(full)) > 0 || hasBuildFile(full) || fileExists(filepath.Join(full, "go.work")) {
+			if hasBuildFile(full) || fileExists(filepath.Join(full, "go.work")) {
 				return true
 			}
 			continue
-		}
-		if info.Mode().IsRegular() && (strings.HasSuffix(entry.Name(), ".ts") || strings.HasSuffix(entry.Name(), ".js")) {
-			return true
 		}
 	}
 	return false

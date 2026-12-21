@@ -219,7 +219,6 @@ func TestResponseAfterInputEndWaitsForItsSuspension(t *testing.T) {
 	})
 }
 
-// A retired Node generation's host loop drops the suspension it no longer serves. The drop still settles the frame the read loop counted, or the response that follows it would wait for a delivery that never comes.
 func TestResponseAfterADroppedSuspensionOfARetiredGeneration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
@@ -232,10 +231,7 @@ func TestResponseAfterADroppedSuspensionOfARetiredGeneration(t *testing.T) {
 		hostSide, extSide := net.Pipe()
 		conn := NewConn("retired", hostSide)
 		conn.Start(t.Context())
-		me := withConn(&managedExt{config: ExtConfig{Name: "retired"}, host: h, packedProcess: &packedProcessState{node: true, key: "retired", generation: 1}}, conn)
-		if h.acceptsNodeGeneration(me) {
-			t.Fatal("the fixture generation is still accepted")
-		}
+		me := withConn(&managedExt{config: ExtConfig{Name: "retired"}, host: h, packedProcess: &packedProcessState{key: "retired", generation: 1}}, conn)
 		me.shuttingDown.Store(true)
 		go h.handleIncoming(me, conn)
 		go func() { _, _ = io.Copy(io.Discard, extSide) }()

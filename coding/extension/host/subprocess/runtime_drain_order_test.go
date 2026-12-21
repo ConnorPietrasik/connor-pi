@@ -98,7 +98,7 @@ func TestRuntimeDrainWaitsForEarlierCallInitiation(t *testing.T) {
 func TestRuntimeDrainWaitsForEveryConnectionTheHostHolds(t *testing.T) {
 	newProcess := func(t *testing.T, names ...string) (*Host, []*managedExt, []*Conn) {
 		h := NewHostWithConfigRoot(t.TempDir(), t.TempDir())
-		process := &packedProcessState{node: true}
+		process := &packedProcessState{}
 		h.exts = map[string]*managedExt{}
 		var members []*managedExt
 		var conns []*Conn
@@ -214,7 +214,7 @@ func TestStaleRuntimeDrainWaitsForEarlierCallInitiation(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		conn := NewConn("stale", hostSide)
 		conn.Start(ctx)
-		process := &packedProcessState{node: true}
+		process := &packedProcessState{}
 		first := withConn(&managedExt{config: ExtConfig{Name: "first"}, host: h, packedProcess: process}, conn)
 		first.shuttingDown.Store(true)
 		second := withConn(&managedExt{config: ExtConfig{Name: "second"}, host: h, packedProcess: process}, &Conn{})
