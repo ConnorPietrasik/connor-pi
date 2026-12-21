@@ -230,3 +230,27 @@ func TestRenderHighlightedHtmlHonorsOverriddenCliThemeCopy(t *testing.T) {
 		t.Fatalf("RenderHighlightedHtml = %q, want %q", got, want)
 	}
 }
+
+// A fenced code block in a Markdown render takes per-token syntax colors, not
+// the single mdCodeBlock color: the wiring from Markdown through
+// GetMarkdownTheme().HighlightCode to highlight.js is what makes agent
+// Markdown look styled, so it is pinned end to end, not only at HighlightCode.
+func TestMarkdownRenderSyntaxHighlightsFencedCodeBlock(t *testing.T) {
+	mdCaseSetup(t)
+	theme := GetMarkdownTheme()
+	md := NewMarkdownWithOptions("# Title\n\nSome **bold** text.\n\n```go\npackage main\n\nfunc main() { println(\"hi\") }\n```\n", 0, 0, &theme, nil, nil)
+	joined := strings.Join(md.Render(80), "\n")
+	th := ActiveTheme()
+	for _, want := range []string{
+		th.MDHeading,
+		"\x1b[1m\x1b[4mTitle",
+		"\x1b[1mbold",
+		th.SyntaxKeyword + "package",
+		th.SyntaxKeyword + "func",
+		th.SyntaxString + "\"hi\"",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("markdown render missing %q:\n%q", want, joined)
+		}
+	}
+}
