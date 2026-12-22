@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 	"github.com/Pi-in-Go/PiG/internal/packagemanager"
 	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
@@ -89,7 +88,7 @@ func buildACP(ctx context.Context, src, target string, stderr io.Writer) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
 	}
-	cmd := linkerexec.CommandContext(ctx, goTool.Command, "build", "-buildvcs=false", "-trimpath", "-o", target, ".")
+	cmd := exec.CommandContext(ctx, goTool.Command, "build", "-buildvcs=false", "-trimpath", "-o", target, ".")
 	cmd.Dir = src
 	cmd.Env = toolchain.WorkDirEnv(src, goTool.Environ(os.Environ()))
 	cmd.Stderr = stderr

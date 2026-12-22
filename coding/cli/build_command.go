@@ -12,7 +12,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/buildprogress"
 	"github.com/Pi-in-Go/PiG/internal/configroot"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 	"github.com/Pi-in-Go/PiG/internal/toolchain"
 )
 
@@ -75,7 +74,7 @@ Use --verbose to stream toolchain output. Progress is written to stderr.
 	if err != nil {
 		return fail(err)
 	}
-	cmd := linkerexec.CommandContext(ctx, goToolchain.Command, buildArgs...)
+	cmd := exec.CommandContext(ctx, goToolchain.Command, buildArgs...)
 	cmd.Dir = root
 	cmd.Env = toolchain.WorkDirEnv(root, goToolchain.Environ(os.Environ()))
 	if err := buildprogress.Run(buildprogress.Member(ctx, "pig"), cmd); err != nil {
@@ -189,7 +188,6 @@ func pigSourceRootCandidates() []string {
 func gitShortCommit(root string) string {
 	cmd := exec.Command("git", "rev-parse", "--short", "HEAD")
 	cmd.Dir = root
-	linkerexec.Prepare(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return "dev"
@@ -204,7 +202,7 @@ func gitShortCommit(root string) string {
 // builtPigVersion names the installed binary from the fields of `pig version`,
 // which every PiG build prints.
 func builtPigVersion(path string) string {
-	if out, err := linkerexec.Command(path, "version").Output(); err == nil {
+	if out, err := exec.Command(path, "version").Output(); err == nil {
 		if identity, ok := pigVersionIdentity(string(out)); ok {
 			return identity
 		}

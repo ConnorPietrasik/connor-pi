@@ -21,7 +21,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/configroot"
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 
 	"golang.org/x/mod/modfile"
 
@@ -793,7 +792,7 @@ func buildGo(ctx context.Context, cacheRoot, srcDir, outPath, stagedSDK string) 
 		return known
 	}
 	buildprogress.Phase(ctx, "Compiling Go member", srcDir+" (module resolution, compile, link)")
-	cmd := linkerexec.CommandContext(ctx, goToolchain.Command, buildprogress.ToolArgs(ctx, "go", args)...)
+	cmd := exec.CommandContext(ctx, goToolchain.Command, buildprogress.ToolArgs(ctx, "go", args)...)
 	cmd.Dir = srcDir
 	cmd.Env = toolchain.WorkDirEnv(srcDir, append(goToolchain.Environ(goBuildEnvironment(srcDir, os.Environ())), runtimecell.GoBuildCgoEnv, "GOWORK=off"))
 	out, err := buildprogress.CombinedOutput(ctx, cmd)

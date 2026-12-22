@@ -5,7 +5,7 @@ import (
 	"os"
 )
 
-// Duplicate makes the file at src also available at dst, which must not exist. It links src to dst. On Linux and Android, where the link is refused (EPERM or EACCES, as in Termux), it copies src to a new file at dst, sets src's permission bits on it whatever the umask, and syncs it. A failed copy removes the file it created.
+// Duplicate makes the file at src also available at dst, which must not exist. It links src to dst. Where the link is refused (EPERM or EACCES), it copies src to a new file at dst, sets src's permission bits on it whatever the umask, and syncs it. A failed copy removes the file it created.
 func Duplicate(src, dst string) error {
 	err := link(src, dst)
 	if err == nil || !linkRefused(err) {
@@ -40,7 +40,7 @@ func copyNew(src, dst string, durable bool) error {
 	if err != nil {
 		return err
 	}
-	// The create mode is masked by the umask (often 077 for Android apps); fchmod is not.
+	// The create mode is masked by the umask; fchmod is not.
 	err = out.Chmod(info.Mode().Perm())
 	if err == nil {
 		_, err = io.Copy(out, in)

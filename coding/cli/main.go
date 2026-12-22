@@ -64,7 +64,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/procpolicy"
 	"github.com/Pi-in-Go/PiG/internal/profiling"
 	"github.com/Pi-in-Go/PiG/internal/resolvepath"
-	"github.com/Pi-in-Go/PiG/internal/termuxenv"
 	"github.com/Pi-in-Go/PiG/tui"
 )
 
@@ -345,7 +344,6 @@ func Main(cliArgs []string, options *MainOptions) {
 	defer exitOnConfigRootFailure()
 	defer codingagent.FlushSettingsWrites()
 
-	termuxenv.Configure()
 	// pig additive (D95): record the executable before anything can replace it, so an error can report that this process runs a replaced install.
 	installchange.Record()
 	binaryPath := guardBinaryIdentity()

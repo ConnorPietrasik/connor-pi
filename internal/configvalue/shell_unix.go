@@ -5,8 +5,6 @@ import (
 	"errors"
 	"os/exec"
 	"strings"
-
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 // defaultShell is the shell Node's execSync runs: /bin/sh.
@@ -20,11 +18,11 @@ func runShellCommand(ctx context.Context, payload string) (string, bool) {
 }
 
 func configuredShellCommand(ctx context.Context, path string, _ bool, args ...string) *exec.Cmd {
-	return linkerexec.CommandContext(ctx, path, args...)
+	return exec.CommandContext(ctx, path, args...)
 }
 
 func runDefaultShell(ctx context.Context, payload string) (string, bool) {
-	cmd := linkerexec.CommandContext(ctx, "/bin/sh", "-c", payload)
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", payload)
 	cmd.Stdin = nil
 	cmd.Stderr = nil
 	out, err := cmd.Output()

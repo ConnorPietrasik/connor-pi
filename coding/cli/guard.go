@@ -6,14 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 // guardBinaryIdentity rejects Pi's binary name and reports suspect install paths.
 func guardBinaryIdentity() string {
 	argv0 := os.Args[0]
-	resolved, err := linkerexec.Executable()
+	resolved, err := os.Executable()
 	if err != nil {
 		resolved = argv0
 	}

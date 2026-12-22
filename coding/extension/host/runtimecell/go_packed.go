@@ -12,6 +12,7 @@ import (
 	"go/version"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -23,7 +24,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/configroot"
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
@@ -205,7 +205,7 @@ func buildGoPackedCell(ctx context.Context, cacheRoot, key string, extensions []
 				}
 				buildprogress.Phase(ctx, "Compiling Go members", strings.Join(names, ", ")+" (module resolution, compile, link)")
 				args := append(append([]string{"build"}, goPackedBuildFlags...), "-o", out, ".")
-				cmd := linkerexec.CommandContext(ctx, goToolchain.Command, buildprogress.ToolArgs(ctx, "go", args)...)
+				cmd := exec.CommandContext(ctx, goToolchain.Command, buildprogress.ToolArgs(ctx, "go", args)...)
 				cmd.Dir = buildDir
 				cmd.Env = toolchain.WorkDirEnv(buildDir, append(goToolchain.Environ(cacheBuildEnvironment(buildDir)), GoBuildCgoEnv, "GOWORK=off"))
 				if combined, err := buildprogress.CombinedOutput(ctx, cmd); err != nil {

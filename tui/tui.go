@@ -2656,10 +2656,8 @@ func (t *TuiMainScreen) drawFrame(gate frameGate) (began bool) {
 	}
 
 	// Height changes usually need a full re-render to keep the visible
-	// viewport aligned, but Termux changes height when the software keyboard
-	// shows/hides. In that environment, a full redraw replays the entire
-	// history on every toggle.
-	if heightChanged && !isTermuxSession() {
+	// viewport aligned.
+	if heightChanged {
 		t.logRedraw(fmt.Sprintf("terminal height changed (%d -> %d)", t.prevHeight, height), len(newLines), height)
 		t.fullRender(newLines, width, height, true)
 		t.positionHardwareCursor(cursorPos, hasCursorPos, len(newLines))
@@ -3022,10 +3020,6 @@ func computeLineDiff(targetRow, hardwareCursorRow, viewportTop, prevViewportTop 
 	currentScreenRow := hardwareCursorRow - prevViewportTop
 	targetScreenRow := targetRow - viewportTop
 	return targetScreenRow - currentScreenRow
-}
-
-func isTermuxSession() bool {
-	return os.Getenv("TERMUX_VERSION") != ""
 }
 
 // positionHardwareCursor moves the real terminal cursor to `cursorPos` if

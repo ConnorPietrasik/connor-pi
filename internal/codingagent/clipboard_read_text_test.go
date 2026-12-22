@@ -123,47 +123,6 @@ func TestReadClipboardTextCommandResultStopsFallback(t *testing.T) {
 	}
 }
 
-// Upstream: "Termux reads termux-clipboard-get result %j on Android"
-// (clipboard.test.ts, #10391). Termux reports the platform "android", so the
-// command runs outside the Linux-only branch and the native helper stays
-// unconsulted.
-func TestReadClipboardTextTermuxReadsOnAndroid(t *testing.T) {
-	for _, text := range []string{"clipboard text", ""} {
-		t.Run(fmt.Sprintf("result %q", text), func(t *testing.T) {
-			var calls []string
-			var gotArgs []string
-			var gotTimeout time.Duration
-			nativeCalls := 0
-			useClipboardTextTestSeams(t, "android", map[string]string{"TERMUX_VERSION": "0.119"},
-				func(ctx context.Context, name string, args ...string) ([]byte, error) {
-					calls = append(calls, name)
-					gotArgs = slices.Clone(args)
-					if deadline, ok := ctx.Deadline(); ok {
-						gotTimeout = time.Until(deadline)
-					}
-					return []byte(text), nil
-				},
-				func() *tui.NativeClipboard {
-					nativeCalls++
-					return nil
-				},
-			)
-			if got := readClipboardText(t.Context()); got != text {
-				t.Fatalf("read = %q, want %q", got, text)
-			}
-			if !slices.Equal(calls, []string{"termux-clipboard-get"}) || len(gotArgs) != 0 {
-				t.Fatalf("calls = %v args = %v, want exactly termux-clipboard-get", calls, gotArgs)
-			}
-			if gotTimeout <= 4*time.Second || gotTimeout > clipboardTextTimeout {
-				t.Fatalf("timeout remaining = %v, want within (4s, 5s]", gotTimeout)
-			}
-			if nativeCalls != 0 {
-				t.Fatal("native clipboard consulted after a successful command")
-			}
-		})
-	}
-}
-
 // Upstream: "uses native X11 after command failures: %j", with getNativeClipboard mocked as upstream does.
 func TestReadClipboardTextUsesInjectedNativeX11AfterCommandFailures(t *testing.T) {
 	for _, tc := range []struct {

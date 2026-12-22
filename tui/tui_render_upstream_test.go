@@ -233,7 +233,6 @@ func TestUpstreamTUIOSC133Markers(t *testing.T) {
 func TestUpstreamTUIResize(t *testing.T) {
 	// .upstream/v0.87.1/packages/tui/test/tui-render.test.ts:510
 	t.Run("triggers full re-render when terminal height changes", func(t *testing.T) {
-		t.Setenv("TERMUX_VERSION", "")
 		h := newUpstreamRenderHarness(t, 40, 10)
 		lines := upstreamNumberedLines("Line", 3)
 		h.render(lines)
@@ -244,20 +243,6 @@ func TestUpstreamTUIResize(t *testing.T) {
 		upstreamContains(t, h.viewport()[0], "Line 0")
 	})
 	// .upstream/v0.87.1/packages/tui/test/tui-render.test.ts:537
-	t.Run("skips full re-render on height changes in Termux", func(t *testing.T) {
-		t.Setenv("TERMUX_VERSION", "1")
-		h := newUpstreamRenderHarness(t, 40, 10)
-		lines := upstreamNumberedLines("Line", 20)
-		h.render(lines)
-		for _, height := range []int{15, 8, 14, 11} {
-			h.ui.SetFixedSize(h.ui.Width(), height)
-			h.vt.resize(40, height)
-			writes := h.render(lines)
-			upstreamExcludes(t, writes, "\x1b[2J")
-			upstreamExcludes(t, writes, "\x1b[3J")
-		}
-		upstreamContains(t, strings.Join(h.viewport(), "\n"), "Line 19")
-	})
 	// .upstream/v0.87.1/packages/tui/test/tui-render.test.ts:566
 	t.Run("triggers full re-render when terminal width changes", func(t *testing.T) {
 		h := newUpstreamRenderHarness(t, 40, 10)

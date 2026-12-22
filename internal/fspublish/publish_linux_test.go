@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// refusedLinkErrnos are the link errors a file system or security policy reports for a link it does not permit; Android reports EACCES in an app's private data directory.
+// refusedLinkErrnos are the link errors a file system or security policy reports for a link it does not permit.
 var refusedLinkErrnos = []unix.Errno{unix.EACCES, unix.EPERM}
 
 // refuseLinks makes every link fail with errno.

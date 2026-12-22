@@ -54,11 +54,8 @@ func ReadClipboardImage() ([]byte, string, error) {
 	return ReadClipboardImageContext(context.Background())
 }
 
-// ReadClipboardImageContext reads the command backends before the native helper. Termux reads no image clipboard. Native transfer errors propagate unchanged, and unsupported formats are converted to PNG. The caller owns cancellation and awaits the transfer.
+// ReadClipboardImageContext reads the command backends before the native helper. Native transfer errors propagate unchanged, and unsupported formats are converted to PNG. The caller owns cancellation and awaits the transfer.
 func ReadClipboardImageContext(parent context.Context) ([]byte, string, error) {
-	if clipboardEnv("TERMUX_VERSION") != "" {
-		return nil, "", nil
-	}
 	data, mime, err := readClipboardImageLinuxContext(parent)
 	if err != nil || len(data) == 0 {
 		return nil, "", err

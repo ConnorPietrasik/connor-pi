@@ -14,8 +14,7 @@ func (m *InteractiveMode) onTerminalResize() {
 	m.postUITask(func() {
 		m.applyEditorMaxVisible()
 		// Pi's resize callback is requestRender(): the renderer repaints the
-		// whole buffer only when the width or height changed, and it keeps
-		// Termux keyboard height changes differential. SIGWINCH also arrives
+		// whole buffer only when the width or height changed. SIGWINCH also arrives
 		// without a geometry change (tmux window switches, terminal focus and
 		// visibility changes), and a forced repaint there would replay the
 		// entire transcript and snap the view to the top.

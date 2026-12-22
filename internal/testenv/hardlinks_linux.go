@@ -21,7 +21,7 @@ const refuseHardLinksEnv = "PIG_TESTENV_REFUSE_HARD_LINKS"
 // seccompArch is the audit architecture whose linkat the filter refuses; other architectures skip.
 var seccompArch = map[string]uint32{"amd64": unix.AUDIT_ARCH_X86_64, "arm64": unix.AUDIT_ARCH_AARCH64}
 
-// RunWithHardLinksRefused reruns the calling top-level test in a child process whose kernel refuses every hard link with EACCES, as Android's SELinux policy refuses them in Termux's data directory. It returns true in the child, where the test body runs, and false in the parent once the child passed. The seccomp filter cannot be removed, so it never applies to the parent test process.
+// RunWithHardLinksRefused reruns the calling top-level test in a child process whose kernel refuses every hard link with EACCES. It returns true in the child, where the test body runs, and false in the parent once the child passed. The seccomp filter cannot be removed, so it never applies to the parent test process.
 func RunWithHardLinksRefused(t *testing.T) bool {
 	t.Helper()
 	if os.Getenv(refuseHardLinksEnv) == "1" {

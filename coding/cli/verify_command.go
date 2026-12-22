@@ -17,7 +17,6 @@ import (
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 // defaultVerifyRepo is the repository whose release workflow signs PiG's
@@ -122,7 +121,7 @@ func runVerifyCommand(args []string, stdout, stderr io.Writer) int {
 			opts.paths = append(opts.paths, arg)
 		}
 	}
-	self, err := linkerexec.Executable()
+	self, err := os.Executable()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "pig verify: locate this binary: %v\n", err)
 		return 1

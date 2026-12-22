@@ -477,7 +477,7 @@ func TestResolveSocketDir_TMPDIRFallback(t *testing.T) {
 // A host with no /tmp of its own keeps $TMPDIR when the worst-case socket path fits the Unix socket limit, so
 // socketRuntimeBase keeps the directory instead of falling back to /tmp.
 func TestResolveSocketDir_KeepsATmpdirWithinTheSocketLimit(t *testing.T) {
-	const deepTmp = "/data/data/com.termux/files/usr/tmp"
+	const deepTmp = "/opt/app/data/example/files/usr/tmp"
 	dir := socketDirFrom("", deepTmp, "/tmp", 10234)
 	if want := filepath.Join(deepTmp, "pig-10234"); dir != want {
 		t.Fatalf("dir = %q, want %q", dir, want)

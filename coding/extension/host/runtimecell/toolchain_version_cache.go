@@ -17,8 +17,6 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
-
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 type toolchainVersionRecord struct {
@@ -81,7 +79,7 @@ func commandVersion(cacheRoot, name string, args ...string) string {
 		}
 		//perf:ok once per probe of an uncached toolchain, which spawns a process
 		probeCtx, cancelProbe := context.WithTimeout(context.Background(), toolchainProbeTimeout) //portlint:allow ctxbackground commandVersion has no caller context: it runs under hashing a cell's inputs, and toolchainProbeTimeout bounds the probe
-		cmd := linkerexec.CommandContext(probeCtx, resolved, args...)
+		cmd := exec.CommandContext(probeCtx, resolved, args...)
 		cmd.WaitDelay = toolchainProbeKillDelay
 		out, err := cmd.CombinedOutput()
 		timedOut := probeCtx.Err() != nil

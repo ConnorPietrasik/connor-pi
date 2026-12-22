@@ -1,6 +1,4 @@
-//go:build !android
-
-// execveErrno applies the kernel's binary format rules only where GOOS is linux; Android starts every executable file.
+// execveErrno applies the kernel's binary format rules on Linux.
 
 package nodespawn
 

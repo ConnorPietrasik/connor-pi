@@ -13,7 +13,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 const (
@@ -96,7 +95,6 @@ func runTrashCommand(ctx context.Context, path string, args []string, output *tr
 
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Args[0] = "trash"
-	linkerexec.Prepare(cmd)
 	cmd.Cancel = func() error { return terminateTrash(cmd.Process) }
 	cmd.Stdout = trashOutputWriter{output: output}
 	cmd.Stderr = trashOutputWriter{output: output, stderr: true}

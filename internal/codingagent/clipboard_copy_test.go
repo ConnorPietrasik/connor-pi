@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 )
 
 // These tests cover command and OSC 52 paths from packages/coding-agent/test/clipboard.test.ts. Command-failure fixtures do not assert NativeClipboard.setText behavior.
@@ -103,36 +102,6 @@ func TestCopyToClipboardLocalLinuxFailureReportsX11(t *testing.T) {
 	}
 	if !slices.Equal(f.run.calls, []string{"xclip", "xsel"}) || f.osc52Writes() != 0 {
 		t.Fatalf("calls = %v, OSC 52 = %d", f.run.calls, f.osc52Writes())
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts "Termux on Android writes
-// through termux-clipboard-set" (#10391).
-func TestCopyToClipboardTermuxOnAndroidWritesThroughTermuxClipboardSet(t *testing.T) {
-	f := newClipboardFixture(t, map[string]string{"TERMUX_VERSION": "0.119"})
-	if err := f.copier.copy("hello"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.run.calls, []string{"termux-clipboard-set"}) || len(f.run.args[0]) != 0 ||
-		f.run.input[0] == nil || *f.run.input[0] != "hello" || f.run.timeouts[0] != 5*time.Second {
-		t.Fatalf("calls=%v args=%q input=%v timeouts=%v", f.run.calls, f.run.args, f.run.input, f.run.timeouts)
-	}
-	if f.osc52Writes() != 0 {
-		t.Fatal("local success emitted OSC 52")
-	}
-}
-
-// Ports packages/coding-agent/test/clipboard.test.ts "reports the Termux:API
-// requirement on Android" (#10391): the hint is not Linux-only.
-func TestCopyToClipboardReportsTheTermuxAPIRequirementOnAndroid(t *testing.T) {
-	f := newClipboardFixture(t, map[string]string{"TERMUX_VERSION": "0.119"})
-	f.run.reply = func(string, []string) ([]byte, bool) { return nil, false }
-	err := f.copier.copy("hello")
-	if err == nil || err.Error() != "Clipboard unavailable: install the Termux:API app and `termux-api` package" {
-		t.Fatalf("err = %v", err)
-	}
-	if f.osc52Writes() != 0 {
-		t.Fatal("Termux failure emitted OSC 52")
 	}
 }
 

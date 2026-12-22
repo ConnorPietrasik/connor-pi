@@ -17,13 +17,10 @@ type nativeClipboardText func(context.Context) (*string, error)
 
 // readClipboardText returns the system clipboard text, or "" when there is
 // none or it cannot be read. Mirrors upstream readClipboardText
-// (utils/clipboard.ts): termux-clipboard-get runs under Termux, then wl-paste,
-// xclip and xsel, all before the native helper's getText.
+// (utils/clipboard.ts): wl-paste, xclip and xsel, all before the native
+// helper's getText.
 func readClipboardText(parent context.Context) string {
 	var commands [][]string
-	if clipboardEnv("TERMUX_VERSION") != "" {
-		commands = append(commands, []string{"termux-clipboard-get"})
-	}
 	if clipboardEnv("WAYLAND_DISPLAY") != "" {
 		commands = append(commands, []string{"wl-paste", "--no-newline", "--type", "text"})
 	}

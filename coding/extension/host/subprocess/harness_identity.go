@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 // An extension that runs inside Pi runs in Pi's own Node process, so
@@ -28,7 +26,7 @@ const (
 // starts. An empty result leaves the harness entry to report the missing
 // binary when an extension runs it.
 func harnessExecutable() string {
-	exe, err := linkerexec.Executable()
+	exe, err := os.Executable()
 	if err != nil {
 		return ""
 	}

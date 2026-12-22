@@ -3,12 +3,12 @@ package codingagent
 import (
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/codingagent/prompts"
 	"github.com/Pi-in-Go/PiG/internal/configroot"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 	"github.com/Pi-in-Go/PiG/internal/nodepath"
 	"github.com/Pi-in-Go/PiG/internal/noderealpath"
 	"github.com/Pi-in-Go/PiG/internal/resolvepath"
@@ -256,7 +256,7 @@ func FormatPathRelativeToCwdOrAbsolute(filePath, cwd string) string {
 func MarkPathIgnoredByCloudSync(path string) {
 	commands := [][]string{{"setfattr", "-n", "user.com.dropbox.ignored", "-v", "1", path}}
 	for _, args := range commands {
-		cmd := linkerexec.Command(args[0], args[1:]...)
+		cmd := exec.Command(args[0], args[1:]...)
 		cmd.Stdout = io.Discard
 		cmd.Stderr = io.Discard
 		_ = cmd.Run()

@@ -27,7 +27,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/eventwire"
 	"github.com/Pi-in-Go/PiG/internal/installchange"
 	"github.com/Pi-in-Go/PiG/internal/jsloop"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
 	"github.com/Pi-in-Go/PiG/internal/pigsdklock"
 	"github.com/Pi-in-Go/PiG/internal/sessionentry"
@@ -5775,11 +5774,11 @@ func buildExtCommandWithLookPath(
 ) *exec.Cmd {
 	if runtimeLanguage == "python" || strings.HasSuffix(strings.ToLower(binPath), ".py") {
 		if uvPath, err := lookPath("uv"); err == nil {
-			return linkerexec.CommandContext(ctx, uvPath, "run", binPath)
+			return exec.CommandContext(ctx, uvPath, "run", binPath)
 		}
-		return linkerexec.CommandContext(ctx, toolchain.PythonExecutable(lookPath), binPath)
+		return exec.CommandContext(ctx, toolchain.PythonExecutable(lookPath), binPath)
 	}
-	return linkerexec.CommandContext(ctx, binPath)
+	return exec.CommandContext(ctx, binPath)
 }
 
 // stoppedByOwner reports whether the host stopped this extension: a graceful

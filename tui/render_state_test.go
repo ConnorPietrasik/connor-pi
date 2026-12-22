@@ -39,27 +39,6 @@ func TestTUIRender_NoContentChangeStillRepositionsCursor(t *testing.T) {
 	}
 }
 
-func TestTUIRender_TermuxHeightChangeBypassesFullRedraw(t *testing.T) {
-	t.Setenv("TERMUX_VERSION", "1")
-
-	comp := renderFuncComponent(func(width int) []string {
-		return []string{"one", "two", "three"}
-	})
-	var out bytes.Buffer
-	ui := NewWithOutput(&out, 20, 4)
-	ui.Add(comp)
-	ui.Render()
-	out.Reset()
-
-	// Height change only. In Termux this should NOT force full clear/redraw.
-	ui.SetFixedSize(ui.Width(), 6)
-	ui.Render()
-	got := out.String()
-	if strings.Contains(got, "\x1b[2J\x1b[H\x1b[3J") {
-		t.Fatalf("termux height change should bypass full redraw, got %q", got)
-	}
-}
-
 func TestTUIRender_ResizeFullRedrawClearsScrollbackAndReplaysBuffer(t *testing.T) {
 	lines := []string{"one", "two", "three", "four", "five"}
 	comp := renderFuncComponent(func(width int) []string { return lines })

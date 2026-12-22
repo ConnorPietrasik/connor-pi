@@ -12,7 +12,7 @@ import (
 // findTimeout is the time `which` or `where` gets, upstream's spawnSync timeout.
 const findTimeout = 5 * time.Second
 
-// FindExecutableOnPath asks `which` for the first match of executable, whose output is trusted so Termux and special
+// FindExecutableOnPath asks `which` for the first match of executable, whose output is trusted so special
 // file systems work. It returns "" when the command fails, times out, or finds nothing.
 //
 // Ports packages/coding-agent/src/utils/shell.ts (findExecutableOnPath).

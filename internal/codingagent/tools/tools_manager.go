@@ -7,7 +7,7 @@
 //
 //  1. EnsureTool first checks <agentDir>/bin/<binary> (local install),
 //  2. then PATH (system install),
-//  3. then, if neither is found and we're online and not on Android/Termux,
+//  3. then, if neither is found and we're online,
 //     downloads the appropriate platform asset from GitHub Releases,
 //     extracts it, and installs the binary into <agentDir>/bin.
 //
@@ -94,12 +94,6 @@ func releaseTarget(architecture string) string {
 	return ""
 }
 
-// termuxPackages mirrors upstream TERMUX_PACKAGES (tools-manager.ts:339).
-var termuxPackages = map[string]string{
-	"fd": "fd",
-	"rg": "ripgrep",
-}
-
 // ToolsManager provides the download/install pipeline for fd and rg.
 // It is parameterised on the agent dir so tests can use a tempdir.
 //
@@ -141,14 +135,6 @@ func NewToolsManager(agentDir string) *ToolsManager {
 // BinDir returns <agentDir>/bin (mirrors upstream getBinDir).
 func (m *ToolsManager) BinDir() string {
 	return filepath.Join(m.agentDir, "bin")
-}
-
-// platform is "android" under Termux and "linux" everywhere else this build runs.
-func (m *ToolsManager) platform() string {
-	if runtime.GOOS == "android" {
-		return "android"
-	}
-	return "linux"
 }
 
 func (m *ToolsManager) arch() string {
@@ -210,15 +196,6 @@ func (m *ToolsManager) BeginEnsureTool(tool string, onStatus func(ToolStatus)) (
 		reportToolStatus(onStatus, "warning", config.Name+" not found. Offline mode enabled, skipping download.")
 		return "", nil
 	}
-	if m.platform() == "android" {
-		pkg := termuxPackages[tool]
-		if pkg == "" {
-			pkg = tool
-		}
-		reportToolStatus(onStatus, "warning", config.Name+" not found. Install with: pkg install "+pkg)
-		return "", nil
-	}
-
 	// Prebuilt downloads only exist for the targets mapped in releaseTarget.
 	if releaseTarget(m.arch()) == "" {
 		reportToolStatus(onStatus, "warning", fmt.Sprintf("%s not found. Automatic download is not supported on %s. Install %s with your system package manager.", config.Name, m.arch(), config.Name))

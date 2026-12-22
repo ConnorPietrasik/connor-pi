@@ -74,7 +74,7 @@ func probeToolVersion(path string, prefixes []string) (ok, completed bool) {
 	cmd.WaitDelay = time.Second
 	nodespawn.DetachFromTerminal(cmd)
 	// Start the program as the searches do: execvp's /bin/sh fallback for a
-	// file with no #! line, and Termux's linker launch.
+	// file with no #! line.
 	nodespawn.SetProgram(cmd)
 	if err := cmd.Run(); err != nil {
 		if _, exited := errors.AsType[*exec.ExitError](err); exited && ctx.Err() == nil {

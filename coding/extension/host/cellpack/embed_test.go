@@ -135,7 +135,7 @@ func TestLoadManifestRejectsRetiredStaticAuthenticationMetadata(t *testing.T) {
 	}
 }
 
-// Regression: the extraction directory followed <home>/.pig whatever PIG_HOME said, so a Termux or relocated PiG home held the cells outside its own root.
+// Regression: the extraction directory followed <home>/.pig whatever PIG_HOME said, so a relocated PiG home held the cells outside its own root.
 func TestExtractDirFollowsPigHome(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "relocated")
 	t.Setenv("PIG_HOME", home)

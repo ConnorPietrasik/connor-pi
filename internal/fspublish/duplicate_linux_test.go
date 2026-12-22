@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// strictUmask sets the umask Android app processes commonly run with, which would narrow a created file's mode.
+// strictUmask sets a strict umask (077), which would narrow a created file's mode.
 func strictUmask(t *testing.T) {
 	t.Helper()
 	original := unix.Umask(0o077)

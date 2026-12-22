@@ -224,9 +224,6 @@ func (c clipboardCopier) emitOSC52(text string) bool {
 // writerCommands lists the direct clipboard writers.
 func (c clipboardCopier) writerCommands() [][]string {
 	var commands [][]string
-	if c.getenv("TERMUX_VERSION") != "" {
-		commands = append(commands, []string{"termux-clipboard-set"})
-	}
 	if c.getenv("WAYLAND_DISPLAY") != "" {
 		commands = append(commands, []string{"wl-copy", "-t", "text/plain"})
 	}
@@ -250,7 +247,7 @@ func (c clipboardCopier) copy(text string) error {
 	// OSC 52 cannot be verified, so a desktop session with a display reports
 	// the failure instead. Without a display the terminal is the only route,
 	// and remote sessions always emit it to reach the client clipboard.
-	headless := c.getenv("DISPLAY") == "" && c.getenv("WAYLAND_DISPLAY") == "" && c.getenv("TERMUX_VERSION") == ""
+	headless := c.getenv("DISPLAY") == "" && c.getenv("WAYLAND_DISPLAY") == ""
 	oversized := false
 	if !osc52Emitted && (c.isRemoteSession() || (!copied && headless)) {
 		if c.emitOSC52(text) {
@@ -269,8 +266,6 @@ func (c clipboardCopier) unavailableError(oversized bool) error {
 	switch {
 	case oversized:
 		return errors.New("Clipboard unavailable: text exceeds the OSC 52 size limit")
-	case c.getenv("TERMUX_VERSION") != "":
-		return errors.New("Clipboard unavailable: install the Termux:API app and `termux-api` package")
 	case c.getenv("WAYLAND_DISPLAY") != "":
 		return errors.New("Clipboard unavailable: install `wl-clipboard` (`wl-copy`) or check Wayland access")
 	case c.getenv("DISPLAY") != "":

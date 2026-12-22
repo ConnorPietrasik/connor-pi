@@ -18,8 +18,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
-
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 // FileID is a file's device and inode on Unix, or its volume serial number and file index on Windows.
@@ -70,13 +68,13 @@ type Tracker struct {
 	files []string
 }
 
-// NewTracker records executable's identity, or this process's executable (linkerexec.Executable, which knows a program started through the Android linker) when executable is empty. An executable that
+// NewTracker records executable's identity, or this process's executable when executable is empty. An executable that
 // cannot be read at startup is not tracked, because there is nothing to compare it with.
 func NewTracker(executable string) *Tracker {
 	t := &Tracker{}
 	if executable == "" {
 		var err error
-		if executable, err = linkerexec.Executable(); err != nil {
+		if executable, err = os.Executable(); err != nil {
 			return t
 		}
 	}

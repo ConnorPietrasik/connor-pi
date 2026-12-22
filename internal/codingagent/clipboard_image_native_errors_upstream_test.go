@@ -29,7 +29,7 @@ func (s *clipboardNativeErrorRendererSpy) RequestRender(...bool) { s.requests++ 
 // Ports .upstream/v0.99.1/packages/coding-agent/test/clipboard-image-native-errors.test.ts:22-39. The native getImage call itself rejects; no generic reader or temporary-file failure substitutes for that boundary. Upstream's mock context supplies showError and expects no requestRender; Go's showError is the real one, which requests exactly one render for its own chat line, so that one request is the error's.
 func TestNativeImageErrorsAbortPasteWithoutReadingTextOrChangingEditor(t *testing.T) {
 	imageReads, textReads := 0, 0
-	useClipboardTextTestSeams(t, "linux", map[string]string{"TERMUX_VERSION": ""},
+	useClipboardTextTestSeams(t, "linux", map[string]string{},
 		func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("unavailable") },
 		func() *tui.NativeClipboard {
 			return &tui.NativeClipboard{

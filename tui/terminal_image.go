@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 	"github.com/Pi-in-Go/PiG/internal/nodebase64"
 	"github.com/Pi-in-Go/PiG/internal/nodepath"
 	"github.com/Pi-in-Go/PiG/internal/nodeurl"
@@ -97,12 +97,12 @@ func clonePtr[T any](p *T) *T {
 var (
 	// capabilityMu makes override replacement and cache invalidation one
 	// operation. The cache remains atomic because renderers read it often.
-	capabilityMu         sync.Mutex
-	cachedCapabilities   atomic.Pointer[TerminalCapabilities]
-	capabilityOverrides  CapabilityOverrides
-	cellDimensions       = CellDimensions{WidthPx: 9, HeightPx: 18}
-	tmuxHyperlinkProbe   = probeTmuxHyperlinks
-	tmuxProbeTimeout     = 250 * time.Millisecond // upstream: terminal-image.ts:probeTmuxHyperlinks
+	capabilityMu        sync.Mutex
+	cachedCapabilities  atomic.Pointer[TerminalCapabilities]
+	capabilityOverrides CapabilityOverrides
+	cellDimensions      = CellDimensions{WidthPx: 9, HeightPx: 18}
+	tmuxHyperlinkProbe  = probeTmuxHyperlinks
+	tmuxProbeTimeout    = 250 * time.Millisecond // upstream: terminal-image.ts:probeTmuxHyperlinks
 )
 
 func GetCellDimensions() CellDimensions { return cellDimensions }
@@ -116,7 +116,7 @@ func SetCellDimensions(dims CellDimensions) {
 func probeTmuxHyperlinks() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), tmuxProbeTimeout)
 	defer cancel()
-	cmd := linkerexec.CommandContext(ctx, "tmux", "display-message", "-p", "#{client_termfeatures}")
+	cmd := exec.CommandContext(ctx, "tmux", "display-message", "-p", "#{client_termfeatures}")
 	out, err := cmd.Output()
 	if err != nil {
 		return false

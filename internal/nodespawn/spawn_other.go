@@ -9,7 +9,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 	"github.com/Pi-in-Go/PiG/internal/nodeerrno"
 )
 
@@ -41,11 +40,7 @@ func HideWindow(*exec.Cmd, ...Stdio) {}
 // Call it after the last change to cmd.Args, cmd.Dir, and cmd.Env.
 func SetProgram(cmd *exec.Cmd) {
 	setProgram(cmd)
-	// The linker starts a program and, for a trampoline, the copy of PiG that
-	// starts it.
-	linkerexec.Prepare(cmd)
 	useTrampoline(cmd)
-	linkerexec.Prepare(cmd)
 }
 
 func setProgram(cmd *exec.Cmd) {

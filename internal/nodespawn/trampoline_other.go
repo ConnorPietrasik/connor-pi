@@ -6,8 +6,6 @@ import (
 	"os/exec"
 	"strconv"
 	"syscall"
-
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 // trampolineEnv names the only variable of the environment of a trampoline.
@@ -55,14 +53,6 @@ func useTrampoline(cmd *exec.Cmd) {
 		return
 	}
 	self := "/proc/self/exe"
-	if linkerexec.Current().Active() {
-		// The linker is /proc/self/exe in a process it started.
-		var err error
-		if self, err = linkerexec.Executable(); err != nil {
-			cmd.Err = err
-			return
-		}
-	}
 	args := make([]string, 0, 2+len(cmd.Args)+len(cmd.Env))
 	args = append(args, self, cmd.Path)
 	args = append(args, cmd.Args...)

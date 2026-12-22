@@ -4,14 +4,12 @@ import (
 	"context"
 	"os/exec"
 	"syscall"
-
-	"github.com/Pi-in-Go/PiG/internal/linkerexec"
 )
 
 // editorCommand runs the editor directly, as upstream spawns it without a
 // shell outside Windows.
 func editorCommand(ctx context.Context, name string, args []string) *exec.Cmd {
-	return linkerexec.CommandContext(ctx, name, args...)
+	return exec.CommandContext(ctx, name, args...)
 }
 
 // editorSignal names the signal that ended the editor, as Node's close event reports it ("SIGTERM"), or "" when the editor was not signaled.

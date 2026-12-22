@@ -225,21 +225,6 @@ func TestUpstreamClipboardImage(t *testing.T) {
 		}
 	})
 	// .upstream/v0.99.1/packages/coding-agent/test/clipboard-image.test.ts:156.
-	t.Run("Termux does not read image clipboards", func(t *testing.T) {
-		f := newClipboardImageFixture(t, "linux", map[string]string{"TERMUX_VERSION": "0.119"})
-		assertClipboardImage(t, nil)
-		if f.helperCalls != 0 || len(f.commands) != 0 {
-			t.Fatalf("helper=%d commands=%v", f.helperCalls, f.commands)
-		}
-	})
-}
-
-func TestClipboardImageTermuxSkipsConfiguredBackends(t *testing.T) {
-	f := newClipboardImageFixture(t, "linux", map[string]string{"TERMUX_VERSION": "0.119", "WAYLAND_DISPLAY": "1", "DISPLAY": ":0"})
-	assertClipboardImage(t, nil)
-	if f.helperCalls != 0 || len(f.commands) != 0 {
-		t.Fatalf("helper=%d commands=%v", f.helperCalls, f.commands)
-	}
 }
 
 func TestClipboardImageNativeTransferOwnsCallerLifetime(t *testing.T) {
