@@ -91,7 +91,7 @@ func isASCIIWord(word string) bool {
 // letters, marks and numbers, and split into the word-like segments of the ICU word break rules (internal/wordsegmenter, the Intl.Segmenter of Pi); plain ASCII splits at spaces instead, which
 // gives the same words. ASCII words lose their stop words and plural endings.
 //
-// pig additive (D92): a Piglet Binary built with pig_strip_word_dictionaries has no ICU dictionary data, so each run of Han, Hiragana, Katakana, Thai, Lao, Khmer or Myanmar text is one word, as ICU
+// internal/wordsegmenter has no ICU dictionary data, so each run of Han, Hiragana, Katakana, Thai, Lao, Khmer or Myanmar text is one word, as ICU
 // segments it without the dictionaries.
 func Tokenize(text string) []string {
 	text = norm.NFC.String(text)

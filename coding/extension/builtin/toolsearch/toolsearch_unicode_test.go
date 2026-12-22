@@ -10,12 +10,11 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/extension/builtin/toolsearch"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 )
 
-// stripsDictionaries reports whether this process has no ICU word dictionaries (a pig_strip_word_dictionaries build, D92), where a dictionary script's run is one word and the Pi cases that split one
+// stripsDictionaries reports that this build has no ICU word dictionaries, so a dictionary script's run is one word and the Pi cases that split one
 // give way to TestTokenizeKeepsDictionaryScriptRunsWholeWithoutDictionaries.
-func stripsDictionaries() bool { return pigstrip.Has(pigstrip.ListFeatures, pigstrip.WordDictionaries) }
+func stripsDictionaries() bool { return true }
 
 // Ports tool-search.test.ts "tokenize" (Pi 79006f06, #11037).
 func TestTokenizeSegmentsUnicodeWords(t *testing.T) {
@@ -75,7 +74,7 @@ func TestBm25RankerMatchesUnicodeQueries(t *testing.T) {
 	}
 }
 
-// usesDictionary reports whether the text holds a character of a script that ICU segments with a dictionary, the scripts a Piglet Binary built without the word dictionaries (D92) keeps whole.
+// usesDictionary reports whether the text holds a character of a script that ICU segments with a dictionary, the scripts this build keeps whole.
 func usesDictionary(text string) bool {
 	for _, r := range text {
 		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar) {
@@ -87,8 +86,8 @@ func usesDictionary(text string) bool {
 
 // The goldens are Pi's own tokenize at 79006f06 (testdata/gen_tokenize_goldens.mjs, Node 26 / ICU 78.3) over every script class: Latin with diacritics and in NFD, Cyrillic, Greek, Arabic,
 // Hebrew, the Indic scripts, Hangul, Armenian, Georgian, Ethiopic, Tibetan, Mongolian and Cherokee, digits, and the scripts ICU segments with a dictionary (Han, Hiragana, Katakana, Thai, Lao,
-// Khmer, Myanmar), phrases and random draws of each, mixed-script texts, lone surrogates and the Southeast Asian fixture of internal/wordsegmenter. Every term must match exactly; a Piglet
-// that strips the word dictionaries keeps dictionary scripts whole (TestTokenizeKeepsDictionaryScriptRunsWholeWithoutDictionaries) and so skips the probes that hold one.
+// Khmer, Myanmar), phrases and random draws of each, mixed-script texts, lone surrogates and the Southeast Asian fixture of internal/wordsegmenter. Every term must match exactly; this build has no
+// word dictionaries, so it keeps dictionary scripts whole (TestTokenizeKeepsDictionaryScriptRunsWholeWithoutDictionaries) and skips the probes that hold one.
 func TestTokenizeMatchesPiOnEveryScriptClass(t *testing.T) {
 	var probes []struct {
 		Class  string   `json:"class"`
@@ -132,10 +131,9 @@ func usesDictionaryClass(class string) bool {
 	return false
 }
 
-// A Piglet that strips the word dictionaries (D92), or a Binary built without them, segments each run of a dictionary script as one word, as ICU does without its dictionary data; the other scripts
+// This build has no word dictionaries, so it segments each run of a dictionary script as one word, as ICU does without its dictionary data; the other scripts
 // segment as in Pi.
 func TestTokenizeKeepsDictionaryScriptRunsWholeWithoutDictionaries(t *testing.T) {
-	t.Cleanup(pigstrip.Strip(pigstrip.ListFeatures, pigstrip.WordDictionaries))
 	for _, test := range []struct {
 		text string
 		want []string

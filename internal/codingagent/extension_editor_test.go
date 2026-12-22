@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/internal/pigstrip"
 	"github.com/Pi-in-Go/PiG/tui"
 	"github.com/Pi-in-Go/PiG/tui/widthx"
 )
@@ -225,12 +224,9 @@ func firstEditorStateDifference(got, want []editorProbeState) string {
 	return ""
 }
 
-// dictionaryFree is the text of a random probe in a Binary built without the word dictionaries: that build moves over a whole run of CJK text by
-// word (D92) where Pi's ICU splits it with its dictionary, so the oracle tests draw no CJK character there. Every other build keeps it.
+// dictionaryFree is the text of a random probe: this build has no word dictionaries and moves over a whole run of CJK text by
+// word where Pi's ICU splits it with its dictionary, so the oracle tests draw no CJK character there.
 func dictionaryFree(s string) string {
-	if !pigstrip.Has(pigstrip.ListFeatures, pigstrip.WordDictionaries) {
-		return s
-	}
 	return strings.NewReplacer("日本語", "ab cd", "日", "j").Replace(s)
 }
 

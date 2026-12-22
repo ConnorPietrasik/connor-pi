@@ -62,6 +62,5 @@ var knownIDs = map[string][]string{
 		"skills",
 		"syntax-highlight",
 		"themes",
-		"word-dictionaries",
 	},
 }

@@ -64,9 +64,6 @@ const (
 	// SyntaxHighlight is highlight.js grammar highlighting in code blocks and
 	// tool output.
 	SyntaxHighlight = "syntax-highlight"
-	// WordDictionaries are the dictionaries that find word boundaries in CJK,
-	// Thai, Lao, Khmer and Burmese text for word navigation.
-	WordDictionaries = "word-dictionaries"
 	// SelfUpdate is `pig update` of the pig binary and the startup new
 	// version notice.
 	SelfUpdate = "self-update"
@@ -85,7 +82,7 @@ func Features() []string {
 func BinaryFeatures() []string {
 	return []string{
 		NodeExtensions, ExtensionSDKGo, ExtensionSDKRust, ExtensionSDKPython, ExtensionSDKLisp,
-		SyntaxHighlight, WordDictionaries, SelfUpdate, Mermaid,
+		SyntaxHighlight, SelfUpdate, Mermaid,
 	}
 }
 

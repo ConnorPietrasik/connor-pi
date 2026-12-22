@@ -8,34 +8,17 @@ This file records third-party software that PiG distributes in its source tree o
 
 The canonical license texts for the components below are in `LICENSES/`.
 
-## ICU 78.3 CJK word segmentation
+## ICU 78.3 word-rule tailoring
 
 Source: <https://github.com/unicode-org/icu/tree/release-78.3/icu4c/source>
 
-Distributed files: `internal/wordsegmenter/cjk.go` and `internal/wordsegmenter/cjk_dictionary.bin`.
-
-- Copyright © 2016 and later Unicode, Inc. and others.
-- Copyright 2006–2016 International Business Machines Corporation and others.
-- The dictionary includes the Google, TaBE, Academia Sinica, and IPADIC notices reproduced in `LICENSES/LicenseRef-ICU-CJK.txt`.
-- License texts: `LICENSES/Unicode-3.0.txt` and `LICENSES/LicenseRef-ICU-CJK.txt`.
-
-PiG translates ICU's weighted CJK word-boundary algorithm to Go. The embedded index is generated from the exact ICU 78.3 `cjdict.txt` data used by the pinned Node oracle. Its source SHA256 is `e73fd72048981d0cc13e9dc436a7eaba07ffb6eff58c8a59dc75c1df746663a0`.
-
-## ICU 78.3 Southeast Asian word segmentation
-
-Source: <https://github.com/unicode-org/icu/tree/release-78.3/icu4c/source>
-
-Distributed files: `internal/wordsegmenter/sea.go`, `internal/wordsegmenter/segments.go`, `internal/wordsegmenter/word_rules.go`, `internal/wordsegmenter/rule_data.go`, the Thai/Lao/Khmer/Burmese `*_dictionary.bin` indexes, and the dictionary-derived differential corpus in `internal/wordsegmenter/testdata/sea-icu78.json`.
+Distributed files: `internal/wordsegmenter/segments.go`, `internal/wordsegmenter/word_rules.go`, `internal/wordsegmenter/rule_data.go`, `internal/wordsegmenter/word_like_data.go`, and `internal/wordsegmenter/dictionary_sets.go`.
 
 - Copyright © 2016 and later Unicode, Inc. and others.
 - Copyright 1999–2016 International Business Machines Corporation and others.
-- Copyright 2006–2015 International Business Machines Corporation, Apple Inc., and others.
-- The Lao dictionary includes the notice of Brian Eugene Wilson and Robert Martin Campbell (2013).
-- The Burmese dictionary includes the notice of LeRoy Benjamin Sharon (2013), with thanks to Robert Martin Campbell.
-- Complete dictionary notices and redistribution terms: `LICENSES/LicenseRef-ICU-SEA.txt`.
-- ICU algorithm and Unicode 17.0.0 property-data terms: `LICENSES/Unicode-3.0.txt`.
+- License text: `LICENSES/Unicode-3.0.txt`.
 
-PiG translates ICU's `DictionaryBreakEngine`, `PossibleWord`, `ThaiBreakEngine`, `LaoBreakEngine`, `KhmerBreakEngine`, `BurmeseBreakEngine`, `DictionaryCache::populateDictionary` engine selection, `UnhandledEngine`, and word-rule tailoring to Go. `internal/wordsegmenter/generate_sea_dictionary.py` verifies each source hash and preserves ICU's byte-offset transform in a sorted embedded index. The generator and `internal/wordsegmenter/README.md` record the exact source hashes and regeneration procedure.
+PiG translates ICU's `word.txt` rule tailoring (Complex_Context, ALetterPlus, and rule-status selection) to Go over Unicode 17.0.0 property data. This build has no ICU word dictionaries: a run of CJK or Southeast Asian text is one word segment.
 
 ## Go gopher artwork
 

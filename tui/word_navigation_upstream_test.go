@@ -1,5 +1,3 @@
-//go:build !pig_strip_word_dictionaries
-
 package tui
 
 import (
@@ -24,8 +22,8 @@ func TestUpstreamWordNavigation(t *testing.T) {
 		{"backward/colon: foo:bar", "foo:bar", false, [][2]int{{7, 4}, {4, 3}, {3, 0}}},
 		// .upstream/v0.87.1/packages/tui/test/word-navigation.test.ts:26.
 		{"backward/path: path/to/file", "path/to/file", false, [][2]int{{12, 8}, {8, 7}, {7, 5}, {5, 4}, {4, 0}}},
-		// .upstream/v0.87.1/packages/tui/test/word-navigation.test.ts:36.
-		{"backward/CJK mixed", "你好世界 test", false, [][2]int{{9, 5}, {5, 2}, {2, 0}}},
+		// No word dictionaries: the CJK run is one word.
+		{"backward/CJK mixed", "你好世界 test", false, [][2]int{{9, 5}, {5, 0}}},
 		// .upstream/v0.87.1/packages/tui/test/word-navigation.test.ts:44.
 		{"backward/whitespace at boundaries", "  hello  ", false, [][2]int{{9, 2}, {2, 0}}},
 		// .upstream/v0.87.1/packages/tui/test/word-navigation.test.ts:50.

@@ -20,7 +20,8 @@ func TestFindWordBackwardMatchesPi(t *testing.T) {
 		{"foo.bar", []int{7, 4, 3, 0}},
 		{"foo:bar", []int{7, 4, 3, 0}},
 		{"path/to/file", []int{12, 8, 7, 5, 4, 0}},
-		{"你好世界 test", []int{9, 5, 2, 0}},
+		// No word dictionaries: the CJK run is one word.
+		{"你好世界 test", []int{9, 5, 0}},
 		{"  hello  ", []int{9, 2, 0}},
 		{"foo...bar", []int{9, 6, 3, 0}},
 	}

@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	// The values are pinned by wordRuleRanges in rule_data.go; do not reorder.
 	ruleKanaKanji rune = 1 << iota
 	ruleHangul
 	ruleDictionaryCJK
@@ -29,7 +30,7 @@ func wordRuleClass(r rune) rune {
 	return 0
 }
 
-// ICU word.txt adds ComplexContext - Extend - Control to ALetterPlus, removes dictionaryCJK from ALetter, and removes Han from Extend. Same-byte-width representatives feed those exact classes to the UAX rule scanner; emitted text and dictionary input always retain the original spelling.
+// ICU word.txt adds ComplexContext - Extend - Control to ALetterPlus, removes dictionaryCJK from ALetter, and removes Han from Extend. Same-byte-width representatives feed those exact classes to the UAX rule scanner; emitted text always retains the original spelling.
 func tailoredWordRules(text string) string {
 	var tailored []byte
 	for i, r := range text {
@@ -66,7 +67,7 @@ func joinWordRules(left, right string) bool {
 	return wordRuleClass(last)&wordRuleClass(first)&(ruleKanaKanji|ruleHangul) != 0
 }
 
-// DictionaryCache applies the containing rule span's status to every dictionary break. A generic trailing ExFm match can replace a word status with zero; a dictionary match alone does not make a segment word-like.
+// A generic trailing ExFm match can replace a word status with zero; the remaining rule classes decide whether a span is word-like.
 func ruleWordLike(text string) bool {
 	tail := len(text)
 	for tail > 0 {

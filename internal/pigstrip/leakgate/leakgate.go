@@ -37,7 +37,6 @@ var FeatureNames = map[string][]string{
 	pigstrip.ExtensionSDKPython: {`extension init.*\bPython\b`},
 	pigstrip.ExtensionSDKLisp:   {`extension init.*\bLisp\b`},
 	pigstrip.SyntaxHighlight:    {},
-	pigstrip.WordDictionaries:   {},
 	pigstrip.SelfUpdate:         {`\bupdate self\b`, `\|self\]`},
 	pigstrip.Mermaid:            {`(?i)\bmermaid\b`},
 }
