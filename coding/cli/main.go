@@ -248,11 +248,18 @@ func runPigPreSessionCommand(args []string) int {
 }
 
 func runRetiredCommand(args []string) int {
-	if len(args) == 0 || args[0] != "resource" {
+	if len(args) == 0 {
 		return -1
 	}
-	fmt.Fprintln(os.Stderr, "pig: unknown command resource; use `pig config` to change Resource filters or `pig status --json` to inspect Resources")
-	return 2
+	switch args[0] {
+	case "resource":
+		fmt.Fprintln(os.Stderr, "pig: unknown command resource; use `pig config` to change Resource filters or `pig status --json` to inspect Resources")
+		return 2
+	case "acp":
+		fmt.Fprintln(os.Stderr, "pig: unknown command acp; ACP support was removed")
+		return 2
+	}
+	return -1
 }
 
 // isReadOnlyConfigRootError reports whether err says the config root cannot be written: a read-only file system or a
@@ -421,9 +428,6 @@ func Main(cliArgs []string, options *MainOptions) {
 			exitProcess(code)
 		}
 		if code := runBuildCommand(args, os.Stdout, os.Stderr); code >= 0 {
-			exitProcess(code)
-		}
-		if code := runACPCommand(args, os.Stdout, os.Stderr); code >= 0 {
 			exitProcess(code)
 		}
 		if code := runExtensionCommand(args); code >= 0 {
