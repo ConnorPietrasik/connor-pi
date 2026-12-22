@@ -17,17 +17,7 @@ func (r *ModelRegistry) GetProviderModelData(id string) []*ai.Model {
 	if r.GetProvider(id) != nil {
 		return r.GetNativeModels(id)
 	}
-	var baseline []*ai.Model
-	baseline = builtinChatModels(id)
-	// The remote catalog overlay adds models to, and replaces same-id models of, the bundled catalog (remote-catalog-provider.ts:getModels).
-	if overlay := r.remoteOverlayModels(id); len(overlay) > 0 {
-		chatOverlay := slices.DeleteFunc(overlay, func(model ai.AnyModel) bool { return !ai.IsModelType(model, ai.ModelTypeChat) })
-		merged := mergeRemoteCatalogModels(ai.AnyModels(baseline), chatOverlay)
-		baseline = baseline[:0:0]
-		for _, model := range merged {
-			baseline = append(baseline, model.(*ai.Model))
-		}
-	}
+	baseline := builtinChatModels(id)
 	r.mu.RLock()
 	dynamic, registered := r.dynamic[id]
 	r.mu.RUnlock()
@@ -51,7 +41,7 @@ func (r *ModelRegistry) GetProviderModelData(id string) []*ai.Model {
 	return ai.OfferedModels(models)
 }
 
-// plainGeneratedModels returns the bundled catalog of provider id when nothing changes it: no provider code, remote catalog overlay, extension registration or models.json entry. GetProviderModelData's models for such a provider are exactly plainModelData of it, and building them has no effect to observe.
+// plainGeneratedModels returns the bundled catalog of provider id when nothing changes it: no provider code, extension registration or models.json entry. GetProviderModelData's models for such a provider are exactly plainModelData of it, and building them has no effect to observe.
 func (r *ModelRegistry) plainGeneratedModels(id string) ([]ai.GeneratedModel, bool) {
 	if !r.isPlainGenerated(id) {
 		return nil, false
@@ -62,9 +52,6 @@ func (r *ModelRegistry) plainGeneratedModels(id string) ([]ai.GeneratedModel, bo
 // isPlainGenerated reports whether nothing changes the bundled catalog of provider id (plainGeneratedModels).
 func (r *ModelRegistry) isPlainGenerated(id string) bool {
 	if r.GetProvider(id) != nil {
-		return false
-	}
-	if len(r.remoteOverlayModels(id)) > 0 {
 		return false
 	}
 	r.mu.RLock()
@@ -78,13 +65,10 @@ func (r *ModelRegistry) isPlainGenerated(id string) bool {
 }
 
 // ownsOnlyOwnProviderModels reports whether GetProviderModelData(id) can only contain models whose ProviderID equals id.
-// Bundled catalogs, Radius providers, and models.json provider entries all stamp every model with id; only a registered
-// native provider, remote catalog overlay, or extension registration (which may run ModifyModels) can emit another ProviderID.
+// Bundled catalogs and models.json provider entries all stamp every model with id; only a registered
+// native provider or extension registration (which may run ModifyModels) can emit another ProviderID.
 func (r *ModelRegistry) ownsOnlyOwnProviderModels(id string) bool {
 	if r.GetProvider(id) != nil {
-		return false
-	}
-	if len(r.remoteOverlayModels(id)) > 0 {
 		return false
 	}
 	r.mu.RLock()

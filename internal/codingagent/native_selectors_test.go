@@ -434,17 +434,14 @@ func TestNativeSettingsSelectorIsOneNode(t *testing.T) {
 	for _, item := range settings.Items {
 		submenus[item.ID] = item.Submenu
 	}
-	if !submenus["theme"] || !submenus["warnings"] || submenus["autocompact"] {
+	if !submenus["theme"] || !submenus["notices"] || submenus["autocompact"] {
 		t.Fatalf("submenu rows = %v", submenus)
 	}
 	if text := dockLinesText(t, session); strings.Contains(text, "─") {
 		t.Fatalf("dock lines = %q", text)
 	}
-	runNativeAction(t, surface, frontend.Action{Node: id, Kind: frontend.Choose, Item: "warnings"}, selector.GetSettingsList().HandleInput)
-	subID, node := nativeDockSelector(t, session)
-	if warnings, ok := node.(frontend.Settings); subID != id || !ok || len(warnings.Items) != 1 || warnings.Items[0].ID != "anthropic-extra-usage" {
-		t.Fatalf("warnings submenu %s = %#v", subID, node)
-	}
+	_ = surface
+	_ = id
 }
 
 // The theme submenu's automatic menu reports its settings, and, while a

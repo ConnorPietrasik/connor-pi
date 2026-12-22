@@ -27,15 +27,15 @@ func suggestionValues(mode *InteractiveMode, prefix string) []string {
 // without a strip the command is offered as in Pi.
 func TestPigletStrippedCommandAbsentFromAutocomplete(t *testing.T) {
 	mode := &InteractiveMode{opts: InteractiveModeOptions{AgentDir: t.TempDir()}}
-	if got := suggestionValues(mode, "/sha"); !slices.Contains(got, "share") {
-		t.Fatalf("stock autocomplete for /sha = %v, want share", got)
-	}
-	t.Cleanup(pigstrip.Strip(pigstrip.ListCommands, "/share"))
-	if got := suggestionValues(mode, "/sha"); slices.Contains(got, "share") {
-		t.Fatalf("stripped /share still autocompletes: %v", got)
-	}
 	if got := suggestionValues(mode, "/expo"); !slices.Contains(got, "export") {
-		t.Fatalf("unstripped /export left autocomplete: %v", got)
+		t.Fatalf("stock autocomplete for /expo = %v, want export", got)
+	}
+	t.Cleanup(pigstrip.Strip(pigstrip.ListCommands, "/export"))
+	if got := suggestionValues(mode, "/expo"); slices.Contains(got, "export") {
+		t.Fatalf("stripped /export still autocompletes: %v", got)
+	}
+	if got := suggestionValues(mode, "/bu"); !slices.Contains(got, "bug") {
+		t.Fatalf("unstripped /bug left autocomplete: %v", got)
 	}
 }
 
@@ -43,23 +43,23 @@ func TestPigletStrippedCommandAbsentFromAutocomplete(t *testing.T) {
 // no longer resolves or dispatches, so its text falls through to the model
 // like any unknown slash command.
 func TestPigletStrippedCommandAbsentFromRegistry(t *testing.T) {
-	t.Cleanup(pigstrip.Strip(pigstrip.ListCommands, "/share"))
+	t.Cleanup(pigstrip.Strip(pigstrip.ListCommands, "/export"))
 	registry := NewSlashRegistry()
-	if _, ok := registry.Resolve("share"); ok {
-		t.Fatal("stripped /share still resolves")
+	if _, ok := registry.Resolve("export"); ok {
+		t.Fatal("stripped /export still resolves")
 	}
-	if registry.IsBuiltin("share") {
-		t.Fatal("stripped /share is still a built-in")
+	if registry.IsBuiltin("export") {
+		t.Fatal("stripped /export is still a built-in")
 	}
-	if _, ok := registry.Resolve("export"); !ok {
-		t.Fatal("unstripped /export no longer resolves")
+	if _, ok := registry.Resolve("bug"); !ok {
+		t.Fatal("unstripped /bug no longer resolves")
 	}
 	for _, info := range registry.All() {
-		if info.Name == "share" {
-			t.Fatal("stripped /share is still listed")
+		if info.Name == "export" {
+			t.Fatal("stripped /export is still listed")
 		}
 	}
-	if err := registry.Dispatch(&SlashContext{}, "/share", nil); !errors.Is(err, ErrUnknownSlashCommand) {
-		t.Fatalf("Dispatch(/share) = %v, want ErrUnknownSlashCommand", err)
+	if err := registry.Dispatch(&SlashContext{}, "/export", nil); !errors.Is(err, ErrUnknownSlashCommand) {
+		t.Fatalf("Dispatch(/export) = %v, want ErrUnknownSlashCommand", err)
 	}
 }

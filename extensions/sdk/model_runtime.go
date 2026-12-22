@@ -25,7 +25,6 @@ type ModelRuntimeCreateOptions struct {
 	// AllowModelNetwork lets create refresh model catalogs over the network.
 	AllowModelNetwork     bool
 	ModelRefreshTimeoutMs *int
-	CatalogBaseURL        string
 	// RefreshOnCreate nil refreshes; false skips the initial refresh.
 	RefreshOnCreate *bool
 }
@@ -70,9 +69,6 @@ func ModelRuntimeCreate(c Context, options ModelRuntimeCreateOptions) (*ModelRun
 	}
 	if options.ModelRefreshTimeoutMs != nil {
 		wire["modelRefreshTimeoutMs"] = *options.ModelRefreshTimeoutMs
-	}
-	if options.CatalogBaseURL != "" {
-		wire["catalogBaseUrl"] = options.CatalogBaseURL
 	}
 	if options.RefreshOnCreate != nil {
 		wire["refreshOnCreate"] = *options.RefreshOnCreate

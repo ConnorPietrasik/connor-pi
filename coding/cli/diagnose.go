@@ -143,7 +143,7 @@ func runDiagnose(w io.Writer, binaryPath string) {
 	_, _ = fmt.Fprintf(w, "\nenvironment\n%s\n", hr)
 	for _, k := range []string{
 		"PIG_CONFIG", "PIG_AGENT_DIR", "PIG_NO_NOTIFY",
-		"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
+		"OPENAI_API_KEY", "GEMINI_API_KEY",
 		"GROQ_API_KEY", "CEREBRAS_API_KEY",
 		"PATH", "SHELL", "TERM", "COLORTERM", "NO_COLOR",
 		"http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY",

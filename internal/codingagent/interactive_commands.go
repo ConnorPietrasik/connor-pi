@@ -331,15 +331,12 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 			}
 			return names
 		},
-		// Pi's /share and /bug read session.state (agent-session.ts:3921, session-share.ts:38): the transcript's system prompt and the active tools.
+		// /bug reads session.state (agent-session.ts:3921): the transcript's system prompt and the active tools.
 		ShareState: func() ShareState {
 			if m.agent == nil {
 				return NewShareState("", nil)
 			}
 			return NewShareState(AgentStateSystemPrompt(m.agent.MessagesSnapshot()), m.agent.Tools())
-		},
-		ShareSession: func(session *Session, state ShareState, showStatus func(string)) (string, error) {
-			return m.shareSessionWithLoader(ctx, session, state, showStatus)
 		},
 		SkillNames: func() []string { return nil },
 		SessionInfo: func() (string, string, int) {

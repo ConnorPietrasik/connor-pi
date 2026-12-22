@@ -28,13 +28,6 @@ func TestCompatSchemasPreserveAPISpecificDefaults(t *testing.T) {
 	if got := defaultsOf(t, OpenAIResponsesCompatSchema())["supportsDeveloperRole"]; got != true {
 		t.Errorf("responses supportsDeveloperRole default = %v, want true", got)
 	}
-	anthropic := defaultsOf(t, AnthropicMessagesCompatSchema())
-	if _, ok := anthropic["sendSessionAffinityHeaders"]; ok {
-		t.Error("anthropic default assigns sendSessionAffinityHeaders")
-	}
-	if anthropic["supportsLongCacheRetention"] != true {
-		t.Errorf("anthropic supportsLongCacheRetention default = %v, want true", anthropic["supportsLongCacheRetention"])
-	}
 }
 
 func TestProviderCompatSchemaAssignsNoAPISpecificDefaults(t *testing.T) {

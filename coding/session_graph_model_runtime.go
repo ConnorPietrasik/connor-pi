@@ -50,7 +50,6 @@ func newGraphModelRuntime(ctx context.Context, scope subprocess.SessionGraphScop
 		ModelsStorePath       string          `json:"modelsStorePath"`
 		AllowModelNetwork     bool            `json:"allowModelNetwork"`
 		ModelRefreshTimeoutMs *int            `json:"modelRefreshTimeoutMs"`
-		CatalogBaseURL        string          `json:"catalogBaseUrl"`
 		RefreshOnCreate       *bool           `json:"refreshOnCreate"`
 	}
 	if err := args.Unmarshal(0, func(raw json.RawMessage) error { return json.Unmarshal(raw, &options) }); err != nil {
@@ -59,7 +58,7 @@ func newGraphModelRuntime(ctx context.Context, scope subprocess.SessionGraphScop
 	if len(options.Credentials) != 0 && string(options.Credentials) != "null" {
 		return nil, errors.New("ModelRuntime.create: a credential store of the extension's own is not served by the host; pass authPath")
 	}
-	create := CreateModelRuntimeOptions{AuthPath: options.AuthPath, ModelsStorePath: options.ModelsStorePath, AllowModelNetwork: options.AllowModelNetwork, ModelRefreshTimeoutMs: options.ModelRefreshTimeoutMs, CatalogBaseURL: options.CatalogBaseURL, RefreshOnCreate: options.RefreshOnCreate}
+	create := CreateModelRuntimeOptions{AuthPath: options.AuthPath, ModelsStorePath: options.ModelsStorePath, AllowModelNetwork: options.AllowModelNetwork, ModelRefreshTimeoutMs: options.ModelRefreshTimeoutMs, RefreshOnCreate: options.RefreshOnCreate}
 	// modelsPath: absent selects the agent directory's models.json, null selects no file (an in-memory store), a string names the file.
 	if len(options.ModelsPath) != 0 {
 		if string(options.ModelsPath) == "null" {

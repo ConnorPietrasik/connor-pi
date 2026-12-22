@@ -185,16 +185,6 @@ func setQuietStartup(args GraphArgs, i int, fn func(QuietStartup) error) error {
 	return fn(value)
 }
 
-func setWarnings(args GraphArgs, i int, fn func(WarningSettings) error) error {
-	var value WarningSettings
-	if raw := args.Raw(i); raw != nil {
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return argError(i, err)
-		}
-	}
-	return fn(value)
-}
-
 // optStr is a Pi `string | undefined` the runtime holds as a string: empty is undefined.
 func optStr(value string) any {
 	if value == "" {
@@ -401,10 +391,6 @@ func (g *GraphSettingsManager) Call(_ context.Context, method string, raw json.R
 		return sm.GetTransport(), nil
 	case "setTransport":
 		return nil, setString(args, 0, sm.SetTransport)
-	case "getSessionShareDestination":
-		return sm.GetSessionShareDestination(), nil
-	case "setSessionShareDestination":
-		return nil, setString(args, 0, sm.SetSessionShareDestination)
 	case "getCompactionEnabled":
 		return sm.GetCompactionEnabled(), nil
 	case "setCompactionEnabled":
@@ -606,15 +592,6 @@ func (g *GraphSettingsManager) Call(_ context.Context, method string, raw json.R
 		return sm.GetMermaidRenderingMode(), nil
 	case "setMermaidRenderingMode":
 		return nil, setString(args, 0, sm.SetMermaidRenderingMode)
-	case "getWarnings":
-		return readMerged(sm, func(s *Settings) WarningSettings {
-			if s.Warnings == nil {
-				return WarningSettings{}
-			}
-			return *s.Warnings
-		}), nil
-	case "setWarnings":
-		return nil, setWarnings(args, 0, sm.SetWarnings)
 	case "getShowCacheMissNotices":
 		// Deprecated 0.8.x compatibility alias over notices.cacheMisses (removal in 0.9.0).
 		return sm.GetNotices().CacheMisses, nil

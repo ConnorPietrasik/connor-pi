@@ -92,7 +92,6 @@ var themeRestoringTests = map[string]func(*testing.T){
 	"TestSessionSelectorStatusExpiryWakesIdleOwners":                        TestSessionSelectorStatusExpiryWakesIdleOwners,
 	"TestSettingsSelectorInAContainerRedrawsAfterInput":                     TestSettingsSelectorInAContainerRedrawsAfterInput,
 	"TestSettingsSelectorNeedsRedrawReportsTheListWithoutClearingIt":        TestSettingsSelectorNeedsRedrawReportsTheListWithoutClearingIt,
-	"TestSettingsSelectorOmitsShareDestination":                             TestSettingsSelectorOmitsShareDestination,
 	"TestSettingsSelectorReportsEveryCyclingRowThroughItsCallback":          TestSettingsSelectorReportsEveryCyclingRowThroughItsCallback,
 	"TestSettingsSelectorUpstream":                                          TestSettingsSelectorUpstream,
 	"TestStartupPromptAppliesTerminalCapabilitySettings":                    TestStartupPromptAppliesTerminalCapabilitySettings,

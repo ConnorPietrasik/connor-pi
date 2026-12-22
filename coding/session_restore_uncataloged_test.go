@@ -1,6 +1,9 @@
 package coding
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/agent"
@@ -34,7 +37,26 @@ func savedSessionPath(t *testing.T, services *AgentSessionServices, provider, mo
 
 func authRestoreServices(t *testing.T) *AgentSessionServices {
 	t.Helper()
-	services := remoteCatalogServices(t)
+	t.Setenv("PIG_HOME", t.TempDir())
+	t.Setenv("PI_OFFLINE", "")
+	t.Setenv("OPENAI_API_KEY", "")
+	dir := t.TempDir()
+	custom := map[string]any{"providers": map[string]any{"custom-proxy": map[string]any{
+		"baseUrl": "http://127.0.0.1:9/v1", "api": "openai-completions", "apiKey": "key",
+		"models": []map[string]any{{"id": "with-window", "contextWindow": 64000}, {"id": "no-window"}},
+	}}}
+	data, err := json.Marshal(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "models.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	services, err := CreateAgentSessionServices(CreateAgentSessionServicesOptions{CWD: dir, AgentDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(services.Close)
 	if err := services.Auth().Set("github-copilot", ai.Credential{Type: ai.CredentialAPIKey, Key: "github-access-token"}); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +69,7 @@ func authRestoreServices(t *testing.T) *AgentSessionServices {
 	return services
 }
 
-// sdk.ts:224-231 restores a saved model only when modelRuntime.getModel finds it. A model no catalog describes (bundled, remote, models.json) is not
+// sdk.ts:224-231 restores a saved model only when modelRuntime.getModel finds it. A model no catalog describes (bundled or models.json) is not
 // restored whatever the provider's auth shape, so the Session never carries a model with no window and no prices (the footer's 0.0%/0).
 func TestResumedSessionDoesNotBuildABlankModelForAnUncatalogedSavedModel(t *testing.T) {
 	for _, tc := range []struct {

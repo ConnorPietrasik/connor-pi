@@ -554,9 +554,6 @@ type InteractiveMode struct {
 	branchSummaryOrder []*tui.BranchSummaryMessageComponent
 	customMessageOrder []expandableCustomMessageComponent
 
-	// anthropicSubWarningShown gates the one-time Anthropic subscription
-	// auth warning. Mirrors upstream anthropicSubscriptionWarningShown.
-	anthropicSubWarningShown bool
 	// cacheWarmingNotice is the last cache-warming notice, extended in place
 	// while it is the last chat line. Mirrors upstream cacheWarmingNotice.
 	cacheWarmingNotice       *cacheWarmingNotice
@@ -1981,11 +1978,6 @@ func (m *InteractiveMode) Init(ctx context.Context) (err error) {
 	// Provider count + subscription indicator for footer.
 	// Mirrors upstream updateAvailableProviderCount (interactive-mode.ts:3875).
 	m.updateProviderInfo()
-
-	// Warn if Anthropic subscription auth is active. Auth resolution can run
-	// commands or refresh credential state, so keep it off the owner loop.
-	// Mirrors upstream's intentionally unawaited call at interactive-mode.ts:690.
-	m.maybeWarnAboutAnthropicSubscriptionAuthAsync()
 
 	m.statusContainer = tui.NewContainer()
 	m.pendingMessagesContainer = tui.NewContainer()

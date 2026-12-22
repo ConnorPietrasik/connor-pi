@@ -1056,9 +1056,6 @@ func TestSettingsManager_DefaultAndValidationParity(t *testing.T) {
 	if sm.GetClearOnShrink() {
 		t.Fatal("explicit clearOnShrink=false did not override environment")
 	}
-	if warnings := (&SettingsManager{}).GetWarnings(); !warnings.AnthropicExtraUsage {
-		t.Fatalf("default warnings = %#v, want anthropic extra usage enabled", warnings)
-	}
 }
 
 func TestSettings_ThinkingBudgetsRoundTrip(t *testing.T) {

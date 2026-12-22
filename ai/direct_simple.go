@@ -6,12 +6,11 @@ import (
 	"strings"
 )
 
-// Ports packages/ai/src/api/anthropic-messages.ts
 // Ports packages/ai/src/api/google-generative-ai.ts
 // Ports packages/ai/src/api/openai-completions.ts
 // Ports packages/ai/src/api/openai-responses.ts
 
-// StreamSimple invokes a direct API implementation with model metadata and simple options. Omitted Anthropic reasoning explicitly disables thinking where the selected model permits it. Every API rejects missing request authentication before an event stream exists.
+// StreamSimple invokes a direct API implementation with model metadata and simple options. Every API rejects missing request authentication before an event stream exists.
 func StreamSimple(ctx context.Context, model *Model, transcript TranscriptContext, options StreamOptions) (*AssistantMessageEventStream, error) {
 	if model == nil {
 		return nil, fmt.Errorf("model is nil")
@@ -54,8 +53,6 @@ func directSimpleAPIKey(meta ProviderMetadata, options StreamOptions) (string, e
 	}
 	allowed := []string{}
 	switch meta.API {
-	case APIAnthropicMessages:
-		allowed = []string{"authorization", "x-api-key", "cf-aig-authorization"}
 	case APIOpenAICompletions, APIOpenAIResponses:
 		allowed = []string{"authorization", "cf-aig-authorization"}
 	}
@@ -65,9 +62,6 @@ func directSimpleAPIKey(meta ProviderMetadata, options StreamOptions) (string, e
 		}
 		for _, accepted := range allowed {
 			if strings.EqualFold(name, accepted) {
-				if meta.API == APIAnthropicMessages {
-					return "", nil
-				}
 				return "unused", nil
 			}
 		}
@@ -105,7 +99,7 @@ func directAPIKnown(api API) bool {
 	return false
 }
 
-// ApplyOmittedReasoning sets the native thinking options a simple stream sends for its API: Anthropic disables thinking when `reasoning` is omitted, and Google sends `thinking: { enabled: false }` unless the caller supplied native thinking.
+// ApplyOmittedReasoning sets the native thinking options a simple stream sends for its API: Google sends `thinking: { enabled: false }` unless the caller supplied native thinking.
 func ApplyOmittedReasoning(model *Model, options *StreamOptions) {
 	applyOmittedReasoningFor(model.ProviderMeta.API, model, options)
 }
@@ -115,9 +109,6 @@ func applyOmittedReasoningFor(api API, model *Model, options *StreamOptions) {
 		return
 	}
 	switch api {
-	case APIAnthropicMessages:
-		// upstream: packages/ai/src/api/anthropic-messages.ts:streamSimple
-		options.ThinkingEnabled = new(false)
 	case APIGoogleGenerativeAI:
 		// upstream: packages/ai/src/api/google-generative-ai.ts:streamSimple distinguishes omitted simple reasoning from omitted native thinking.
 		if options.GoogleThinking == nil {

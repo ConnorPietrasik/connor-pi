@@ -580,12 +580,11 @@ func (builder *assistantStreamBuilder) finishBlocksWithThinking(thinkingContentI
 func (builder *assistantStreamBuilder) endToolCall(index int) { builder.endToolCallWith(index, nil) }
 
 // finalArgumentsAPI reports whether the API's tool-call end reads the complete arguments with parseToolCallArguments
-// (Pi 87f9a364: anthropic-messages, bedrock-converse-stream, openai-completions and
-// openai-responses). Google and faux build the whole call at once with their own fallback and keep
+// (openai-completions and openai-responses). Google and faux build the whole call at once with their own fallback and keep
 // parseStreamingJson's reading, so a non-object value such as [] stays as sent.
 func finalArgumentsAPI(api API) bool {
 	switch api {
-	case APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses:
+	case APIOpenAICompletions, APIOpenAIResponses:
 		return true
 	}
 	return false

@@ -6,7 +6,7 @@ import "github.com/Pi-in-Go/PiG/ai"
 
 // settingsDefaults is SETTINGS_DEFAULTS, the defaults the published JSON Schema carries.
 var settingsDefaults = struct {
-	transport, sessionShareDestination, steeringMode, followUpMode                         string
+	transport, steeringMode, followUpMode                                                string
 	compactionEnabled                                                                      bool
 	compactionReserveTokens, compactionKeepRecentTokens                                    int
 	branchSummaryReserveTokens                                                             int
@@ -23,11 +23,10 @@ var settingsDefaults = struct {
 	doubleEscapeAction, treeFilterMode                                                     string
 	editorPaddingX, outputPad, autocompleteMaxVisible                                      int
 	markdownCodeBlockIndent, markdownMermaid                                               string
-	warningsAnthropicExtraUsage                                                            bool
 	noticesCacheMisses, noticesCacheWarming, noticesCompactionCosts, noticesReasoningDrops bool
 	cacheWarming                                                                           string
 }{
-	transport: "auto", sessionShareDestination: "auto", steeringMode: "one-at-a-time", followUpMode: "one-at-a-time",
+	transport: "auto", steeringMode: "one-at-a-time", followUpMode: "one-at-a-time",
 	compactionEnabled: true, compactionReserveTokens: 16384, compactionKeepRecentTokens: 20000,
 	branchSummaryReserveTokens: 16384,
 	retryEnabled:               true, retryMaxRetries: 3, retryBaseDelayMs: 2000, retryMaxAgentDelayMs: ai.DefaultMaxAgentRetryDelayMs, retryProviderMaxRetryDelayMs: 60000,
@@ -37,7 +36,6 @@ var settingsDefaults = struct {
 	doubleEscapeAction: "tree", treeFilterMode: "default",
 	outputPad: 1, autocompleteMaxVisible: 5,
 	markdownCodeBlockIndent: "  ", markdownMermaid: "streaming",
-	warningsAnthropicExtraUsage: true,
 	cacheWarming:                "idle",
 }
 
@@ -99,7 +97,6 @@ func settingsSchema() *Schema {
 		Optional("codeBlockIndent", String(Default(d.markdownCodeBlockIndent))),
 		Optional("mermaid", Union(literals("off", "final", "streaming"), Default(d.markdownMermaid))),
 	})
-	warnings := Object([]Prop{Optional("anthropicExtraUsage", Boolean(Default(d.warningsAnthropicExtraUsage)))})
 	notices := Object([]Prop{
 		Optional("cacheMisses", Boolean(D("Show a notice when a response re-bills a significant part of the prompt cache."), Default(d.noticesCacheMisses))),
 		Optional("cacheWarming", Boolean(D("Show the cost of cache warming requests."), Default(d.noticesCacheWarming))),
@@ -130,7 +127,6 @@ func settingsSchema() *Schema {
 		Optional("defaultThinkingLevel", ModelThinkingLevelSchema()),
 		Optional("modelThinkingLevels", Record(ModelThinkingLevelSchema(), D(`Per-model default thinking level overrides keyed by "provider/modelId".`))),
 		Optional("transport", Union(literals("auto", "sse", "websocket", "websocket-cached"), Default(d.transport))),
-		Optional("sessionShareDestination", Union(literals("auto", "gist", "radius"), D(`Destination used by /share. "auto" uses Radius when authenticated and otherwise creates a GitHub gist.`), Default(d.sessionShareDestination))),
 		Optional("steeringMode", Union(literals("all", "one-at-a-time"), Default(d.steeringMode))),
 		Optional("followUpMode", Union(literals("all", "one-at-a-time"), Default(d.followUpMode))),
 		Optional("theme", String()),
@@ -167,7 +163,6 @@ func settingsSchema() *Schema {
 		Optional("autocompleteMaxVisible", Number(D("Maximum visible items in the autocomplete dropdown."), Default(d.autocompleteMaxVisible))),
 		Optional("showHardwareCursor", Boolean(D("Show the terminal cursor while still positioning it for IME."))),
 		Optional("markdown", markdown),
-		Optional("warnings", warnings),
 		Optional("notices", notices),
 		Optional("sessionDir", String(D("Custom session storage directory, in the same format as the --session-dir CLI flag."))),
 		Optional("httpProxy", String(D("Proxy URL applied as HTTP_PROXY and HTTPS_PROXY for Pi-managed HTTP clients."))),

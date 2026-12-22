@@ -83,14 +83,9 @@ func GetPromptCacheTtlMs(model *Model, options StreamOptions) (float64, bool) {
 	return seconds * 1000, true
 }
 
-// IsCacheWarmingReplayable reports whether replaying the request with a one-token output cap leaves its cache entry untouched. Anthropic's budget-based thinking (Claude models without adaptive thinking) derives budget_tokens from max_tokens, and Anthropic keys the message cache on that budget, so only adaptive thinking replays safely: the replay would get a different budget, and the model could still think for thousands of tokens.
+// IsCacheWarmingReplayable reports whether replaying the request with a one-token output cap leaves its cache entry untouched. No implemented API keys its cache on the output cap, so every request is replayable.
 func IsCacheWarmingReplayable(model *Model, options StreamOptions) bool {
-	reasoning := options.Thinking != ""
-	if !reasoning || model.ProviderMeta.API != APIAnthropicMessages {
-		return true
-	}
-	compat := model.ProviderMeta.Compat
-	return compat != nil && compat.ForceAdaptiveThinking != nil && *compat.ForceAdaptiveThinking
+	return true
 }
 
 // GetCacheWarmingRequestOptions is a refresh's request: the original's options capped at one output token and without retries, and without replacing the conversation's provider thread state (the refresh repeats the last request). The returned context is signal with the no-retry budget; it carries the request's abort and `maxRetries: 0`, which Go passes beside the options (WithProviderMaxRetries) where upstream sets them in the options object.

@@ -53,9 +53,8 @@ func captureStdout(fn func()) string {
 	return string(result.data)
 }
 
-// PiG's /share returns the gateway's canonical URL (D64), so Pi's
-// PI_SHARE_VIEWER_URL has no effect and --help must not advertise it or its
-// pi.dev default.
+// /share is cut, so Pi's PI_SHARE_VIEWER_URL has no effect and --help must
+// not advertise it or its pi.dev default.
 func TestHelpOmitsUnusedShareViewerURL(t *testing.T) {
 	var out strings.Builder
 	printHelp(&out, false)

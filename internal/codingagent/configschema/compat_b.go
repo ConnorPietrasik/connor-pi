@@ -1,25 +1,6 @@
 package configschema
 
-// Mirrors packages/ai/src/providers/compat-schema.ts, built with pi-schema builders (second part: Anthropic and the merged provider schema).
-
-func AnthropicMessagesCompatSchema() *Schema {
-	return OpenObject([]Prop{
-		Optional("supportsEagerToolInputStreaming", Boolean(D("Whether the provider accepts per-tool eager_input_streaming. When false, the Anthropic provider omits tools[].eager_input_streaming and sends the legacy fine-grained-tool-streaming-2025-05-14 beta header for tool-enabled requests."), Default(true))),
-		optionalCompatBoolean("supportsLongCacheRetention", D("Whether the provider supports Anthropic long cache retention through cache_control.ttl."), Default(true)),
-		optionalCompatBoolean("sendSessionAffinityHeaders", D("Whether to send x-session-affinity from options.sessionId when caching is enabled. Required for providers like Fireworks that use session affinity for prompt cache routing; requests to the same replica maximize cache hits. Default: true for OpenRouter endpoints, false otherwise.")),
-		Optional("sessionAffinityFormat", StringLiteral("openrouter", D("Session-affinity format. openrouter sends x-session-id; when unset, sends x-session-affinity."))),
-		Optional("supportsCacheControlOnTools", Boolean(D("Whether the provider supports Anthropic-style cache_control markers on tool definitions. When false, cache_control is omitted from tool parameters. Some Anthropic-compatible providers, such as Fireworks, do not support this field on tools and may reject or ignore it."), Default(true))),
-		Optional("supportsTemperature", Boolean(D("Whether the model accepts the Anthropic temperature request field. Claude Opus 4.7+ rejects non-default values."), Default(true))),
-		Optional("forceAdaptiveThinking", Boolean(D("Whether to force adaptive thinking (thinking.type: adaptive plus output_config.effort) regardless of model ID. Built-in models that require adaptive thinking set this in generated metadata. Custom Anthropic-compatible providers can set this to true for any model whose upstream requires the adaptive format. Set false to opt out on overridden built-in models."), Default(false))),
-		Optional("allowEmptySignature", Boolean(D("Whether to replay empty thinking signatures instead of converting thinking to text."), Default(false))),
-		Optional("supportsStrictTools", Boolean(D("Whether the provider supports Anthropic strict tool schemas. Generated Anthropic models enable it explicitly."), Default(false))),
-		Optional("supportsMidConvoEffort", Boolean(D("Whether the exact model transport supports effort-only system messages and thinking binding controls."), Default(false))),
-		optionalCompatBoolean("supportsMidConvoSystemMessages", D("Whether the exact model accepts system-role messages inside the conversation. When false, later system messages are folded into the top-level system prompt."), Default(false)),
-		Optional("supportsMidConvoToolChanges", Boolean(D("Whether the exact model accepts mid-conversation tool_addition and tool_removal blocks. Requires supportsMidConvoSystemMessages."), Default(false))),
-		optionalCompatBoolean("supportsMessageThreads", D("Whether the endpoint supports Anthropic message threads, which let a request with a session id send only the new messages and continue from the previous reply. Default: true for a baseUrl on api.anthropic.com, false otherwise. Set true for gateways that forward the thread request field.")),
-		Optional("allowedFallbackModels", Array(AnthropicAllowedFallbackModelSchema(), Opt{"maxItems", 3}, D("Models Anthropic accepts for server-side refusal fallback, with local pricing metadata for returned fallback responses. When absent or empty, callers must omit fallbacks; Anthropic rejects the field for models with no permitted fallback targets."))),
-	}, D("Compatibility settings for Anthropic Messages-compatible APIs."), Opt{"additionalProperties", true})
-}
+// Mirrors packages/ai/src/providers/compat-schema.ts, built with pi-schema builders (second part: the merged provider schema).
 
 // GoogleCompatSchema is compat-schema.ts GoogleCompatSchema (Pi fe8a6f5dc, #12371).
 func GoogleCompatSchema() *Schema {
@@ -43,11 +24,9 @@ func ProviderCompatSchema() *Schema {
 		optionalCompatBoolean("supportsMidConvoSystemMessages", D("Whether the exact model accepts system or developer messages after the conversation has started. When false, later system messages are folded into the leading system message."), Default(false)),
 		optionalSessionAffinityFormat(D("Session-affinity header format. Defaults are API-specific or auto-detected.")),
 		optionalPromptCacheKeyMode(D("Controls the prompt_cache_key request field for openai-completions and openai-responses: auto keeps each API's default, enabled sends it whenever caching is active, disabled never sends it. Default: auto.")),
-		optionalCompatBoolean("supportsMidConvoEffort", D("Whether thinking level changes are sent inside the conversation instead of changing the request's effort, so a change keeps the prompt cache. Used by the anthropic-messages and openai-responses APIs."), Default(false)),
 		optionalCompatBoolean("supportsLongCacheRetention", D("Whether the provider supports long prompt cache retention. Defaults are API-specific or auto-detected.")),
 		optionalCompatBoolean("supportsStrictMode", D("Whether the provider supports strict tool schemas. Defaults are API-specific.")),
 		optionalCompatBoolean("supportsOpenAIGrammarTools", D("Whether the provider supports OpenAI custom tools with Lark or regex grammar formats. When false, grammar-constrained tools fall back to normal function tools."), Default(false)),
-		optionalCompatBoolean("sendSessionAffinityHeaders", D("Whether to send session-affinity data from options.sessionId. Defaults are API-specific.")),
 	}
 	// [...new Set(Object.values(CompatSchemasByApi))]: each schema once, in first-key order.
 	var groups [][]Prop
@@ -119,7 +98,6 @@ func CompatSchemasByApi() []CompatSchemaEntry {
 	return []CompatSchemaEntry{
 		{"openai-completions", "OpenAICompletionsCompatSchema"},
 		{"openai-responses", "OpenAIResponsesCompatSchema"},
-		{"anthropic-messages", "AnthropicMessagesCompatSchema"},
 		{"google-generative-ai", "GoogleCompatSchema"},
 		{"typesafe-system-one", "SystemOneCompatSchema"},
 	}
@@ -131,8 +109,6 @@ func compatSchemaNamed(name string) *Schema {
 		return OpenAICompletionsCompatSchema()
 	case "OpenAIResponsesCompatSchema":
 		return OpenAIResponsesCompatSchema()
-	case "AnthropicMessagesCompatSchema":
-		return AnthropicMessagesCompatSchema()
 	case "GoogleCompatSchema":
 		return GoogleCompatSchema()
 	case "SystemOneCompatSchema":

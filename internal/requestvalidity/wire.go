@@ -4,17 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 )
 
 // The contracts below state what each provider documents and answers with HTTP 400. Pi 1.1.0 packages/ai/src/api/transform-messages.ts closes unanswered calls and holds system messages, so a request built from a transformed transcript meets the tool-flow rules; a rule here that Pi's own converter does not meet is a finding against Pi.
 var (
-	// Anthropic Messages API: "tool_use ids were found without tool_result blocks immediately after", "unexpected tool_use_id found in tool_result blocks. Each tool_result block must have a corresponding tool_use block in the previous message", "tool_use ids must be unique"; tool_result blocks must come first in the user message; text content blocks must be non-empty; the id matches ^[a-zA-Z0-9_-]+$ (max 64); a final assistant message is a prefill that current models reject. A "system" message inside messages is the mid-conversation system message of the mid-conversation-output-config beta (anthropic-messages.ts MID_CONVERSATION_OUTPUT_CONFIG_BETA).
-	Anthropic = Contract{
-		API: "anthropic-messages", Cite: "https://docs.claude.com/en/api/messages (tool use, tool_result ordering, prefill)",
-		Roles: []string{"system", "user", "assistant"}, ResultsInUserTurn: true, UniqueCallIDs: true,
-		IDPattern: lazyregexp.New(`^[a-zA-Z0-9_-]{1,64}$`), NonEmpty: true, LastRoles: []string{"user"},
-	}
 	// OpenAI Chat Completions: the API answers "An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'" and rejects a tool message that does not answer the tool_calls of the message before it.
 	OpenAICompletions = Contract{
 		API: "openai-completions", Cite: "https://platform.openai.com/docs/api-reference/chat/create (messages: assistant tool_calls, tool tool_call_id)",
@@ -40,8 +33,6 @@ var (
 // ForAPI returns the contract of a PiG API.
 func ForAPI(api string) (Contract, bool) {
 	switch api {
-	case "anthropic-messages":
-		return Anthropic, true
 	case "openai-completions":
 		return OpenAICompletions, true
 	case "openai-responses":
@@ -63,8 +54,6 @@ func CheckBody(api string, body []byte) []Violation {
 	var turns []Turn
 	var err error
 	switch api {
-	case "anthropic-messages":
-		turns, err = anthropicTurns(body)
 	case "openai-completions":
 		turns, err = chatTurns(body)
 	case "openai-responses":
@@ -78,62 +67,6 @@ func CheckBody(api string, body []byte) []Violation {
 		return []Violation{{Rule: "body-shape", Detail: err.Error()}}
 	}
 	return contract.Check(turns)
-}
-
-type contentBlock struct {
-	Type      string          `json:"type"`
-	ID        string          `json:"id"`
-	ToolUseID string          `json:"tool_use_id"`
-	Text      *string         `json:"text"`
-	Content   json.RawMessage `json:"content"`
-}
-
-func anthropicTurns(body []byte) ([]Turn, error) {
-	var request struct {
-		Messages []struct {
-			Role    string          `json:"role"`
-			Content json.RawMessage `json:"content"`
-		} `json:"messages"`
-	}
-	if err := json.Unmarshal(body, &request); err != nil {
-		return nil, fmt.Errorf("anthropic request: %w", err)
-	}
-	turns := make([]Turn, 0, len(request.Messages))
-	for _, message := range request.Messages {
-		turn := Turn{Role: message.Role}
-		var text string
-		if json.Unmarshal(message.Content, &text) == nil {
-			turn.Empty = text == ""
-			turns = append(turns, turn)
-			continue
-		}
-		var blocks []contentBlock
-		if err := json.Unmarshal(message.Content, &blocks); err != nil {
-			return nil, fmt.Errorf("anthropic message content: %w", err)
-		}
-		turn.Empty = len(blocks) == 0
-		other := false
-		for _, block := range blocks {
-			switch block.Type {
-			case "tool_use", "server_tool_use":
-				turn.Calls = append(turn.Calls, block.ID)
-			case "tool_result":
-				if other {
-					turn.ContentBeforeResult = true
-				}
-				turn.Results = append(turn.Results, block.ToolUseID)
-			case "text":
-				other = true
-				if block.Text != nil && *block.Text == "" {
-					turn.Empty = true
-				}
-			default:
-				other = true
-			}
-		}
-		turns = append(turns, turn)
-	}
-	return turns, nil
 }
 
 func chatTurns(body []byte) ([]Turn, error) {

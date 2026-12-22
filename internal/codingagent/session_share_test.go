@@ -1,31 +1,23 @@
 package codingagent
 
-// pi: packages/coding-agent/src/modes/interactive/session-share.ts
+// The pi.share presentation entry appended to exported transcripts (used by
+// /bug's local report bundle). There is no upload: /share is cut.
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
-// Mirrors upstream test/export-jsonl-share.test.ts "adds presentation data
-// without changing conversation IDs or links": the share export appends one
-// pi.share entry after the unchanged branch, and the file still imports.
+// The export appends one pi.share entry after the unchanged branch, and the
+// file still imports.
 func TestShareExportAddsPresentationDataWithoutChangingConversationLinks(t *testing.T) {
 	dir := t.TempDir()
 	session := NewSession("share-session", dir)
@@ -62,7 +54,7 @@ func TestShareExportAddsPresentationDataWithoutChangingConversationLinks(t *test
 	}
 
 	sharePath := filepath.Join(dir, "share.jsonl")
-	if _, err := ExportSessionForShare(sharePath, session, state); err != nil {
+	if _, err := ExportSessionToJsonl(session, sharePath, shareTrailingEntries(state)); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(sharePath)
@@ -78,12 +70,11 @@ func TestShareExportAddsPresentationDataWithoutChangingConversationLinks(t *test
 	if share["type"] != "custom" || share["customType"] != "pi.share" || share["parentId"] != resultID || share["timestamp"] == nil {
 		t.Fatalf("share entry = %v", share)
 	}
-	// session-export.ts:13,27 the trailing entries receive the header's timestamp.
 	if share["timestamp"] != records[0]["timestamp"] {
 		t.Fatalf("share timestamp = %v, want the header timestamp %v", share["timestamp"], records[0]["timestamp"])
 	}
 	if id, _ := share["id"].(string); len(id) != 8 {
-		t.Fatalf("share id = %q, want 8 characters like crypto.randomUUID().slice(0, 8)", id)
+		t.Fatalf("share id = %q, want 8 characters", id)
 	}
 	shareData, _ := share["data"].(map[string]any)
 	if shareData["systemPrompt"] != "SYSTEM <prompt>" {
@@ -99,7 +90,7 @@ func TestShareExportAddsPresentationDataWithoutChangingConversationLinks(t *test
 		t.Fatalf("tools = %v", shareData["tools"])
 	}
 	if !strings.HasSuffix(strings.TrimSpace(string(data)), `}`) || !strings.Contains(string(data), `{"type":"custom","customType":"pi.share","id":"`) {
-		t.Fatalf("share entry key order differs from upstream:\n%s", data)
+		t.Fatalf("share entry key order differs:\n%s", data)
 	}
 
 	imported, err := NewSessionManagerWithDir(dir, dir).Load(sharePath)
@@ -125,7 +116,7 @@ func TestShareExportAddsPresentationDataWithoutChangingConversationLinks(t *test
 	}
 }
 
-// Upstream createShareTrailingEntries records session.state.tools as
+// CreateShareTrailingEntries records session.state.tools as
 // {name, description, parameters}.
 func TestNewShareStateRecordsActiveToolSchemas(t *testing.T) {
 	active := tools.CreateCodingTools(t.TempDir(), tools.ToolsOptionsFromSettings(Settings{}, t.TempDir()))
@@ -142,8 +133,7 @@ func TestNewShareStateRecordsActiveToolSchemas(t *testing.T) {
 	}
 }
 
-// /bug attaches the pi.share entry to the transcript, as upstream
-// buildBundle does through serializeSessionBranch.
+// /bug attaches the pi.share entry to the transcript.
 func TestBugTranscriptEndsWithTheShareEntry(t *testing.T) {
 	dir := chdirTemp(t)
 	session := bugReportSession(t)
@@ -168,364 +158,6 @@ func TestBugTranscriptEndsWithTheShareEntry(t *testing.T) {
 	}
 }
 
-func shareTestSession(t *testing.T, marker string) *Session {
-	t.Helper()
-	dir := t.TempDir()
-	session := NewSession("share-"+marker, dir)
-	session.SetPath(filepath.Join(dir, "session.jsonl"))
-	exportTestUser(t, session, marker)
-	return session
-}
-
-func TestShareSessionUploadsJSONLWithPrivacyNotice(t *testing.T) {
-	var uploaded []byte
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/v1/artifacts" || request.URL.Query().Get("visibility") != "unlisted" || request.URL.Query().Get("title") != "PiG session" {
-			t.Errorf("request URL = %s", request.URL)
-		}
-		if request.Method != http.MethodPost {
-			t.Errorf("method = %s", request.Method)
-		}
-		if request.Header.Get("Content-Type") != "application/x-ndjson" {
-			t.Errorf("content type = %q", request.Header.Get("Content-Type"))
-		}
-		var err error
-		uploaded, err = io.ReadAll(request.Body)
-		if err != nil {
-			t.Error(err)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"artifact":{"canonical_url":"` + serverOrigin(request) + `/session/p_test"}}`))
-	}))
-	defer server.Close()
-
-	var statuses []string
-	state := ShareState{SystemPrompt: "SYSTEM", Tools: []ShareTool{{Name: "read", Description: "Read a file"}}}
-	result, err := shareSession(t.Context(), shareTestSession(t, "SHARE-MARKER"), state, server.URL+"/v1/artifacts?visibility=unlisted&title=PiG+session", server.Client(), func(message string) {
-		statuses = append(statuses, message)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(statuses, []string{sharePrivacyNotice}) {
-		t.Fatalf("statuses = %q", statuses)
-	}
-	shareURL := server.URL + "/session/p_test"
-	if want := "Share URL: " + tui.Hyperlink(shareURL, shareURL); result != want {
-		t.Fatalf("result = %q, want %q", result, want)
-	}
-	records := parseJSONL(t, string(uploaded))
-	if len(records) != 3 {
-		t.Fatalf("records = %v", records)
-	}
-	if records[1]["id"] == nil || records[2]["parentId"] != records[1]["id"] {
-		t.Fatalf("conversation links changed: %v", records)
-	}
-	share := records[2]
-	data := share["data"].(map[string]any)
-	if share["customType"] != "pi.share" || data["systemPrompt"] != "SYSTEM" {
-		t.Fatalf("share entry = %v", share)
-	}
-}
-
-func serverOrigin(request *http.Request) string {
-	return "http://" + request.Host
-}
-
-// Upstream packages/coding-agent/test/session-share.test.ts:27: keeps concurrent session exports isolated.
-// D64 changes the transport to JSONL/HTTP. Both exports exist before A uploads, B waits until A completes, uploads are [A, B], and neither operation fails.
-func TestShareSessionKeepsConcurrentExportsIsolated(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	aWritten, bWritten, releaseB := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	var uploads, bodies, paths []string
-	client := func(name string) *http.Client {
-		return &http.Client{Transport: fakeRoundTripper(func(request *http.Request) (*http.Response, error) {
-			defer func() { _ = request.Body.Close() }()
-			ready, wait := aWritten, bWritten
-			if name == "B" {
-				ready, wait = bWritten, releaseB
-			}
-			close(ready)
-			select {
-			case <-wait:
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
-			body, err := io.ReadAll(request.Body)
-			if err != nil {
-				return nil, err
-			}
-			lines := strings.Split(strings.TrimSpace(string(body)), "\n")
-			var presentation shareEntry
-			if err := json.Unmarshal([]byte(lines[len(lines)-1]), &presentation); err != nil {
-				return nil, err
-			}
-			uploads = append(uploads, presentation.Data.SystemPrompt)
-			bodies = append(bodies, string(body))
-			if file, ok := request.Body.(*os.File); ok {
-				paths = append(paths, file.Name())
-			}
-			return &http.Response{StatusCode: http.StatusCreated, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"artifact":{"canonical_url":"https://share.example/` + name + `"}}`))}, nil
-		})}
-	}
-	share := func(name string, session *Session) <-chan error {
-		done := make(chan error, 1)
-		go func() {
-			_, err := shareSession(ctx, session, ShareState{SystemPrompt: name}, "https://share.example", client(name), func(string) {})
-			done <- err
-		}()
-		return done
-	}
-	a := shareTestSession(t, "A")
-	b := shareTestSession(t, "B")
-	doneA := share("A", a)
-	select {
-	case <-aWritten:
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
-	}
-	doneB := share("B", b)
-	select {
-	case <-bWritten:
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
-	}
-	errA := <-doneA
-	close(releaseB)
-	errB := <-doneB
-	if errA != nil || errB != nil {
-		t.Fatalf("errors = [%v, %v], want none", errA, errB)
-	}
-	if !slices.Equal(uploads, []string{"A", "B"}) {
-		t.Fatalf("uploads = %q, want [A B]", uploads)
-	}
-	for i, name := range []string{"A", "B"} {
-		records := parseJSONL(t, bodies[i])
-		content := records[1]["message"].(map[string]any)["content"].([]any)
-		if got := content[0].(map[string]any)["text"]; got != name {
-			t.Fatalf("upload %s conversation = %v", name, got)
-		}
-	}
-	if len(paths) != 2 || paths[0] == paths[1] {
-		t.Fatalf("export paths are not independent: %v", paths)
-	}
-	for _, path := range paths {
-		if _, err := os.Stat(filepath.Dir(path)); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("temporary export directory remains: %s: %v", path, err)
-		}
-	}
-}
-
-func TestShareSessionReportsGatewayError(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusRequestEntityTooLarge)
-		_, _ = w.Write([]byte(`{"error":"session exceeds the 8 MiB limit"}`))
-	}))
-	defer server.Close()
-	_, err := shareSession(t.Context(), shareTestSession(t, "too-large"), ShareState{}, server.URL, server.Client(), func(string) {})
-	if err == nil || err.Error() != "Failed to upload session: session exceeds the 8 MiB limit" {
-		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestUploadShareArtifactHonorsCancellationAndCanonicalOrigin(t *testing.T) {
-	session := shareTestSession(t, "cancel")
-	path := filepath.Join(t.TempDir(), "share.jsonl")
-	if _, err := ExportSessionForShare(path, session, ShareState{}); err != nil {
-		t.Fatal(err)
-	}
-	t.Run("cancelled", func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		_, err := uploadShareArtifact(ctx, http.DefaultClient, "https://pi-in-go.dev/api/share", path)
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("err = %v", err)
-		}
-	})
-	t.Run("different origin", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"artifact":{"canonical_url":"https://evil.example/session/stolen"}}`))
-		}))
-		defer server.Close()
-		_, err := uploadShareArtifact(t.Context(), server.Client(), server.URL, path)
-		if err == nil || err.Error() != "share gateway returned a URL on a different origin" {
-			t.Fatalf("err = %v", err)
-		}
-	})
-}
-
-func TestShareHandlerUsesExplicitGatewayOperation(t *testing.T) {
-	session := shareTestSession(t, "handler")
-	sc, out := newFakeSlashCtx()
-	sc.CurrentSession = func() *Session { return session }
-	sc.ShareState = func() ShareState { return ShareState{SystemPrompt: "HANDLER-SYSTEM"} }
-	sc.ShareSession = func(got *Session, state ShareState, showStatus func(string)) (string, error) {
-		if got != session || state.SystemPrompt != "HANDLER-SYSTEM" {
-			t.Fatalf("share args = %p %+v", got, state)
-		}
-		showStatus(sharePrivacyNotice)
-		return "Share URL: https://pi-in-go.dev/session/p_test", nil
-	}
-	if err := shareHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	want := sharePrivacyNotice + "\nShare URL: https://pi-in-go.dev/session/p_test\n"
-	if out.String() != want {
-		t.Fatalf("output = %q, want %q", out.String(), want)
-	}
-}
-
-func TestShareHandlerReportsCancellation(t *testing.T) {
-	sc, out := newFakeSlashCtx()
-	sc.CurrentSession = func() *Session { return shareTestSession(t, "cancel-handler") }
-	sc.ShareSession = func(*Session, ShareState, func(string)) (string, error) {
-		return "", errShareCancelled
-	}
-	if err := shareHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	if out.String() != "Share cancelled\n" {
-		t.Fatalf("output = %q", out.String())
-	}
-}
-
-func TestShareGatewayURLDefaultAndOverride(t *testing.T) {
-	t.Setenv("PI_SHARE_GATEWAY_URL", "")
-	if got := shareGatewayURL(); got != defaultShareGatewayURL {
-		t.Fatalf("default gateway = %q", got)
-	}
-	t.Setenv("PI_SHARE_GATEWAY_URL", " https://share.example/upload ")
-	if got := shareGatewayURL(); got != "https://share.example/upload" {
-		t.Fatalf("override gateway = %q", got)
-	}
-}
-
-func TestShareBuiltinDescribesUnlistedExpiry(t *testing.T) {
-	for _, command := range BuiltinSlashCommands() {
-		if command.Name == "share" {
-			if command.Description != "Share session with an unlisted 30-day link" {
-				t.Fatalf("description = %q", command.Description)
-			}
-			return
-		}
-	}
-	t.Fatal("share command is not registered")
-}
-
-func TestSharePrivacyNoticeRemainsVisibleAfterResult(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		_, _ = w.Write([]byte(`{"artifact":{"canonical_url":"` + serverOrigin(request) + `/session/p_notice"}}`))
-	}))
-	defer server.Close()
-
-	mode := &InteractiveMode{chatContainer: tui.NewContainer()}
-	session := shareTestSession(t, "notice")
-	sc := &SlashContext{
-		CurrentSession: func() *Session { return session },
-		ShowStatus:     mode.showStatus,
-		Append:         func(string) {},
-		ShareSession: func(got *Session, state ShareState, showStatus func(string)) (string, error) {
-			return shareSession(t.Context(), got, state, server.URL, server.Client(), showStatus)
-		},
-	}
-	if err := shareHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	screen := strings.Join(mode.chatContainer.Render(200), "\n")
-	if !strings.Contains(screen, "Privacy:") {
-		t.Fatalf("privacy notice not on screen after /share; chat = %q", screen)
-	}
-}
-
-func TestShareLoaderEscapeCancelsUpload(t *testing.T) {
-	for _, action := range []string{"escape", "shutdown"} {
-		t.Run(action, func(t *testing.T) {
-			started := make(chan struct{})
-			release := make(chan struct{})
-			server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-				close(started)
-				<-release
-			}))
-			defer func() {
-				close(release)
-				server.Close()
-			}()
-			t.Setenv("PI_SHARE_GATEWAY_URL", server.URL)
-
-			editor := tui.NewEditor()
-			editorContainer := tui.NewContainer()
-			editorContainer.Add(editor)
-			mode := &InteractiveMode{
-				chatContainer:   tui.NewContainer(),
-				uiTaskCh:        make(chan func(), 8),
-				editor:          editor,
-				editorContainer: editorContainer,
-				tuiInst:         tui.NewWithOutput(io.Discard, 100, 30),
-			}
-			for i := range 60 {
-				mode.chatContainer.Add(tui.NewText(fmt.Sprintf("transcript line %d", i)))
-			}
-			done := make(chan error, 1)
-			session := shareTestSession(t, "cancel-loader")
-			go func() {
-				_, err := mode.shareSessionWithLoader(t.Context(), session, ShareState{}, func(string) {})
-				done <- err
-			}()
-
-			select {
-			case <-started:
-			case <-time.After(5 * time.Second):
-				t.Fatal("share upload did not start")
-			}
-			if visible := len(mode.chatContainer.Render(200)); visible < 61 {
-				t.Fatalf("share loader capped the transcript at %d lines; want the complete transcript", visible)
-			}
-			if action == "shutdown" {
-				mode.requestShutdown()
-			} else {
-				deliverModalInput(t, mode, []byte("\x1b"))
-			}
-			select {
-			case err := <-done:
-				if !errors.Is(err, errShareCancelled) {
-					t.Fatalf("err = %v, want share cancellation", err)
-				}
-			case <-time.After(5 * time.Second):
-				t.Fatalf("%s did not cancel the share upload", action)
-			}
-			if screen := strings.Join(mode.chatContainer.Render(200), "\n"); !strings.Contains(screen, "Privacy:") {
-				t.Fatalf("privacy notice missing after cancellation: %q", screen)
-			}
-		})
-	}
-}
-
-// Pi's Radius share (the flow D64 replaces) serializes the branch from memory
-// through exportSessionForShare, so an in-memory session shares too.
-func TestShareHandlerSharesInMemorySession(t *testing.T) {
-	session := NewSession("share-in-memory", t.TempDir())
-	exportTestUser(t, session, "in-memory")
-	sc, out := newFakeSlashCtx()
-	sc.CurrentSession = func() *Session { return session }
-	shared := false
-	sc.ShareSession = func(got *Session, _ ShareState, _ func(string)) (string, error) {
-		shared = got == session
-		return "Share URL: https://pi-in-go.dev/session/p_memory", nil
-	}
-	if err := shareHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	if !shared || out.String() != "Share URL: https://pi-in-go.dev/session/p_memory\n" {
-		t.Fatalf("shared = %v, output = %q", shared, out.String())
-	}
-}
-
-// Upstream agent.state.systemPrompt replays every transcript system message
-// (agent/src/agent.ts:89-91, ai/src/utils/transcript.ts:99-102): a later
-// section diff joins the earlier baseline, and no system message renders "".
 func TestAgentStateSystemPromptReplaysTranscriptSystemMessages(t *testing.T) {
 	base := agent.AgentMessage{System: &ai.SystemMessage{Content: ai.SystemText(""), Sections: ai.OrderedSections{{Name: "preamble", Value: new("Test")}, {Name: "cwd", Value: new("<cwd>\n/w\n</cwd>")}}}}
 	run := agent.AgentMessage{System: &ai.SystemMessage{Content: ai.SystemText(""), Sections: ai.OrderedSections{{Name: "runmark", Value: new("<runmark>\nRUN\n</runmark>")}}}}
@@ -548,9 +180,8 @@ func TestAgentStateSystemPromptReplaysTranscriptSystemMessages(t *testing.T) {
 	}
 }
 
-// Pi's /export, /share and /bug read session.state (agent-session.ts:3921,
-// session-share.ts:38): the transcript's prompt, not a request-only forced
-// prompt and not base-prompt changes the model has not seen yet.
+// /bug reads session.state: the transcript's prompt, not a request-only
+// forced prompt and not base-prompt changes the model has not seen yet.
 func TestInteractiveShareStateReadsTheTranscriptSystemPrompt(t *testing.T) {
 	m := sessionChromeMode(t)
 	m.agent = mustNewAgent(agent.AgentOptions{})
@@ -576,10 +207,8 @@ func TestInteractiveShareStateReadsTheTranscriptSystemPrompt(t *testing.T) {
 	}
 }
 
-// JSON.stringify writes Pi's tool.parameters in source key order without
-// escaping "<", "&" or U+2028; the export viewer lists parameters in that
-// order (export-html/template.js Object.entries(properties)). Pi 0.87.1's RPC
-// export_html writes read as {"type":"object","required":["path"],"properties":{"path":...,"offset":...,"limit":...}}.
+// JSON.stringify writes tool.parameters in source key order without
+// escaping "<", "&" or U+2028.
 func TestNewShareStateKeepsToolParameterOrder(t *testing.T) {
 	var read agent.AgentTool
 	for _, tool := range tools.CreateCodingTools(t.TempDir(), tools.ToolsOptionsFromSettings(Settings{}, t.TempDir())) {
@@ -611,7 +240,3 @@ func TestNewShareStateKeepsToolParameterOrder(t *testing.T) {
 		t.Fatalf("share tool = %s, want %s", line, want)
 	}
 }
-
-type fakeRoundTripper func(*http.Request) (*http.Response, error)
-
-func (f fakeRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

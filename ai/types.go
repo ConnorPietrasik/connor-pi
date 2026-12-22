@@ -52,8 +52,9 @@ type API string
 // upstream: types.ts:7-15
 const (
 	APIOpenAICompletions  API = "openai-completions"
-	APIOpenAIResponses    API = "openai-responses"
+	// APIAnthropicMessages is a stripped-only sentinel: no implementation exists in this fork, and naming it gets a strip refusal. Kept so a models.json entry or test fixture naming the wire string is refused cleanly.
 	APIAnthropicMessages  API = "anthropic-messages"
+	APIOpenAIResponses    API = "openai-responses"
 	APIGoogleGenerativeAI API = "google-generative-ai"
 	APIGoogleInteractions API = "google-interactions"
 	APIPiMessages         API = "pi-messages"

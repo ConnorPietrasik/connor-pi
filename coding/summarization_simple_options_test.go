@@ -9,7 +9,7 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/codingagent/compaction"
 )
 
-// completeSummarization calls pi-ai's completeSimple when the session has no stream override (compaction.ts:634-637), so the request is a simple stream: buildBaseOptions keeps the output budget within the room the model's context window leaves after the request and a 4096-token margin, never below one token (packages/ai/src/api/simple-options.ts:18-22, 46), and an omitted reasoning level sends the API's native thinking off (anthropic-messages.ts and google-generative-ai.ts streamSimple). Real Pi sent max_completion_tokens 1 for a 3000-token window where PiG sent 500.
+// completeSummarization calls pi-ai's completeSimple when the session has no stream override (compaction.ts:634-637), so the request is a simple stream: buildBaseOptions keeps the output budget within the room the model's context window leaves after the request and a 4096-token margin, never below one token (packages/ai/src/api/simple-options.ts:18-22, 46), and an omitted reasoning level sends the API's native thinking off (google-generative-ai.ts streamSimple). Real Pi sent max_completion_tokens 1 for a 3000-token window where PiG sent 500.
 func TestSummarizationOfARegistryProviderIsASimpleStream(t *testing.T) {
 	for _, test := range []struct {
 		name          string
@@ -21,7 +21,6 @@ func TestSummarizationOfARegistryProviderIsASimpleStream(t *testing.T) {
 		{"window below the safety margin", ai.APIOpenAICompletions, 3000, 800, 1, false},
 		{"room left below the request", ai.APIOpenAICompletions, 4096 + 600, 800, -1, false},
 		{"plenty of room keeps the request", ai.APIOpenAICompletions, 200000, 800, 800, false},
-		{"anthropic thinking off", ai.APIAnthropicMessages, 200000, 800, 800, true},
 		{"google thinking off", ai.APIGoogleGenerativeAI, 200000, 800, 800, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {

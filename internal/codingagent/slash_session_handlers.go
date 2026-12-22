@@ -677,7 +677,6 @@ func settingsConfig(sc *SlashContext) (SettingsConfig, error) {
 		DefaultProjectTrust:     string(sm.GetDefaultProjectTrust()),
 		ClearOnShrink:           sm.GetClearOnShrink(),
 		ShowTerminalProgress:    sm.GetShowTerminalProgress(),
-		Warnings:                sm.GetWarnings(),
 		Notices:                 sm.GetNotices(),
 		MaskSecretInput:         settings.GetMaskSecretInput(),
 	}, nil
@@ -827,9 +826,6 @@ func settingsHandlerTUI(sc *SlashContext, config SettingsConfig) error {
 			},
 			OnShowTerminalProgressChange: func(enabled bool) {
 				applied("terminal-progress", boolSettingValue(enabled), sm.SetShowTerminalProgress(enabled))
-			},
-			OnWarningsChange: func(warnings WarningSettings) {
-				applied("warnings", "configure", sm.SetWarnings(warnings))
 			},
 			OnNoticeChange: func(key NoticeKey, shown bool) {
 				applied("notices", string(key)+"="+boolSettingValue(shown), sm.SetNotice(key, shown))
@@ -1091,45 +1087,6 @@ func confirmSlash(sc *SlashContext, title, message string) bool {
 	}
 	choice, ok := sc.ShowExtensionSelector(title+"\n"+message, []string{"Yes", "No"})
 	return ok && choice == "Yes"
-}
-
-// shareHandler implements /share: export the active branch with the pi.share
-// presentation entry and upload it to PiG's share gateway. The command itself
-// is the explicit opt-in; shareSession displays the privacy notice before it
-// starts the upload.
-func shareHandler(sc *SlashContext) error {
-	if sc.CurrentSession == nil {
-		sc.Append("Session unavailable.")
-		return nil
-	}
-	session := sc.CurrentSession()
-	if session == nil {
-		sc.Append("No active session.")
-		return nil
-	}
-	if sc.ShareSession == nil {
-		return errors.New("Session sharing is not available in this context.")
-	}
-	state := ShareState{}
-	if sc.ShareState != nil {
-		state = sc.ShareState()
-	}
-	status, err := sc.ShareSession(session, state, func(message string) { showStatusOrAppend(sc, message) })
-	if errors.Is(err, errShareCancelled) {
-		showStatusOrAppend(sc, "Share cancelled")
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	// Keep the pre-upload privacy status readable. Consecutive ShowStatus calls
-	// coalesce, so the terminal result is appended as a distinct transcript row.
-	if sc.AppendText != nil {
-		sc.AppendText(status)
-	} else if sc.Append != nil {
-		sc.Append(status)
-	}
-	return nil
 }
 
 // modelThinkingClearOverrideValue is the sentinel select-item value that

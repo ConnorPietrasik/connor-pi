@@ -80,7 +80,6 @@ func TestSettingsManagerGettersReadTheirKeysAndDefaultWhenAbsent(t *testing.T) {
 	expectSetting(t, "default ThinkingBudgets", empty.GetThinkingBudgets(), (*ThinkingBudgetsSettings)(nil))
 	expectSetting(t, "default ModelThinkingLevel", empty.GetModelThinkingLevel("a", "b"), ai.ThinkingLevel(""))
 	expectSetting(t, "default AllModelThinkingLevels", empty.GetAllModelThinkingLevels(), map[string]ai.ThinkingLevel{})
-	expectSetting(t, "default Warnings", empty.GetWarnings(), WarningSettings{AnthropicExtraUsage: true, anthropicExtraUsageSet: true})
 	expectSetting(t, "default BranchSummarySettings", empty.GetBranchSummarySettings().ReserveTokens, 16384)
 	expectSetting(t, "default BranchSummarySkipPrompt", empty.GetBranchSummarySkipPrompt(), false)
 	expectSetting(t, "default ProviderRetryMaxDelay", empty.GetProviderRetrySettings().MaxRetryDelayMs, 60000)
@@ -136,7 +135,6 @@ func TestSettingsManagerGettersReadTheirKeysAndDefaultWhenAbsent(t *testing.T) {
 	}
 	expectSetting(t, "ModelThinkingLevel", set.GetModelThinkingLevel("c", "d"), ai.ThinkingLevel("high"))
 	expectSetting(t, "AllModelThinkingLevels", set.GetAllModelThinkingLevels(), map[string]ai.ThinkingLevel{"a/b": "low", "c/d": "high"})
-	expectSetting(t, "Warnings", set.GetWarnings(), WarningSettings{AnthropicExtraUsage: false, anthropicExtraUsageSet: true})
 	branch := set.GetBranchSummarySettings()
 	expectSetting(t, "BranchSummarySettings", []any{branch.ReserveTokens, branch.SkipPrompt}, []any{333, true})
 	expectSetting(t, "BranchSummarySkipPrompt", set.GetBranchSummarySkipPrompt(), true)
@@ -192,7 +190,6 @@ func TestSettingsManagerSettersPersistTheirKeyAndTheGetterReadsItBack(t *testing
 	must(manager.SetShowHardwareCursor(true))
 	must(manager.SetShowTerminalProgress(true))
 	must(manager.SetTreeFilterMode("labeled-only"))
-	must(manager.SetWarnings(WarningSettings{AnthropicExtraUsage: false}))
 
 	file := settingsAccessorsFile(t, global)
 	for key, want := range map[string]any{
@@ -201,7 +198,7 @@ func TestSettingsManagerSettersPersistTheirKeyAndTheGetterReadsItBack(t *testing
 		"httpIdleTimeoutMs": float64(4000), "collapseChangelog": true, "autocompleteMaxVisible": float64(20),
 		"modelThinkingLevels": map[string]any{"p/m": "high"}, "prompts": []any{"p1"}, "skills": []any{"s1"}, "themes": []any{"t1"},
 		"notices": map[string]any{"cacheMisses": true}, "quietStartup": true, "showHardwareCursor": true, "treeFilterMode": "labeled-only",
-		"retry": map[string]any{"enabled": false}, "warnings": map[string]any{"anthropicExtraUsage": false},
+		"retry": map[string]any{"enabled": false},
 		"packages": []any{"npm:pkg"},
 	} {
 		expectSetting(t, "persisted "+key, file[key], want)
@@ -222,7 +219,6 @@ func TestSettingsManagerSettersPersistTheirKeyAndTheGetterReadsItBack(t *testing
 	expectSetting(t, "reloaded AutocompleteMaxVisible", reloaded.GetAutocompleteMaxVisible(), 20)
 	expectSetting(t, "reloaded ModelThinkingLevel", reloaded.GetModelThinkingLevel("p", "m"), ai.ThinkingLevel("high"))
 	expectSetting(t, "reloaded TreeFilterMode", reloaded.GetTreeFilterMode(), "labeled-only")
-	expectSetting(t, "reloaded Warnings", reloaded.GetWarnings(), WarningSettings{AnthropicExtraUsage: false, anthropicExtraUsageSet: true})
 	expectSetting(t, "reloaded QuietStartup", reloaded.GetQuietStartup(), QuietStartupTrue)
 
 	must(manager.SetEnableAnalytics(false))

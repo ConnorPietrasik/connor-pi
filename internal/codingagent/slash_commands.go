@@ -156,9 +156,6 @@ type SlashContext struct {
 	// ShareState returns the system prompt and active tool schemas for the
 	// pi.share entry attached to exported transcripts.
 	ShareState func() ShareState
-	// ShareSession uploads an explicitly requested share artifact. The host
-	// captures the command context so cancellation reaches the HTTP request.
-	ShareSession  func(session *Session, state ShareState, showStatus func(string)) (string, error)
 	SkillNames    func() []string
 	SessionInfo   func() (id, dir string, msgCount int)
 	LastAssistant func() string
@@ -648,8 +645,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 		{Name: "scoped-models", Description: "Enable/disable models for Ctrl+P cycling", Handler: scopedModelsHandler},
 		{Name: "export", Description: "Export session to JSONL", TakesArguments: true, Handler: exportHandler},
 		{Name: "import", Description: "Import a JSONL session, preserving its ID and working directory", TakesArguments: true, Handler: importHandler},
-		// pig divergence (D64): PiG shares through its own expiring gateway, not a GitHub gist.
-		{Name: "share", Description: "Share session with an unlisted 30-day link", Handler: shareHandler},
 		// pig divergence (D62): /bug exports a local archive for a PiG issue; it never uploads.
 		{Name: "bug", Description: "Export a bug report to attach to a PiG issue", ArgumentHint: "<description>", TakesArguments: true, Handler: bugHandler},
 		{Name: "copy", Description: "Copy last agent message to clipboard", Handler: copyHandler},

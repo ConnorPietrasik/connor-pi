@@ -47,7 +47,6 @@ type SettingsConfig struct {
 	DefaultProjectTrust     string
 	ClearOnShrink           bool
 	ShowTerminalProgress    bool
-	Warnings                WarningSettings
 	Notices                 NoticeSettings
 	// MaskSecretInput feeds the PiG-only "Mask secret input" row.
 	// pig divergence (D80): configurable input privacy leaves the upstream setting order intact.
@@ -84,7 +83,6 @@ type SettingsCallbacks struct {
 	OnDefaultProjectTrustChange    func(defaultProjectTrust string)
 	OnClearOnShrinkChange          func(enabled bool)
 	OnShowTerminalProgressChange   func(enabled bool)
-	OnWarningsChange               func(warnings WarningSettings)
 	OnNoticeChange                 func(key NoticeKey, shown bool)
 	// OnMaskSecretInputChange handles the PiG-only "Mask secret input" row.
 	// pig divergence (D80): configurable input privacy leaves the upstream setting order intact.
@@ -128,39 +126,6 @@ func modelThinkingOverridesSummary(overrides map[string]string) string {
 	}
 	return fmt.Sprintf("%d configured", len(overrides))
 }
-
-// WarningSettingsSubmenu is upstream's WarningSettingsSubmenu: a settings list of the individual warnings.
-type warningSettingsSubmenu struct {
-	tui.BaseComponent
-	list  *tui.SettingsList
-	state WarningSettings
-}
-
-func newWarningSettingsSubmenu(warnings WarningSettings, onChange func(WarningSettings), onCancel func()) *warningSettingsSubmenu {
-	menu := &warningSettingsSubmenu{state: warnings}
-	// upstream: `(this.state.anthropicExtraUsage ?? true)`: a warning the settings never set is on.
-	if !menu.state.anthropicExtraUsageSet {
-		menu.state.AnthropicExtraUsage = true
-	}
-	items := []tui.SettingItem{{
-		ID:           "anthropic-extra-usage",
-		Label:        "Anthropic extra usage",
-		Description:  "Warn when Anthropic subscription auth may use paid extra usage",
-		CurrentValue: warningBoolString(menu.state.AnthropicExtraUsage),
-		Values:       []string{"true", "false"},
-	}}
-	menu.list = tui.NewSettingsList(items, min(len(items), 10), tui.GetSettingsListTheme(), func(id, value string) {
-		if id == "anthropic-extra-usage" {
-			menu.state.AnthropicExtraUsage = value == "true"
-			menu.state.anthropicExtraUsageSet = true
-			onChange(menu.state)
-		}
-	}, onCancel)
-	return menu
-}
-
-func (m *warningSettingsSubmenu) Render(width int) []string { return m.list.Render(width) }
-func (m *warningSettingsSubmenu) HandleInput(data string)   { m.list.HandleInput(data) }
 
 type noticeSettingsSubmenu struct {
 	tui.BaseComponent
@@ -545,7 +510,6 @@ type SettingsSelectorComponent struct {
 // NewSettingsSelectorComponent builds the selector's rows from config in upstream's order and routes each change to its callback.
 func NewSettingsSelectorComponent(config SettingsConfig, callbacks SettingsCallbacks) *SettingsSelectorComponent {
 	supportsImages := tui.GetCapabilities().Images != ""
-	currentWarnings := config.Warnings
 	currentNotices := config.Notices
 	currentModelThinkingLevels := maps.Clone(config.ModelThinkingLevels)
 	if currentModelThinkingLevels == nil {
@@ -593,7 +557,6 @@ func NewSettingsSelectorComponent(config SettingsConfig, callbacks SettingsCallb
 		cycle("steering-mode", "Steering mode", "Enter while streaming queues steering messages. 'one-at-a-time': deliver one, wait for response. 'all': deliver all at once.", config.SteeringMode, "one-at-a-time", "all"),
 		cycle("follow-up-mode", "Follow-up mode", tui.ActionKeyDisplayTextOr("app.message.followUp", "alt+enter")+" queues follow-up messages until agent stops. 'one-at-a-time': deliver one, wait for response. 'all': deliver all at once.", config.FollowUpMode, "one-at-a-time", "all"),
 		cycle("transport", "Transport", "Preferred transport for providers that support multiple transports", config.Transport, "sse", "websocket", "websocket-cached", "auto"),
-		// pig divergence (D64): Pi's "share-destination" item (auto, gist, radius) is omitted because PiG's /share always uploads to the PiG gateway.
 		cycle("http-idle-timeout", "HTTP idle timeout", "Maximum idle gap while waiting for HTTP headers or body chunks. Disable for local models that pause longer than five minutes.", formatHTTPIdleTimeoutMs(config.HttpIdleTimeoutMs), timeoutLabels...),
 		cycle("cache-warming-mode", "Cache warming", "off; streaming while the agent runs; idle also between runs while continuation stays profitable", string(config.CacheWarmingMode), cacheWarmingModes...),
 		toggle("hide-thinking", "Hide thinking", "Hide thinking blocks in assistant responses", config.HideThinkingBlock),
@@ -605,18 +568,6 @@ func NewSettingsSelectorComponent(config SettingsConfig, callbacks SettingsCallb
 		cycle("tree-filter-mode", "Tree filter mode", "Default filter when opening /tree", config.TreeFilterMode, "default", "no-tools", "user-only", "labeled-only", "all"),
 		// pig divergence (D80): configurable input privacy leaves the upstream setting order intact.
 		toggle("mask-secret-input", "Mask secret input", "PiG default: hide secret input with a count and last four characters. Differs from Pi; false restores Pi's plain-text behavior.", config.MaskSecretInput),
-		tui.SettingItem{
-			ID: "warnings", Label: "Warnings", Description: "Enable or disable individual warnings", CurrentValue: "configure",
-			Submenu: func(_ string, doneWithOptions func(*string, *tui.SubmenuDoneOptions)) tui.Component {
-				done := func(value *string) { doneWithOptions(value, nil) }
-				return newWarningSettingsSubmenu(currentWarnings, func(warnings WarningSettings) {
-					currentWarnings = warnings
-					if callbacks.OnWarningsChange != nil {
-						callbacks.OnWarningsChange(warnings)
-					}
-				}, func() { done(nil) })
-			},
-		},
 		tui.SettingItem{
 			ID: "notices", Label: "Notices", Description: "Notices about cache misses, cache warming, compaction costs and dropped reasoning", CurrentValue: "configure",
 			Submenu: func(_ string, doneWithOptions func(*string, *tui.SubmenuDoneOptions)) tui.Component {

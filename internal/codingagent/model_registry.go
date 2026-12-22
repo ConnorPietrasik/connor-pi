@@ -373,14 +373,6 @@ type ModelRegistry struct {
 	// registrationRefresh queues Pi's unawaited local refresh after a registration.
 	registrationRefresh registrationRefresh
 
-	// remoteMu guards the remote catalog overlay state (remote_catalog_registry.go).
-	remoteMu         sync.Mutex
-	catalogBaseURL   string
-	remoteCollection *ai.Models
-	remoteOverlays   map[string]*remoteCatalogOverlay
-	// remoteBaseURLs is the base URL override each provider in remoteCollection was registered with.
-	remoteBaseURLs map[string]string
-
 	nativeMu             sync.Mutex
 	nativeModels         *ai.Models
 	nativeOriginal       map[string]*ai.ModelsProvider
@@ -712,33 +704,6 @@ func (r *ModelRegistry) ResolveFallbackModel(model *ai.Model) ModelEntry {
 	connection, _ := r.Resolve(providerID, modelID)
 	entry.APIKey, entry.Headers, entry.AuthHeader, entry.Env, entry.Insecure = connection.APIKey, connection.Headers, connection.AuthHeader, connection.Env, connection.Insecure
 	return entry
-}
-
-// ResolveRemoteCatalogModel is ResolveGeneratedModel for a model the remote catalog overlay carries: a model the bundled catalog lacks, or one whose bundled record the overlay replaces.
-// The entry holds the overlay's window, limits and prices, so a model built from it matches the one ModelRuntime.getModel returns. It reports false for a model the overlay does not carry
-// and for one an explicit models list defines. An OpenRouter routing variant (D199) of a model the overlay carries is carried too, with the base record's window, limits and prices.
-// upstream: model-runtime.ts getModel reads the catalog with the remote overlay applied; sdk.ts:224-229 and agent-session.ts:647 build every session model from it.
-func (r *ModelRegistry) ResolveRemoteCatalogModel(providerID, modelID string) (ModelEntry, bool) {
-	if r.GetProvider(providerID) != nil || r.HasModelDefinition(providerID, modelID) {
-		return ModelEntry{}, false
-	}
-	carriedID := func(id string) bool {
-		return slices.ContainsFunc(r.remoteOverlayModels(providerID), func(model ai.AnyModel) bool {
-			chat, ok := model.(*ai.Model)
-			return ok && chat.ID == id
-		})
-	}
-	carried := carriedID(modelID)
-	if !carried {
-		return ModelEntry{}, false
-	}
-	model := r.GetProviderModelDataByID(providerID, modelID)
-	if model == nil {
-		return ModelEntry{}, false
-	}
-	entry := NativeModelEntry(model)
-	entry.ProviderID, entry.ModelID = providerID, modelID
-	return r.layerCatalogEntry(providerID, modelID, entry), true
 }
 
 // layerCatalogEntry layers provider configuration, registered-provider settings and a matching model override onto the catalog entry of one model.

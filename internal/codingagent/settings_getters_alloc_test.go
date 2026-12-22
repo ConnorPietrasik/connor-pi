@@ -70,7 +70,6 @@ func TestSettingsScalarGettersDoNotCopySettings(t *testing.T) {
 		"GetEnableAnalytics":          func() { _ = sm.GetEnableAnalytics() },
 		"GetTrackingID":               func() { _ = sm.GetTrackingID() },
 		"GetModelThinkingLevel":       func() { _ = sm.GetModelThinkingLevel("a", "b") },
-		"GetWarnings":                 func() { _ = sm.GetWarnings() },
 		"GetExternalEditorCommand":    func() { _ = sm.GetExternalEditorCommand() },
 	}
 	for name, get := range getters {

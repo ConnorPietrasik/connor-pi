@@ -22,9 +22,6 @@ type CreateModelRuntimeOptions struct {
 	ModelsStorePath       string
 	AllowModelNetwork     bool
 	ModelRefreshTimeoutMs *int
-	// CatalogBaseURL is the base URL of the remote model catalog; empty selects the default.
-	// upstream: model-runtime.ts:CreateModelRuntimeOptions.catalogBaseUrl
-	CatalogBaseURL  string
 	RefreshOnCreate *bool
 }
 
@@ -67,7 +64,6 @@ func CreateModelRuntime(ctx context.Context, options CreateModelRuntimeOptions) 
 	registry := icodingagent.NewModelRegistryWithModelsPath(modelsPath)
 	registry.SetCredentialStore(credentials)
 	registry.SetModelsStore(store)
-	registry.SetCatalogBaseURL(options.CatalogBaseURL)
 	services, err := newConfiguredServices("", agentDir, auth, credentials, nil, registry)
 	if err != nil {
 		return nil, err

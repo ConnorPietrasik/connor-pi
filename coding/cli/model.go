@@ -44,16 +44,13 @@ func buildModelFromRef(ctx context.Context, providerID, modelID string, services
 	return coding.BuildModelFromEntry(providerID, modelID, entry, services)
 }
 
-// resolveStartupModelEntry resolves a model by provider and id: the remote
-// catalog's record, else the bundled catalog's, else the registry entry (a
-// models.json or registered definition, or the provider's settings alone for
-// an id nothing defines). An id no catalog carries that `--model` named is
-// not resolved here: startup builds the resolver's copy of one of the
-// provider's models (coding.BuildFallbackModel).
+// resolveStartupModelEntry resolves a model by provider and id: the bundled
+// catalog's record, else the registry entry (a models.json or registered
+// definition, or the provider's settings alone for an id nothing defines).
+// An id no catalog carries that `--model` named is not resolved here: startup
+// builds the resolver's copy of one of the provider's models
+// (coding.BuildFallbackModel).
 func resolveStartupModelEntry(providerID, modelID string, registry *codingagent.ModelRegistry) codingagent.ModelEntry {
-	if remote, ok := registry.ResolveRemoteCatalogModel(providerID, modelID); ok {
-		return remote
-	}
 	if generated, ok := ai.LookupModelExact(providerID + "/" + modelID); ok {
 		return registry.ResolveGeneratedModel(providerID, modelID, generated)
 	}

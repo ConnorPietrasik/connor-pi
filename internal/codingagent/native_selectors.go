@@ -205,11 +205,6 @@ func (s *selectSubmenuStep) NativeNode() (frontend.Node, bool) {
 	return nativeCheckedSubmenu(s.submenu)
 }
 
-// NativeNode reports the warnings as settings.
-func (m *warningSettingsSubmenu) NativeNode() (frontend.Node, bool) {
-	return m.list.NativeNode()
-}
-
 // NativeNode reports the active step's submenu; a step whose labels carry a
 // check column, such as the per-model thinking levels, reports it as Checked.
 func (s *SteppedSubmenu) NativeNode() (frontend.Node, bool) {

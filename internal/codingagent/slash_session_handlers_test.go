@@ -416,7 +416,6 @@ func TestSettingsItems_UpstreamCoreRosterPresentAndOrdered(t *testing.T) {
 		"quiet-startup",
 		"double-escape-action",
 		"tree-filter-mode",
-		"warnings",
 		"notices",
 		"model-thinking",
 		"theme",
@@ -429,7 +428,7 @@ func TestSettingsItems_UpstreamCoreRosterPresentAndOrdered(t *testing.T) {
 		}
 	}
 
-	wantSuffix := []string{"warnings", "notices", "model-thinking", "theme"}
+	wantSuffix := []string{"notices", "model-thinking", "theme"}
 	if len(ids) < len(wantSuffix) || !slices.Equal(ids[len(ids)-len(wantSuffix):], wantSuffix) {
 		t.Fatalf("settings rows suffix = %v, want %v", ids, wantSuffix)
 	}
@@ -500,33 +499,6 @@ func TestSettingsItems_FollowUpModeDescriptionUsesResolvedKeyDisplayText(t *test
 		t.Fatalf("follow-up-mode description = %q, want prefix %q", got, wantPrefix)
 	}
 }
-func TestSettingsWarningsRoundTrip(t *testing.T) {
-	sm := NewSettingsManager(t.TempDir(), t.TempDir())
-	if got := sm.GetWarnings(); !got.AnthropicExtraUsage {
-		t.Fatalf("default warnings = %+v, want anthropicExtraUsage true", got)
-	}
-	if err := sm.SetWarnings(WarningSettings{AnthropicExtraUsage: false}); err != nil {
-		t.Fatal(err)
-	}
-	got := sm.GetWarnings()
-	if got.AnthropicExtraUsage {
-		t.Fatalf("warnings after SetWarnings = %+v, want anthropicExtraUsage false", got)
-	}
-}
-
-func TestAnthropicExtraUsageWarningEnabled(t *testing.T) {
-	sm := NewSettingsManager(t.TempDir(), t.TempDir())
-	if !anthropicExtraUsageWarningEnabled(sm) {
-		t.Fatal("warning gate should default true")
-	}
-	if err := sm.SetWarnings(WarningSettings{AnthropicExtraUsage: false}); err != nil {
-		t.Fatal(err)
-	}
-	if anthropicExtraUsageWarningEnabled(sm) {
-		t.Fatal("warning gate should be false after disabling warning")
-	}
-}
-
 func TestSettingsItems_ImageCapabilityGating(t *testing.T) {
 	// Force capabilities so the test is deterministic regardless of terminal.
 	prev := tuiCapabilitiesForTest()
@@ -1106,36 +1078,6 @@ func TestTreeNavigationWithoutFlushHookIsSafe(t *testing.T) {
 	}
 	if err := treeHandlerWithInitial(sc, ""); err != nil {
 		t.Fatalf("treeHandlerWithInitial: %v", err)
-	}
-}
-
-func TestShareHandlerUploadsJSONLArtifact(t *testing.T) {
-	dir := t.TempDir()
-	sessionPath := filepath.Join(dir, "session.jsonl")
-	if err := os.WriteFile(sessionPath, []byte(`{"type":"session","version":3,"id":"test","cwd":"/tmp","timestamp":"2026-05-10T12:00:00Z"}`+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	session := &Session{path: sessionPath, header: SessionHeader{CWD: dir}}
-	var output []string
-	sc := &SlashContext{
-		CurrentSession: func() *Session { return session },
-		ShareState:     func() ShareState { return ShareState{SystemPrompt: "system"} },
-		ShareSession: func(got *Session, state ShareState, showStatus func(string)) (string, error) {
-			if got != session || state.SystemPrompt != "system" {
-				t.Fatalf("share args = %p %+v", got, state)
-			}
-			showStatus(sharePrivacyNotice)
-			return "Share URL: https://pi-in-go.dev/session/p_test", nil
-		},
-		Append:     func(message string) { output = append(output, message) },
-		ShowStatus: func(message string) { output = append(output, message) },
-	}
-	if err := shareHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	joined := strings.Join(output, "\n")
-	if !strings.Contains(joined, sharePrivacyNotice) || !strings.Contains(joined, "https://pi-in-go.dev/session/p_test") {
-		t.Fatalf("share output = %q", joined)
 	}
 }
 

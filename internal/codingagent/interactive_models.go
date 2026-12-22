@@ -327,8 +327,6 @@ func (m *InteractiveMode) finishCycleModel(result *ModelCycleResult) {
 		thinking = " (thinking: " + string(result.ThinkingLevel) + ")"
 	}
 	m.showStatus("Switched to " + displayName + thinking)
-	// Pi warns after a successful cycle too (interactive-mode.ts:4510).
-	m.maybeWarnAboutAnthropicSubscriptionAuthAsync()
 }
 
 func modelSpec(model *ai.Model) string {

@@ -265,38 +265,6 @@ func (m MarkdownSettings) MarshalJSON() ([]byte, error) {
 	return json.Marshal(w)
 }
 
-// WarningSettings mirrors upstream warning settings.
-type WarningSettings struct {
-	AnthropicExtraUsage    bool `json:"anthropicExtraUsage,omitempty"`
-	anthropicExtraUsageSet bool `json:"-"`
-}
-
-func (w WarningSettings) MarshalJSON() ([]byte, error) {
-	type warningSettingsWire struct {
-		AnthropicExtraUsage *bool `json:"anthropicExtraUsage,omitempty"`
-	}
-	wire := warningSettingsWire{}
-	if w.anthropicExtraUsageSet || w.AnthropicExtraUsage {
-		wire.AnthropicExtraUsage = new(w.AnthropicExtraUsage)
-	}
-	return json.Marshal(wire)
-}
-
-func (w *WarningSettings) UnmarshalJSON(data []byte) error {
-	type warningSettingsWire struct {
-		AnthropicExtraUsage *bool `json:"anthropicExtraUsage,omitempty"`
-	}
-	var wire warningSettingsWire
-	if err := json.Unmarshal(data, &wire); err != nil {
-		return err
-	}
-	*w = WarningSettings{}
-	if wire.AnthropicExtraUsage != nil {
-		w.AnthropicExtraUsage = *wire.AnthropicExtraUsage
-		w.anthropicExtraUsageSet = true
-	}
-	return nil
-}
 
 // NoticeKey identifies one transcript notice toggle under settings.notices.
 type NoticeKey string
@@ -488,7 +456,6 @@ type settingsWire struct {
 	DefaultModel               *string                 `json:"defaultModel,omitempty"`
 	DefaultThinkingLevel       string                  `json:"defaultThinkingLevel,omitempty"`
 	Transport                  string                  `json:"transport,omitempty"`
-	SessionShareDestination    SessionShareDestination `json:"sessionShareDestination,omitempty"`
 	SteeringMode               string                  `json:"steeringMode,omitempty"`
 	FollowUpMode               string                  `json:"followUpMode,omitempty"`
 
@@ -530,7 +497,6 @@ type settingsWire struct {
 	AutocompleteMaxVisible *int                     `json:"autocompleteMaxVisible,omitempty"`
 	ShowHardwareCursor     *bool                    `json:"showHardwareCursor,omitempty"`
 	Markdown               *MarkdownSettings        `json:"markdown,omitempty"`
-	Warnings               *WarningSettings         `json:"warnings,omitempty"`
 	Notices                *NoticeSettings          `json:"notices,omitempty"`
 	SessionDir             string                   `json:"sessionDir,omitempty"`
 	// HTTPIdleTimeoutMs keeps the raw JSON value: upstream accepts numbers,
@@ -804,9 +770,6 @@ type Settings struct {
 	// Mirrors upstream settings.transport (settings-manager.ts:70).
 	Transport string `json:"transport,omitempty"`
 
-	// SessionShareDestination is Pi's /share destination (settings-schema.ts sessionShareDestination). Values: "auto" | "gist" | "radius". Default: "auto".
-	SessionShareDestination SessionShareDestination `json:"sessionShareDestination,omitempty"`
-
 	// ShowHardwareCursor controls whether the hardware cursor is shown.
 	// Default: false (or PI_HARDWARE_CURSOR=1 env).
 	// Mirrors upstream settings.showHardwareCursor (settings-manager.ts:944).
@@ -876,8 +839,6 @@ type Settings struct {
 	// Mirrors upstream settings.markdown (settings-manager.ts:965).
 	Markdown *MarkdownSettings `json:"markdown,omitempty"`
 
-	// Warnings holds persisted warning-dismissal preferences.
-	Warnings *WarningSettings `json:"warnings,omitempty"`
 
 	// Notices holds per-notice transcript visibility preferences.
 	Notices *NoticeSettings `json:"notices,omitempty"`
@@ -1020,13 +981,6 @@ func cloneMarkdownSettings(v *MarkdownSettings) *MarkdownSettings {
 	return &MarkdownSettings{CodeBlockIndent: cloneStringPtr(v.CodeBlockIndent), Mermaid: v.Mermaid, codeBlockIndentNull: v.codeBlockIndentNull}
 }
 
-func cloneWarningSettings(v *WarningSettings) *WarningSettings {
-	if v == nil {
-		return nil
-	}
-	return &WarningSettings{AnthropicExtraUsage: v.AnthropicExtraUsage, anthropicExtraUsageSet: v.anthropicExtraUsageSet}
-}
-
 func clonePackageSources(src []PackageSource) []PackageSource {
 	if src == nil {
 		return nil
@@ -1126,7 +1080,6 @@ func cloneSettings(s Settings) Settings {
 		blockImagesSet:              s.blockImagesSet,
 		ImageAutoResize:             cloneBoolPtr(s.ImageAutoResize),
 		Transport:                   s.Transport,
-		SessionShareDestination:     s.SessionShareDestination,
 		ShowHardwareCursor:          cloneBoolPtr(s.ShowHardwareCursor),
 		EditorPaddingX:              cloneIntPtr(s.EditorPaddingX),
 		OutputPad:                   cloneIntPtr(s.OutputPad),
@@ -1143,7 +1096,6 @@ func cloneSettings(s Settings) Settings {
 		NpmCommand:                  slices.Clone(s.NpmCommand),
 		SelfUpdateCommand:           slices.Clone(s.SelfUpdateCommand),
 		Markdown:                    cloneMarkdownSettings(s.Markdown),
-		Warnings:                    cloneWarningSettings(s.Warnings),
 		Notices:                     cloneNoticeSettings(s.Notices),
 	}
 }
@@ -1164,7 +1116,6 @@ func (s Settings) MarshalJSON() ([]byte, error) {
 		DefaultModel:            optionalString(s.DefaultModel, s.emptyStrings.defaultModel),
 		DefaultThinkingLevel:    s.DefaultThinkingLevel,
 		Transport:               s.Transport,
-		SessionShareDestination: s.SessionShareDestination,
 		SteeringMode:            s.SteeringMode,
 		FollowUpMode:            s.FollowUpMode,
 
@@ -1199,7 +1150,6 @@ func (s Settings) MarshalJSON() ([]byte, error) {
 		AutocompleteMaxVisible:      s.AutocompleteMaxVisible,
 		ShowHardwareCursor:          s.ShowHardwareCursor,
 		Markdown:                    s.Markdown,
-		Warnings:                    s.Warnings,
 		Notices:                     s.Notices,
 		SessionDir:                  s.SessionDir,
 		HTTPProxy:                   s.HTTPProxy,
@@ -1335,7 +1285,6 @@ func (s *Settings) UnmarshalJSON(data []byte) error {
 	s.DefaultModel, s.emptyStrings.defaultModel = presentString(w.DefaultModel)
 	s.DefaultThinkingLevel = w.DefaultThinkingLevel
 	s.Transport = w.Transport
-	s.SessionShareDestination = w.SessionShareDestination
 	s.SteeringMode = w.SteeringMode
 	s.FollowUpMode = w.FollowUpMode
 
@@ -1428,7 +1377,6 @@ func (s *Settings) UnmarshalJSON(data []byte) error {
 	s.AutocompleteMaxVisible = w.AutocompleteMaxVisible
 	s.ShowHardwareCursor = w.ShowHardwareCursor
 	s.Markdown = w.Markdown
-	s.Warnings = w.Warnings
 	s.Notices = w.Notices
 	if s.Notices != nil {
 		// The wire decode went through a map, which lost the notices object's key order.
@@ -2952,16 +2900,6 @@ func (sm *SettingsManager) GetTransport() string {
 	return t
 }
 
-// GetSessionShareDestination returns the configured /share destination. Values other than "gist" and "radius" read as "auto" (settings-manager.ts getSessionShareDestination).
-// pig divergence (D64): /share uploads to the PiG gateway for every value; the setting is kept for shared settings files and the SDK.
-func (sm *SettingsManager) GetSessionShareDestination() SessionShareDestination {
-	switch destination := sm.Get().SessionShareDestination; destination {
-	case SessionShareDestinationGist, SessionShareDestinationRadius:
-		return destination
-	}
-	return SessionShareDestinationAuto
-}
-
 // GetHideThinkingBlock returns whether thinking blocks should be hidden.
 func (sm *SettingsManager) GetHideThinkingBlock() bool {
 	return readMerged(sm, func(s *Settings) bool { return s.HideThinkingBlock })
@@ -3216,16 +3154,6 @@ func (sm *SettingsManager) GetCodeBlockIndent() string {
 	return readMerged(sm, (*Settings).GetCodeBlockIndent)
 }
 
-// GetWarnings returns warning settings.
-func (sm *SettingsManager) GetWarnings() WarningSettings {
-	return readMerged(sm, func(s *Settings) WarningSettings {
-		if s.Warnings == nil || !s.Warnings.anthropicExtraUsageSet {
-			return WarningSettings{AnthropicExtraUsage: true, anthropicExtraUsageSet: true}
-		}
-		return *s.Warnings
-	})
-}
-
 // ─── Setters (all persist to global settings) ─────────────────────────────────
 
 // SetDefaultProvider sets the default provider.
@@ -3282,11 +3210,6 @@ func (sm *SettingsManager) SetDefaultThinkingLevel(level ai.ThinkingLevel) error
 // SetTransport sets the HTTP transport mode.
 func (sm *SettingsManager) SetTransport(transport string) error {
 	return sm.UpdateGlobal(func(s *Settings) { s.Transport = transport })
-}
-
-// SetSessionShareDestination sets the /share destination in the global settings.
-func (sm *SettingsManager) SetSessionShareDestination(destination SessionShareDestination) error {
-	return sm.UpdateGlobal(func(s *Settings) { s.SessionShareDestination = destination })
 }
 
 // SetCompactionEnabled enables or disables auto-compaction.
@@ -3515,12 +3438,6 @@ func (sm *SettingsManager) SetAutocompleteMaxVisible(n int) error {
 	return sm.UpdateGlobal(func(s *Settings) { s.AutocompleteMaxVisible = &v })
 }
 
-// SetWarnings sets warning settings.
-func (sm *SettingsManager) SetWarnings(warnings WarningSettings) error {
-	warnings.anthropicExtraUsageSet = true
-	return sm.updateGlobalReplacing(nil, []string{"warnings"}, func(s *Settings) { s.Warnings = &warnings })
-}
-
 // GlobalPath returns the global settings file path, or empty for memory storage.
 func (sm *SettingsManager) GlobalPath() string {
 	if sm.memory != nil {
@@ -3541,7 +3458,7 @@ func (sm *SettingsManager) updateGlobalOrdered(order []string, fn func(*Settings
 }
 
 // updateGlobalReplacing is updateGlobalOrdered for a setter that assigns whole top-level objects: the keys in replace are written as the setter left
-// them, dropping members the file holds that PiG does not model (setWarnings assigns `{ ...warnings }`), where other setters patch their nested objects.
+// them, dropping members the file holds that PiG does not model, where other setters patch their nested objects.
 func (sm *SettingsManager) updateGlobalReplacing(order, replace []string, fn func(*Settings)) error {
 	write, err := sm.changeGlobal(order, replace, fn)
 	if err != nil {
@@ -4185,9 +4102,6 @@ func mergeSettings(global, project Settings) Settings {
 	if project.Transport != "" {
 		m.Transport = project.Transport
 	}
-	if project.SessionShareDestination != "" {
-		m.SessionShareDestination = project.SessionShareDestination
-	}
 	if project.SessionDir != "" {
 		m.SessionDir = project.SessionDir
 	}
@@ -4404,15 +4318,6 @@ func mergeSettings(global, project Settings) Settings {
 			m.Markdown.Mermaid = project.Markdown.Mermaid
 		}
 	}
-	if project.Warnings != nil {
-		if m.Warnings == nil {
-			m.Warnings = &WarningSettings{}
-		}
-		if project.Warnings.anthropicExtraUsageSet {
-			m.Warnings.AnthropicExtraUsage = project.Warnings.AnthropicExtraUsage
-			m.Warnings.anthropicExtraUsageSet = true
-		}
-	}
 	if project.Notices != nil {
 		if m.Notices == nil {
 			m.Notices = &NoticeSettings{}
@@ -4472,11 +4377,3 @@ func mergeSettings(global, project Settings) Settings {
 	return m
 }
 
-// SessionShareDestination selects where /share uploads (settings-schema.ts SessionShareDestination).
-type SessionShareDestination string
-
-const (
-	SessionShareDestinationAuto   SessionShareDestination = "auto"
-	SessionShareDestinationGist   SessionShareDestination = "gist"
-	SessionShareDestinationRadius SessionShareDestination = "radius"
-)

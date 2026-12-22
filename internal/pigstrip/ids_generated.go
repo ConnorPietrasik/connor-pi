@@ -34,7 +34,6 @@ var knownIDs = map[string][]string{
 		"/scoped-models",
 		"/session",
 		"/settings",
-		"/share",
 		"/thinking",
 		"/tree",
 		"/trust",

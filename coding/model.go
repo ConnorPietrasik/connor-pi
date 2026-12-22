@@ -76,13 +76,9 @@ func notListedError(providerID, modelID string) error {
 	return fmt.Errorf("Model not found: %s/%s", providerID, modelID)
 }
 
-// lookupModelEntry is the entry of providerID/modelID in the registry the session lists from, and whether any catalog (remote or bundled), models.json definition or registration lists the model.
+// lookupModelEntry is the entry of providerID/modelID in the registry the session lists from, and whether the bundled catalog, a models.json definition, or a registration lists the model.
 func lookupModelEntry(svcs *AgentSessionServices, providerID, modelID string) (icodingagent.ModelEntry, bool) {
 	registry := svcs.Registry()
-	if remote, found := registry.ResolveRemoteCatalogModel(providerID, modelID); found {
-		// The remote catalog's record is the model's catalog entry, as ModelRuntime.getModel returns it (sdk.ts:224-229): a model only the remote catalog carries has no bundled record.
-		return remote, true
-	}
 	if generated, hasGenerated := lookupGeneratedModel(providerID, modelID); hasGenerated {
 		return registry.ResolveGeneratedModel(providerID, modelID, generated), true
 	}

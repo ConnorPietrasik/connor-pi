@@ -94,14 +94,6 @@ func VercelGatewayRoutingSchema() *Schema {
 	}, D("Vercel AI Gateway routing preferences. Controls which upstream providers the gateway routes requests to. See https://vercel.com/docs/ai-gateway/models-and-providers/provider-options."))
 }
 
-func AnthropicAllowedFallbackModelSchema() *Schema {
-	return OpenObject([]Prop{
-		P("provider", String(Opt{"minLength", 1})),
-		P("model", String(Opt{"minLength", 1})),
-		P("cost", ModelCostSchema()),
-	}, D("An Anthropic server-side refusal fallback model with local pricing metadata."))
-}
-
 func OpenAICompletionsCompatSchema() *Schema {
 	kwargs := ChatTemplateKwargValueSchema()
 	return OpenObject([]Prop{
