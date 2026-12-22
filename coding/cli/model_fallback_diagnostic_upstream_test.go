@@ -233,7 +233,7 @@ func TestNoModelsAvailableIsReportedOnceAsAWarning(t *testing.T) {
 }
 
 // noModelsWarningCut is the whole warning of a start without a model.
-const noModelsWarningCut = "Warning: No models available. Use /login to log into a provider via OAuth or API key.\n"
+const noModelsWarningCut = "Warning: No models available. Set an API key for the provider in models.json, an environment variable, or auth.json.\n"
 
 // cutDocsRoot is the identity: the warning names no documentation paths any more.
 func cutDocsRoot(s string) string { return s }

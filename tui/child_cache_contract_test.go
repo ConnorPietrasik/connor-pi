@@ -190,9 +190,6 @@ func contractFixtures() map[string]contractFixture {
 		"HStack": {build: func(*testing.T) Component {
 			return NewHStack([]StackChild{{Component: NewText("left")}, {Component: NewText("right")}}, StackOptions{})
 		}},
-		"LoginDialogComponent": {build: func(t *testing.T) Component {
-			return NewLoginDialogComponent(contractTUI(t), "github-copilot", func(bool, string) {}, "")
-		}},
 		"Markdown": {build: func(*testing.T) Component { return NewMarkdown("# heading\n\nbody text") }},
 		"ModelSelectorComponent": {build: func(t *testing.T) Component {
 			ui, _ := newModelSelectorTUI(t)

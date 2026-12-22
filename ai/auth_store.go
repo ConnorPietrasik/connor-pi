@@ -35,8 +35,8 @@ type CredentialInfo struct {
 }
 
 // CredentialStore is app-owned credential storage keyed by provider id.
-// Modify serializes OAuth refreshes as read-modify-write operations; Delete
-// removes a provider's credential for logout. Both honor the operation context.
+// Modify runs a read-modify-write under the store's lock; Delete removes a
+// provider's credential. Both honor the operation context.
 type CredentialStore interface {
 	// Read returns the stored credential, possibly expired, or nil when none
 	// is stored. API-key values are resolved as configuration values.
@@ -65,9 +65,6 @@ func resolveStoredCredential(credential Credential) *Credential {
 func cloneCredential(credential Credential) Credential {
 	credential.Extra = cloneCredentialExtra(credential.Extra)
 	credential.Env = maps.Clone(credential.Env)
-	credential.AvailableModelIDs = slices.Clone(credential.AvailableModelIDs)
-	credential.AvailableClassifierModelIDs = slices.Clone(credential.AvailableClassifierModelIDs)
-	credential.GatewayConfig = slices.Clone(credential.GatewayConfig)
 	credential.opaque = slices.Clone(credential.opaque)
 	return credential
 }
@@ -582,22 +579,24 @@ func readOnlyCredential(raw json.RawMessage) (Credential, bool) {
 			}
 		}
 		return retainReadOnlyCredentialFields(raw, credential)
-	case string(CredentialOAuth):
-		access, accessOK := fields["access"].(string)
-		refresh, refreshOK := fields["refresh"].(string)
-		expires, expiresOK := fields["expires"].(float64)
-		if !accessOK || !refreshOK || !expiresOK || math.IsInf(expires, 0) || math.IsNaN(expires) {
+	case "oauth":
+		// A legacy oauth entry is held with its fields as Extra: it lists,
+		// but never resolves. Its required token fields must still be
+		// present and well-typed, as upstream's read-only store required.
+		if _, ok := fields["access"].(string); !ok {
 			return Credential{}, false
-		}
-		credential := Credential{Type: CredentialOAuth, Access: access, Refresh: refresh}
-		credential.SetExpiresMillis(expires)
-		credential.ProjectID, _ = fields["projectId"].(string)
-		credential.AccountID, _ = fields["accountId"].(string)
-		credential.EnterpriseDomain, _ = fields["enterpriseUrl"].(string)
-		credential.Scope, _ = fields["scope"].(string)
-		return retainReadOnlyCredentialFields(raw, credential)
+			}
+		if _, ok := fields["refresh"].(string); !ok {
+			return Credential{}, false
+			}
+		expires, ok := fields["expires"].(float64)
+		if !ok || math.IsInf(expires, 0) || math.IsNaN(expires) {
+			return Credential{}, false
+			}
+		return retainReadOnlyCredentialFields(raw, Credential{Type: CredentialType("oauth")})
+	default:
+		return Credential{}, false
 	}
-	return Credential{}, false
 }
 
 // retainReadOnlyCredentialFields preserves unvalidated metadata and explicit empty properties as raw JSON. Known fields come only from their exact names, so an opaque differently-cased key cannot overwrite a validated field.
@@ -606,21 +605,9 @@ func retainReadOnlyCredentialFields(raw json.RawMessage, credential Credential) 
 	if err != nil {
 		return Credential{}, false
 	}
-	credential.Extra, err = credentialExtra(raw, known, credential.Type == CredentialOAuth)
+	credential.Extra, err = credentialExtra(raw, known)
 	if err != nil {
 		return Credential{}, false
-	}
-	if value, ok := credential.Extra["gatewayConfig"]; ok {
-		credential.GatewayConfig = bytes.Clone(value)
-		delete(credential.Extra, "gatewayConfig")
-	}
-	if value, ok := credential.Extra["availableModelIds"]; ok {
-		credential.AvailableModelIDs = bytes.Clone(value)
-		delete(credential.Extra, "availableModelIds")
-	}
-	if value, ok := credential.Extra["availableClassifierModelIds"]; ok {
-		credential.AvailableClassifierModelIDs = bytes.Clone(value)
-		delete(credential.Extra, "availableClassifierModelIds")
 	}
 	if credential.Env == nil {
 		var values map[string]any
@@ -723,7 +710,7 @@ func CredentialStoreProviderEnv(ctx context.Context, store CredentialStore, prov
 	return credential.Env, nil
 }
 
-// CredentialStoreAuthStatus reports whether auth is configured for providerID in store without refreshing OAuth tokens. It mirrors AuthStorage.GetAuthStatus over any CredentialStore.
+// CredentialStoreAuthStatus reports whether auth is configured for providerID in store. It mirrors AuthStorage.GetAuthStatus over any CredentialStore.
 func CredentialStoreAuthStatus(ctx context.Context, store CredentialStore, providerID string) AuthStatus {
 	if _, ok, err := ReadRawCredential(ctx, store, providerID); err == nil && ok {
 		return AuthStatus{Configured: true, Source: AuthSourceStored}

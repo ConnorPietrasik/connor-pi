@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -65,16 +64,6 @@ func TestCompareProvidersOrdersEveryProviderByNameWithoutAPartner(t *testing.T) 
 	}
 }
 
-// Pi 683a7a868 interactive-mode.ts getLoginProviderOptions sorts with compareProviders: preferred partners first, in
-// that order, then every other provider alphabetically by name; a provider's account option stays above its API key
-// option.
-func TestLoginProviderOptionsListPreferredPartnersFirstThenTheRestAlphabetically(t *testing.T) {
-	withPreferredProviders(t, "openai", "anthropic")
-	registry, _, _ := modelsJSONTestRegistry(t, `{"providers":{"openai":{"baseUrl":"https://one.invalid","api":"openai-completions"},"anthropic":{"baseUrl":"https://two.invalid","api":"openai-completions"}}}`, nil)
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry})
-	options := m.getLoginProviderOptions(false)
-	assertPartnersFirst(t, "login", options)
-}
 
 // Port of oauth-selector.test.ts "lists preferred partners first, then the rest alphabetically": Pi's five providers in
 // its fixture order, as getLoginProviderOptions concatenates them (a provider's account option, then its API key
@@ -149,17 +138,3 @@ func TestLogoutProviderOptionsListPreferredPartnersFirst(t *testing.T) {
 	}
 }
 
-// /login <provider> completions list the preferred partners first as well.
-func TestLoginArgCompletionsListPreferredPartnersFirst(t *testing.T) {
-	withPreferredProviders(t, "openai", "anthropic")
-	registry, _, _ := modelsJSONTestRegistry(t, `{"providers":{"openai":{"baseUrl":"https://one.invalid","api":"openai-completions"},"anthropic":{"baseUrl":"https://two.invalid","api":"openai-completions"}}}`, nil)
-	m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry})
-	items := m.loginArgCompletions("")
-	if len(items) < 2 || items[0].Value != "openai" || items[1].Value != "anthropic" {
-		var values []string
-		for _, item := range items {
-			values = append(values, item.Value)
-		}
-		t.Fatalf("completions start %v, want openai then anthropic", strings.Join(values[:min(4, len(values))], ", "))
-	}
-}

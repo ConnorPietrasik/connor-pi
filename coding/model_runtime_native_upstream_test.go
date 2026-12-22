@@ -61,10 +61,7 @@ func TestModelRuntimeNativeCompatibilityUpstream(t *testing.T) {
 		registry := services.Registry()
 		model := nativeCompatModel("native", "extension-native", "https://fallback.test/v1")
 		provider := nativeCompatProvider(model)
-		provider.Auth.APIKey = &ai.APIKeyAuth{Name: "Native setup", Login: func(ctx context.Context, interaction ai.AuthInteraction) (ai.Credential, error) {
-			key, err := interaction.Prompt(ctx, ai.AuthSecretPrompt{Message: "API key"})
-			return ai.Credential{Type: ai.CredentialAPIKey, Key: key}, err
-		}, Check: func(_ context.Context, input ai.APIKeyAuthInput) (*ai.AuthCheck, error) {
+		provider.Auth.APIKey = &ai.APIKeyAuth{Name: "Native setup", Check: func(_ context.Context, input ai.APIKeyAuthInput) (*ai.AuthCheck, error) {
 			if input.Credential != nil && input.Credential.Key != "" {
 				return &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "stored native key"}, nil
 			}
@@ -84,13 +81,7 @@ func TestModelRuntimeNativeCompatibilityUpstream(t *testing.T) {
 		if !slices.Contains(registry.GetRegisteredProviderIDs(), provider.ID) || registry.Find(provider.ID, model.ID) == nil {
 			t.Fatal("native registration absent from facade")
 		}
-		_, err := runtime.Login(t.Context(), provider.ID, ai.CredentialAPIKey, ai.AuthInteraction{Prompt: func(_ context.Context, prompt ai.AuthPrompt) (string, error) {
-			if !reflect.DeepEqual(prompt, ai.AuthSecretPrompt{Message: "API key"}) {
-				t.Errorf("prompt=%+v", prompt)
-			}
-			return "secret", nil
-		}, Notify: func(ai.AuthEvent) {}})
-		if err != nil {
+		if err := services.Auth().Set(provider.ID, ai.Credential{Type: ai.CredentialAPIKey, Key: "secret"}); err != nil {
 			t.Fatal(err)
 		}
 		auth, err := registry.GetProviderAuth(t.Context(), provider.ID)

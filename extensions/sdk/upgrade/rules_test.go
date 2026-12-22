@@ -612,13 +612,6 @@ func TestHostHelpersHighlightCodeChangeIsNamed(t *testing.T) {
 // A provider object written for map[string]any credentials names each changed field with its old and new shape; the change has no mechanical rewrite.
 func TestProviderCredentialChangesAreNamed(t *testing.T) {
 	result, _ := planSource(t, `var provider = sdk.Provider{
-	Auth: sdk.ProviderAuth{
-		APIKey: &sdk.APIKeyAuth{Login: func(sdk.AuthInteraction) (map[string]any, error) { return map[string]any{"type": "api_key"}, nil }},
-		OAuth: &sdk.OAuthAuth{
-			Login:  func(sdk.AuthInteraction) (map[string]any, error) { return nil, nil },
-			ToAuth: func(c map[string]any) (map[string]any, error) { return c, nil },
-		},
-	},
 	FilterModels: func(m []map[string]any, c map[string]any) ([]map[string]any, error) { return m, nil },
 }
 
@@ -634,7 +627,7 @@ func resolve(input sdk.APIKeyAuthInput) string { key, _ := input.Credential["key
 		}
 		symbols = append(symbols, drift.Symbol)
 	}
-	if want := []string{"APIKeyAuth.Login", "OAuthAuth.Login", "OAuthAuth.ToAuth", "Provider.FilterModels", "APIKeyAuthInput.Credential"}; !slices.Equal(symbols, want) {
+	if want := []string{"Provider.FilterModels", "APIKeyAuthInput.Credential"}; !slices.Equal(symbols, want) {
 		t.Fatalf("symbols = %q, want %q", symbols, want)
 	}
 }

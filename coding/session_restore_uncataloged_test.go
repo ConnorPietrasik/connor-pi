@@ -2,7 +2,6 @@ package coding
 
 import (
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
@@ -36,7 +35,7 @@ func savedSessionPath(t *testing.T, services *AgentSessionServices, provider, mo
 func authRestoreServices(t *testing.T) *AgentSessionServices {
 	t.Helper()
 	services := remoteCatalogServices(t)
-	if err := services.Auth().Set("github-copilot", ai.Credential{Type: ai.CredentialOAuth, Refresh: "github-access-token", Access: "tid=test;exp=9999999999;", Expires: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
+	if err := services.Auth().Set("github-copilot", ai.Credential{Type: ai.CredentialAPIKey, Key: "github-access-token"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := services.Auth().Set("openai", ai.Credential{Type: ai.CredentialAPIKey, Key: "openai-key"}); err != nil {

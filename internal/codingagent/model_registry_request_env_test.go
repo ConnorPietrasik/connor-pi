@@ -19,10 +19,6 @@ func TestGeneratedModelRequestCarriesCredentialEnvironment(t *testing.T) {
 			}
 			env := map[string]string{"REQUEST_SETTING": "credential-value"}
 			credential := ai.Credential{Type: ai.CredentialAPIKey, Key: "key", Env: env}
-			if provider == "openai-codex" {
-				credential = ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh"}
-				env = nil // OAuth credentials do not have the API-key env field.
-			}
 			if err := store.Set(provider, credential); err != nil {
 				t.Fatal(err)
 			}

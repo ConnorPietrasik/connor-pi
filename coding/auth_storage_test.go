@@ -29,9 +29,9 @@ func TestReadStoredCredentialReadsOneProviderWithoutAStore(t *testing.T) {
 			t.Fatalf("provider metadata dropped: %v", got.Extra)
 		}
 	})
-	t.Run("oauth", func(t *testing.T) {
+	t.Run("legacy oauth entry is held opaque", func(t *testing.T) {
 		got := ReadStoredCredential("anthropic", filepath.Join(dir, "auth.json"))
-		if got == nil || got.Type != ai.CredentialOAuth || got.Access != "a" || got.Refresh != "r" {
+		if got == nil || got.Type != ai.CredentialType("oauth") || string(got.Extra["access"]) != `"a"` || string(got.Extra["refresh"]) != `"r"` {
 			t.Fatalf("credential = %+v", got)
 		}
 	})

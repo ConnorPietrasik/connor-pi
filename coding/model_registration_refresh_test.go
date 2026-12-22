@@ -231,8 +231,8 @@ func TestRegisterProviderPublishesProvisionalConfiguredAuth(t *testing.T) {
 					t.Fatalf("auth after registration=%+v, want provisional %+v", got, tc.provisional)
 				}
 				requireAvailableIDs(t, runtime, id, tc.available...)
-				if got, want := runtime.IsUsingOAuth(id), tc.provisional != nil && tc.provisional.Type == ai.CredentialOAuth; got != want {
-					t.Fatalf("IsUsingOAuth=%v, want %v", got, want)
+				if runtime.IsUsingOAuth(id) {
+					t.Fatal("IsUsingOAuth is true after the OAuth cut")
 				}
 				synctest.Wait()
 				if got := snapshotAuth(runtime, id); !reflect.DeepEqual(got, tc.provisional) {
@@ -642,44 +642,6 @@ func TestAbortedScopedRefreshKeepsTheCoveredRegistrationRefresh(t *testing.T) {
 	}
 }
 
-// A login or logout recomposes and refreshes its own provider during local synchronization (model-runtime.ts:515-535), and Pi's earlier-queued registration refresh begins before it, so the operation's own refresh is never superseded by the registration pass (models.ts beginProviderRefresh). PiG covers the provider's queued pass instead of starting it beside the operation: a pass started beside the login began the same provider's refresh after the login's and dropped the login's CredentialSynchronizationError (TestModelRuntimeCredentialSynchronizationErrorRetainsCommit failed 15 of 40 runs). A login that never reaches synchronization returns the provider to the queue, because Pi's registration refresh still runs. A registration pass checks every provider, so an already refreshed witness provider shows whether one ran.
-func TestCredentialOperationCoversItsProvidersRegistrationRefresh(t *testing.T) {
-	for _, loginFails := range []bool{false, true} {
-		t.Run(map[bool]string{false: "synchronized", true: "login failed"}[loginFails], func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				services := newRegistrationServices(t)
-				runtime := services.ModelRuntime()
-				var witnessChecks, resolves atomic.Int32
-				if err := runtime.RegisterNativeProvider(countedNativeProvider("witness", &witnessChecks, &resolves, "model")); err != nil {
-					t.Fatal(err)
-				}
-				if _, err := runtime.GetAvailable(t.Context()); err != nil {
-					t.Fatal(err)
-				}
-				synctest.Wait()
-				provider := nativeCompatProvider(nativeCompatModel("model", "covered-login", "https://native.invalid/v1"))
-				provider.Auth.APIKey.Login = func(context.Context, ai.AuthInteraction) (ai.Credential, error) {
-					if loginFails {
-						return ai.Credential{}, errors.New("login cancelled")
-					}
-					return ai.Credential{Type: ai.CredentialAPIKey, Key: "key"}, nil
-				}
-				if err := runtime.RegisterNativeProvider(provider); err != nil {
-					t.Fatal(err)
-				}
-				witnessChecks.Store(0)
-				_, err := runtime.Login(t.Context(), provider.ID, ai.CredentialAPIKey, ai.AuthInteraction{})
-				if (err != nil) != loginFails {
-					t.Fatalf("login error = %v", err)
-				}
-				synctest.Wait()
-				if ran := witnessChecks.Load() > 0; ran != loginFails {
-					t.Fatalf("registration pass ran = %v (witness checks %d), want %v", ran, witnessChecks.Load(), loginFails)
-				}
-			})
-		})
-	}
-}
 
 // A provider-scoped GetAvailable starts the queued registration refresh and does not wait for it (model-runtime.ts:750 launches it unawaited; the scoped query selects only its own provider). Availability alone never calls RefreshModels, so a RefreshModels call proves the registration pass ran, which a scoped availability check does not do by itself. Without the start nothing else would run it.
 func TestScopedGetAvailableStartsTheRegistrationRefresh(t *testing.T) {

@@ -11,8 +11,6 @@ import (
 	"github.com/Pi-in-Go/PiG/internal/codingagent"
 )
 
-const defaultBearerTokenMinExpiryMs = float64(30 * 60_000)
-
 type printableProvider struct {
 	id    string
 	model *codingagent.RuntimeModel
@@ -23,13 +21,11 @@ type printedCredential struct {
 	value      string
 }
 
-// ResolveCredentialForPrint resolves one configured provider credential for
-// `auth print-api-key` or `auth print-bearer-token`. It resolves through the
-// normal request-auth path, which refreshes and persists OAuth credentials
-// with less than five minutes remaining. An API key is printed only from a
-// provider not configured with OAuth; a bearer token only from one that is.
-func ResolveCredentialForPrint(ctx context.Context, flags Args, rawArgs []string, runtime *codingagent.RequestAuthRuntime, kind AuthCommandKind, minExpiryMs *float64) (string, error) {
-	target, err := ValidateAuthCommandArgs(flags, rawArgs, kind)
+// ResolveCredentialForPrint resolves one configured provider's API key for
+// `auth print-api-key`, through the normal request-auth path. The resolved
+// key is the bearer token the provider's requests send.
+func ResolveCredentialForPrint(ctx context.Context, flags Args, rawArgs []string, runtime *codingagent.RequestAuthRuntime) (string, error) {
+	target, err := ValidateAuthCommandArgs(flags, rawArgs, AuthCommandAPIKey)
 	if err != nil {
 		return "", err
 	}
@@ -48,13 +44,6 @@ func ResolveCredentialForPrint(ctx context.Context, flags Args, rawArgs []string
 
 	var credentials []printedCredential
 	for _, provider := range providers {
-		credentialType, stored := credentialTypes[provider.id]
-		if kind == AuthCommandAPIKey && stored && credentialType == ai.CredentialOAuth {
-			continue
-		}
-		if kind == AuthCommandBearerToken && (!stored || credentialType != ai.CredentialOAuth) {
-			continue
-		}
 		overrides := ai.AuthResolutionOverrides{}
 		var auth *ai.AuthResult
 		if provider.model != nil {
@@ -74,22 +63,7 @@ func ResolveCredentialForPrint(ctx context.Context, flags Args, rawArgs []string
 	case 1:
 		return credentials[0].value, nil
 	case 0:
-		providerID := ""
-		if len(providers) > 0 {
-			providerID = providers[0].id
-		}
-		credentialType := credentialTypes[providerID]
-		if target.Provider != "" && kind == AuthCommandAPIKey && credentialType == ai.CredentialOAuth {
-			return "", authCommandError(`Provider "%s" is configured with OAuth, not an API key`, providerID)
-		}
-		if target.Provider != "" && kind == AuthCommandBearerToken && credentialType != ai.CredentialOAuth {
-			return "", authCommandError(`Provider "%s" is not configured with an OAuth bearer token`, providerID)
-		}
-		label := "OAuth bearer token"
-		if kind == AuthCommandAPIKey {
-			label = "API key"
-		}
-		return "", authCommandError("No usable %s is configured", label)
+		return "", authCommandError("No usable API key is configured")
 	}
 	ids := make([]string, len(credentials))
 	for index, credential := range credentials {

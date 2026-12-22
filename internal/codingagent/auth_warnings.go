@@ -47,13 +47,6 @@ func (m *InteractiveMode) canWarnAboutAnthropicSubscriptionAuth() bool {
 }
 
 func (m *InteractiveMode) hasAnthropicSubscriptionAuth(ctx context.Context) bool {
-	check, err := m.opts.RequestAuthRuntime.CheckAuth(ctx, "anthropic")
-	if err != nil {
-		return false
-	}
-	if check != nil && check.Type == ai.CredentialOAuth {
-		return true
-	}
 	resolved, err := m.opts.RequestAuthRuntime.GetAuth(ctx, "anthropic", ai.AuthResolutionOverrides{})
 	return err == nil && resolved != nil && isAnthropicSubscriptionAuthKey(resolved.Auth.APIKey)
 }

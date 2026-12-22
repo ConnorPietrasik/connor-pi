@@ -170,12 +170,6 @@ func TestNativeExtensionHeaderDeletedByTransformIsNotResentUpstream(t *testing.T
 					if got.Get("Authorization") != "Bearer "+wantKey {
 						t.Fatal("request did not use the injected credential")
 					}
-					if kind == ai.CredentialOAuth {
-						stored, err := credentials.Read(t.Context(), "header-provider")
-						if err != nil || stored == nil || stored.Access != wantKey {
-							t.Fatalf("refresh was not persisted to the injected store: %v", err)
-						}
-					}
 				})
 			}
 		}

@@ -1,6 +1,7 @@
 package codingagent
 
 import (
+	"encoding/json"
 	"context"
 	"errors"
 	"testing"
@@ -25,8 +26,8 @@ func TestNativeRefreshCredentialTransactionDoesNotReenterRegistry(t *testing.T) 
 	}{
 		{name: "missing", missing: true},
 		{name: "api-key", credential: ai.Credential{Type: ai.CredentialAPIKey, Key: "stored-key"}},
-		{name: "oauth", credential: ai.Credential{Type: ai.CredentialOAuth, Access: "access", Refresh: "refresh", Expires: 1}},
-		{name: "runtime-key", credential: ai.Credential{Type: ai.CredentialOAuth, Access: "access"}, runtimeKey: "runtime-key"},
+		{name: "oauth", credential: ai.Credential{Type: ai.CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access"`), "refresh": json.RawMessage(`"refresh"`), "expires": json.RawMessage("1")}}},
+		{name: "runtime-key", credential: ai.Credential{Type: ai.CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access"`)}}, runtimeKey: "runtime-key"},
 		{name: "failure", credential: ai.Credential{Type: ai.CredentialAPIKey, Key: "stored-key"}, fail: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,7 +68,7 @@ func TestNativeRefreshCredentialTransactionDoesNotReenterRegistry(t *testing.T) 
 						if current.Type != ai.CredentialAPIKey || current.Key != tc.runtimeKey {
 							t.Fatalf("runtime overlay = %+v", current)
 						}
-					} else if current.Type != tc.credential.Type || current.Key != tc.credential.Key || current.Access != tc.credential.Access {
+					} else if current.Type != tc.credential.Type || current.Key != tc.credential.Key {
 						t.Fatalf("stored credential = %+v", current)
 					}
 					if tc.fail {

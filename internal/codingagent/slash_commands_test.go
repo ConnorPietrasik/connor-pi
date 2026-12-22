@@ -75,9 +75,6 @@ func TestSlashRegistryBuiltinsSeeded(t *testing.T) {
 	if got := findDesc("quit"); got != "Quit "+AppName {
 		t.Fatalf("/quit description = %q, want %q", got, "Quit "+AppName)
 	}
-	if got := findDesc("login"); got != "Configure provider authentication" {
-		t.Fatalf("/login description = %q", got)
-	}
 	if got := findDesc("logout"); got != "Remove provider authentication" {
 		t.Fatalf("/logout description = %q", got)
 	}
@@ -346,7 +343,7 @@ func TestModelHandlerHeadlessFallback(t *testing.T) {
 	if !strings.Contains(out.String(), "Current model: gpt-4o") {
 		t.Errorf("expected current-model line, got: %q", out.String())
 	}
-	if !strings.Contains(out.String(), "Only showing models from configured providers. Use /login to add providers.") {
+	if !strings.Contains(out.String(), "(Model picker unavailable in this context. Only showing models from configured providers.)") {
 		t.Errorf("expected updated hint text, got: %q", out.String())
 	}
 }
@@ -387,7 +384,7 @@ func TestBuiltinSlashCommands_MatchesRegistry(t *testing.T) {
 	for _, c := range got {
 		names[c.Name] = true
 	}
-	for _, want := range []string{"quit", "model", "scoped-models", "copy", "session", "hotkeys", "new", "settings", "export", "import", "login", "logout"} {
+	for _, want := range []string{"quit", "model", "scoped-models", "copy", "session", "hotkeys", "new", "settings", "export", "import", "logout"} {
 		if !names[want] {
 			t.Errorf("BuiltinSlashCommands missing %q", want)
 		}
@@ -402,104 +399,16 @@ func TestBuiltinSlashCommands_MatchesRegistry(t *testing.T) {
 
 func configureTestSlashAuth(sc *SlashContext) {
 	providers := []tui.OAuthProvider{{ID: "github-copilot", Name: "GitHub Copilot", AuthType: "oauth"}, {ID: "anthropic", Name: "Anthropic", AuthType: "oauth"}, {ID: "openai", Name: "OpenAI", AuthType: "api_key"}}
-	sc.LoginProviders = func() []tui.OAuthProvider { return providers }
 	sc.LogoutProviders = func() ([]tui.OAuthProvider, error) { return providers[:1], nil }
-	sc.SelectAuthMethod = func([]tui.OAuthProvider) (string, bool) { return "oauth", true }
 	sc.SelectAuthProvider = func(_ string, options []tui.OAuthProvider, _ string) (tui.OAuthProvider, bool) {
 		return options[0], true
 	}
 }
 
-func TestSlashLoginDefaultProvider(t *testing.T) {
-	r := NewSlashRegistry()
-	sc, out, _, _ := newTestSlashContext()
 
-	configureTestSlashAuth(sc)
-	var loginCalled string
-	sc.StartProviderLogin = func(provider tui.OAuthProvider) error { loginCalled = provider.ID; return nil }
 
-	if err := r.Dispatch(sc, "/login", nil); err != nil {
-		t.Fatalf("/login: %v", err)
-	}
-	if loginCalled != "github-copilot" {
-		t.Errorf("expected github-copilot, got %q", loginCalled)
-	}
-	if out.Len() > 0 {
-		t.Errorf("expected no output on success, got %q", out.String())
-	}
-}
 
-func TestSlashLoginExplicitProvider(t *testing.T) {
-	r := NewSlashRegistry()
-	sc, out, _, _ := newTestSlashContext()
 
-	configureTestSlashAuth(sc)
-	var loginCalled string
-	sc.StartProviderLogin = func(provider tui.OAuthProvider) error { loginCalled = provider.ID; return nil }
-	sc.SelectAuthProvider = func(string, []tui.OAuthProvider, string) (tui.OAuthProvider, bool) {
-		t.Fatal("exact provider must not open picker")
-		return tui.OAuthProvider{}, false
-	}
-
-	// Pi interactive-mode.ts:5689-5704 uses an exact provider argument.
-	if err := r.Dispatch(sc, "/login github-copilot", nil); err != nil {
-		t.Fatalf("/login github-copilot: %v", err)
-	}
-	if loginCalled != "github-copilot" {
-		t.Errorf("expected github-copilot, got %q", loginCalled)
-	}
-	_ = out
-}
-
-func TestSlashLoginUnsupportedProvider(t *testing.T) {
-	// With the picker-based flow, there's no "unsupported" case at the
-	// slash level: the picker only shows valid providers. Test that
-	// cancelling the picker results in no login call.
-	r := NewSlashRegistry()
-	sc, _, _, _ := newTestSlashContext()
-
-	configureTestSlashAuth(sc)
-	sc.StartProviderLogin = func(tui.OAuthProvider) error { t.Fatal("login should not be called on cancel"); return nil }
-	sc.SelectAuthProvider = func(string, []tui.OAuthProvider, string) (tui.OAuthProvider, bool) { return tui.OAuthProvider{}, false }
-
-	if err := r.Dispatch(sc, "/login bogus-provider", nil); err != nil {
-		t.Fatalf("/login bogus-provider: %v", err)
-	}
-}
-
-// TestSlashLoginAnthropic verifies that picker selecting anthropic is
-// wired to the login callback.
-func TestSlashLoginAnthropic(t *testing.T) {
-	r := NewSlashRegistry()
-	sc, _, _, _ := newTestSlashContext()
-
-	configureTestSlashAuth(sc)
-	var loginCalled string
-	sc.StartProviderLogin = func(provider tui.OAuthProvider) error { loginCalled = provider.ID; return nil }
-	sc.SelectAuthProvider = func(string, []tui.OAuthProvider, string) (tui.OAuthProvider, bool) {
-		return tui.OAuthProvider{ID: "anthropic", AuthType: "oauth"}, true
-	}
-
-	if err := r.Dispatch(sc, "/login", nil); err != nil {
-		t.Fatalf("/login: %v", err)
-	}
-	if loginCalled != "anthropic" {
-		t.Errorf("expected anthropic, got %q", loginCalled)
-	}
-}
-
-func TestSlashLoginNilHandler(t *testing.T) {
-	r := NewSlashRegistry()
-	sc, out, _, _ := newTestSlashContext()
-	// Login is nil (headless context)
-
-	if err := r.Dispatch(sc, "/login", nil); err != nil {
-		t.Fatalf("/login: %v", err)
-	}
-	if !strings.Contains(out.String(), "not available") {
-		t.Errorf("expected 'not available' message, got %q", out.String())
-	}
-}
 
 func TestSlashLogoutDefault(t *testing.T) {
 	r := NewSlashRegistry()
@@ -538,23 +447,6 @@ func TestSlashLogoutNilHandler(t *testing.T) {
 	}
 }
 
-func TestSlashLoginAPIKeyFlow(t *testing.T) {
-	r := NewSlashRegistry()
-	sc, out, _, _ := newTestSlashContext()
-	configureTestSlashAuth(sc)
-	sc.SelectAuthMethod = func([]tui.OAuthProvider) (string, bool) { return "api_key", true }
-	var setProvider string
-	sc.StartProviderLogin = func(provider tui.OAuthProvider) error { setProvider = provider.ID; return nil }
-	if err := r.Dispatch(sc, "/login", nil); err != nil {
-		t.Fatalf("/login api key: %v", err)
-	}
-	if setProvider != "openai" {
-		t.Fatalf("provider = %q", setProvider)
-	}
-	if out.Len() != 0 {
-		t.Fatalf("unexpected output: %q", out.String())
-	}
-}
 
 func TestSlashLogoutShowsStatusName(t *testing.T) {
 	r := NewSlashRegistry()
@@ -564,7 +456,7 @@ func TestSlashLogoutShowsStatusName(t *testing.T) {
 	if err := r.Dispatch(sc, "/logout", nil); err != nil {
 		t.Fatalf("/logout: %v", err)
 	}
-	if !strings.Contains(out.String(), "Logged out of GitHub Copilot") {
+	if !strings.Contains(out.String(), "Removed stored credentials for GitHub Copilot") {
 		t.Fatalf("expected named logout message, got %q", out.String())
 	}
 }
@@ -752,7 +644,7 @@ func TestFormatNumber(t *testing.T) {
 func TestBuiltinSlashCommandsFollowUpstreamOrder(t *testing.T) {
 	want := []string{
 		"settings", "model", "tree", "thinking", "scoped-models", "export", "import", "share", "bug",
-		"copy", "name", "session", "hotkeys", "fork", "clone", "trust", "login", "logout",
+		"copy", "name", "session", "hotkeys", "fork", "clone", "trust", "logout",
 		"new", "compact", "resume", "reload", "quit",
 	}
 	var got []string

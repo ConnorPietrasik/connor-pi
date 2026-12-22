@@ -345,16 +345,9 @@ type SlashContext struct {
 	ProbeCancellableLoader func() (string, error)
 	ProbeSelectList        func() (string, error)
 
-	// Provider metadata and modal callbacks for /login and /logout.
-	LoginProviders     func() []tui.OAuthProvider
+	// Provider metadata and modal callbacks for /logout.
 	LogoutProviders    func() ([]tui.OAuthProvider, error)
 	SelectAuthProvider func(mode string, providers []tui.OAuthProvider, initialSearch string) (tui.OAuthProvider, bool)
-	// SelectAuthMethod returns "oauth" or "api_key", or the ID of a provider the top-level menu (nil providers) offers
-	// directly, such as Radius.
-	SelectAuthMethod func(providers []tui.OAuthProvider) (choice string, ok bool)
-	// StartProviderLogin returns errLoginCancelled when the user cancels the login, which reopens the menu it was
-	// started from.
-	StartProviderLogin func(provider tui.OAuthProvider) error
 
 	// Logout removes stored credentials for the given provider.
 	// Mirrors upstream showOAuthSelector logout branch (interactive-mode.ts:4299).
@@ -666,7 +659,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 		{Name: "fork", Description: "Create a new fork from a previous user message", AdditiveArguments: func(rest string, headless bool) bool { return headless && widthx.JSTrim(rest) != "" }, Handler: forkHandler},
 		{Name: "clone", Description: "Duplicate the current session at the current position", Handler: cloneHandler},
 		{Name: "trust", Description: "Save project trust decision for future sessions", Handler: trustHandler},
-		{Name: "login", Description: "Configure provider authentication", ArgumentHint: "<provider>", TakesArguments: true, Handler: loginHandler},
 		{Name: "logout", Description: "Remove provider authentication", Handler: logoutHandler},
 		{Name: "new", Description: "Start a new session", Handler: newHandler},
 		{Name: "compact", Description: "Manually compact the session context", TakesArguments: true, Handler: compactHandler},
@@ -764,7 +756,7 @@ func modelHandler(sc *SlashContext) error {
 		// Headless or test context: just print current.
 		sc.Append(fmt.Sprintf("Current model: %s", current))
 		// Upstream v0.70.0 hint text.
-		sc.Append("(Model picker unavailable in this context. Only showing models from configured providers. Use /login to add providers.)")
+		sc.Append("(Model picker unavailable in this context. Only showing models from configured providers.)")
 		return nil
 	}
 
@@ -835,15 +827,6 @@ func scopedModelsHandler(sc *SlashContext) error {
 	}
 	sc.ShowScopedModels()
 	return nil
-}
-
-// loginHandler configures provider authentication, using an optional provider ID or display name.
-func loginHandler(sc *SlashContext) error {
-	if sc.LoginProviders == nil || sc.StartProviderLogin == nil {
-		sc.Append("Provider login is not available in this context.")
-		return nil
-	}
-	return handleLoginCommand(sc)
 }
 
 // logoutHandler removes a stored credential without changing environment or models.json configuration.

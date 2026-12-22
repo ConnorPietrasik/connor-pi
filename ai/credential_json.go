@@ -15,41 +15,14 @@ import (
 )
 
 // Credential properties are case-sensitive JSON keys. Filter by exact tags before the Go struct decoder can fold opaque provider metadata into a known field. Extra is still collected from the original object.
-// An OAuth credential (always, for tokenOnly OAuthCredentials) decodes its required tokens strictly but treats every other key as provider-owned JSON: API-key properties are not projected, and convenience strings project only string values. Extra retains the other shapes.
-// An OAuth expires value is removed before typed decoding and returned as its projection and exact value, because Pi stores any JavaScript value there.
-func unmarshalCredentialFields(data []byte, target any, tokenOnly bool) (int64, credentialExpiry, error) {
+// A field the typed credential does not know (for example an "expires" or an OAuth token on a legacy entry) stays in Extra, so its presence survives a rewrite.
+func unmarshalCredentialFields(data []byte, target any, tokenOnly bool) error {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(data, &object); err != nil {
-		return 0, credentialExpiry{}, err
+		return err
 	}
-	var expires int64
-	var expiry credentialExpiry
-	if tokenOnly || credentialObjectType(object) == CredentialOAuth {
-		raw, present := object["expires"]
-		delete(object, "expires")
-		var err error
-		if expires, expiry, err = expiryFromJSON(raw, present); err != nil {
-			return 0, credentialExpiry{}, err
-		}
-		for _, key := range []string{"key", "apiKey", "env"} {
-			delete(object, key)
-		}
-		for _, key := range []string{"projectId", "accountId", "enterpriseUrl", "scope"} {
-			if raw, ok := object[key]; ok {
-				var value string
-				if json.Unmarshal(raw, &value) != nil {
-					delete(object, key)
-				}
-			}
-		}
-		if tokenOnly {
-			delete(object, "type")
-		}
-	} else if raw, present := object["expires"]; present {
-		// API-key metadata keeps a value the integer field cannot hold in Extra.
-		if _, exact, err := expiryFromJSON(raw, true); err != nil || exact.set {
-			delete(object, "expires")
-		}
+	if tokenOnly {
+		delete(object, "type")
 	}
 	typ := reflect.TypeOf(target).Elem()
 	fields := make(map[string]json.RawMessage, typ.NumField())
@@ -64,9 +37,9 @@ func unmarshalCredentialFields(data []byte, target any, tokenOnly bool) (int64, 
 	}
 	encoded, err := json.Marshal(fields)
 	if err != nil {
-		return 0, credentialExpiry{}, err
+		return err
 	}
-	return expires, expiry, json.Unmarshal(encoded, target)
+	return json.Unmarshal(encoded, target)
 }
 
 func credentialObjectType(object map[string]json.RawMessage) CredentialType {
@@ -77,9 +50,9 @@ func credentialObjectType(object map[string]json.RawMessage) CredentialType {
 	return kind
 }
 
-// Credential extensions belong to the provider. Retain unknown fields and their UTF-16 string identity through typed projection, OAuth conversion, and persistence.
-// A property absent from the omitempty projection (empty, null, or a provider-defined shape) stays in Extra so its presence survives a rewrite. Required OAuth fields always serialize from their typed values.
-func credentialExtra(data []byte, known []byte, oauth bool) (map[string]json.RawMessage, error) {
+// Credential extensions belong to the provider. Retain unknown fields and their UTF-16 string identity through typed projection and persistence.
+// A property absent from the omitempty projection (empty, null, or a provider-defined shape) stays in Extra so its presence survives a rewrite.
+func credentialExtra(data []byte, known []byte) (map[string]json.RawMessage, error) {
 	var all, fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &all); err != nil {
 		return nil, err
@@ -89,11 +62,6 @@ func credentialExtra(data []byte, known []byte, oauth bool) (map[string]json.Raw
 	}
 	for key := range fields {
 		delete(all, key)
-	}
-	if oauth {
-		for _, key := range []string{"access", "refresh", "expires"} {
-			delete(all, key)
-		}
 	}
 	if len(all) == 0 {
 		return nil, nil
@@ -108,12 +76,7 @@ func (c Credential) MarshalJSON() ([]byte, error) {
 }
 
 var apiKeyFirstCredentialMembers = []string{"type", "key", "env"}
-
-// Member orders for legacy OAuth credentials decoded from auth.json, so a
-// round-trip keeps the order the file had.
-var (
-	refreshFirstCredentialMembers = []string{"type", "refresh", "access", "expires"}
-)
+var refreshFirstCredentialMembers = []string{"type", "refresh", "access", "expires"}
 
 // marshalTyped writes the typed form of a credential, in the member order it was decoded with.
 func (c Credential) marshalTyped() ([]byte, error) {
@@ -127,7 +90,7 @@ func (c Credential) marshalTyped() ([]byte, error) {
 func (c Credential) marshalFields() ([]byte, error) {
 	type plain Credential
 	data, err := json.Marshal(plain(c))
-	if err != nil || (len(c.Extra) == 0 && c.Type != CredentialOAuth) {
+	if err != nil || len(c.Extra) == 0 {
 		return data, err
 	}
 	fields := maps.Clone(c.Extra)
@@ -138,46 +101,29 @@ func (c Credential) marshalFields() ([]byte, error) {
 	if err := json.Unmarshal(data, &known); err != nil {
 		return nil, err
 	}
-	if c.Type == CredentialOAuth {
-		// Pi's OAuth credential shape requires these fields even when empty or expired.
-		known["access"], _ = json.Marshal(c.Access)
-		known["refresh"], _ = json.Marshal(c.Refresh)
-		if value, present := c.expiry.json(c.Expires); present {
-			known["expires"] = value
-		} else {
-			delete(known, "expires")
-		}
-	}
 	maps.Copy(fields, known)
 	encoded, err := json.Marshal(fields)
 	if err != nil {
 		return encoded, err
 	}
-	if c.Type == CredentialAPIKey {
-		// Pi's api-key credential literal is { type, key, env } (auth-storage.ts set from a login), so a credential built here without a decoded order writes that order first.
-		return credentialKeyOrder{keys: apiKeyFirstCredentialMembers}.apply(encoded)
+	if c.Type == "oauth" {
+		// A legacy oauth entry keeps the order Pi's oauth literals wrote.
+		return credentialKeyOrder{keys: refreshFirstCredentialMembers}.apply(encoded)
 	}
-	if c.Type != CredentialOAuth {
-		return encoded, err
-	}
-	// A credential built without a provider's order has the one Pi's anthropic, github-copilot and meta literals write.
-	return credentialKeyOrder{keys: refreshFirstCredentialMembers}.apply(encoded)
+	// Pi's api-key credential literal is { type, key, env } (auth-storage.ts), so a credential built here without a decoded order writes that order first.
+	return credentialKeyOrder{keys: apiKeyFirstCredentialMembers}.apply(encoded)
 }
 func (c *Credential) UnmarshalJSON(data []byte) error {
 	type plain Credential
 	var decoded plain
-	expires, expiry, err := unmarshalCredentialFields(data, &decoded, false)
-	if err != nil {
+	if err := unmarshalCredentialFields(data, &decoded, false); err != nil {
 		return err
-	}
-	if decoded.Type == CredentialOAuth {
-		decoded.Expires, decoded.expiry = expires, expiry
 	}
 	known, err := json.Marshal(decoded)
 	if err != nil {
 		return err
 	}
-	decoded.Extra, err = credentialExtra(data, known, decoded.Type == CredentialOAuth)
+	decoded.Extra, err = credentialExtra(data, known)
 	if err != nil {
 		return err
 	}
@@ -189,18 +135,14 @@ func (c *Credential) UnmarshalJSON(data []byte) error {
 func (c *rawCredential) UnmarshalJSON(data []byte) error {
 	type plain rawCredential
 	var decoded plain
-	expires, expiry, err := unmarshalCredentialFields(data, &decoded, false)
-	if err != nil {
+	if err := unmarshalCredentialFields(data, &decoded, false); err != nil {
 		return err
-	}
-	if decoded.Type == CredentialOAuth {
-		decoded.Expires, decoded.expiry = expires, expiry
 	}
 	known, err := json.Marshal(decoded)
 	if err != nil {
 		return err
 	}
-	decoded.Extra, err = credentialExtra(data, known, decoded.Type == CredentialOAuth)
+	decoded.Extra, err = credentialExtra(data, known)
 	if err != nil {
 		return err
 	}

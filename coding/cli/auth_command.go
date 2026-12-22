@@ -1,13 +1,12 @@
 package cli
 
 // Mirrors upstream packages/coding-agent/src/cli/auth-command.ts: parsing,
-// usage, and argument validation for `pig auth check`, `pig auth
-// print-api-key`, and `pig auth print-bearer-token`.
+// usage, and argument validation for `pig auth check` and `pig auth
+// print-api-key`.
 
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
@@ -21,9 +20,8 @@ import (
 type AuthCommandKind string
 
 const (
-	AuthCommandCheck       AuthCommandKind = "check"
-	AuthCommandAPIKey      AuthCommandKind = "api_key"
-	AuthCommandBearerToken AuthCommandKind = "bearer_token"
+	AuthCommandCheck  AuthCommandKind = "check"
+	AuthCommandAPIKey AuthCommandKind = "api_key"
 )
 
 // AuthCommand mirrors upstream AuthCommand.
@@ -32,9 +30,6 @@ type AuthCommand struct {
 	Args        []string
 	JSON        bool
 	Credentials bool
-	NoRefresh   bool
-	// MinExpiryMs is set only by print-bearer-token --min-expiry.
-	MinExpiryMs *float64
 }
 
 // AuthCommandError is a user-facing auth command failure.
@@ -47,9 +42,8 @@ func authCommandError(format string, args ...any) *AuthCommandError {
 }
 
 var authCommandUsage = map[AuthCommandKind]string{
-	AuthCommandCheck:       codingagent.AppName + " auth check --provider <provider> [--json] [--credentials] [--no-refresh]",
-	AuthCommandAPIKey:      codingagent.AppName + " auth print-api-key --provider <provider> [--model <model>]",
-	AuthCommandBearerToken: codingagent.AppName + " auth print-bearer-token --provider <provider> [--model <model>] [--min-expiry <duration>]",
+	AuthCommandCheck:  codingagent.AppName + " auth check --provider <provider> [--json] [--credentials]",
+	AuthCommandAPIKey: codingagent.AppName + " auth print-api-key --provider <provider> [--model <model>]",
 }
 
 // GetAuthCommandName mirrors upstream getAuthCommandName.
@@ -57,10 +51,8 @@ func GetAuthCommandName(kind AuthCommandKind) string {
 	switch kind {
 	case AuthCommandCheck:
 		return "auth check"
-	case AuthCommandAPIKey:
-		return "auth print-api-key"
 	default:
-		return "auth print-bearer-token"
+		return "auth print-api-key"
 	}
 }
 
@@ -80,37 +72,23 @@ func IsAuthCommandHelp(args []string) bool {
 // authCommandHelp is upstream printAuthCommandHelp's text, with PiG's command
 // name (D2) where upstream prints the literal `pi`.
 const authCommandHelp = `Usage:
-  pig auth login <provider> [--api-key] [--no-browser]
-  pig auth logout <provider>
   pig auth print-api-key [--provider <provider>] [--model <model>]
-  pig auth print-bearer-token [--provider <provider>] [--model <model>] [--min-expiry <duration>]
-  pig auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
+  pig auth check [--provider <provider>] [--model <model>] [--json] [--credentials]
 
-Log in to and out of model providers, print their credentials for external clients, or check that they are ready.
+Print a provider's resolved API key for external clients, or check that it is ready.
 Credentials are stored in ~/.pig/agent/auth.json.
 
 Commands:
-  login <provider>        Sign in with an account in the browser, or save an API key, then exit
-  logout <provider>       Remove the stored credentials; environment variables and models.json stay
   print-api-key           Print the resolved API key
-  print-bearer-token      Print a resolved OAuth bearer token (refreshes if expired)
   check                   Print ready, not_ready, or invalid; exit with 0, 1, or 2
 
-Options for print-api-key, print-bearer-token, and check (at least one is required):
+Options for print-api-key and check (at least one is required):
   --provider <provider>   Resolve credentials for a provider
   --model <model>         Resolve credentials from a model
 
-Options for login:
-  --api-key               Save an API key instead of signing in with an account
-  --no-browser            Do not open a browser; use another sign-in method, e.g. device code
-
 Other options:
-  --min-expiry <duration> Minimum remaining token lifetime for print-bearer-token, e.g. 30m or 1h
   --json                  Print the check result as JSON
-  --credentials           Emit the credential from check, or include it in JSON output
-  --no-refresh            Do not refresh expired OAuth credentials during check`
-
-var minExpiryPattern = lazyregexp.New(`(?i)^(\d+)(ms|s|m|h)$`)
+  --credentials           Emit the credential from check, or include it in JSON output`
 
 // ParseAuthCommand mirrors upstream parseAuthCommand. It returns nil for
 // arguments that are not an auth command.
@@ -128,31 +106,13 @@ func ParseAuthCommand(args []string) (*AuthCommand, error) {
 		kind = AuthCommandCheck
 	case "print-api-key":
 		kind = AuthCommandAPIKey
-	case "print-bearer-token":
-		kind = AuthCommandBearerToken
 	default:
-		return nil, authCommandError(`Unknown auth command "%s". Use "%s auth login", "%s auth logout", "%s auth print-api-key", "%s auth print-bearer-token", or "%s auth check".`, subcommand, codingagent.AppName, codingagent.AppName, codingagent.AppName, codingagent.AppName, codingagent.AppName)
+		return nil, authCommandError(`Unknown auth command "%s". Use "%s auth print-api-key" or "%s auth check".`, subcommand, codingagent.AppName, codingagent.AppName)
 	}
 	command := &AuthCommand{Kind: kind, Args: []string{}}
 	for index := 2; index < len(args); index++ {
 		arg := args[index]
-		if arg == "--min-expiry" {
-			if kind != AuthCommandBearerToken {
-				return nil, authCommandError("--min-expiry is only supported by print-bearer-token")
-			}
-			index++
-			value := ""
-			if index < len(args) {
-				value = args[index]
-			}
-			minExpiryMs, ok := parseMinExpiry(value)
-			if !ok {
-				return nil, authCommandError("--min-expiry must use a duration such as 30m or 1h")
-			}
-			command.MinExpiryMs = &minExpiryMs
-			continue
-		}
-		if arg == "--json" || arg == "--credentials" || arg == "--no-refresh" {
+		if arg == "--json" || arg == "--credentials" {
 			if kind != AuthCommandCheck {
 				return nil, authCommandError("%s is only supported by auth check", arg)
 			}
@@ -161,34 +121,12 @@ func ParseAuthCommand(args []string) (*AuthCommand, error) {
 				command.JSON = true
 			case "--credentials":
 				command.Credentials = true
-			default:
-				command.NoRefresh = true
 			}
 			continue
 		}
 		command.Args = append(command.Args, arg)
 	}
 	return command, nil
-}
-
-func parseMinExpiry(value string) (float64, bool) {
-	match := minExpiryPattern.FindStringSubmatch(value)
-	if match == nil {
-		return 0, false
-	}
-	amount, _ := strconv.ParseFloat(match[1], 64) // Digit-only input; range overflow is +Inf, as with Number().
-	switch match[2] {
-	case "ms":
-		return amount, true
-	case "s":
-		return amount * 1_000, true
-	case "m":
-		return amount * 60_000, true
-	default:
-		// Upstream compares the unit case-sensitively, so any other
-		// accepted spelling (h, and upper-case units) is hours.
-		return amount * 3_600_000, true
-	}
 }
 
 // AuthCommandTarget is the provider/model pair an auth command resolves.

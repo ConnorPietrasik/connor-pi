@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,35 +43,6 @@ func TestFreshHomeLoadsScaffoldedExtensionsWithoutCheckout(t *testing.T) {
 	}
 }
 
-// `pig login --list` inspects configured extensions for OAuth providers before
-// any session starts, so it must stage the SDKs it builds against too.
-func TestFreshHomeLoginListInspectsScaffoldedExtension(t *testing.T) {
-	binary := buildReleasePigBinary(t)
-	toolchainEnv := freshHomeToolchainEnv(t)
-	work := t.TempDir()
-	source := filepath.Join(work, "freshlogin")
-	runFreshHomePig(t, binary, toolchainEnv, t.TempDir(), work, "extension", "init", source, "--lang", "go")
-
-	loadHome := t.TempDir()
-	agentDir := filepath.Join(loadHome, ".pig", "agent")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	settings, err := json.Marshal(map[string][]string{"extensions": {source}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), settings, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	output := runFreshHomePig(t, binary, toolchainEnv, loadHome, work, "login", "--list", "--json")
-	var listed struct {
-		Targets []authTargetItem `json:"targets"`
-	}
-	if err := json.Unmarshal([]byte(output), &listed); err != nil {
-		t.Fatalf("decode login --list output: %v\n%s", err, output)
-	}
-}
 
 // buildReleasePigBinary builds pig the way a release does: no cgo, trimmed
 // paths, and no VCS stamp, so nothing in the binary points back at this tree.

@@ -170,20 +170,6 @@ func authInputCallbacks(input APIKeyAuthInput) providerCallbacks {
 		}),
 	}
 }
-func interactionCallbacks(input AuthInteraction) providerCallbacks {
-	return providerCallbacks{
-		"prompt": decodedProviderCallback(func(args struct {
-			Prompt map[string]any `json:"prompt"`
-		}) (any, error) {
-			return input.Prompt(args.Prompt)
-		}),
-		"notify": decodedProviderCallback(func(args struct {
-			Event map[string]any `json:"event"`
-		}) (any, error) {
-			return nil, input.Notify(args.Event)
-		}),
-	}
-}
 
 type providerLease struct {
 	handle, token string
@@ -212,9 +198,6 @@ func newProviderProxy(ctx Context, decl providerObjectDeclaration) (*Provider, e
 	}
 	if decl.Auth.APIKey != nil {
 		p.Auth.APIKey = &APIKeyAuth{Name: decl.Auth.APIKey.Name}
-	}
-	if decl.Auth.OAuth != nil {
-		p.Auth.OAuth = &OAuthAuth{Name: decl.Auth.OAuth.Name, IsSubscription: decl.Auth.OAuth.IsSubscription, LoginLabel: decl.Auth.OAuth.LoginLabel}
 	}
 	for _, method := range decl.Methods {
 		switch method {
@@ -257,31 +240,6 @@ func newProviderProxy(ctx Context, decl providerObjectDeclaration) (*Provider, e
 		case "auth.apiKey.resolve":
 			p.Auth.APIKey.Resolve = func(input APIKeyAuthInput) (*AuthResult, error) {
 				return providerInvoke[*AuthResult](ctx, decl, method, map[string]any{"credential": input.Credential}, authInputCallbacks(input), input.Signal)
-			}
-		case "auth.apiKey.login":
-			p.Auth.APIKey.Login = func(input AuthInteraction) (*Credential, error) {
-				return providerInvoke[*Credential](ctx, decl, method, map[string]any{}, interactionCallbacks(input), input.Signal)
-			}
-		case "auth.oauth.login":
-			p.Auth.OAuth.Login = func(input AuthInteraction, options LoginOptions) (*Credential, error) {
-				wire := map[string]any{}
-				callbacks := interactionCallbacks(input)
-				if options.GetDeviceID != nil {
-					wire["getDeviceId"] = true
-					callbacks["getDeviceId"] = func(json.RawMessage) (any, error) { return options.GetDeviceID() }
-				}
-				if options.AgentName != nil {
-					wire["agentName"] = *options.AgentName
-				}
-				return providerInvoke[*Credential](ctx, decl, method, map[string]any{"options": wire}, callbacks, input.Signal)
-			}
-		case "auth.oauth.refresh":
-			p.Auth.OAuth.Refresh = func(credential *Credential, signal context.Context) (*Credential, error) {
-				return providerInvoke[*Credential](ctx, decl, method, map[string]any{"credential": credential}, nil, signal)
-			}
-		case "auth.oauth.toAuth":
-			p.Auth.OAuth.ToAuth = func(credential *Credential) (map[string]any, error) {
-				return providerInvoke[map[string]any](ctx, decl, method, map[string]any{"credential": credential}, nil, nil)
 			}
 		case "refreshModels":
 			p.RefreshModels = func(input RefreshModelsContext) error {

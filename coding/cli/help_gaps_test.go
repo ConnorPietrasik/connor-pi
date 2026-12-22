@@ -31,7 +31,7 @@ func TestExtensionHelpListsInitLogin(t *testing.T) {
 func TestHelpListsPigCommands(t *testing.T) {
 	var out bytes.Buffer
 	printHelp(&out, false)
-	for _, cmd := range []string{"pig login ", "pig logout ", "pig reload ", "pig package ", "pig extension upgrade ", "pig diagnose "} {
+	for _, cmd := range []string{"pig reload ", "pig package ", "pig extension upgrade ", "pig diagnose "} {
 		if !strings.Contains(out.String(), "\n  "+cmd) {
 			t.Errorf("pig --help does not list %q", strings.TrimSpace(cmd))
 		}

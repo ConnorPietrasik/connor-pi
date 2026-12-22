@@ -1,10 +1,10 @@
 package ai
 
 // Request-auth resolution. Mirrors upstream packages/ai/src/auth/types.ts
-// (ModelAuth, AuthResult, AuthCheck, AuthContext, ApiKeyAuth, OAuthAuth,
-// ProviderAuth), packages/ai/src/auth/resolve.ts (resolveProviderAuth,
-// ModelsError), packages/ai/src/auth/context.ts (defaultProviderAuthContext)
-// and the checkAuth/getAuth paths of packages/ai/src/models.ts.
+// (ModelAuth, AuthResult, AuthCheck, AuthContext, ApiKeyAuth, ProviderAuth),
+// packages/ai/src/auth/resolve.ts (resolveProviderAuth, ModelsError),
+// packages/ai/src/auth/context.ts (defaultProviderAuthContext) and the
+// checkAuth/getAuth paths of packages/ai/src/models.ts.
 
 import (
 	"context"
@@ -31,7 +31,7 @@ type AuthResult struct {
 	// Env holds provider-scoped environment/config values resolved from the
 	// credential and ambient context.
 	Env map[string]string
-	// Source is a status label such as "OPENAI_API_KEY" or "OAuth".
+	// Source is a status label such as "OPENAI_API_KEY".
 	Source string
 	// SourcePresent preserves an explicitly empty source received over JSON.
 	SourcePresent bool `json:"-"`
@@ -58,7 +58,7 @@ type AuthCheck struct {
 	Type   CredentialType
 }
 
-// AuthCheckType is the credential type the check found, "oauth" or "api_key" (the provider selector compares it with the option's auth type).
+// AuthCheckType is the credential type the check found, always "api_key".
 func (c *AuthCheck) AuthCheckType() string { return string(c.Type) }
 
 // AuthCheckSource is where the configured auth comes from, as the provider selector prints it.
@@ -106,25 +106,13 @@ type APIKeyAuthInput struct {
 // optional side-effect-free availability check; without it availability is
 // checked by resolving. Resolve returns nil when auth is not configured.
 type APIKeyAuth struct {
-	Name string
-	// Login performs provider-owned setup. Nil denotes ambient-only authentication.
-	Login   func(context.Context, AuthInteraction) (Credential, error)
+	Name    string
 	Check   func(ctx context.Context, input APIKeyAuthInput) (*AuthCheck, error)
 	Resolve func(ctx context.Context, input APIKeyAuthInput) (*AuthResult, error)
 }
 
 // AuthMethodName is the method's display name, which the provider selector searches (oauth-selector.ts:136 `provider.method?.name`).
 func (a *APIKeyAuth) AuthMethodName() string { return a.Name }
-
-// LoginOptions is app-supplied context for Models.Login.
-type LoginOptions struct {
-	// GetDeviceID returns the stable ID of this app installation, for example sent to OpenAI as its agent host ID.
-	// Login flows call it only when they need it, so apps can create the ID on first use; it must return the same ID on
-	// every later call. Nil means the app supplies none.
-	GetDeviceID func() string
-	// AgentName is the name this app introduces itself with during login, for example OpenAI's agent name hint and the Codex originator. Nil means the flow's own default; an empty name is kept as given (auth/types.ts:206-213).
-	AgentName *string
-}
 
 // ProviderAuth lists the auth methods a provider supports: API keys only.
 type ProviderAuth struct {
@@ -191,7 +179,8 @@ func ResolveProviderAuth(ctx context.Context, providerID string, auth ProviderAu
 		return nil, err
 	}
 	if stored != nil {
-		// A stored OAuth credential has no handler any more: it is unconfigured.
+		// A stored entry of any other type (for example a legacy "oauth"
+		// entry) is unconfigured.
 		if stored.Type == CredentialAPIKey && auth.APIKey != nil {
 			credential := stored
 			if overrides.Env != nil {
@@ -223,8 +212,7 @@ func CheckProviderAuth(ctx context.Context, providerID string, auth ProviderAuth
 	if err != nil {
 		return nil, err
 	}
-	if credential != nil && credential.Type == CredentialOAuth {
-		// A stored OAuth credential has no handler any more: it is unconfigured.
+	if credential != nil && credential.Type != CredentialAPIKey {
 		return nil, nil
 	}
 	if auth.APIKey == nil {

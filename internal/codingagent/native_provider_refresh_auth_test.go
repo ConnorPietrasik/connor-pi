@@ -119,7 +119,7 @@ func TestSubprocessCarrierHonoursRefreshModelsAuth(t *testing.T) {
 			provider := &extension.NativeProvider{
 				ID: "stale-carrier", Name: "Stale Carrier", BaseURL: "https://carrier.invalid", RefreshModelsAuth: tc.mode,
 				CheckAuth: func(context.Context, *ai.Credential) (*ai.AuthCheck, error) {
-					return &ai.AuthCheck{Type: ai.CredentialOAuth, Source: "OAuth"}, nil
+					return &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "stored key"}, nil
 				},
 				Stream: func(context.Context, *ai.Model, ai.TranscriptContext, ai.StreamOptions) (*ai.AssistantMessageEventStream, error) {
 					return nil, nil
@@ -139,7 +139,7 @@ func TestSubprocessCarrierHonoursRefreshModelsAuth(t *testing.T) {
 				},
 			}
 			registry := NewModelRegistry(t.TempDir())
-			registry.SetCredentialStore(ai.NewInMemoryAuthStorage(map[string]ai.Credential{"stale-carrier": {Type: ai.CredentialOAuth, Access: "expired", Refresh: "revoked"}}))
+			registry.SetCredentialStore(ai.NewInMemoryAuthStorage(map[string]ai.Credential{"stale-carrier": {Type: ai.CredentialAPIKey, Key: "expired"}}))
 			t.Cleanup(func() { registry.CloseModelTasks(); registry.NativeModels().Close() })
 			if err := registry.RegisterNativeProvider(t.Context(), provider); err != nil {
 				t.Fatal(err)

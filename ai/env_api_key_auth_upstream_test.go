@@ -1,8 +1,6 @@
 package ai
 
 import (
-	"context"
-	"reflect"
 	"testing"
 )
 
@@ -21,14 +19,5 @@ func TestEnvAPIKeyAuthUpstream(t *testing.T) {
 	if err != nil || missing != nil {
 		t.Fatalf("missing=%+v %v", missing, err)
 	}
-	auth = EnvAPIKeyAuth("Test key", "TEST_KEY")
-	credential, err := auth.Login(t.Context(), AuthInteraction{Prompt: func(_ context.Context, prompt AuthPrompt) (string, error) {
-		if _, ok := prompt.(AuthSecretPrompt); !ok {
-			t.Fatalf("prompt=%T", prompt)
-		}
-		return "entered-key", nil
-	}, Notify: func(AuthEvent) {}})
-	if err != nil || !reflect.DeepEqual(credential, Credential{Type: CredentialAPIKey, Key: "entered-key"}) {
-		t.Fatalf("credential=%+v %v", credential, err)
-	}
+
 }

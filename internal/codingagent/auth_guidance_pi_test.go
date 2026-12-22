@@ -10,10 +10,10 @@ import (
 // getProviderLoginHelp (auth-guidance.ts:6-12): "Use /login ... See:" followed by the providers.md and models.md docs paths, one per line,
 // indented by two spaces. The messages wrap it exactly as auth-guidance.ts:14-26 does.
 func TestAuthGuidanceMessagesMatchPi(t *testing.T) {
-	help := ProviderLoginHelp()
-	wantHelp := "Use /login to log into a provider via OAuth or API key."
+	help := ProviderAuthHelp()
+	wantHelp := "Set an API key for the provider in models.json, an environment variable, or auth.json."
 	if help != wantHelp {
-		t.Fatalf("ProviderLoginHelp() = %q, want %q", help, wantHelp)
+		t.Fatalf("ProviderAuthHelp() = %q, want %q", help, wantHelp)
 	}
 	cases := []struct{ name, got, want string }{
 		{"no models", FormatNoModelsAvailableMessage(), "No models available. " + wantHelp},

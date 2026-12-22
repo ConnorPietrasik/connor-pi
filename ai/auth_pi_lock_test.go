@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -135,20 +134,3 @@ func TestAuthStorageModifierPersistsItsCredentialAfterTheLockWasTaken(t *testing
 	}
 }
 
-func TestOAuthCredentialZeroFieldsRemainReadableByPi(t *testing.T) {
-	data, err := json.Marshal(Credential{Type: CredentialOAuth})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(data, &fields); err != nil {
-		t.Fatal(err)
-	}
-	// ReadOnlyAuthStorage validates all three fields, even for expired tokens
-	// (Pi auth-storage.ts:258-267).
-	for _, key := range []string{"access", "refresh", "expires"} {
-		if _, ok := fields[key]; !ok {
-			t.Errorf("missing required OAuth field %s: %s", key, data)
-		}
-	}
-}

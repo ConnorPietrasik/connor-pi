@@ -52,9 +52,6 @@ func TestBuiltinProviderAuthIsGeneric(t *testing.T) {
 		if auth.APIKey == nil || auth.APIKey.Name != provider+" API key" {
 			t.Fatalf("BuiltinProviderAuth(%q) APIKey = %+v", provider, auth.APIKey)
 		}
-		if auth.APIKey.Login == nil {
-			t.Fatalf("BuiltinProviderAuth(%q) has no login", provider)
-		}
 	}
 	if _, err := BuiltinProviderAuth(""); err == nil {
 		t.Fatal("BuiltinProviderAuth(\"\") should fail")

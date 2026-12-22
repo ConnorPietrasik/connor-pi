@@ -18,7 +18,7 @@ func TestModelSelectorConstructorTakesTheRealModelRuntime(t *testing.T) {
 	const modelsJSON = `{"providers":{"login-custom":{"baseUrl":"https://custom.invalid/v1","apiKey":"$LOGIN_TEST_API_KEY","api":"openai-completions","models":[{"id":"custom-model"}]}}}`
 	var runtime *ModelRuntime
 	runtime, _ = loginTestRuntime(t, modelsJSON)
-	if _, err := runtime.Login(t.Context(), "login-custom", ai.CredentialAPIKey, dummyKeyInteraction("dummy-key")); err != nil {
+	if err := runtime.SetRuntimeApiKey(t.Context(), "login-custom", "dummy-key"); err != nil {
 		t.Fatal(err)
 	}
 	custom := runtime.GetModel("login-custom", "custom-model")

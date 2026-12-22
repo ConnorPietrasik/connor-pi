@@ -34,7 +34,7 @@ func TestCredentialStoreRetainsNativeProviderFields(t *testing.T) {
 	if !ok || account["id"] != "native-account" {
 		t.Fatalf("lost provider field: %s", raw)
 	}
-	if _, err := store.Modify(t.Context(), "native", func(current *Credential) (*Credential, error) { current.Access = "new"; return current, nil }); err != nil {
+	if _, err := store.Modify(t.Context(), "native", func(current *Credential) (*Credential, error) { current.Extra["access"] = json.RawMessage(`"new"`); return current, nil }); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)

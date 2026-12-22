@@ -257,10 +257,6 @@ type Extension struct {
 	surfaces     map[string]*surfaceRenderer
 	viewSurfaces map[string]*viewSurface
 
-	// oauthProviders holds the OAuth closures for providers registered with an
-	// "oauth" capability, keyed by provider name for oauth_* dispatch.
-	oauthProviders map[string]*OAuthProvider
-
 	// conn is set during Run().
 	conn *conn
 
@@ -920,10 +916,7 @@ func (e *Extension) Flag(name string, options FlagOptions) {
 	})
 }
 
-// RegisterProvider registers or overrides a model provider. When config carries
-// an *OAuthProvider under the "oauth" key, its closures are stored for oauth_*
-// dispatch and the wire config gets a serializable capability descriptor in
-// their place. Before Run registers the extension the call is queued; after
+// RegisterProvider registers or overrides a model provider. Before Run registers the extension the call is queued; after
 // that it takes effect at once through the host, as Pi's pi.registerProvider
 // does once the runner is bound (types.ts:1766-1803, runner.ts:517-523), and a
 // registration the host refuses panics like Pi's throwing call.
@@ -979,15 +972,6 @@ func (e *Extension) takeProviderDef(name string, config ProviderConfig) (provide
 		}
 		e.providerOperations[name] = kept
 	}
-	if raw, ok := config["oauth"]; ok {
-		if provider, ok := raw.(*OAuthProvider); ok && provider != nil {
-			e.registerOAuthProvider(name, provider)
-			cfg := make(ProviderConfig, len(config))
-			maps.Copy(cfg, config)
-			cfg["oauth"] = oauthConfigFor(name, provider)
-			config = cfg
-		}
-	}
 	data, err := json.MarshalJS(config)
 	return providerDef{Name: name, Config: data, StreamSimple: streaming, ImageAPIs: imageAPIs, ClassifierAPIs: classifierAPIs, RefreshModels: ops.refresh != nil}, err
 }
@@ -997,12 +981,11 @@ type heldCallbacks struct {
 	stream     ProviderStreamSimpleFunc
 	operations providerOperations
 	hasOps     bool
-	oauth      *OAuthProvider
 }
 
 // heldProviderCallbacks returns what the extension holds for a provider. The caller holds providerMu.
 func (e *Extension) heldProviderCallbacks(name string) heldCallbacks {
-	kept := heldCallbacks{stream: e.providerStreams[name], oauth: e.oauthProviders[name]}
+	kept := heldCallbacks{stream: e.providerStreams[name]}
 	kept.operations, kept.hasOps = e.providerOperations[name]
 	return kept
 }
@@ -1018,11 +1001,6 @@ func (e *Extension) restoreHeldProviderCallbacks(name string, kept heldCallbacks
 		e.providerOperations[name] = kept.operations
 	} else {
 		delete(e.providerOperations, name)
-	}
-	if kept.oauth != nil {
-		e.oauthProviders[name] = kept.oauth
-	} else {
-		delete(e.oauthProviders, name)
 	}
 }
 
@@ -1616,10 +1594,6 @@ func (e *Extension) handleArmedRequest(id string, req *requestMsg, ctx Context) 
 	case "provider_object_callback", "provider_object_callback_sync":
 		result, err := e.dispatchProviderObjectCallback(req)
 		_ = e.conn.respond(id, result, err)
-	case methodOAuthLogin, methodOAuthRefresh, methodOAuthGetAPIKey, methodOAuthModifyModels,
-		methodOAuthCredentialStatus, methodOAuthStoreCredentials, methodOAuthDeleteCredentials:
-		e.dispatchOAuth(id, req)
-
 	case "tui.alt.cb":
 		result, err := e.dispatchTuiAlt(ctx, req.Args)
 		_ = e.conn.respond(id, result, err)
@@ -2122,7 +2096,7 @@ func (e *Extension) handleNotifyAt(env envelope, at uint64) {
 			e.bashOperationsMu.Unlock()
 		}
 	case "provider_superseded":
-		// Another extension registered this provider after this one. Pi keeps one effective registration per provider and merges a later registration's defined values over it (model-runtime.ts:921-940), and this SDK's registration is a snapshot no other process merges, so the host's merged registration keeps calling this extension for every streamSimple, image, classifier and OAuth callback the later registration did not redefine. The extension therefore keeps them; unregisterProvider and teardown release them.
+		// Another extension registered this provider after this one. Pi keeps one effective registration per provider and merges a later registration's defined values over it (model-runtime.ts:921-940), and this SDK's registration is a snapshot no other process merges, so the host's merged registration keeps calling this extension for every streamSimple, image and classifier callback the later registration did not redefine. The extension therefore keeps them; unregisterProvider and teardown release them.
 	case "provider_release":
 		var release struct {
 			Key string `json:"key"`

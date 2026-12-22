@@ -241,20 +241,6 @@ func TestExtensionDialogsReportBlockedWhileTheyAreOpen(t *testing.T) {
 	}
 }
 
-// interactive-mode.ts:6321, :6334: a login reports blocked on auth, titled by the provider, until it ends.
-func TestLoginReportsBlockedOnAuthUntilItEnds(t *testing.T) {
-	m := statusBorderMode(t, true)
-	terminal := recordProgramStatus(m, "")
-	end := m.reportLoginBlocked("Anthropic")
-	end()
-	if len(terminal.reports) != 2 {
-		t.Fatalf("%d reports %+v, want blocked then idle", len(terminal.reports), terminal.reports)
-	}
-	got := terminal.reports[0]
-	if got.State != tui.ProgramStateBlocked || got.Kind != tui.ProgramStatusKindAuth || got.Message != "Log in to Anthropic" || terminal.reports[1].State != tui.ProgramStateIdle {
-		t.Fatalf("reports %+v", terminal.reports)
-	}
-}
 
 // A dialog's first line only: PiG's firstLine is upstream's `text?.split(/\r?\n/, 1)[0]?.trim() || "Error"`.
 func TestProgramStatusFirstLine(t *testing.T) {

@@ -50,7 +50,7 @@ func TestExtensionCatalogEncodingCurrentContentAndOrder(t *testing.T) {
 		}
 		check(false)
 	}
-	if err := storage.Set("parity-oauth", ai.Credential{Type: ai.CredentialOAuth, Access: "temporary-oauth-token"}); err != nil {
+	if err := storage.Set("parity-oauth", ai.Credential{Type: ai.CredentialAPIKey, Key: "temporary-stored-key"}); err != nil {
 		t.Fatal(err)
 	}
 	check(true)

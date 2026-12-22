@@ -3,6 +3,8 @@ package ai
 // pi: packages/coding-agent/src/core/runtime-credentials.ts
 
 import (
+	"strconv"
+	"encoding/json"
 	"context"
 	"errors"
 	"reflect"
@@ -23,7 +25,7 @@ func TestRuntimeCredentialsOverridesMaskStoredWithoutPersistingUpstream(t *testi
 
 // .upstream/v0.87.1/packages/coding-agent/test/runtime-credentials.test.ts:19
 func TestRuntimeCredentialsEnumerationMergesWithoutKeysUpstream(t *testing.T) {
-	storage := NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}})
+	storage := NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access"`), "refresh": json.RawMessage(`"refresh"`), "expires": json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))}}})
 	credentials := NewRuntimeCredentials(storage)
 	credentials.SetRuntimeAPIKey("anthropic", "runtime-key")
 	credentials.SetRuntimeAPIKey("openai", "other-runtime-key")

@@ -7,7 +7,7 @@ import (
 
 // ResolveStoredAPIKeyFromStorageContext returns the stored API key for
 // providerID, or ok=false when the store holds no API-key credential for it.
-// A stored OAuth credential has no handler any more and reports ok=false.
+// A stored entry of any other type reports ok=false.
 func ResolveStoredAPIKeyFromStorageContext(ctx context.Context, storage *AuthStorage, providerID string) (string, bool, error) {
 	if storage == nil {
 		return "", false, errors.New("nil auth storage")

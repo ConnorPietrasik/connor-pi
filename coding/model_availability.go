@@ -234,14 +234,9 @@ func (runtime *ModelRuntime) GetError() string {
 	return strings.Join(messages, "\n\n")
 }
 
-// IsUsingOAuth reports the auth type in the latest published availability snapshot.
-func (runtime *ModelRuntime) IsUsingOAuth(providerID string) bool {
-	state := &runtime.availability
-	state.mu.RLock()
-	defer state.mu.RUnlock()
-	check := state.snapshot.auth[providerID]
-	return check != nil && check.Type == ai.CredentialOAuth
-}
+// IsUsingOAuth reports whether the provider's auth is OAuth. No provider
+// authenticates by OAuth any more, so it is always false.
+func (runtime *ModelRuntime) IsUsingOAuth(providerID string) bool { return false }
 
 // IsUsingSubscription requires both published OAuth usage and the provider's current subscription metadata.
 func (runtime *ModelRuntime) IsUsingSubscription(providerID string) bool {

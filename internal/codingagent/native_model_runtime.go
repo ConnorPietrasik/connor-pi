@@ -353,30 +353,6 @@ func (r *ModelRegistry) GetProviderAuth(ctx context.Context, id string) (*ai.Aut
 	return r.NativeModels().GetAuth(ctx, id)
 }
 
-// LoginNativeProvider serializes same-provider login and logout through persistence and local synchronization. It logs in the composed provider GetTypedProvider returns for the ID, a built-in or models.json provider included, and passes the optional LoginOptions to the provider's login. A synchronization failure returns the committed credential with CredentialSynchronizationError.
-func (r *ModelRegistry) LoginNativeProvider(ctx context.Context, id string, kind ai.AuthType, interaction ai.AuthInteraction, options ...ai.LoginOptions) (ai.Credential, error) {
-	synced := false
-	defer r.coverCredentialOperation(ctx, id, &synced)()
-	release, err := r.beginCredentialOperation(ctx, id)
-	if err != nil {
-		return ai.Credential{}, err
-	}
-	defer release()
-	if ctx.Err() != nil {
-		return ai.Credential{}, context.Cause(ctx)
-	}
-	// Login reads only the composed auth methods, which do not depend on the stream fallback.
-	provider := r.GetTypedProvider(id, nil)
-	if provider == nil {
-		return ai.Credential{}, ai.NewModelsError(ai.ModelsErrorProvider, "Unknown provider: "+id, nil)
-	}
-	credential, err := r.NativeModels().LoginProvider(ctx, provider, kind, interaction, options...)
-	if err != nil {
-		return credential, err
-	}
-	synced = true
-	return credential, r.synchronizeCredentialState(ctx, id, CredentialSynchronizationLogin, &credential)
-}
 
 // LogoutNativeProvider serializes deletion and local synchronization with other credential operations for this provider. A synchronization failure reports that deletion committed.
 func (r *ModelRegistry) LogoutNativeProvider(ctx context.Context, id string) error {

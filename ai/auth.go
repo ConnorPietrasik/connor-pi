@@ -49,112 +49,61 @@ type AuthStatus struct {
 }
 
 // CredentialType is the discriminator stored as `"type"` in auth.json.
-//
-// Values match upstream pi `dist/core/auth-storage.d.ts`:
-//   - "api_key" for raw API keys (field: "key")
-//   - "oauth"   for OAuth refresh/access tokens
-//
-// Files written by pig must round-trip through upstream pi and vice versa.
-// Earlier PiG builds wrote "type":"api" / "apiKey", which broke parity. The
-// Load() path migrates the old shape forward in place on first read.
+// Only API keys are stored: entries of any other type (for example an
+// "oauth" entry written by an older build) are held opaque and never
+// resolve, so a legacy auth.json still loads and rewrites verbatim.
 type CredentialType string
 
 const (
 	CredentialAPIKey CredentialType = "api_key"
-	CredentialOAuth  CredentialType = "oauth"
 
 	// legacyCredentialAPIKey is the pre-parity-fix discriminator. Detected
 	// during Load() and rewritten to CredentialAPIKey on next write.
 	legacyCredentialAPIKey CredentialType = "api"
 )
 
-// Credential is the on-disk shape for one provider's credentials.
-// We use a flat struct that covers both the api-key and oauth variants -
-// fields not relevant to the type are simply zero-valued.
-//
+// Credential is the on-disk shape for one provider's API-key credential.
 // JSON field names match upstream's typed surface so files are
 // interchangeable with `pi`'s auth.json.
 type Credential struct {
 	Extra map[string]json.RawMessage `json:"-"`
 	Type  CredentialType             `json:"type"`
 
-	// API-key variant. Field is "key" (matches upstream); we keep an
-	// alias "apiKey" on read for backwards compatibility with auth.json
-	// files written by older pig builds.
+	// Field is "key" (matches upstream); we keep an alias "apiKey" on
+	// read for backwards compatibility with auth.json files written by
+	// older pig builds.
 	Key string `json:"key,omitempty"`
 
-	// Env holds provider-scoped environment overrides for an API-key
-	// credential. Values take precedence over the process environment when
-	// resolving this credential's own `$VAR` references and when the provider
-	// reads configuration env. Mirrors upstream auth-storage.ts
+	// Env holds provider-scoped environment overrides. Values take
+	// precedence over the process environment when resolving this
+	// credential's own `$VAR` references and when the provider reads
+	// configuration env. Mirrors upstream auth-storage.ts
 	// ApiKeyCredential.env.
 	Env map[string]string `json:"env,omitempty"`
 
-	// OAuth variant (used by github-copilot, anthropic, etc.)
-	Refresh string `json:"refresh,omitempty"`
-	Access  string `json:"access,omitempty"`
-	// Expires is the truncated integer projection of expires in milliseconds since the epoch. ExpiresMillis returns Pi's exact value, including a fraction or an absent property.
-	// Expiry decisions must use ExpiresMillis. SetExpiresMillis stores a fraction; assigning Expires replaces any retained exact value.
-	Expires          int64  `json:"expires,omitempty"`
-	ProjectID        string `json:"projectId,omitempty"`
-	AccountID        string `json:"accountId,omitempty"`
-	EnterpriseDomain string `json:"enterpriseUrl,omitempty"`
-	// Scope is the granted OAuth scope some flows (Radius) return and persist.
-	Scope string `json:"scope,omitempty"`
-	// AvailableModelIDs retains the account's optional picker filter, including an explicit empty list or malformed external value.
-	AvailableModelIDs json.RawMessage `json:"availableModelIds,omitempty"`
-	// AvailableClassifierModelIDs retains the account's optional classifier filter from the provider's /models catalog.
-	AvailableClassifierModelIDs json.RawMessage `json:"availableClassifierModelIds,omitempty"`
-	// GatewayConfig is the Radius gateway catalog that pre-ModelsStore Radius
-	// builds cached on the credential. It is read once to import that catalog.
-	GatewayConfig json.RawMessage `json:"gatewayConfig,omitempty"`
-
-	expiry credentialExpiry
-	order  credentialKeyOrder
-	// opaque is a stored entry no typed credential can hold (a wrong-typed field, a value that is not an object). Pi keeps it as written and lists it; so does the store.
+	order credentialKeyOrder
+	// opaque is a stored entry no typed credential can hold (a wrong-typed field, a value that is not an object, an entry of another type such as "oauth"). Pi keeps it as written and lists it; so does the store.
 	opaque json.RawMessage
 }
 
 // rawCredential mirrors Credential but also accepts the legacy `apiKey`
 // JSON field. Used only during Load() to migrate old files in place.
 type rawCredential struct {
-	Extra                       map[string]json.RawMessage `json:"-"`
-	Type                        CredentialType             `json:"type"`
-	Key                         string                     `json:"key,omitempty"`
-	LegacyAPIKey                string                     `json:"apiKey,omitempty"`
-	Env                         map[string]string          `json:"env,omitempty"` //portlint:allow emptydrop legacy rawCredential migration struct only decoded during Load()
-	Refresh                     string                     `json:"refresh,omitempty"`
-	Access                      string                     `json:"access,omitempty"`
-	Expires                     int64                      `json:"expires,omitempty"`
-	ProjectID                   string                     `json:"projectId,omitempty"`
-	AccountID                   string                     `json:"accountId,omitempty"`
-	EnterpriseDomain            string                     `json:"enterpriseUrl,omitempty"`
-	Scope                       string                     `json:"scope,omitempty"`
-	GatewayConfig               json.RawMessage            `json:"gatewayConfig,omitempty"`
-	AvailableModelIDs           json.RawMessage            `json:"availableModelIds,omitempty"`
-	AvailableClassifierModelIDs json.RawMessage            `json:"availableClassifierModelIds,omitempty"`
+	Extra        map[string]json.RawMessage `json:"-"`
+	Type         CredentialType             `json:"type"`
+	Key          string                     `json:"key,omitempty"`
+	LegacyAPIKey string                     `json:"apiKey,omitempty"`
+	Env          map[string]string          `json:"env,omitempty"` //portlint:allow emptydrop legacy rawCredential migration struct only decoded during Load()
 
-	expiry credentialExpiry
-	order  credentialKeyOrder
+	order credentialKeyOrder
 }
 
 func (r rawCredential) normalize() Credential {
 	c := Credential{
-		Extra:                       cloneCredentialExtra(r.Extra),
-		Type:                        r.Type,
-		Key:                         r.Key,
-		Env:                         r.Env,
-		Refresh:                     r.Refresh,
-		Access:                      r.Access,
-		Expires:                     r.Expires,
-		ProjectID:                   r.ProjectID,
-		AccountID:                   r.AccountID,
-		EnterpriseDomain:            r.EnterpriseDomain,
-		Scope:                       r.Scope,
-		GatewayConfig:               r.GatewayConfig,
-		AvailableModelIDs:           r.AvailableModelIDs,
-		AvailableClassifierModelIDs: r.AvailableClassifierModelIDs,
-		expiry:                      r.expiry,
+		Extra: cloneCredentialExtra(r.Extra),
+		Type:  r.Type,
+		Key:   r.Key,
+		Env:   r.Env,
 	}
 	if c.Type == legacyCredentialAPIKey {
 		c.Type = CredentialAPIKey
@@ -365,14 +314,13 @@ func (a *AuthStorage) GetProviderEnv(provider string) (map[string]string, error)
 
 // GetRaw returns the credential without applying configvalue.Resolve to
 // the Key field. Use this when you need the on-disk value (e.g. for
-// rewriting auth.json or for OAuth flows where Refresh/Access tokens
-// must round-trip verbatim).
+// rewriting auth.json verbatim).
 func (a *AuthStorage) GetRaw(provider string) (Credential, bool, error) {
 	return a.credential(provider)
 }
 
 // GetAuthStatus reports whether auth is configured for provider without
-// exposing credential values or refreshing OAuth tokens.
+// exposing credential values.
 func (a *AuthStorage) GetAuthStatus(provider string) AuthStatus {
 	cred, ok, err := a.GetRaw(provider)
 	if err == nil && ok {
@@ -387,8 +335,7 @@ func (a *AuthStorage) GetAuthStatus(provider string) AuthStatus {
 
 // Set writes (or replaces) the credential for a provider.
 // Acquires an exclusive file lock during the read-modify-write cycle so
-// concurrent pi instances refreshing the same OAuth token don't clobber
-// each other.
+// concurrent writers don't clobber each other.
 func (a *AuthStorage) Set(provider string, cred Credential) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()

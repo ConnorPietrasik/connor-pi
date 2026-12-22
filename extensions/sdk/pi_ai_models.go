@@ -507,24 +507,10 @@ func IsRecoverableLength(message map[string]any, desiredMaxOutput float64) bool 
 }
 
 // EnvAPIKeyAuth is pi-ai's envApiKeyAuth: the standard API-key auth of a provider whose key comes from a stored credential or an environment variable. A stored credential's key
-// wins (its env travels with it); otherwise the first of envVars that the auth context finds non-empty resolves, and none resolving is a nil result. Its Login prompts for the key
-// with a secret prompt and returns an api_key credential. The auth has no Check, as in Pi.
+// wins (its env travels with it); otherwise the first of envVars that the auth context finds non-empty resolves, and none resolving is a nil result. The auth has no Check, as in Pi.
 func EnvAPIKeyAuth(name string, envVars []string) *APIKeyAuth {
 	return &APIKeyAuth{
 		Name: name,
-		Login: func(interaction AuthInteraction) (*Credential, error) {
-			if err := signalErr(interaction.Signal); err != nil {
-				return nil, err
-			}
-			key, err := interaction.Prompt(map[string]any{"type": "secret", "message": "Enter " + name})
-			if err != nil {
-				return nil, err
-			}
-			if err := signalErr(interaction.Signal); err != nil {
-				return nil, err
-			}
-			return NewCredential("type", "api_key", "key", key), nil
-		},
 		Resolve: func(input APIKeyAuthInput) (*AuthResult, error) {
 			if err := signalErr(input.Signal); err != nil {
 				return nil, err

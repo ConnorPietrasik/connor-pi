@@ -256,7 +256,7 @@ func (m *ModelSelectorComponent) hintLine() string {
 // warningLine is the header shown instead of the scope rows when no scoped
 // models exist. Mirrors upstream model-selector.ts constructor hint text.
 func (m *ModelSelectorComponent) warningLine() string {
-	return fg(ActiveTheme().Warning, "Only showing models from configured providers. Use /login to add providers.")
+	return fg(ActiveTheme().Warning, "Only showing models from configured providers. Set an API key to add more.")
 }
 
 // Done / Cancelled / SelectedFQ: modal contract.

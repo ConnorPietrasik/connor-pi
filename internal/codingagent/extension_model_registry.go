@@ -295,21 +295,9 @@ func configuredRequestAuthStatus(value string, fromExtension bool) ai.AuthStatus
 	return ai.AuthStatus{Configured: true, Source: ai.AuthSourceModelsJSONKey}
 }
 
-// usingOAuth mirrors upstream ModelRuntime.isUsingOAuth: the provider's
-// configured auth is a stored OAuth credential.
-func (r *ModelRegistry) usingOAuth(providerID string) bool {
-	r.mu.RLock()
-	native, ok := r.native[providerID]
-	r.mu.RUnlock()
-	if ok {
-		return native.check != nil && native.check.Type == ai.CredentialOAuth
-	}
-	if _, ok := r.RuntimeAPIKey(providerID); ok {
-		return false
-	}
-	credential, ok := r.storedCredential(providerID)
-	return ok && credential.Type == ai.CredentialOAuth
-}
+// usingOAuth mirrors upstream ModelRuntime.isUsingOAuth. No provider
+// authenticates by OAuth any more, so it is always false.
+func (r *ModelRegistry) usingOAuth(providerID string) bool { return false }
 
 // ExtensionProviderAuth mirrors upstream ModelRuntime.getAuth(provider): the
 // provider's request auth, or nil when it has none.

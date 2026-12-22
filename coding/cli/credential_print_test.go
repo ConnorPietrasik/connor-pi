@@ -25,7 +25,7 @@ func TestCredentialPrintReportsUnknownAuthOptionsLikePackageCommands(t *testing.
 	if !strings.Contains(stderr.String(), `Unknown option --`+misspelledCredentialsFlag+` for "auth check".`) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
-	if !strings.Contains(stderr.String(), `Use "pig --help" or "pig auth check --provider <provider> [--json] [--credentials] [--no-refresh]".`) {
+	if !strings.Contains(stderr.String(), `Use "pig --help" or "pig auth check --provider <provider> [--json] [--credentials]".`) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 	if code != 1 || stdout.Len() != 0 {
@@ -33,31 +33,6 @@ func TestCredentialPrintReportsUnknownAuthOptionsLikePackageCommands(t *testing.
 	}
 }
 
-func TestParseAuthCommandMinExpiryUnits(t *testing.T) {
-	cases := map[string]float64{"250ms": 250, "45s": 45_000, "30m": 1_800_000, "1h": 3_600_000, "2H": 7_200_000, "5M": 18_000_000}
-	for value, want := range cases {
-		command, err := ParseAuthCommand([]string{"auth", "print-bearer-token", "--min-expiry", value})
-		if err != nil || command.MinExpiryMs == nil || *command.MinExpiryMs != want {
-			t.Fatalf("--min-expiry %s = %+v, %v; want %g", value, command, err, want)
-		}
-	}
-	for _, value := range []string{"", "30", "1d", "-5m", "1.5h"} {
-		args := []string{"auth", "print-bearer-token", "--min-expiry"}
-		if value != "" {
-			args = append(args, value)
-		}
-		if _, err := ParseAuthCommand(args); err == nil || err.Error() != "--min-expiry must use a duration such as 30m or 1h" {
-			t.Fatalf("--min-expiry %q error = %v", value, err)
-		}
-	}
-	if _, err := ParseAuthCommand([]string{"auth", "print-api-key", "--json"}); err == nil || err.Error() != "--json is only supported by auth check" {
-		t.Fatalf("--json on print-api-key = %v", err)
-	}
-	if _, err := ParseAuthCommand([]string{"auth"}); err == nil ||
-		err.Error() != `Unknown auth command "". Use "pig auth login", "pig auth logout", "pig auth print-api-key", "pig auth print-bearer-token", or "pig auth check".` {
-		t.Fatalf("bare auth parse = %v", err)
-	}
-}
 
 func TestGetAuthCredentialExtractsOnlyBearerTokens(t *testing.T) {
 	cases := []struct {
@@ -113,11 +88,3 @@ func TestAuthCheckWithModelsJSONProvider(t *testing.T) {
 	}
 }
 
-func TestParseAuthCommandLargeMinimumExpiry(t *testing.T) {
-	for _, value := range []string{"9223372036854775807h", "9223372036854775808ms", strings.Repeat("9", 400) + "h"} {
-		command, err := ParseAuthCommand([]string{"auth", "print-bearer-token", "--min-expiry", value})
-		if err != nil || command.MinExpiryMs == nil || float64(*command.MinExpiryMs) < 9e18 {
-			t.Fatalf("large upstream duration %s overflowed or was rejected: %+v, %v", value, command, err)
-		}
-	}
-}

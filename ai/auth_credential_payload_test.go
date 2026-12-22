@@ -65,7 +65,6 @@ func TestCredentialCustomJSONRetainsUTF16Payload(t *testing.T) {
 	}
 	for _, credential := range []Credential{
 		{Type: CredentialAPIKey, Key: "raw-" + high, Env: map[string]string{high: low, "\ufffd": "replacement"}, Extra: extra},
-		{Type: CredentialOAuth, Access: high, Refresh: low, ProjectID: "project-" + high, AccountID: "account-" + low, EnterpriseDomain: high + ".example", Scope: low, Extra: extra},
 	} {
 		t.Run(string(credential.Type), func(t *testing.T) {
 			// The standard outer codec must respect the custom lossless Credential marshaler and unmarshaler.

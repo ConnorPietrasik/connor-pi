@@ -56,7 +56,7 @@ func TestReadOnlyAuthStorageDoesNotCreateFilesOrRunCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Pi's Object.entries retains the file's cmd, env, codex order.
-	want := []CredentialInfo{{"cmd", CredentialAPIKey}, {"env", CredentialAPIKey}, {"codex", CredentialOAuth}}
+	want := []CredentialInfo{{"cmd", CredentialAPIKey}, {"env", CredentialAPIKey}, {"codex", CredentialType("oauth")}}
 	if len(infos) != len(want) {
 		t.Fatalf("List = %+v", infos)
 	}
@@ -120,13 +120,13 @@ func TestAuthStorageModifyIsTheCredentialWritePath(t *testing.T) {
 		if current != nil {
 			t.Fatalf("Modify saw %+v for a missing provider", current)
 		}
-		return &Credential{Type: CredentialOAuth, Access: "fresh", Refresh: "r", Expires: 42}, nil
+		return &Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"fresh"`), "refresh": json.RawMessage(`"r"`), "expires": json.RawMessage("42")}}, nil
 	})
-	if err != nil || written.Access != "fresh" {
+	if err != nil || string(written.Extra["access"]) != `"fresh"` {
 		t.Fatalf("Modify(write) = %+v, %v", written, err)
 	}
 	raw, ok, err := store.GetRaw("codex")
-	if err != nil || !ok || raw.Access != "fresh" || raw.Expires != 42 {
+	if err != nil || !ok || string(raw.Extra["access"]) != `"fresh"` || string(raw.Extra["expires"]) != "42" {
 		t.Fatalf("persisted = %+v, %v, %v", raw, ok, err)
 	}
 	failure := errors.New("refresh failed")
@@ -176,8 +176,8 @@ func TestInMemoryAuthStorageCredentialIsolation(t *testing.T) {
 		run  func(*Credential)
 	}{
 		{"env", func(c *Credential) { c.Env["REGION"] = "changed" }},
-		{"availableModelIds", func(c *Credential) { c.AvailableModelIDs[2] = 'X' }},
-		{"gatewayConfig", func(c *Credential) { c.GatewayConfig[11] = '9' }},
+		{"availableModelIds", func(c *Credential) { c.Extra["availableModelIds"][2] = 'X' }},
+		{"gatewayConfig", func(c *Credential) { c.Extra["gatewayConfig"][11] = '9' }},
 		{"extra value", func(c *Credential) { c.Extra["custom"][9] = '9' }},
 		{"extra map", func(c *Credential) { c.Extra["new"] = json.RawMessage(`true`) }},
 	}
@@ -223,8 +223,8 @@ func TestInMemoryAuthStorageCredentialIsolation(t *testing.T) {
 					}
 				case "write input", "write result":
 					next := isolationCredential()
-					next.Access = "committed"
-					want.Access = "committed"
+					next.Extra["access"] = json.RawMessage(`"committed"`)
+					want.Extra["access"] = json.RawMessage(`"committed"`)
 					got, err := store.Modify(t.Context(), "oauth", func(*Credential) (*Credential, error) { return &next, nil })
 					if err != nil || !reflect.DeepEqual(got, &want) {
 						t.Fatalf("Modify = %#v, %v; want %#v", got, err, want)
@@ -244,18 +244,21 @@ func TestInMemoryAuthStorageCredentialIsolation(t *testing.T) {
 
 func isolationCredential() Credential {
 	return Credential{
-		Type: CredentialOAuth, Access: "expired", Refresh: "refresh-token",
-		Env:               map[string]string{"REGION": "eu"},
-		AvailableModelIDs: json.RawMessage(`["model"]`),
-		GatewayConfig:     json.RawMessage(`{"version":1,"models":[]}`),
-		Extra:             map[string]json.RawMessage{"custom": json.RawMessage(`{"value":1}`)},
+		Type: CredentialType("oauth"),
+		Env:  map[string]string{"REGION": "eu"},
+		Extra: map[string]json.RawMessage{
+			"access":            json.RawMessage(`"expired"`),
+			"refresh":           json.RawMessage(`"refresh-token"`),
+			"availableModelIds": json.RawMessage(`["model"]`),
+			"gatewayConfig":     json.RawMessage(`{"version":1,"models":[]}`),
+			"custom":            json.RawMessage(`{"value":1}`),
+		},
 	}
 }
 
 func TestCloneCredentialPreservesEmptyFields(t *testing.T) {
 	for _, want := range []Credential{{}, {
 		Env: map[string]string{}, Extra: map[string]json.RawMessage{"empty": {}},
-		AvailableModelIDs: json.RawMessage{}, GatewayConfig: json.RawMessage{},
 	}} {
 		if got := cloneCredential(want); !reflect.DeepEqual(got, want) {
 			t.Fatalf("clone = %#v, want %#v", got, want)

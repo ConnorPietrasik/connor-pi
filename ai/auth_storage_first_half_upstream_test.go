@@ -1,6 +1,8 @@
 package ai
 
 import (
+	"strconv"
+	"encoding/json"
 	"context"
 	"fmt"
 	"os"
@@ -42,8 +44,8 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 		authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "command-key"})
 	})
 	// Pi :46.
-	t.Run("returns OAuth credentials unchanged", func(t *testing.T) {
-		credential := Credential{Type: CredentialOAuth, Access: "access-token", Refresh: "refresh-token", Expires: time.Now().Add(time.Minute).UnixMilli()}
+	t.Run("returns a legacy oauth entry unchanged", func(t *testing.T) {
+		credential := Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access-token"`), "refresh": json.RawMessage(`"refresh-token"`), "expires": json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))}}
 		store := NewInMemoryAuthStorage(map[string]Credential{"anthropic": credential})
 		authReloadRead(t, store, "anthropic", &credential)
 	})

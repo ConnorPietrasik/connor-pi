@@ -8,23 +8,19 @@ import (
 
 const unknownProvider = "unknown"
 
-// ProviderLoginHelp mirrors upstream auth-guidance.ts.
-// pig additive (D92): a stripped /login leaves its sentence out.
-func ProviderLoginHelp() string {
-	var help []string
-	if !pigstrip.Has(pigstrip.ListCommands, "/login") {
-		help = append(help, "Use /login to log into a provider via OAuth or API key.")
-	}
-	return strings.Join(help, " ")
+// ProviderAuthHelp points at the ways to give a provider an API key: a
+// models.json provider, an environment variable, or an auth.json entry.
+func ProviderAuthHelp() string {
+	return "Set an API key for the provider in models.json, an environment variable, or auth.json."
 }
 
 func FormatNoModelsAvailableMessage() string {
-	return strings.TrimSuffix("No models available. "+ProviderLoginHelp(), " ")
+	return strings.TrimSuffix("No models available. "+ProviderAuthHelp(), " ")
 }
 
 func FormatNoModelSelectedMessage() string {
 	parts := []string{"No model selected."}
-	if help := ProviderLoginHelp(); help != "" {
+	if help := ProviderAuthHelp(); help != "" {
 		parts = append(parts, help)
 	}
 	// pig additive (D92): a stripped /model is not suggested.
@@ -39,5 +35,5 @@ func FormatNoAPIKeyFoundMessage(provider string) string {
 	if providerDisplay == "" || providerDisplay == unknownProvider {
 		providerDisplay = "the selected model"
 	}
-	return strings.TrimSuffix("No API key found for "+providerDisplay+".\n\n"+ProviderLoginHelp(), "\n\n")
+	return strings.TrimSuffix("No API key found for "+providerDisplay+".\n\n"+ProviderAuthHelp(), "\n\n")
 }

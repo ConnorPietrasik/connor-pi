@@ -26,8 +26,8 @@ type ModelsProvider struct {
 	GetModels     func() ([]*Model, error)
 	RefreshModels func(RefreshModelsContext) error
 	// RefreshModelsAuth is what the network phase of RefreshModels needs. The default, RefreshModelsAuthCredential, receives the effective
-	// credential, so an expired OAuth token is refreshed first. RefreshModelsAuthConfigured is for catalogs served by a source other than the
-	// provider, such as pi.dev: the phase still runs only when the provider is configured, but OAuth is never refreshed for it and
+	// credential. RefreshModelsAuthConfigured is for catalogs served by a source other than the
+	// provider, such as pi.dev: the phase still runs only when the provider is configured, and
 	// RefreshModelsContext.Credential is nil.
 	RefreshModelsAuth RefreshModelsAuthMode
 	FilterModels      func([]*Model, *Credential) []*Model

@@ -1,6 +1,8 @@
 package ai
 
 import (
+	"strconv"
+	"encoding/json"
 	"context"
 	"errors"
 	"reflect"
@@ -18,12 +20,12 @@ func TestModelsRuntimeCredentialsUpstream(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := credentials.Modify(t.Context(), "oauth-provider", func(*Credential) (*Credential, error) {
-			return &Credential{Type: CredentialOAuth, Access: "access", Refresh: "refresh", Expires: time.Now().Add(time.Minute).UnixMilli()}, nil
+			return &Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access"`), "refresh": json.RawMessage(`"refresh"`), "expires": json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))}}, nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 		got, err := credentials.List(t.Context())
-		want := []CredentialInfo{{ProviderID: "api-provider", Type: CredentialAPIKey}, {ProviderID: "oauth-provider", Type: CredentialOAuth}}
+		want := []CredentialInfo{{ProviderID: "api-provider", Type: CredentialAPIKey}, {ProviderID: "oauth-provider", Type: CredentialType("oauth")}}
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("metadata=%v, err=%v", got, err)
 		}

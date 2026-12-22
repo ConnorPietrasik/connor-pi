@@ -102,7 +102,7 @@ const CreateOption = "Create your own..."
 const CreateHint = "To create your own sprite: log in with /login and pick a model with /model, then run /sprite create and describe your pig. PiG writes a sprite extension and loads it with /reload."
 
 // CreateNeedsModel is what `/sprite create` shows when no model is selected.
-const CreateNeedsModel = "Designing a sprite needs a working model. Run /login to log into a provider, select a model with /model, then run /sprite create."
+const CreateNeedsModel = "Designing a sprite needs a working model. Configure a model with an API key, select a model with /model, then run /sprite create."
 
 // createSprite starts a guided turn in which the model designs a sprite with the user and writes an extension that
 // registers it with registerSprite. Without a model it explains how to get one.

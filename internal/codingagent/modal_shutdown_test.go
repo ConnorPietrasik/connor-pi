@@ -14,7 +14,7 @@ import (
 // Pi 0.87.1 interactive-mode.ts:4138-4157,4231-4246 shuts down independently of selector focus.
 func TestModalSelectorsReleaseOnShutdown(t *testing.T) {
 	for _, action := range []string{"signal", "cancel", "request", "input-error"} {
-		for _, selector := range []string{"scoped-models", "settings", "model", "login", "api-key", "component", "custom"} {
+		for _, selector := range []string{"scoped-models", "settings", "model", "component", "custom"} {
 			t.Run(selector+"/"+action, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
 					m, _ := newExtensionDialogProbe(t)
@@ -37,10 +37,6 @@ func TestModalSelectorsReleaseOnShutdown(t *testing.T) {
 							})
 						case "model":
 							m.runModelSelectorInput(ctx, tui.NewStaticModelSelectorComponent("Model", nil, nil, ""))
-						case "login":
-							m.runEditorSlotLoginDialog(tui.NewLoginDialogComponent(nil, "Provider", nil, ""), nil)
-						case "api-key":
-							_ = m.runAPIKeyLogin(tui.OAuthProvider{ID: "openai", Name: "OpenAI"})
 						case "custom":
 							m.runEditorSlotCustom(tui.NewSettingsList(nil, 10, tui.GetSettingsListTheme(), nil, nil, tui.SettingsListOptions{EnableSearch: true}), nil, nil, customDone)
 						case "component":

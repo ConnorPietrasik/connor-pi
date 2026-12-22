@@ -34,9 +34,9 @@ func createAuthTestRuntime(t *testing.T, credentials ai.CredentialStore, refresh
 	return runtime
 }
 
-func checkAuthArgs(t *testing.T, runtime *codingagent.RequestAuthRuntime, refresh bool, args ...string) AuthCheckResult {
+func checkAuthArgs(t *testing.T, runtime *codingagent.RequestAuthRuntime, args ...string) AuthCheckResult {
 	t.Helper()
-	result, err := CheckProviderAuth(context.Background(), parseArgs(args), args, runtime, refresh)
+	result, err := CheckProviderAuth(context.Background(), parseArgs(args), args, runtime)
 	if err != nil {
 		t.Fatalf("CheckProviderAuth(%v) error: %v", args, err)
 	}
@@ -46,14 +46,14 @@ func checkAuthArgs(t *testing.T, runtime *codingagent.RequestAuthRuntime, refres
 func TestAuthCheckReportsUnknownProviderAsNotReady(t *testing.T) {
 	isolateAuthEnv(t)
 	runtime := createAuthTestRuntime(t, ai.NewInMemoryAuthStorage(nil), false)
-	got := checkAuthArgs(t, runtime, false, "--provider", "not-installed")
+	got := checkAuthArgs(t, runtime, "--provider", "not-installed")
 	want := AuthCheckResult{Status: AuthCheckNotReady, Provider: "not-installed", Reason: AuthCheckProviderNotFound}
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
 
-func TestAuthCheckAcceptsJSONCredentialsAndNoRefresh(t *testing.T) {
+func TestAuthCheckAcceptsJSONCredentials(t *testing.T) {
 	got, err := ParseAuthCommand([]string{"auth", "check", "--provider", "openai"})
 	if err != nil {
 		t.Fatal(err)
@@ -62,11 +62,11 @@ func TestAuthCheckAcceptsJSONCredentialsAndNoRefresh(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
-	got, err = ParseAuthCommand([]string{"auth", "check", "--json", "--credentials", "--no-refresh", "--provider", "openai"})
+	got, err = ParseAuthCommand([]string{"auth", "check", "--json", "--credentials", "--provider", "openai"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = &AuthCommand{Kind: AuthCommandCheck, Args: []string{"--provider", "openai"}, JSON: true, Credentials: true, NoRefresh: true}
+	want = &AuthCommand{Kind: AuthCommandCheck, Args: []string{"--provider", "openai"}, JSON: true, Credentials: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}

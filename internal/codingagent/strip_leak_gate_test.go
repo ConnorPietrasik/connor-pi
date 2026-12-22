@@ -73,7 +73,7 @@ func leakSurfaces() []leakSurface {
 		{name: "argument completion", lists: all, render: func(t *testing.T) string {
 			m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: NewModelRegistry(t.TempDir())})
 			var out []string
-			for _, items := range [][]tui.AutocompleteItem{m.loginArgCompletions(""), m.modelArgCompletions(""), m.thinkingArgCompletions("")} {
+			for _, items := range [][]tui.AutocompleteItem{m.modelArgCompletions(""), m.thinkingArgCompletions("")} {
 				for _, item := range items {
 					out = append(out, item.Value+" "+item.Label+" "+item.Description)
 				}
@@ -84,19 +84,6 @@ func leakSurfaces() []leakSurface {
 			var out []string
 			for _, item := range NewSettingsSelectorComponent(SettingsConfig{}, SettingsCallbacks{}).GetSettingsList().Items() {
 				out = append(out, item.Label+" | "+item.Description+" | "+strings.Join(item.Values, ","))
-			}
-			return strings.Join(out, "\n")
-		}},
-		{name: "/login providers", lists: all, render: func(t *testing.T) string {
-			registry, _, _ := modelsJSONTestRegistry(t, `{"providers":{"openai":{"baseUrl":"https://one.invalid","api":"openai-completions"},"anthropic":{"baseUrl":"https://two.invalid","api":"openai-completions"}}}`, nil)
-			m := NewInteractiveMode(nil, InteractiveModeOptions{AgentDir: t.TempDir(), ModelRegistry: registry})
-			var out []string
-			for _, provider := range m.getLoginProviderOptions(false) {
-				methodName := ""
-				if provider.Method != nil {
-					methodName = provider.Method.AuthMethodName()
-				}
-				out = append(out, provider.ID+" "+provider.Name+" "+methodName)
 			}
 			return strings.Join(out, "\n")
 		}},

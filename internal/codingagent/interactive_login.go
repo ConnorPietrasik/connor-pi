@@ -5,8 +5,6 @@ package codingagent
 import (
 	"context"
 	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -71,11 +69,6 @@ func sortAuthProviders(providers []tui.OAuthProvider) {
 	})
 }
 
-func (m *InteractiveMode) getLoginProviderOptions(includeStatus ...bool) []tui.OAuthProvider {
-	providers := m.oauthProviderList("login", includeStatus...)
-	sortAuthProviders(providers)
-	return providers
-}
 
 type loginProviderCompletionOption struct {
 	id, name  string
@@ -84,63 +77,5 @@ type loginProviderCompletionOption struct {
 	subscription []bool
 }
 
-func (m *InteractiveMode) loginArgCompletions(prefix string) []tui.AutocompleteItem {
-	var providers []loginProviderCompletionOption
-	for _, option := range m.getLoginProviderOptions(false) {
-		index := slices.IndexFunc(providers, func(p loginProviderCompletionOption) bool { return p.id == option.ID })
-		if index < 0 {
-			providers = append(providers, loginProviderCompletionOption{id: option.ID, name: option.Name, authTypes: []string{option.AuthType}, subscription: authSubscriptionArg(option.Subscription)})
-			continue
-		}
-		if !slices.Contains(providers[index].authTypes, option.AuthType) {
-			providers[index].authTypes = append(providers[index].authTypes, option.AuthType)
-			slices.SortFunc(providers[index].authTypes, func(a, b string) int {
-				if a == b {
-					return 0
-				}
-				if a == "oauth" {
-					return -1
-				}
-				return 1
-			})
-		}
-	}
-	filtered := tui.FuzzyFilter(providers, prefix, func(p loginProviderCompletionOption) string {
-		authTypes := make([]string, len(p.authTypes))
-		for i, kind := range p.authTypes {
-			authTypes[i] = kind + " " + tui.FormatAuthSelectorProviderType(kind, p.subscription...)
-		}
-		return p.id + " " + p.name + " " + strings.Join(authTypes, " ")
-	})
-	var out []tui.AutocompleteItem
-	for _, p := range filtered {
-		kinds := make([]string, len(p.authTypes))
-		for i, kind := range p.authTypes {
-			kinds[i] = tui.FormatAuthSelectorProviderType(kind, p.subscription...)
-		}
-		description := strings.Join(kinds, "/")
-		if p.name != p.id {
-			description = p.name + " · " + description
-		}
-		out = append(out, tui.AutocompleteItem{Value: p.id, Label: p.id, Description: description})
-	}
-	return out
-}
 
-// showLoginAuthTypeSelector offers the API-key login, the only method.
-func (m *InteractiveMode) showLoginAuthTypeSelector(providers []tui.OAuthProvider) (string, bool) {
-	title := "Select authentication method:"
-	if len(providers) > 0 {
-		title = "Select authentication method for " + providers[0].Name + ":"
-	}
-	_, ok := m.runEditorSlotExtensionSelector(tui.NewExtensionSelectorComponent(title, []string{"Sign in with an API key"}, nil, nil))
-	return "api_key", ok
-}
 
-// loginContext retains the owning interactive lifetime for all login work.
-func (m *InteractiveMode) loginContext() context.Context {
-	if m.runCtx != nil {
-		return m.runCtx
-	}
-	return context.Background()
-}

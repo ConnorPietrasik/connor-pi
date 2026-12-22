@@ -1,6 +1,8 @@
 package ai
 
 import (
+	"strconv"
+	"encoding/json"
 	"bytes"
 	"context"
 	"os"
@@ -42,10 +44,10 @@ var credentialShapes = []credentialShape{
 		name:     "oauth refresh",
 		provider: fixtureExpiredOAuth,
 		rotate: func(c Credential) Credential {
-			c.Access, c.Refresh = "access-rotated", "refresh-rotated"
+			c.Extra["access"], c.Extra["refresh"] = json.RawMessage(`"access-rotated"`), json.RawMessage(`"refresh-rotated"`)
 			return c
 		},
-		rotated: func(c Credential) bool { return c.Access == "access-rotated" && c.Refresh == "refresh-rotated" },
+		rotated: func(c Credential) bool { return string(c.Extra["access"]) == `"access-rotated"` && string(c.Extra["refresh"]) == `"refresh-rotated"` },
 	},
 	{
 		name:     "api key replaced",
@@ -78,12 +80,11 @@ func seedCredentialFixture(t *testing.T, path string) {
 	}
 	soon := time.Now().Add(time.Hour).UnixMilli()
 	for _, id := range fixtureLiveOAuth {
-		if err := store.Set(id, Credential{Type: CredentialOAuth, Access: "access-" + id, Refresh: "refresh-" + id, Expires: soon}); err != nil {
+		if err := store.Set(id, Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(strconv.Quote("access-" + id)), "refresh": json.RawMessage(strconv.Quote("refresh-" + id)), "expires": json.RawMessage(strconv.FormatInt(soon, 10))}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// An expired credential: the one a model switch refreshes.
-	if err := store.Set(fixtureExpiredOAuth, Credential{Type: CredentialOAuth, Access: "access-old", Refresh: "refresh-old", Expires: time.Now().Add(-time.Second).UnixMilli()}); err != nil {
+	if err := store.Set(fixtureExpiredOAuth, Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access-old"`), "refresh": json.RawMessage(`"refresh-old"`), "expires": json.RawMessage(strconv.FormatInt(time.Now().Add(-time.Second).UnixMilli(), 10))}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range fixtureAPIKeys {

@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"encoding/json"
 	"context"
 	"errors"
 	"slices"
@@ -33,9 +34,9 @@ func TestInMemoryCredentialStoreListsProvidersInInsertionOrder(t *testing.T) {
 		t.Fatalf("empty store lists %v, %v", infos, err)
 	}
 	storeCredential(t, store, "b", Credential{Type: CredentialAPIKey, Key: "1"})
-	storeCredential(t, store, "a", Credential{Type: CredentialOAuth, Access: "x"})
+	storeCredential(t, store, "a", Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"x"`)}})
 	storeCredential(t, store, "c", Credential{Type: CredentialAPIKey, Key: "2"})
-	storeCredential(t, store, "b", Credential{Type: CredentialOAuth, Access: "y"}) // an existing key keeps its place
+	storeCredential(t, store, "b", Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"y"`)}}) // an existing key keeps its place
 	infos, err := store.List(ctx)
 	if want := []string{"b:oauth", "a:oauth", "c:api_key"}; err != nil || !slices.Equal(credentialKinds(infos), want) {
 		t.Fatalf("list = %v, %v, want %v", credentialKinds(infos), err, want)

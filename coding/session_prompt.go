@@ -256,9 +256,6 @@ func (s *Session) ValidatePromptModelAuth(ctx context.Context) error {
 			return err
 		}
 		if check == nil {
-			if s.modelRuntime.IsUsingOAuth(provider) {
-				return errors.New(`Authentication failed for "` + provider + `". Credentials may have expired or network is unavailable. Run '/login ` + provider + `' to re-authenticate.`)
-			}
 			return errors.New(icodingagent.FormatNoAPIKeyFoundMessage(provider))
 		}
 	}

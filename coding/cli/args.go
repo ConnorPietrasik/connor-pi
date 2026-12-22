@@ -444,8 +444,6 @@ var upstreamHelp string
 // pigCommands are PiG's additive top-level commands. Pi's own commands are in
 // upstreamHelp.
 const pigCommands = `PiG Commands:
-  pig login [provider]          Sign in to a provider
-  pig logout [provider]         Sign out of a provider
   pig package <command>         List, validate, and publish Packages
   pig extension init <path>     Create a Go, Python, Rust, or Lisp extension
   pig extension upgrade         Rewrite Go extensions written for an older SDK

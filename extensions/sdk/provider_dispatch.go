@@ -100,15 +100,6 @@ func (e *Extension) dispatchProviderObject(ctx Context, req *requestMsg) (any, e
 			return providerCallbackValue[bool](ctx, req.Tool, "fileExists", map[string]string{"path": path})
 		},
 	}}
-	interaction := AuthInteraction{Signal: ctx.ctx,
-		Prompt: func(prompt map[string]any) (string, error) {
-			return providerCallbackValue[string](ctx, req.Tool, "prompt", map[string]any{"prompt": prompt})
-		},
-		Notify: func(event map[string]any) error {
-			_, err := providerCallbackValue[any](ctx, req.Tool, "notify", map[string]any{"event": event})
-			return err
-		},
-	}
 	switch request.Method {
 	case "getModels", "getAllModels":
 		get := provider.GetModels
@@ -147,24 +138,6 @@ func (e *Extension) dispatchProviderObject(ctx Context, req *requestMsg) (any, e
 		return provider.Auth.APIKey.Check(input)
 	case "auth.apiKey.resolve":
 		return provider.Auth.APIKey.Resolve(input)
-	case "auth.apiKey.login":
-		return provider.Auth.APIKey.Login(interaction)
-	case "auth.oauth.login":
-		// The host lists the LoginOptions the app supplies; getDeviceId stays a call back to it.
-		options := LoginOptions{}
-		if name, ok := args.Options["agentName"].(string); ok {
-			options.AgentName = &name
-		}
-		if offered, _ := args.Options["getDeviceId"].(bool); offered {
-			options.GetDeviceID = func() (string, error) {
-				return providerCallbackValue[string](ctx, req.Tool, "getDeviceId", map[string]any{})
-			}
-		}
-		return provider.Auth.OAuth.Login(interaction, options)
-	case "auth.oauth.refresh":
-		return provider.Auth.OAuth.Refresh(args.Credential, ctx.ctx)
-	case "auth.oauth.toAuth":
-		return provider.Auth.OAuth.ToAuth(args.Credential)
 	case "refreshModels":
 		return nil, provider.RefreshModels(RefreshModelsContext{Credential: args.Credential, Stored: args.Stored, AllowNetwork: args.AllowNetwork, Force: args.Force, BaseURL: args.BaseURL, Signal: ctx.ctx,
 			Publish: e.refreshPublisher(ctx, req.Tool),

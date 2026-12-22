@@ -169,12 +169,12 @@ func (r *ModelRuntime) GetCompatibilityRequestConfig(model map[string]any) (map[
 	return graphMethodCall[map[string]any](r.object, "getCompatibilityRequestConfig", model)
 }
 
-// IsUsingOAuth reports whether provider's configured auth is OAuth.
+// IsUsingOAuth reports whether provider's configured auth is OAuth (always false).
 func (r *ModelRuntime) IsUsingOAuth(provider string) (bool, error) {
 	return graphMethodCall[bool](r.object, "isUsingOAuth", provider)
 }
 
-// IsUsingSubscription reports whether provider's configured auth is a subscription OAuth.
+// IsUsingSubscription reports whether provider's configured auth is a subscription OAuth (always false).
 func (r *ModelRuntime) IsUsingSubscription(provider string) (bool, error) {
 	return graphMethodCall[bool](r.object, "isUsingSubscription", provider)
 }
@@ -216,42 +216,6 @@ func (r *ModelRuntime) ListCredentials() ([]CredentialInfo, error) {
 	return graphMethodAsync[[]CredentialInfo](r.object, "listCredentials")
 }
 
-// Login authenticates provider with the auth method of kind ("api_key" or "oauth"), asking the user through interaction (Prompt answers a login prompt, Notify receives a login event), and returns Pi's Credential. The interaction's Signal is not forwarded.
-func (r *ModelRuntime) Login(provider, kind string, interaction AuthInteraction, options *LoginOptions) (*Credential, error) {
-	if interaction.Prompt == nil {
-		return nil, errors.New("Login needs an interaction with a Prompt")
-	}
-	c := r.object.context
-	wire := map[string]any{"prompt": c.callbackID(func(args []json.RawMessage) (any, error) {
-		var prompt map[string]any
-		if len(args) > 0 {
-			if err := json.Unmarshal(args[0], &prompt); err != nil {
-				return nil, err
-			}
-		}
-		return interaction.Prompt(prompt)
-	})}
-	if interaction.Notify != nil {
-		wire["notify"] = c.callbackID(func(args []json.RawMessage) (any, error) {
-			var event map[string]any
-			if len(args) > 0 {
-				if err := json.Unmarshal(args[0], &event); err != nil {
-					return nil, err
-				}
-			}
-			return nil, interaction.Notify(event)
-		})
-	}
-	var loginOptions any
-	if options != nil {
-		wire := map[string]any{"agentName": options.AgentName}
-		if options.GetDeviceID != nil {
-			wire["getDeviceId"] = c.callbackID(func([]json.RawMessage) (any, error) { return options.GetDeviceID() })
-		}
-		loginOptions = wire
-	}
-	return graphMethodAsync[*Credential](r.object, "login", provider, kind, wire, loginOptions)
-}
 
 // Logout deletes the stored credential of provider.
 func (r *ModelRuntime) Logout(provider string) error {
@@ -259,7 +223,7 @@ func (r *ModelRuntime) Logout(provider string) error {
 	return err
 }
 
-// SettleCredentialWrites waits until the credential writes already in progress finish, such as an OAuth refresh a background catalog refresh started, so a process that exits next does not lose the rotated token (Pi's ModelRuntime.settleCredentialWrites). It waits only for writes started before the call, takes no cancellation of its own (Pi's takes no signal) and fails only when the host connection does.
+// SettleCredentialWrites waits until the credential writes already in progress finish, so a process that exits next does not lose them (Pi's ModelRuntime.settleCredentialWrites). It waits only for writes started before the call, takes no cancellation of its own (Pi's takes no signal) and fails only when the host connection does.
 func (r *ModelRuntime) SettleCredentialWrites() error {
 	_, err := graphMethodAsync[graphDone](r.object, "settleCredentialWrites")
 	return err

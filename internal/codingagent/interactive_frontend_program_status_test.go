@@ -138,14 +138,15 @@ func TestFrontendProgramStatusChild(t *testing.T) {
 	m.handleAgentEvent(agent.AgentStartEvent{})
 	m.handleAgentEvent(assistantEnd(ai.StopReasonStop, ""))
 	m.handleAgentEvent(agent.AgentSettledEvent{})
-	// An extension dialog, then a login, wait for the user.
+	// An extension dialog, then an auth wait, then a job-control stop.
 	ui := &ExtUIContext{m: m}
 	if _, err := runExtensionDialogProbe(t, m, func() (string, error) {
 		return ui.Select(context.Background(), "Pick one", []string{"a"}, extension.ExtensionUIDialogOptions{})
 	}, []string{"\r"}); err != nil {
 		t.Fatal(err)
 	}
-	m.reportLoginBlocked("Anthropic")()
+	m.programStatusReporter().SetBlocked("auth", &BlockedStatus{Kind: tui.ProgramStatusKindAuth, Message: "Log in to Anthropic"})
+	m.programStatusReporter().SetBlocked("auth", nil)
 	// A job-control stop and continuation, which leaves raw mode and enters
 	// it again.
 	ops := m.suspendOperations()

@@ -65,10 +65,6 @@ func (p *nativeProviderProxy) auth(ctx context.Context) ai.ProviderAuth {
 				return nativeObjectValue[*ai.AuthCheck](p, ctx, "auth.apiKey.check", map[string]any{"credential": input.Credential}, authContextCallback(input.Ctx))
 			}
 		}
-		// An API-key method without a login is ambient-only (auth/types.ts ApiKeyAuth.login).
-		if slices.Contains(p.declaration.Methods, "auth.apiKey.login") {
-			result.APIKey.Login = p.apiKeyLogin
-		}
 	}
 	return result
 }
@@ -113,14 +109,13 @@ func (p *nativeProviderProxy) checkAuth(ctx context.Context, credential *ai.Cred
 	return ai.CheckProviderAuth(ctx, p.declaration.ID, p.auth(ctx), &nativeCredentialSnapshot{value: credential, providerID: p.declaration.ID}, ai.DefaultProviderAuthContext())
 }
 
-// resolveAuth is Pi's resolveProviderAuth over the registry's credential store (auth/resolve.ts:46-117): the provider's callbacks (apiKey resolve and check, toAuth) get ctx, a runtime key is resolved before the stored credential is read, a still-valid credential takes no lock, and only an expiring OAuth credential's re-check and refresh run under the store's modify, with the fifteen-second refresh timeout and without ctx (refreshStoredOAuthCredential). A caller whose ctx ended returns at once; a refresh that has started finishes and is saved, and the store tracks it for the exit to wait for.
+// resolveAuth is Pi's resolveProviderAuth over the registry's credential store: the provider's apiKey resolve and check callbacks get ctx, and a runtime key is resolved before the stored credential is read.
 func (p *nativeProviderProxy) resolveAuth(ctx context.Context, credentials ai.CredentialStore, overrides ai.AuthResolutionOverrides) (*ai.AuthResult, error) {
 	return ai.ResolveProviderAuth(ctx, p.declaration.ID, p.auth(ctx), credentials, ai.DefaultProviderAuthContext(), overrides)
 }
 func (p *nativeProviderProxy) refreshCredential(ctx context.Context, credential *ai.Credential) (*ai.Credential, *ai.Credential, error) {
 	auth := p.auth(ctx)
-	if credential != nil && credential.Type == ai.CredentialOAuth {
-		// A stored OAuth credential has no handler any more: it is unconfigured.
+	if credential != nil && credential.Type != ai.CredentialAPIKey {
 		return nil, nil, nil
 	}
 	if auth.APIKey == nil {

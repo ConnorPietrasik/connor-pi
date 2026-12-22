@@ -16,7 +16,7 @@ type Provider struct {
 	Name    string
 	BaseURL *string
 	Headers map[string]string
-	// RefreshModelsAuth is Pi's Provider.refreshModelsAuth: "credential" (the default, also for empty) or "configured". With "configured" the network phase of a catalog refresh runs without the credential and no OAuth refresh happens first.
+	// RefreshModelsAuth is Pi's Provider.refreshModelsAuth: "credential" (the default, also for empty) or "configured". With "configured" the network phase of a catalog refresh runs without the credential.
 	// upstream: packages/ai/src/models.ts Provider.refreshModelsAuth
 	RefreshModelsAuth string
 	Auth              ProviderAuth
@@ -52,31 +52,11 @@ type ProviderStreamOptions struct {
 
 type ProviderAuth struct {
 	APIKey *APIKeyAuth
-	OAuth  *OAuthAuth
 }
 type APIKeyAuth struct {
 	Name    string
 	Check   func(APIKeyAuthInput) (*AuthCheck, error)
 	Resolve func(APIKeyAuthInput) (*AuthResult, error)
-	// Login returns the credential to store; auth.json keeps its key order.
-	Login func(AuthInteraction) (*Credential, error)
-}
-type OAuthAuth struct {
-	Name           string
-	IsSubscription *bool
-	LoginLabel     *string
-	// Login and Refresh return the credential to store; auth.json keeps its key order.
-	Login   func(AuthInteraction, LoginOptions) (*Credential, error)
-	Refresh func(*Credential, context.Context) (*Credential, error)
-	ToAuth  func(*Credential) (map[string]any, error)
-}
-
-// LoginOptions is Pi's LoginOptions (packages/ai/src/auth/types.ts:202-214), which the app passes to an OAuth login.
-type LoginOptions struct {
-	// GetDeviceID returns the stable ID of this app installation. Call it only when the flow needs it: the app creates the ID on first use. Nil means the app supplies none.
-	GetDeviceID func() (string, error)
-	// AgentName is the name the app introduces itself with during login; nil means the flow's own default.
-	AgentName *string
 }
 
 type AuthContext struct {
@@ -97,11 +77,6 @@ type AuthCheck struct {
 	Type   string  `json:"type"`
 	Source *string `json:"source,omitempty"`
 }
-type AuthInteraction struct {
-	Signal context.Context
-	Prompt func(map[string]any) (string, error)
-	Notify func(map[string]any) error
-}
 type ModelsPublication struct {
 	// Persist preserves omission (nil), deletion (JSON null), and an explicit catalog.
 	Persist json.RawMessage
@@ -119,13 +94,10 @@ type RefreshModelsContext struct {
 }
 
 type providerObjectAuthMethod struct {
-	Name           string  `json:"name"`
-	IsSubscription *bool   `json:"isSubscription,omitempty"`
-	LoginLabel     *string `json:"loginLabel,omitempty"`
+	Name string `json:"name"`
 }
 type providerObjectAuth struct {
 	APIKey *providerObjectAuthMethod `json:"apiKey,omitempty"`
-	OAuth  *providerObjectAuthMethod `json:"oauth,omitempty"`
 }
 type providerObjectDeclaration struct {
 	lease             *providerLease
@@ -139,7 +111,6 @@ type providerObjectDeclaration struct {
 	Auth              providerObjectAuth   `json:"auth"`
 	Models            []map[string]any     `json:"models"`
 	Methods           []string             `json:"methods"`
-	OAuth             *providerOAuthConfig `json:"oauth,omitempty"`
 }
 
 func providerDeclaration(provider *Provider, key string) (providerObjectDeclaration, error) {
@@ -178,17 +149,6 @@ func providerDeclaration(provider *Provider, key string) (providerObjectDeclarat
 		if auth.Check != nil {
 			decl.Methods = append(decl.Methods, "auth.apiKey.check")
 		}
-		if auth.Login != nil {
-			decl.Methods = append(decl.Methods, "auth.apiKey.login")
-		}
-	}
-	if auth := provider.Auth.OAuth; auth != nil {
-		if auth.Login == nil || auth.Refresh == nil || auth.ToAuth == nil {
-			return decl, errors.New("OAuth auth requires login, refresh and toAuth")
-		}
-		decl.Auth.OAuth = &providerObjectAuthMethod{Name: auth.Name, IsSubscription: auth.IsSubscription, LoginLabel: auth.LoginLabel}
-		decl.OAuth = &providerOAuthConfig{Name: auth.Name, IsSubscription: auth.IsSubscription != nil && *auth.IsSubscription, HasLogin: true, HasRefresh: true, HasGetAPIKey: true}
-		decl.Methods = append(decl.Methods, "auth.oauth.login", "auth.oauth.refresh", "auth.oauth.toAuth")
 	}
 	return decl, nil
 }

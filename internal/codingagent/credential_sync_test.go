@@ -87,29 +87,6 @@ func TestLogoutReportsCredentialSynchronizationFailure(t *testing.T) {
 	}
 }
 
-// interactive-mode.ts:6199-6203: a synchronization failure after an API key login shows
-// "Saved API key for <name>, but local model state could not be synchronized: <message>".
-func TestAPIKeyLoginReportsCredentialSynchronizationFailure(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.runCtx = t.Context()
-	m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-	method := ai.EnvAPIKeyAuth("Sync probe token")
-	method.Login = func(_ context.Context, _ ai.AuthInteraction) (ai.Credential, error) {
-		return ai.Credential{Type: ai.CredentialAPIKey, Key: "sk-test"}, nil
-	}
-	if err := m.opts.ModelRegistry.RegisterNativeModelsProvider(&ai.ModelsProvider{ID: "synctest", Name: "Sync Test", Auth: ai.ProviderAuth{APIKey: method}, GetModels: func() ([]*ai.Model, error) { return nil, nil }}); err != nil {
-		t.Fatal(err)
-	}
-	m.opts.RequestAuthRuntime = syncRuntime(t, m.opts.AgentDir, "synctest", ai.NewInMemoryAuthStorage(nil))
-	if err := m.runAPIKeyLogin(tui.OAuthProvider{ID: "synctest", Name: "Sync Test", AuthType: "api_key"}); err != nil {
-		t.Fatal(err)
-	}
-	text := plainRender(m.chatContainer)
-	want := "Saved API key for Sync Test, but local model state could not be synchronized: Credential login committed for synctest, but local synchronization failed"
-	if !strings.Contains(text, want) || strings.Contains(text, "Failed to save API key") {
-		t.Fatalf("transcript = %q, want %q", text, want)
-	}
-}
 
 // failingReadStore fails Read for one provider, as a stored credential whose value cannot be resolved does.
 type failingReadStore struct {
@@ -168,25 +145,4 @@ func TestSynchronizeCredentialStateLeavesProvidersForConcurrentAuthChecks(t *tes
 	wg.Wait()
 }
 
-// A login whose provider synchronizes completes normally (interactive-mode.ts:6191-6193): no synchronization error
-// from an unrelated provider's composition failure.
-func TestAPIKeyLoginCompletesWhenTheProviderSynchronizes(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.runCtx = t.Context()
-	m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-	method := ai.EnvAPIKeyAuth("Sync probe token")
-	method.Login = func(_ context.Context, _ ai.AuthInteraction) (ai.Credential, error) {
-		return ai.Credential{Type: ai.CredentialAPIKey, Key: "sk-test"}, nil
-	}
-	if err := m.opts.ModelRegistry.RegisterNativeModelsProvider(&ai.ModelsProvider{ID: "synctest", Name: "Sync Test", Auth: ai.ProviderAuth{APIKey: method}, GetModels: func() ([]*ai.Model, error) { return nil, nil }}); err != nil {
-		t.Fatal(err)
-	}
-	m.opts.RequestAuthRuntime = syncRuntime(t, m.opts.AgentDir, "myprov", ai.NewInMemoryAuthStorage(nil))
-	if err := m.runAPIKeyLogin(tui.OAuthProvider{ID: "synctest", Name: "Sync Test", AuthType: "api_key"}); err != nil {
-		t.Fatal(err)
-	}
-	if text := plainRender(m.chatContainer); strings.Contains(text, "could not be synchronized") || strings.Contains(text, "Failed to save API key") {
-		t.Fatalf("transcript = %q", text)
-	}
-}
 

@@ -86,7 +86,7 @@ func TestCredentialKindLabel(t *testing.T) {
 		want string
 	}{
 		{ai.Credential{Type: ai.CredentialAPIKey}, "api_key"},
-		{ai.Credential{Type: ai.CredentialOAuth}, "oauth"},
+		{ai.Credential{Type: ai.CredentialType("oauth")}, "oauth"},
 	}
 	for _, c := range cases {
 		got := credentialKindLabel(c.c)

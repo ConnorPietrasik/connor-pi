@@ -60,7 +60,7 @@ func TestModelsLogoutUsesCredentialStoreDeletion(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			stored := Credential{Type: CredentialOAuth, Access: "access", Refresh: "refresh", Expires: 123}
+			stored := Credential{Type: CredentialAPIKey, Key: "stored"}
 			other := Credential{Type: CredentialAPIKey, Key: "other"}
 			var store CredentialStore = file
 			if kind == "memory" {

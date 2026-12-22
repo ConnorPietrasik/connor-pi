@@ -53,7 +53,6 @@ func censusProbeSchema() map[string]any {
 const (
 	censusWireTable     = "TestToolLoneSurrogatesReachTheWireAsPi"
 	censusAuthFile      = "a credential or model record of a file on disk, not a provider request"
-	censusAuthPrompt    = "a prompt or event of a login flow, not a provider request"
 	censusClassifier    = "a classifier question, context or answer (ai/classifier*.go); no row of the provider tables holds one"
 	censusStreamEvent   = "an event of the assistant stream: written into RPC lines by the stringify encoder, not into a provider request"
 	censusSessionRecord = "a message as a session line and an RPC line hold it; TestCalledToolNameKeepsALoneSurrogateOfTheStream and parity scenario tools/34 write one"
@@ -114,9 +113,6 @@ var marshalerCensus = map[string]censusRow{
 	"ai.AssistantMessageDiagnostic": {other: "a diagnostic of an assistant message, as a session line holds it"},
 
 	"ai.authStorageData": {other: censusAuthFile}, "ai.Credential": {other: censusAuthFile}, "ai.ModelsStoreEntry": {other: censusAuthFile},
-	"ai.AuthDeviceCodeEvent": {other: censusAuthPrompt}, "ai.AuthInfoEvent": {other: censusAuthPrompt}, "ai.AuthManualCodePrompt": {other: censusAuthPrompt},
-	"ai.AuthProgressEvent": {other: censusAuthPrompt}, "ai.AuthSecretPrompt": {other: censusAuthPrompt}, "ai.AuthSelectPrompt": {other: censusAuthPrompt},
-	"ai.AuthTextPrompt": {other: censusAuthPrompt}, "ai.AuthURLEvent": {other: censusAuthPrompt},
 
 	"ai.ClassifierAnswers": {other: censusClassifier}, "ai.ClassifierBoolAnswer": {other: censusClassifier}, "ai.ClassifierBoolQuestion": {other: censusClassifier},
 	"ai.ClassifierChoiceAnswer": {other: censusClassifier}, "ai.ClassifierChoiceQuestion": {other: censusClassifier}, "ai.ClassifierContext": {other: censusClassifier},

@@ -146,24 +146,3 @@ func TestAssistantMessageEventVariantsMatchUpstreamShapes(t *testing.T) {
 
 // packages/ai/src/auth/types.ts AuthPrompt and AuthEvent: every variant emits its `type` literal first and exactly its
 // upstream property names.
-func TestAuthPromptAndEventVariantsMatchUpstreamShapes(t *testing.T) {
-	interval, expires := 5.0, 900.0
-	for _, tc := range []struct {
-		value any
-		want  string
-	}{
-		{AuthTextPrompt{Message: "m", Placeholder: "p"}, `{"type":"text","message":"m","placeholder":"p"}`},
-		{AuthSecretPrompt{Message: "m", Placeholder: "p"}, `{"type":"secret","message":"m","placeholder":"p"}`},
-		{AuthManualCodePrompt{Message: "m", Placeholder: "p"}, `{"type":"manual_code","message":"m","placeholder":"p"}`},
-		{AuthSelectPrompt{Message: "m", Options: []AuthSelectOption{{ID: "i", Label: "l", Description: "d"}}}, `{"type":"select","message":"m","options":[{"id":"i","label":"l","description":"d"}]}`},
-		{AuthInfoEvent{Message: "m", Links: []AuthInfoLink{{URL: "u", Label: "l"}}}, `{"type":"info","message":"m","links":[{"url":"u","label":"l"}]}`},
-		{AuthURLEvent{URL: "u", Instructions: "i"}, `{"type":"auth_url","url":"u","instructions":"i"}`},
-		{AuthDeviceCodeEvent{UserCode: "c", VerificationURI: "v", IntervalSeconds: &interval, ExpiresInSeconds: &expires}, `{"type":"device_code","userCode":"c","verificationUri":"v","intervalSeconds":5,"expiresInSeconds":900}`},
-		{AuthProgressEvent{Message: "m"}, `{"type":"progress","message":"m"}`},
-	} {
-		encoded, err := json.Marshal(tc.value)
-		if err != nil || string(encoded) != tc.want {
-			t.Errorf("%T: %s, %v; want %s", tc.value, encoded, err, tc.want)
-		}
-	}
-}

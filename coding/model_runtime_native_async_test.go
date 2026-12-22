@@ -2,61 +2,12 @@ package coding
 
 import (
 	"context"
-	"reflect"
 	"testing"
 	"testing/synctest"
 
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-func TestNativeOverlayRetainsLoginAndRuntimeAvailability(t *testing.T) {
-	services, _ := nativeCompatServices(t, `{"providers":{"native-overlay":{"baseUrl":"https://overlay.test"}}}`, nil)
-	model := nativeCompatModel("one", "native-overlay", "https://native.test")
-	provider := nativeCompatProvider(model)
-	provider.Auth.APIKey.Login = func(ctx context.Context, interaction ai.AuthInteraction) (ai.Credential, error) {
-		key, err := interaction.Prompt(ctx, ai.AuthSecretPrompt{Message: "native prompt"})
-		return ai.Credential{Type: ai.CredentialAPIKey, Key: key}, err
-	}
-	if err := services.ModelRuntime().RegisterNativeProvider(provider); err != nil {
-		t.Fatal(err)
-	}
-	called := false
-	_, err := services.ModelRuntime().Login(t.Context(), provider.ID, ai.CredentialAPIKey, ai.AuthInteraction{Prompt: func(_ context.Context, prompt ai.AuthPrompt) (string, error) {
-		called = true
-		if !reflect.DeepEqual(prompt, ai.AuthSecretPrompt{Message: "native prompt"}) {
-			t.Errorf("prompt=%+v", prompt)
-		}
-		return "secret", nil
-	}})
-	if err != nil || !called {
-		t.Fatalf("login called=%v err=%v", called, err)
-	}
-	if !services.Registry().ModelRegistry.HasConfiguredAuth(provider.ID) {
-		t.Fatal("native auth missing from cached availability")
-	}
-	found := false
-	for _, model := range services.Registry().RuntimeModels() {
-		if model.Provider == provider.ID && model.ID == "one" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("native model missing from interactive runtime snapshot")
-	}
-	entry, exists := services.Registry().Resolve(provider.ID, model.ID)
-	if !exists || entry.BaseURL != "https://overlay.test" {
-		t.Fatalf("native registry resolution = %+v, %v", entry, exists)
-	}
-	found = false
-	for _, entry := range services.Registry().GetAll() {
-		if entry.ProviderID() == provider.ID && entry.ID == model.ID {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("native model missing from full registry catalog")
-	}
-}
 
 func TestNativeRefreshCancellationRejectsLatePublication(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

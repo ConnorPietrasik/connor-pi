@@ -1,6 +1,6 @@
 package codingagent
 
-// Ports packages/coding-agent/src/modes/interactive/interactive-mode.ts (showOAuthSelector, showLoginDialog, updateAvailableProviderCount, footer wiring).
+// Ports packages/coding-agent/src/modes/interactive/interactive-mode.ts (footer wiring, logout).
 
 import (
 	"context"
@@ -8,12 +8,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/internal/nodespawn"
-	"github.com/Pi-in-Go/PiG/internal/sortx"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // catalogProviderName is the name of a catalog provider (providers/<id>.ts), or "" for a provider outside the catalog, whose name its registration or OAuth flow declares.
@@ -24,139 +21,11 @@ func catalogProviderName(id string) string {
 	return ""
 }
 
-// composedLoginProvider returns the request runtime's composition of a provider, or nil when the runtime does not compose it. Upstream lists login options from the runtime's providers (interactive-mode.ts:5712-5745), so the composition is the authority for the auth methods and name of a provider it composes.
-func (m *InteractiveMode) composedLoginProvider(id string) *RuntimeProvider {
-	runtime := m.opts.RequestAuthRuntime
-	if runtime == nil {
-		return nil
-	}
-	providers := runtime.GetProviders()
-	if index := slices.IndexFunc(providers, func(composed *RuntimeProvider) bool { return composed.ID == id }); index >= 0 {
-		return providers[index]
-	}
-	return nil
-}
-
-// oauthProviderList returns the API-key auth providers available to /login
-// and /logout. Every provider authenticates with an API key, so the list is
-// the composed providers (models.json and native registrations) that have an
-// API-key method.
-func (m *InteractiveMode) oauthProviderList(mode string, includeStatus ...bool) []tui.OAuthProvider {
-	if mode == "logout" {
-		providers, _ := m.getLogoutProviderOptions()
-		return providers
-	}
-	var ids []string
-	seen := make(map[string]bool)
-	add := func(id string) {
-		if id != "" && !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
-		}
-	}
-	if runtime := m.opts.RequestAuthRuntime; runtime != nil {
-		for _, composed := range runtime.GetProviders() {
-			add(composed.ID)
-		}
-	}
-	if registry := m.opts.ModelRegistry; registry != nil {
-		for _, id := range registry.GetRegisteredProviderIDs() {
-			add(id)
-		}
-		registry.mu.RLock()
-		if registry.config != nil {
-			for id := range registry.config.Providers {
-				add(id)
-			}
-		}
-		registry.mu.RUnlock()
-	}
-	var all []tui.OAuthProvider
-	for _, id := range ids {
-		if ai.ProviderStripped(id) {
-			continue
-		}
-		auth := m.providerAuth(id)
-		if auth.APIKey == nil {
-			continue
-		}
-		name := id
-		if composed := m.composedLoginProvider(id); composed != nil && composed.Name != "" {
-			name = composed.Name
-		}
-		if registry := m.opts.ModelRegistry; registry != nil {
-			if display := registry.GetProviderDisplayName(id); display != "" {
-				name = display
-			}
-		}
-		all = append(all, tui.OAuthProvider{ID: id, Name: name, AuthType: "api_key", Method: auth.APIKey})
-	}
-	all = m.withNativeAPIKeyProviders(all)
-	sortx.Func(all, func(a, b tui.OAuthProvider) int {
-		return strings.Compare(a.Name, b.Name)
-	})
-	if len(includeStatus) > 0 && !includeStatus[0] {
-		return all
-	}
-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
-	if err != nil {
-		return all
-	}
-	creds, err := auth.Load()
-	if err != nil {
-		return all
-	}
-	for i := range all {
-		if c, ok := creds[all[i].ID]; ok {
-			switch {
-			case m.opts.ModelRegistry != nil:
-				status := m.opts.ModelRegistry.GetProviderAuthStatus(all[i].ID)
-				all[i].Status = authSelectorStatus(status, false)
-			case c.Type == ai.CredentialAPIKey:
-				if !storedAPIKeyResolvesWithoutNewCommand(c.Key, c.Env) {
-					all[i].Status = tui.AuthSelectorStatusUnresolved()
-				} else {
-					all[i].Status = &ai.AuthCheck{Type: c.Type, Source: string(ai.AuthSourceStored)}
-				}
-			default:
-				all[i].Status = &ai.AuthCheck{Type: c.Type, Source: string(ai.AuthSourceStored)}
-			}
-		}
-		if all[i].Status == nil {
-			status := auth.GetAuthStatus(all[i].ID)
-			status.Configured = status.Source != ""
-			if m.opts.ModelRegistry != nil {
-				status = m.opts.ModelRegistry.GetProviderAuthStatus(all[i].ID)
-			}
-			all[i].Status = authSelectorStatus(status, false)
-		}
-	}
-	return all
-}
-
 func (m *InteractiveMode) maskSecretInput() bool {
 	if m.opts.SettingsManager != nil {
 		return m.opts.SettingsManager.Get().GetMaskSecretInput()
 	}
 	return m.opts.Settings.GetMaskSecretInput()
-}
-
-func (m *InteractiveMode) newLoginDialog(name string, cancel func(), titleOverride ...string) *tui.LoginDialogComponent {
-	dialog := tui.NewLoginDialogComponent(m.tuiInst, name, func(bool, string) {
-		if cancel != nil {
-			cancel()
-		}
-	}, "", titleOverride...)
-	dialog.SetMaskSecretInput(m.maskSecretInput())
-	dialog.SetCopyToClipboard(copyToClipboard, m.requestRender)
-	dialog.SetOpenBrowser(OpenBrowser)
-	return dialog
-}
-
-// reportLoginBlocked reports the login dialog as blocked on the user until the returned function runs (interactive-mode.ts:6321, :6334).
-func (m *InteractiveMode) reportLoginBlocked(providerName string) func() {
-	m.programStatusReporter().SetBlocked("login", &BlockedStatus{Kind: tui.ProgramStatusKindAuth, Message: "Log in to " + providerName})
-	return func() { m.programStatusReporter().SetBlocked("login", nil) }
 }
 
 // runOAuthLogout removes stored credentials for a provider.
@@ -189,7 +58,7 @@ func (m *InteractiveMode) runOAuthLogout(ctx context.Context, provider string) e
 		}
 	}
 	if !deleted {
-		m.showStatus(fmt.Sprintf("No credentials stored for %q. Use /login first.", provider))
+		m.showStatus(fmt.Sprintf("No credentials stored for %q.", provider))
 		return nil
 	}
 
@@ -246,11 +115,6 @@ func (m *InteractiveMode) newFooter() *FooterComponent {
 	return footer
 }
 
-// routedModelHandle is implemented by a session handle whose session can route a virtual model selection.
-type routedModelHandle interface {
-	RoutedModelSelection() *RoutedModelSelection
-}
-
 // SessionManager is the current session's log (AgentSession.sessionManager); the mode is the footer's session so that the footer follows a
 // Session replacement.
 func (m *InteractiveMode) SessionManager() *Session { return m.currentSession() }
@@ -272,40 +136,6 @@ func (m *InteractiveMode) footerUsageTotals() footerUsageTotals {
 	return session.FooterUsageTotals()
 }
 
-// notifyAuthDialog shows a login event in the dialog, as Pi's notifyAuthDialog does (interactive-mode.ts:6302-6313): an auth URL with its instructions, opened in the browser as Pi's showAuth does (login-dialog.ts:97-111); a device code and a waiting line; an info message with its links; a progress line.
-func notifyAuthDialog(dlg *tui.LoginDialogComponent, event ai.AuthEvent) {
-	switch e := event.(type) {
-	case ai.AuthURLEvent:
-		dlg.ShowAuth(e.URL, e.Instructions)
-		if target := tui.LoginBrowserTarget(e.URL); target != "" && !parityHarnessEnabled() {
-			_ = openBrowser(target)
-		}
-	case ai.AuthDeviceCodeEvent:
-		info := tui.OAuthDeviceCodeInfo{UserCode: e.UserCode, VerificationURI: e.VerificationURI, OpenBrowserOnConfirm: e.OpenBrowserOnConfirm, CopyCodeOnConfirm: e.CopyCodeOnConfirm}
-		if e.IntervalSeconds != nil {
-			info.IntervalSeconds = *e.IntervalSeconds
-		}
-		if e.ExpiresInSeconds != nil {
-			info.ExpiresInSeconds = *e.ExpiresInSeconds
-		}
-		showDeviceCode(dlg, info)
-	case ai.AuthInfoEvent:
-		links := make([]tui.AuthInfoLink, len(e.Links))
-		for i, link := range e.Links {
-			links[i] = tui.AuthInfoLink{Label: link.Label, URL: link.URL}
-		}
-		dlg.ShowInfo(e.Message, links, false)
-	case ai.AuthProgressEvent:
-		dlg.ShowProgress(e.Message)
-	}
-}
-
-// showDeviceCode shows a device-code login and waits, as Pi's notifyAuthDialog does for a device_code event (interactive-mode.ts:6112-6114). Pi opens a browser only for an auth URL, never for a device code.
-func showDeviceCode(dlg *tui.LoginDialogComponent, info tui.OAuthDeviceCodeInfo) {
-	dlg.ShowDeviceCode(info)
-	dlg.ShowWaiting("Waiting for authentication...")
-}
-
 // OpenBrowser opens target in the platform browser. The launch is best-effort, as upstream's: callers still present the target to the user, so a launcher failure is not reported.
 // Ports packages/coding-agent/src/utils/open-browser.ts
 func OpenBrowser(target string) { _ = openBrowser(target) }
@@ -321,9 +151,14 @@ func browserCommand(target string) *exec.Cmd {
 	return command
 }
 
-// openBrowser starts the launcher and leaves it running on its own: it is detached from PiG's session or process
-// group, so a terminal interrupt aimed at PiG does not reach it, and it is reaped when it exits (upstream's `unref`).
-// A launcher that cannot start returns its error, which callers drop because they still present the target.
+// routedModelHandle is implemented by a session handle whose session can route a virtual model selection.
+type routedModelHandle interface {
+	RoutedModelSelection() *RoutedModelSelection
+}
+
+// SessionManager is the current session's log (AgentSession.sessionManager); the mode is the footer's session so that the footer follows a
+// Session replacement.
+
 var openBrowser = func(target string) error {
 	command := browserCommand(target)
 	if err := command.Start(); err != nil {
@@ -331,48 +166,4 @@ var openBrowser = func(target string) error {
 	}
 	go func() { _ = command.Wait() }()
 	return nil
-}
-
-// finalizeRunningTools freezes every tool component still in ToolStateRunning,
-// stopping its live "Elapsed X.Xs" footer from recomputing time.Since(start) on
-// every subsequent render. While a tool block stays running after it has
-// scrolled above the viewport, each recompute changes a line the differential
-// renderer cannot reach in place, forcing a full clearing repaint (the flicker
-// seen after aborting a long-running tool). Called from the Esc abort dispatch
-// and from agent_end; idempotent because FinalizeAborted no-ops once a tool is
-// terminal, and a genuine ToolExecutionEnd arriving later still overwrites the
-// frozen placeholder with the real result via SetResult.
-
-// saveLoginCredential stores the credential a login produced as Pi's Models.login does, through credentials.modify (pi-ai models.ts:593-610): the cancellable auth lock waits up to 30 seconds for another process's lock and ignores a failed release.
-func saveLoginCredential(ctx context.Context, auth *ai.AuthStorage, providerID string, credential ai.Credential) error {
-	_, err := auth.Modify(ctx, providerID, func(*ai.Credential) (*ai.Credential, error) { return &credential, nil })
-	return err
-}
-
-// loginDeviceID is the installation's device ID, which Pi passes to every login (interactive-mode.ts:6297) and Sign in
-// with ChatGPT sends as its agent host ID.
-func (m *InteractiveMode) loginDeviceID() string {
-	if m.opts.SettingsManager == nil {
-		return ""
-	}
-	return m.opts.SettingsManager.GetOrCreateDeviceID()
-}
-
-// authSelectorStatus is a login option's status: nil unless auth is configured, typed by whether the provider uses OAuth and
-// sourced from the status label, else its source (interactive-mode.ts:5790-5796). It returns an untyped nil, not a nil pointer in the interface.
-func authSelectorStatus(status ai.AuthStatus, usingOAuth bool) tui.AuthCheck {
-	if !status.Configured {
-		if status.Source == ai.AuthSourceStored {
-			return tui.AuthSelectorStatusUnresolved()
-		}
-		return nil
-	}
-	check := &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: status.Label}
-	if usingOAuth {
-		check.Type = ai.CredentialOAuth
-	}
-	if check.Source == "" {
-		check.Source = string(status.Source)
-	}
-	return check
 }

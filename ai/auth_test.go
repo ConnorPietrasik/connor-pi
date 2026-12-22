@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -99,33 +98,6 @@ func TestAuthLegacyMigration(t *testing.T) {
 	}
 }
 
-// TestAuthOAuthRoundTrip ensures the oauth variant is unchanged by the
-// 1.7 fix.
-func TestAuthOAuthRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	store, err := NewAuthStorage(filepath.Join(dir, "auth.json"))
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
-	in := Credential{
-		Type:             CredentialOAuth,
-		Refresh:          "rt",
-		Access:           "at",
-		Expires:          1234567890,
-		EnterpriseDomain: "github.example.com",
-	}
-	if err := store.Set("github-copilot", in); err != nil {
-		t.Fatalf("set: %v", err)
-	}
-	got, ok, err := store.Get("github-copilot")
-	if err != nil || !ok {
-		t.Fatalf("get: %v ok=%v", err, ok)
-	}
-	if !reflect.DeepEqual(got, in) {
-		t.Errorf("round-trip mismatch: got %+v want %+v", got, in)
-	}
-}
-
 // TestAuthGetResolvesAPIKeyFromEnv proves the wiring: an auth.json where
 // the api_key value is an explicit "$ENV_VAR" reference resolves to the env
 // value when read via Get. Mirrors upstream auth-storage.ts (v0.78.1), where
@@ -186,29 +158,28 @@ func TestAuthGetLiteralKeyPassesThrough(t *testing.T) {
 // TestAuthGetDoesNotResolveOAuthFields proves Refresh/Access tokens are
 // returned verbatim even if they happen to look like env-var names.
 // Regression guard: we must NOT call configvalue.Resolve on OAuth
-// secrets: they're opaque values, not config strings.
-func TestAuthGetDoesNotResolveOAuthFields(t *testing.T) {
+
+// TestAuthGetDoesNotResolveNonAPIKeyFields: a legacy "oauth" entry's
+// fields are provider-owned metadata, never resolved as configuration
+// values, when read via Get.
+func TestAuthGetDoesNotResolveNonAPIKeyFields(t *testing.T) {
 	t.Setenv("PIG_TEST_OAUTH_LOOKALIKE", "this-must-not-leak")
 
 	dir := t.TempDir()
-	store, err := NewAuthStorage(filepath.Join(dir, "auth.json"))
+	path := filepath.Join(dir, "auth.json")
+	if err := os.WriteFile(path, []byte(`{"github-copilot":{"type":"oauth","refresh":"PIG_TEST_OAUTH_LOOKALIKE","access":"access-token-verbatim"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewAuthStorage(path)
 	if err != nil {
 		t.Fatalf("new: %v", err)
-	}
-	in := Credential{
-		Type:    CredentialOAuth,
-		Refresh: "PIG_TEST_OAUTH_LOOKALIKE",
-		Access:  "access-token-verbatim",
-	}
-	if err := store.Set("github-copilot", in); err != nil {
-		t.Fatalf("set: %v", err)
 	}
 	got, _, err := store.Get("github-copilot")
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
-	if got.Refresh != "PIG_TEST_OAUTH_LOOKALIKE" {
-		t.Errorf("OAuth refresh must NOT be resolved; got %q", got.Refresh)
+	if string(got.Extra["refresh"]) != `"PIG_TEST_OAUTH_LOOKALIKE"` {
+		t.Errorf("oauth refresh must NOT be resolved; got %s", got.Extra["refresh"])
 	}
 }
 

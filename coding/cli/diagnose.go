@@ -84,7 +84,7 @@ func runDiagnose(w io.Writer, binaryPath string) {
 	_, _ = fmt.Fprintf(w, "\nauth (logged-in providers)\n%s\n", hr)
 	authPath := agentDirForModel() + "/auth.json"
 	if _, err := os.Stat(authPath); err != nil {
-		_, _ = fmt.Fprintf(w, "  (no auth.json: run `pig login`)\n")
+		_, _ = fmt.Fprintf(w, "  (no auth.json: set a provider key in models.json or the environment)\n")
 	} else if storage, err := ai.NewAuthStorage(authPath); err != nil {
 		_, _ = fmt.Fprintf(w, "  error opening auth: %v\n", err)
 	} else if creds, err := storage.Load(); err != nil {

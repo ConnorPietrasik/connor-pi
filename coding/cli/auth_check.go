@@ -38,7 +38,7 @@ type AuthCheckResult struct {
 }
 
 // CheckProviderAuth mirrors upstream checkProviderAuth.
-func CheckProviderAuth(ctx context.Context, flags Args, rawArgs []string, runtime *codingagent.RequestAuthRuntime, refresh bool) (AuthCheckResult, error) {
+func CheckProviderAuth(ctx context.Context, flags Args, rawArgs []string, runtime *codingagent.RequestAuthRuntime) (AuthCheckResult, error) {
 	target, err := ValidateAuthCommandArgs(flags, rawArgs, AuthCommandCheck)
 	if err != nil {
 		return AuthCheckResult{}, err
@@ -71,28 +71,18 @@ func CheckProviderAuth(ctx context.Context, flags Args, rawArgs []string, runtim
 	if auth == nil {
 		return AuthCheckResult{Status: AuthCheckNotReady, Provider: provider, Reason: AuthCheckCredentialsNotConfigured}, nil
 	}
-	if refresh {
-		resolved, err := runtime.GetAuth(ctx, provider, ai.AuthResolutionOverrides{})
-		if err != nil {
-			return AuthCheckResult{Status: AuthCheckInvalid, Provider: provider, Reason: AuthCheckInvalidState}, nil
-		}
-		if resolved == nil {
-			return AuthCheckResult{Status: AuthCheckNotReady, Provider: provider, Reason: AuthCheckCredentialsNotConfigured}, nil
-		}
+	resolved, err := runtime.GetAuth(ctx, provider, ai.AuthResolutionOverrides{})
+	if err != nil {
+		return AuthCheckResult{Status: AuthCheckInvalid, Provider: provider, Reason: AuthCheckInvalidState}, nil
+	}
+	if resolved == nil {
+		return AuthCheckResult{Status: AuthCheckNotReady, Provider: provider, Reason: AuthCheckCredentialsNotConfigured}, nil
 	}
 	return AuthCheckResult{Status: AuthCheckReady, Provider: provider, AuthType: auth.Type}, nil
 }
 
-// GetProviderCredential mirrors upstream getProviderCredential: without
-// refresh a stored OAuth access token is returned as stored.
-func GetProviderCredential(ctx context.Context, providerID string, runtime *codingagent.RequestAuthRuntime, credentials ai.CredentialStore, refresh bool) (string, error) {
-	credential, err := credentials.Read(ctx, providerID)
-	if err != nil {
-		return "", err
-	}
-	if !refresh && credential != nil && credential.Type == ai.CredentialOAuth {
-		return credential.Access, nil
-	}
+// GetProviderCredential mirrors upstream getProviderCredential.
+func GetProviderCredential(ctx context.Context, providerID string, runtime *codingagent.RequestAuthRuntime) (string, error) {
 	auth, err := runtime.GetAuth(ctx, providerID, ai.AuthResolutionOverrides{})
 	if err != nil {
 		return "", err

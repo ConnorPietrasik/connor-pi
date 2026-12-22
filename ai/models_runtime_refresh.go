@@ -266,8 +266,7 @@ func (m *Models) releasePublication(providerID string, done chan struct{}) {
 }
 
 func (m *Models) resolveRefreshCredential(ctx context.Context, provider *ModelsProvider, stored *Credential) (*Credential, error) {
-	if stored != nil && stored.Type == CredentialOAuth {
-		// A stored OAuth credential has no handler any more: it is unconfigured.
+	if stored != nil && stored.Type != CredentialAPIKey {
 		return nil, nil
 	}
 	apiKey := provider.Auth.APIKey

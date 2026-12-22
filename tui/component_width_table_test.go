@@ -119,24 +119,7 @@ func widthTableComponents() []widthTableComponent {
 			return NewScopedConfigSelector([]*ResourceGroup{group}, []*ResourceGroup{group}, 30, "project", true)
 		}},
 		// ConfigSelectorEmpty is not here: ResourceList.render pushes "  No resources found" unclamped, and tui/config_selector_contract_test.go holds Pig's row equal to Pi's at every width.
-		{"LoginDialogAuth", func() Component {
-			d := NewLoginDialogComponent(nil, "Provider with a long display name", nil, "")
-			d.ShowAuth("https://example.com/oauth/authorize?client_id=abcdefghijklmnopqrstuvwxyz&redirect_uri=http://localhost", widthTableLong)
-			return d
-		}},
-		{"LoginDialogInput", func() Component {
-			d := NewLoginDialogComponent(nil, "Provider", nil, "")
-			d.ShowPrompt(widthTableLong, "placeholder")
-			d.HandleInput("typed-code-value-that-is-longer-than-narrow-widths")
-			return d
-		}},
-		{"LoginDialogProgress", func() Component {
-			d := NewLoginDialogComponent(nil, "Provider", nil, "")
-			d.ShowWaiting(widthTableLong)
-			d.ShowProgress(widthTableLong)
-			return d
-		}},
-		{"BorderedLoader", func() Component { return NewBorderedLoader(nil, ActiveTheme(), widthTableLong) }},
+								{"BorderedLoader", func() Component { return NewBorderedLoader(nil, ActiveTheme(), widthTableLong) }},
 		{"BorderedLoaderNonCancellable", func() Component {
 			return NewBorderedLoader(nil, ActiveTheme(), widthTableLong, BorderedLoaderOptions{Cancellable: new(false)})
 		}},

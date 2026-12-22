@@ -30,7 +30,7 @@ func TestAvailabilityUsesNativeAuthAndAccountFilters(t *testing.T) {
 					}
 					return &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: "stored key"}, nil
 				}}}
-				if err := services.Auth().Set(id, ai.Credential{Type: kind, Key: "configured", Access: "access", Refresh: "refresh"}); err != nil {
+				if err := services.Auth().Set(id, ai.Credential{Type: kind, Key: "configured"}); err != nil {
 					t.Fatal(err)
 				}
 				provider := &ai.ModelsProvider{ID: id, Auth: auth, GetModels: func() ([]*ai.Model, error) { return models, nil }, FilterModels: func(models []*ai.Model, credential *ai.Credential) []*ai.Model {
@@ -83,9 +83,6 @@ func TestAvailabilityCredentialSynchronizationRejectsStalledFullPass(t *testing.
 		const id = "availability-login"
 		model := nativeCompatModel("visible", id, "https://custom.invalid/v1")
 		provider := &ai.ModelsProvider{ID: id, GetModels: func() ([]*ai.Model, error) { return []*ai.Model{model}, nil }, Auth: ai.ProviderAuth{APIKey: &ai.APIKeyAuth{
-			Login: func(context.Context, ai.AuthInteraction) (ai.Credential, error) {
-				return ai.Credential{Type: ai.CredentialAPIKey, Key: "configured"}, nil
-			},
 			Check: func(_ context.Context, input ai.APIKeyAuthInput) (*ai.AuthCheck, error) {
 				if input.Credential == nil {
 					return nil, nil
@@ -110,15 +107,15 @@ func TestAvailabilityCredentialSynchronizationRejectsStalledFullPass(t *testing.
 			observedMu.Unlock()
 		})
 		defer detach()
-		if _, err := runtime.Login(t.Context(), id, ai.CredentialAPIKey, ai.AuthInteraction{}); err != nil {
+		if err := runtime.SetRuntimeApiKey(t.Context(), id, "configured"); err != nil {
 			t.Fatal(err)
 		}
-		requireAvailabilityAuth(t, runtime, id, ai.AuthStatus{Configured: true, Source: ai.AuthSourceStored})
+		requireAvailabilityAuth(t, runtime, id, ai.AuthStatus{Configured: true, Source: ai.AuthSourceRuntime})
 		stalled.release(nil)
 		if err := <-old; err != nil {
 			t.Fatal(err)
 		}
-		requireAvailabilityAuth(t, runtime, id, ai.AuthStatus{Configured: true, Source: ai.AuthSourceStored})
+		requireAvailabilityAuth(t, runtime, id, ai.AuthStatus{Configured: true, Source: ai.AuthSourceRuntime})
 		if !slices.ContainsFunc(runtime.GetAvailableSnapshot(), func(model *ai.Model) bool { return model.ProviderMeta.ProviderID == id }) {
 			t.Fatal("login returned before model availability publication")
 		}
@@ -126,9 +123,9 @@ func TestAvailabilityCredentialSynchronizationRejectsStalledFullPass(t *testing.
 		loginObservations := slices.Clone(observed)
 		observedMu.Unlock()
 		if len(loginObservations) == 0 || slices.Contains(loginObservations, false) {
-			t.Fatalf("login notified consumers before availability publication: %v", loginObservations)
+			t.Fatalf("credential change notified consumers before availability publication: %v", loginObservations)
 		}
-		if err := runtime.Logout(t.Context(), id); err != nil {
+		if err := runtime.RemoveRuntimeApiKey(t.Context(), id); err != nil {
 			t.Fatal(err)
 		}
 		requireAvailabilityAuth(t, runtime, id, ai.AuthStatus{})

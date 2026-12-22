@@ -706,7 +706,6 @@ func main() {
 		})
 	}
 
-	registerConformanceOAuth(ext)
 
 	ext.OnEvent("message_update", func(ctx sdk.Context, event map[string]any) (any, error) {
 		assistant, _ := event["assistantMessageEvent"].(map[string]any)
@@ -748,9 +747,8 @@ func main() {
 	}
 }
 
-// registerConformanceOAuth contributes the canonical OAuth provider the
-// cross-transport conformance suite drives. Its behavior must match the Rust
-// and Python fixtures byte-for-byte so the OAuth recordings compare equal.
+// conformanceLoginDefinition contributes the canonical login-art definition
+// the cross-transport conformance suite drives.
 func conformanceLoginDefinition() sdk.LoginDefinition {
 	return sdk.LoginDefinition{
 		Brand:       repeatRow("A", 41, 5),
@@ -771,50 +769,6 @@ func repeatRow(symbol string, width, height int) []string {
 	return rows
 }
 
-func registerConformanceOAuth(ext *sdk.Extension) {
-	ext.RegisterProvider("conformance-oauth", sdk.ProviderConfig{
-		"name": "Conformance OAuth",
-		"oauth": &sdk.OAuthProvider{
-			Name: "Conformance OAuth",
-			Login: func(cb *sdk.OAuthLoginCallbacks) (sdk.OAuthCredentials, error) {
-				cb.OnDeviceCode(sdk.OAuthDeviceCodeInfo{
-					UserCode:        "CONF-USER-CODE",
-					VerificationURI: "https://conf.example/verify",
-				})
-				cb.OnProgress("waiting")
-				value, err := cb.OnPrompt(sdk.OAuthPrompt{Message: "paste the code"})
-				if err != nil {
-					return sdk.OAuthCredentials{}, err
-				}
-				return sdk.OAuthCredentials{Access: "access-" + value, Refresh: "refresh-tok", Expires: 4242}, nil
-			},
-			RefreshToken: func(creds sdk.OAuthCredentials) (sdk.OAuthCredentials, error) {
-				return sdk.OAuthCredentials{Access: "refreshed-" + creds.Refresh, Refresh: creds.Refresh, Expires: 9999}, nil
-			},
-			GetAPIKey: func(creds sdk.OAuthCredentials) string {
-				if creds.Access == "boom" {
-					panic("getApiKey exploded")
-				}
-				return "key:" + creds.Access
-			},
-			CredentialStore: conformanceStore{},
-		},
-	})
-}
-
-type conformanceStore struct{}
-
-func (conformanceStore) CredentialStatus() sdk.OAuthCredentialStatus {
-	return sdk.OAuthCredentialStatus{Present: true, AuthType: "oauth", Source: "conformance"}
-}
-
-func (conformanceStore) StoreCredentials(sdk.OAuthCredentials) (string, error) {
-	return "/conf/creds.json", nil
-}
-
-func (conformanceStore) DeleteCredentials() (bool, error) {
-	return true, nil
-}
 
 func errString(err error) string {
 	if err == nil {

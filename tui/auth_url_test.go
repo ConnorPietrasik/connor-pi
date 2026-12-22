@@ -13,6 +13,17 @@ import (
 	"github.com/Pi-in-Go/PiG/tui/widthx"
 )
 
+
+// authCopyKeybindings installs the copy key the coding agent's merged table binds.
+func authCopyKeybindings(t *testing.T) {
+	t.Helper()
+	prev := GetTUIKeybindings()
+	t.Cleanup(func() { SetKeybindings(prev) })
+	defs := TUIKeybindingDefinitions()
+	defs["app.message.copy"] = TUIKeybindingDef{DefaultKeys: []string{"ctrl+x"}}
+	SetKeybindings(NewKeybindingsManager(defs, nil))
+}
+
 // packages/coding-agent/src/modes/interactive/components/auth-url.ts:12-39: the URL is an OSC 8 hyperlink to itself, the hint line carries
 // the platform's click hint linked to the URL and the copy key, and copy() replaces the copy hint with the outcome and asks for a render.
 func TestAuthURLRendersAndReportsTheCopyOutcome(t *testing.T) {

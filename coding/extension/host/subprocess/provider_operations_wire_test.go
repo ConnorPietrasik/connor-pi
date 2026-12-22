@@ -96,7 +96,7 @@ func TestRefreshModelsRequestKeepsPisMemberOrder(t *testing.T) {
 	force := true
 	checkedAt := 77.0
 	_, err := rig.refresh(ai.RefreshModelsContext{
-		Credential: &ai.Credential{Type: ai.CredentialOAuth, Access: "tok"}, Stored: &ai.ModelsStoreEntry{CheckedAt: &checkedAt}, AllowNetwork: true, Force: &force, BaseURL: "https://dyn.test/v1",
+		Credential: &ai.Credential{Type: ai.CredentialAPIKey, Key: "tok"}, Stored: &ai.ModelsStoreEntry{CheckedAt: &checkedAt}, AllowNetwork: true, Force: &force, BaseURL: "https://dyn.test/v1",
 		Signal: t.Context(), Publish: func(publication ai.ModelsPublication) (bool, error) {
 			if publication.Update != nil {
 				publication.Update()
@@ -107,7 +107,7 @@ func TestRefreshModelsRequestKeepsPisMemberOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"kind":"refreshModels","context":{"credential":{"type":"oauth","refresh":"","access":"tok","expires":0},"stored":{"models":[],"checkedAt":77},"allowNetwork":true,"force":true,"baseUrl":"https://dyn.test/v1"}}`
+	const want = `{"kind":"refreshModels","context":{"credential":{"type":"api_key","key":"tok"},"stored":{"models":[],"checkedAt":77},"allowNetwork":true,"force":true,"baseUrl":"https://dyn.test/v1"}}`
 	operations := rig.args(RequestProviderOperation)
 	if len(operations) != 1 || operations[0] != want {
 		t.Fatalf("refreshModels request args = %q, want [%s]", operations, want)

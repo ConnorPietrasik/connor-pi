@@ -90,10 +90,10 @@ func TestAuthStorageSharedReloadSnapshotsAreIsolated(t *testing.T) {
 			}
 		}
 		credential.Env["REGION"] = "poisoned"
-		credential.GatewayConfig[0] = 'X'
+		credential.Extra["gatewayConfig"][0] = 'X'
 		credential.Extra["account"][0] = 'X'
 		got, _, err := second.GetRaw("custom")
-		if err != nil || got.Env["REGION"] != "eu" || string(got.GatewayConfig) != `{"baseUrl":"https://custom.invalid"}` || string(got.Extra["account"]) != `{"id":"one"}` {
+		if err != nil || got.Env["REGION"] != "eu" || string(got.Extra["gatewayConfig"]) != `{"baseUrl":"https://custom.invalid"}` || string(got.Extra["account"]) != `{"id":"one"}` {
 			t.Fatalf("%s poisoned shared snapshot: %+v, %v", mode, got, err)
 		}
 	}

@@ -1619,8 +1619,8 @@ func (r *ModelRegistry) GetProviderDisplayName(providerID string) string {
 }
 
 func (r *ModelRegistry) hasConfiguredAuthLocked(ctx context.Context, providerID string, prov *providerConfig) bool {
-	// A stored OAuth credential has no handler any more: it is unconfigured.
-	if credential := r.storedCredentialLocked(ctx, providerID); credential != nil && credential.Type == ai.CredentialOAuth {
+	// A stored entry of any other type is unconfigured.
+	if credential := r.storedCredentialLocked(ctx, providerID); credential != nil && credential.Type != ai.CredentialAPIKey {
 		return false
 	}
 	// Explicit authHeader:false declares an endpoint that does not require an
@@ -1636,7 +1636,7 @@ func (r *ModelRegistry) hasConfiguredAuthLocked(ctx context.Context, providerID 
 	return r.checkProviderAuth(ctx, providerID)
 }
 
-// hasStoredCredential reports any stored credential for providerID. Upstream checkAuth treats a stored api_key or oauth credential as configured auth.
+// hasStoredCredential reports any stored credential for providerID.
 func (r *ModelRegistry) hasStoredCredential(providerID string) bool {
 	if r.credentialStore == nil {
 		return false
@@ -1646,13 +1646,12 @@ func (r *ModelRegistry) hasStoredCredential(providerID string) bool {
 }
 
 // checkProviderAuth is Pi's checkAuth for a provider that the credential store and the environment configure
-// (models.ts:651-674 checkProviderAuth). A stored OAuth credential counts only when the provider has an OAuth method, and it
-// hides any API key otherwise. A stored api_key credential and the environment go through the provider's API-key auth:
+// (models.ts:651-674 checkProviderAuth). A stored entry of any other type is unconfigured and hides any API key. A stored api_key credential and the environment go through the provider's API-key auth:
 // envApiKeyAuth uses the stored key only when it resolves non-empty and otherwise reads the env vars (auth/helpers.ts:18-28).
 // A provider without built-in auth counts an env key or a non-empty stored key.
 func (r *ModelRegistry) checkProviderAuth(ctx context.Context, providerID string) bool {
 	credential := r.storedCredentialLocked(ctx, providerID)
-	if credential != nil && credential.Type == ai.CredentialOAuth {
+	if credential != nil && credential.Type != ai.CredentialAPIKey {
 		return false
 	}
 	auth, err := ai.BuiltinProviderAuth(providerID)

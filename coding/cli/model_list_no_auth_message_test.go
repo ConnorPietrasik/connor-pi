@@ -40,7 +40,7 @@ func TestPrintModelList_NoAuth_PrintsLoginGuidance(t *testing.T) {
 
 	out := captureStdout(func() { printModelTable(reg, "") })
 
-	if !strings.Contains(out, "No models available. Use /login to log into a provider via OAuth or API key.") {
-		t.Fatalf("printModelTable no-auth output = %q, want upstream login guidance", out)
+	if !strings.Contains(out, "No models available. Set an API key for the provider in models.json, an environment variable, or auth.json.") {
+		t.Fatalf("printModelTable no-auth output = %q, want API-key guidance", out)
 	}
 }

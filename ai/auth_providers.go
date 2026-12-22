@@ -15,7 +15,6 @@ import (
 func EnvAPIKeyAuth(name string, envVars ...string) *APIKeyAuth {
 	return &APIKeyAuth{
 		Name:  name,
-		Login: envAPIKeyLogin(name),
 		Resolve: func(ctx context.Context, input APIKeyAuthInput) (*AuthResult, error) {
 			if err := ctx.Err(); err != nil {
 				return nil, err

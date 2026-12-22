@@ -110,9 +110,6 @@ func (m *InteractiveMode) buildAutocompleteProvider() tui.AutocompleteProvider {
 			continue
 		}
 		sc := tui.SlashCommand{Name: b.Name, Description: b.Description, ArgumentHint: b.ArgumentHint}
-		if b.Name == "login" {
-			sc.GetArgumentCompletions = m.loginArgCompletions
-		}
 		if b.Name == "model" {
 			sc.GetArgumentCompletions = m.modelArgCompletions
 		}
@@ -1156,9 +1153,7 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 		ProbeImageFallback:     m.probeImageFallback,
 		ProbeCancellableLoader: m.probeCancellableLoader,
 		ProbeSelectList:        m.probeSelectList,
-		LoginProviders:         func() []tui.OAuthProvider { return m.getLoginProviderOptions() },
 		LogoutProviders:        m.getLogoutProviderOptions,
-		SelectAuthMethod:       m.showLoginAuthTypeSelector,
 		SelectAuthProvider: func(mode string, providers []tui.OAuthProvider, initialSearch string) (tui.OAuthProvider, bool) {
 			var chosen tui.OAuthProvider
 			sel := tui.NewOAuthSelectorComponentAnimated(mode, providers, func(providerID, authType string) {
@@ -1173,9 +1168,6 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 			_, ok := m.runEditorSlotOAuthSelector(sel)
 			return chosen, ok
 		},
-		StartProviderLogin: func(provider tui.OAuthProvider) error {
-			return m.runAPIKeyLogin(provider)
-		},
 		// /logout: remove stored credentials.
 		Logout: func(provider string) error {
 			return m.runOAuthLogout(ctx, provider)
@@ -1186,8 +1178,7 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 	return sc
 }
 
-// buildAuthProviderName returns the user-facing provider label used by /login
-// and /logout. Upstream renders provider.name in the login selector and in
+// buildAuthProviderName returns the user-facing provider label used by /logout. Upstream renders provider.name in the login selector and in
 // login/logout status labels, so delegate to the catalog name.
 func buildAuthProviderName(provider string) string {
 	return ai.ProviderDisplayName(provider)

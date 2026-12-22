@@ -542,8 +542,6 @@ func (g *GraphModelRuntime) Call(ctx context.Context, method string, raw json.Ra
 	case "settleCredentialWrites":
 		// Pi takes no signal; ctx is the call's own (the connection ending or the call being abandoned), the only thing that ends the wait early.
 		return nil, runtime.SettleCredentialWrites(ctx)
-	case "login":
-		return g.login(ctx, args)
 	case "refresh":
 		var options struct {
 			AllowNetwork *bool    `json:"allowNetwork"`
@@ -667,72 +665,6 @@ func (g *GraphModelRuntime) resolveModel(ctx context.Context, args icodingagent.
 	return out, nil
 }
 
-// login is ModelRuntime.login(providerId, type, interaction, options): the interaction's prompt and notify are functions of the extension, named by callback id.
-func (g *GraphModelRuntime) login(ctx context.Context, args icodingagent.GraphArgs) (any, error) {
-	provider, err := args.String(0)
-	if err != nil {
-		return nil, err
-	}
-	kind, err := args.String(1)
-	if err != nil {
-		return nil, err
-	}
-	var interaction struct {
-		Prompt string `json:"prompt"`
-		Notify string `json:"notify"`
-	}
-	if err := args.Unmarshal(2, func(raw json.RawMessage) error { return json.Unmarshal(raw, &interaction) }); err != nil {
-		return nil, err
-	}
-	var options struct {
-		AgentName   *string `json:"agentName"`
-		GetDeviceID string  `json:"getDeviceId"`
-	}
-	if err := args.Unmarshal(3, func(raw json.RawMessage) error { return json.Unmarshal(raw, &options) }); err != nil {
-		return nil, err
-	}
-	loginOptions := ai.LoginOptions{AgentName: options.AgentName}
-	if options.GetDeviceID != "" {
-		loginOptions.GetDeviceID = func() string {
-			answer, err := g.scope.Callback(ctx, options.GetDeviceID, json.RawMessage("[]"))
-			var id string
-			if err != nil || json.Unmarshal(answer, &id) != nil {
-				return ""
-			}
-			return id
-		}
-	}
-	credential, err := g.runtime.Login(ctx, provider, ai.AuthType(kind), ai.AuthInteraction{
-		Prompt: func(ctx context.Context, prompt ai.AuthPrompt) (string, error) {
-			encoded, err := json.Marshal([]ai.AuthPrompt{prompt})
-			if err != nil {
-				return "", err
-			}
-			answer, err := g.scope.Callback(ctx, interaction.Prompt, encoded)
-			if err != nil {
-				return "", err
-			}
-			var text string
-			if err := json.Unmarshal(answer, &text); err != nil {
-				return "", errors.New("the prompt answered something other than a string")
-			}
-			return text, nil
-		},
-		Notify: func(event ai.AuthEvent) {
-			if interaction.Notify == "" {
-				return
-			}
-			encoded, err := json.Marshal([]ai.AuthEvent{event})
-			if err == nil {
-				_, _ = g.scope.Callback(ctx, interaction.Notify, encoded)
-			}
-		},
-	}, loginOptions)
-	if err != nil {
-		return nil, err
-	}
-	return credential, nil
-}
 
 // StreamModel implements subprocess.SessionGraphStreamer: Pi's ModelRuntime.stream and streamSimple of the model object and request the extension sent.
 func (g *GraphModelRuntime) StreamModel(ctx context.Context, model map[string]any, request map[string]any) (*ai.AssistantMessageEventStream, error) {

@@ -153,7 +153,7 @@ func TestExtensionAPIKeyProviderGetsAPIKeyMethodUpstream(t *testing.T) {
 	if provider == nil || provider.Name != "Extension API Key" {
 		t.Fatalf("provider = %+v", provider)
 	}
-	if provider.Auth.APIKey == nil || !strings.Contains(provider.Auth.APIKey.Name, "API key") || provider.Auth.APIKey.Login == nil {
+	if provider.Auth.APIKey == nil || !strings.Contains(provider.Auth.APIKey.Name, "API key") {
 		t.Fatalf("auth = %+v", provider.Auth)
 	}
 }

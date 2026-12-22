@@ -408,9 +408,6 @@ func Main(cliArgs []string, options *MainOptions) {
 		exitProcess(1)
 	}
 	if len(args) > 0 {
-		if code := runLoginCommand(args); code >= 0 {
-			exitProcess(code)
-		}
 		if code := runStatusCommand(args); code >= 0 {
 			exitProcess(code)
 		}

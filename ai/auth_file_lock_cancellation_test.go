@@ -32,7 +32,7 @@ func TestAuthStorageFileLockWaitCancellation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			stored := Credential{Type: CredentialOAuth, Access: "stored", Refresh: "refresh", Expires: 123}
+			stored := Credential{Type: CredentialAPIKey, Key: "stored"}
 			if err := store.Set("provider", stored); err != nil {
 				t.Fatal(err)
 			}

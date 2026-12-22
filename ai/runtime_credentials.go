@@ -121,7 +121,7 @@ func (c *RuntimeCredentials) Modify(ctx context.Context, providerID string, fn f
 	if c.store == nil {
 		return nil, errors.New("runtime credentials: no base credential store")
 	}
-	// Every modification is tracked so process exit can wait for an OAuth refresh to be saved.
+	// Every modification is tracked so process exit can wait for credential writes to be saved.
 	done := make(chan struct{})
 	c.pendingMu.Lock()
 	if c.pending == nil {
@@ -138,7 +138,7 @@ func (c *RuntimeCredentials) Modify(ctx context.Context, providerID string, fn f
 	return c.store.Modify(ctx, providerID, fn)
 }
 
-// Settled returns when every modification started before the call has returned, written or failed. An OAuth refresh may already have spent the single-use refresh token, so exiting before its result is written would leave only the spent token in auth.json. A modification that starts later is not waited for. It fails only with ctx's cancellation cause; a modification's own error is its caller's, as Pi's settled() swallows it.
+// Settled returns when every modification started before the call has returned, written or failed. A modification that starts later is not waited for. It fails only with ctx's cancellation cause; a modification's own error is its caller's, as Pi's settled() swallows it.
 // upstream: packages/coding-agent/src/core/runtime-credentials.ts:settled (b2cb62923)
 func (c *RuntimeCredentials) Settled(ctx context.Context) error {
 	c.pendingMu.Lock()

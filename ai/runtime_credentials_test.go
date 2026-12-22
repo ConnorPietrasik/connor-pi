@@ -87,7 +87,7 @@ func TestRuntimeCredentialsOverlay(t *testing.T) {
 // entries keep their order and position.
 func TestRuntimeCredentialsListKeepsInsertionOrder(t *testing.T) {
 	ctx := context.Background()
-	base := NewInMemoryAuthStorage(map[string]Credential{"m-base": {Type: CredentialOAuth}})
+	base := NewInMemoryAuthStorage(map[string]Credential{"m-base": {Type: CredentialType("oauth")}})
 	credentials := NewRuntimeCredentials(base)
 	credentials.SetRuntimeAPIKey("z-provider", "z1")
 	credentials.SetRuntimeAPIKey("a-provider", "a1")

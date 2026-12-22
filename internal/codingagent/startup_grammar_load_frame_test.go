@@ -33,7 +33,7 @@ func startupWritesAroundGrammarLoad(t *testing.T, mode string, slowFirstFrame bo
 		if slowFirstFrame {
 			time.Sleep(20 * time.Millisecond)
 		}
-		m.showWarning("No models available. Use /login to log into a provider via OAuth or API key.")
+		m.showWarning("No models available. Set an API key for the provider in models.json, an environment variable, or auth.json.")
 		synctest.Wait()
 		m.drainMainLoopOnce()
 		before = term.take()

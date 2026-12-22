@@ -125,7 +125,7 @@ func TestAuthStorageSnapshotIsNotAliasedByCallers(t *testing.T) {
 	env["REGION"] = "mutated"
 	creds, _ := store.Load()
 	creds["custom"].Env["REGION"] = "mutated"
-	creds["custom"].GatewayConfig[0] = 'X'
+	creds["custom"].Extra["gatewayConfig"][0] = 'X'
 	creds["custom"].Extra["custom"][9] = '9'
 	delete(creds, "custom")
 	raw, _, _ := store.GetRaw("custom")
@@ -136,8 +136,8 @@ func TestAuthStorageSnapshotIsNotAliasedByCallers(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("GetRaw = %v, %v", ok, err)
 	}
-	if cred.Env["REGION"] != "eu" || string(cred.GatewayConfig) != `{"a":1}` {
-		t.Fatalf("snapshot aliased by callers: env=%v gateway=%s", cred.Env, cred.GatewayConfig)
+	if cred.Env["REGION"] != "eu" || string(cred.Extra["gatewayConfig"]) != `{"a":1}` {
+		t.Fatalf("snapshot aliased by callers: env=%v gateway=%s", cred.Env, cred.Extra["gatewayConfig"])
 	}
 	if string(cred.Extra["custom"]) != `{"value":1}` {
 		t.Fatalf("snapshot provider fields aliased by callers: %v", cred.Extra)

@@ -8,45 +8,6 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// The public ModelRuntime reports successful persistence separately from failed synchronization, as Pi model-runtime.ts:94-111,734-751 does.
-func TestModelRuntimeCredentialSynchronizationErrorRetainsCommit(t *testing.T) {
-	for _, kind := range []ai.AuthType{ai.CredentialAPIKey} {
-		t.Run(string(kind), func(t *testing.T) {
-			services, _ := nativeCompatServices(t, "", nil)
-			provider := nativeCompatProvider(nativeCompatModel("one", "committed", "https://custom.invalid/v1"))
-			credential := ai.Credential{Type: kind, Key: "key"}
-			login := func(context.Context, ai.AuthInteraction) (ai.Credential, error) { return credential, nil }
-			provider.Auth.APIKey.Login = login
-			cause := errors.New("cached catalog unavailable")
-			provider.RefreshModels = func(ai.RefreshModelsContext) error { return cause }
-			runtime := services.ModelRuntime()
-			if err := runtime.RegisterNativeProvider(provider); err != nil {
-				t.Fatal(err)
-			}
-			_, err := runtime.Login(t.Context(), provider.ID, kind, ai.AuthInteraction{})
-			committed, ok := errors.AsType[*CredentialSynchronizationError](err)
-			// model-runtime.ts:148: the constructor sets `name` to "CredentialSynchronizationError".
-			if !ok || committed.Name() != "CredentialSynchronizationError" || committed.Operation != CredentialSynchronizationLogin || committed.ProviderID != provider.ID || committed.Credential == nil || committed.Credential.Type != kind || !errors.Is(err, cause) {
-				t.Fatalf("login error = %#v", err)
-			}
-			store, err := ai.NewAuthStorage(services.Auth().Path())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if saved, err := store.Read(t.Context(), provider.ID); err != nil || saved == nil || saved.Type != kind {
-				t.Fatalf("committed credential = %+v, %v", saved, err)
-			}
-			err = runtime.Logout(t.Context(), provider.ID)
-			committed, ok = errors.AsType[*CredentialSynchronizationError](err)
-			if !ok || committed.Operation != CredentialSynchronizationLogout || committed.Credential != nil || !errors.Is(err, cause) {
-				t.Fatalf("logout error = %#v", err)
-			}
-			if saved, err := store.Read(t.Context(), provider.ID); err != nil || saved != nil {
-				t.Fatalf("credential retained after logout = %+v, %v", saved, err)
-			}
-		})
-	}
-}
 
 // model-runtime.ts:613-631 setRuntimeApiKey and removeRuntimeApiKey queue behind the provider's other credential operations, change the runtime credential, then synchronize local state. A synchronization failure is a CredentialSynchronizationError that names the operation and carries the credential (an api_key for set, none for remove) while the runtime change stays committed.
 func TestModelRuntimeRuntimeAPIKeyOperationsReportSynchronizationFailure(t *testing.T) {

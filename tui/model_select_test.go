@@ -43,7 +43,7 @@ func TestModelSelector_DefaultsToAll_WhenNoAuth_WithWarning(t *testing.T) {
 	}
 	frame := ms.Render(80)
 	joined := strings.Join(frame, "\n")
-	if !strings.Contains(joined, "Only showing models from configured providers. Use /login to add providers.") {
+	if !strings.Contains(joined, "Only showing models from configured providers. Set an API key to add more.") {
 		t.Errorf("expected no-auth warning in render, got:\n%s", joined)
 	}
 	// When noAuth, scope+hint lines should NOT appear (upstream behavior).
@@ -325,7 +325,7 @@ func TestModelSelector_CurrentMarkerPrefixColumn(t *testing.T) {
 	want := []string{
 		strings.Repeat("─", 100),
 		"",
-		"Only showing models from configured providers. Use /login to add providers.",
+		"Only showing models from configured providers. Set an API key to add more.",
 		"",
 		">",
 		"",

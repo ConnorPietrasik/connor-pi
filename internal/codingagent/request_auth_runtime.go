@@ -401,16 +401,8 @@ func composeAPIKeyAuth(providerID string, base ai.ProviderAuth, config providerC
 		}
 		return &ai.AuthCheck{Type: ai.CredentialAPIKey, Source: resolved.Source}, nil
 	}
-	login := func(ctx context.Context, interaction ai.AuthInteraction) (ai.Credential, error) {
-		key, err := interaction.Prompt(ctx, ai.AuthSecretPrompt{Message: "Enter API key"})
-		return ai.Credential{Type: ai.CredentialAPIKey, Key: key}, err
-	}
-	if inherited != nil && inherited.Login != nil {
-		login = inherited.Login
-	}
 	return &ai.APIKeyAuth{
-		Name:  name,
-		Login: login,
+		Name: name,
 		Check: func(ctx context.Context, input ai.APIKeyAuthInput) (*ai.AuthCheck, error) {
 			if input.Credential != nil {
 				if inherited != nil && inherited.Check != nil {

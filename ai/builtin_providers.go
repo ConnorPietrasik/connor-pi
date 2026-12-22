@@ -84,15 +84,11 @@ func builtinClassifiers(provider string) ProviderClassifierMap {
 
 // builtinFilterAllModels are the availability policies of the providers that hide models for some credentials
 // (providers/openai.ts filterAllModels).
-var builtinFilterAllModels = map[string]func([]AnyModel, *Credential) []AnyModel{
-	// Sign in with ChatGPT tokens only reach the Responses API; the Decisions API rejects them.
-	"openai": func(models []AnyModel, credential *Credential) []AnyModel {
-		if credential == nil || credential.Type != CredentialOAuth {
-			return models
-		}
-		return slices.DeleteFunc(slices.Clone(models), func(model AnyModel) bool { return IsModelType(model, ModelTypeClassifier) })
-	},
-}
+// builtinFilterAllModels filters models by credential. No built-in provider
+// filters by credential any more: the only entry, openai's OAuth-only
+// classifier exclusion, went with OAuth. The table stays because
+// internal/codingagent asks it for every native or extension provider.
+var builtinFilterAllModels = map[string]func([]AnyModel, *Credential) []AnyModel{}
 
 // builtinStreamWrappers are the providers whose upstream constructor wraps their API streams (providers/opencode.ts, opencode-go.ts: withOpenCodeSessionHeader). WrapBuiltinProvider applies the same table to a per-model provider.
 var builtinStreamWrappers = map[string]func(*ProviderStreams) *ProviderStreams{

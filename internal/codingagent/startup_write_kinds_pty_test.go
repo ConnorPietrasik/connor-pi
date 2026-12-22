@@ -138,7 +138,7 @@ func TestStartupWriteKindsChild(t *testing.T) {
 		// frame and the end of init(), whose renderNow then writes only a cursor placement; Pi mounts its header after the colour wait, in the frame the end of init() paints.
 		LoginVisible: true,
 		// A plain first start has no model: Pi's run() shows this warning after init() returns (interactive-mode.ts:1257), and the frame that paints it is the third.
-		ModelFallbackMessage: "No models available. Use /login to log into a provider via OAuth or API key.",
+		ModelFallbackMessage: "No models available. Set an API key for the provider in models.json, an environment variable, or auth.json.",
 		SettingsManager:      services.SettingsManager(), Settings: services.SettingsManager().Get(),
 	})
 	if err := mode.Init(t.Context()); err != nil {

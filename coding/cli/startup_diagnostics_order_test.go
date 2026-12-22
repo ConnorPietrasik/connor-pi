@@ -25,7 +25,7 @@ func TestHeadlessNoModelOutputMatchesPi(t *testing.T) {
 					args = append(args, prompt)
 				}
 				run := runStartupDiagnosticProcess(t, binary, root, agentDir, args...)
-				guidance := "Use /login to log into a provider via OAuth or API key.\n"
+				guidance := "Set an API key for the provider in models.json, an environment variable, or auth.json.\n"
 				// Pi c8c456c85c6e (#12234): with no model main.ts:917-918 adds the "No models available" guidance to the runtime diagnostics as a warning (the agent keeps its placeholder model, agent.ts:57-97, so session.model is set), so every mode writes it to stderr once (measured on the oracle carrying the commit); a prompt then fails the key check as before.
 				wantError := "Warning: No models available. " + guidance
 				if prompt != "" {

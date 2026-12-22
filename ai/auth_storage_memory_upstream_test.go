@@ -1,6 +1,9 @@
 package ai
 
 import (
+	"maps"
+	"strconv"
+	"encoding/json"
 	"context"
 	"errors"
 	"reflect"
@@ -36,7 +39,7 @@ func TestAuthStorageInMemoryCancellationAndOrderingUpstream(t *testing.T) {
 		name := map[string]string{"serialize": "serializes in-memory mutations across providers", "queued": "cancels a queued in-memory mutation without running it later", "active": "preserves the stored credential after cancelling an active refresh mutation"}[mode]
 		t.Run(name, func(t *testing.T) {
 			// Upstream packages/coding-agent/test/auth-storage.test.ts:391,418,448.
-			previous := Credential{Type: CredentialOAuth, Access: "expired", Refresh: "refresh-token"}
+			previous := Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"expired"`), "refresh": json.RawMessage(`"refresh-token"`), "expires": json.RawMessage("1")}}
 			storage := NewInMemoryAuthStorage(nil)
 			firstID := "anthropic"
 			if mode == "active" {
@@ -55,8 +58,9 @@ func TestAuthStorageInMemoryCancellationAndOrderingUpstream(t *testing.T) {
 					firstSettled.Store(true)
 					if mode == "active" {
 						next := previous
-						next.Access = "refreshed"
-						next.Expires = time.Now().Add(time.Minute).UnixMilli()
+						next.Extra = maps.Clone(previous.Extra)
+						next.Extra["access"] = json.RawMessage(`"refreshed"`)
+						next.Extra["expires"] = json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))
 						return &next, nil
 					}
 					return &Credential{Type: CredentialAPIKey, Key: "anthropic-key"}, nil

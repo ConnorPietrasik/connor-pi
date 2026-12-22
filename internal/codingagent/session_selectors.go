@@ -25,7 +25,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/agent"
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
 	"github.com/Pi-in-Go/PiG/tui"
@@ -1088,104 +1087,7 @@ func (m *InteractiveMode) runEditorSlotOAuthSelector(sel *tui.OAuthSelectorCompo
 	return sel.SelectedID(), true
 }
 
-// runEditorSlotLoginDialog replaces the editor with the login dialog.
-// The caller drives device-flow I/O from a goroutine; state updates
-// arrive on renderNotify, causing a re-render. Blocks until dlg.Done().
-func (m *InteractiveMode) runEditorSlotLoginDialog(dlg *tui.LoginDialogComponent, renderNotify <-chan struct{}) bool {
-	return m.runEditorSlotLoginDialogPrompts(dlg, renderNotify, nil, nil)
-}
 
-// runEditorSlotLoginDialogPrompts is runEditorSlotLoginDialog for a flow that can also ask select prompts and end the
-// dialog itself. A select prompt received on selects replaces the dialog with a selector until the user picks an option
-// or cancels it; either way the dialog returns (interactive-mode.ts:6243-6276 showAuthSelect). Closing ended returns
-// false without marking the dialog cancelled.
-func (m *InteractiveMode) runEditorSlotLoginDialogPrompts(dlg *tui.LoginDialogComponent, renderNotify <-chan struct{}, selects <-chan authPromptRequest, ended <-chan struct{}) bool {
-	if m.layout == nil {
-		return false
-	}
-	previousFocus := m.tuiInst.GetFocusedComponent()
-	m.editorContainer.SetChildren(dlg)
-	m.tuiInst.SetFocus(dlg)
-	m.tuiInst.Render()
-	defer func() {
-		m.editorContainer.SetChildren(m.editor)
-		m.tuiInst.SetFocus(previousFocus)
-		m.tuiInst.RequestRender()
-	}()
-
-	inputCh, releaseInput := m.acquireModalInputChannel()
-	defer releaseInput()
-
-	var request *authPromptRequest
-	var selector *tui.ExtensionSelectorComponent
-	var promptDone <-chan struct{}
-	restoreDialog := func() {
-		request, selector, promptDone = nil, nil, nil
-		m.editorContainer.SetChildren(dlg)
-		m.tuiInst.SetFocus(dlg)
-	}
-	for !dlg.Done() {
-		if m.modalStopped() {
-			return false
-		}
-		select {
-		case <-m.modalContextDone():
-			return false
-		case err := <-m.inputErrCh:
-			m.inputLoopErr = err
-			return false
-		case task := <-m.uiTaskCh:
-			task()
-		case next := <-selects:
-			prompt := next.prompt.(ai.AuthSelectPrompt)
-			labels := make([]string, len(prompt.Options))
-			for i, option := range prompt.Options {
-				labels[i] = option.Label
-			}
-			request, promptDone = &next, next.ctx.Done()
-			selector = tui.NewExtensionSelectorComponent(prompt.Message, labels, nil, nil)
-			m.editorContainer.SetChildren(selector)
-			m.tuiInst.SetFocus(selector)
-			m.tuiInst.Render()
-			extension.CallInitiated(next.ctx)
-		case <-promptDone:
-			restoreDialog()
-		case <-ended:
-			return false
-		case buf := <-inputCh:
-			if selector != nil {
-				for _, chunk := range m.modalInputChunks(selector, []string{string(buf)}) {
-					selector.HandleInput(chunk)
-					if !selector.Done() {
-						continue
-					}
-					reply := authPromptReply{err: errLoginCancelled}
-					if !selector.Cancelled() {
-						reply = authPromptReply{value: request.prompt.(ai.AuthSelectPrompt).Options[selector.SelectedIndex()].ID}
-					}
-					request.reply <- reply
-					restoreDialog()
-					break
-				}
-				break
-			}
-			for _, chunk := range m.modalInputChunks(dlg, []string{string(buf)}) {
-				dlg.HandleInput(chunk)
-				if dlg.Done() {
-					break
-				}
-			}
-			// Coalesce queued keystrokes into one render (see OAuth selector).
-			m.drainModalInput(dlg, inputCh, func(chunk string) bool {
-				dlg.HandleInput(chunk)
-				return dlg.Done()
-			})
-		case <-renderNotify:
-		}
-		m.tuiInst.Render()
-	}
-	return !dlg.Cancelled()
-}
 
 // messageSearchParts is getSearchableText's parts for a message (tree-selector.ts:571-581) over the parsed object: Array.prototype.join
 // writes a null or undefined part as "" and any other value as String(value).

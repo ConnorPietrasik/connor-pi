@@ -2,14 +2,10 @@ package codingagent
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 func TestMaskSecretInputSettingsRoundTrip(t *testing.T) {
@@ -53,57 +49,4 @@ func TestMaskSecretInputSettingsRoundTrip(t *testing.T) {
 	}
 }
 
-func TestMaskSecretInputSettingsMenuAppliesToNextDialog(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	sc := m.buildSlashContext(t.Context())
-	sc.ShowSettingsSelector = func(build func(done func()) *SettingsSelectorComponent) {
-		list := build(func() {}).GetSettingsList()
-		list.SelectItem("mask-secret-input")
-		list.HandleInput("\r")
-		for _, item := range list.Items() {
-			if item.ID == "mask-secret-input" && item.CurrentValue != "false" {
-				t.Errorf("menu shows %q after the change, want false", item.CurrentValue)
-			}
-		}
-	}
-	if err := settingsHandler(sc); err != nil {
-		t.Fatal(err)
-	}
-	d := m.newLoginDialog("Test", nil)
-	d.ShowSecretInput("API key", "")
-	d.HandleInput("plain-after-toggle")
-	if !strings.Contains(plainRender(d), "plain-after-toggle") {
-		t.Fatal("new login ignored /settings change")
-	}
-}
 
-func TestLoginMaskSettingReachesStandardDialog(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.layout = tui.NewContainer(m.chatContainer, m.editorContainer)
-	if err := os.WriteFile(filepath.Join(m.opts.AgentDir, "settings.json"), []byte(`{"maskSecretInput":false}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	m.opts.SettingsManager.Reload()
-	done := make(chan error, 1)
-	go func() { done <- m.runAPIKeyLogin(tui.OAuthProvider{ID: "openai", Name: "OpenAI", AuthType: "api_key"}) }()
-	waitForRender(t, m.editorContainer, "Enter openai API key")
-	const key = "visible-like-pi"
-	deliverModalInput(t, m, []byte(key))
-	deliverModalInput(t, m, []byte(""))
-	frame := plainRender(m.editorContainer)
-	deliverModalInput(t, m, []byte("\r"))
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-	store, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	credential, ok, err := store.Get("openai")
-	if err != nil || !ok || credential.Key != key {
-		t.Fatal("changed submitted value")
-	}
-	if !strings.Contains(frame, key) || strings.Contains(frame, "Input hidden") {
-		t.Fatal("false did not restore Pi input rendering")
-	}
-}

@@ -30,7 +30,7 @@ func TestConfigRefreshEntryIsFreedWhenTheRequestSettles(t *testing.T) {
 	ext.RegisterProvider("dyn", sdk.ProviderConfig{"api": "dyn-api", "baseUrl": "https://dyn.test/v1", "apiKey": "k",
 		"models": []any{map[string]any{"id": "a", "name": "A", "reasoning": false, "input": []string{"text"}, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}, "contextWindow": 1000, "maxTokens": 100}},
 		"refreshModels": sdk.ProviderRefreshModelsFunc(func(r sdk.RefreshModelsContext) ([]map[string]any, error) {
-			mode := r.Credential.String("access")
+			mode := r.Credential.String("key")
 			if _, err := r.Publish(sdk.ModelsPublication{Update: func() error { return nil }}); err != nil {
 				return nil, err
 			}
@@ -73,7 +73,7 @@ func TestConfigRefreshEntryIsFreedWhenTheRequestSettles(t *testing.T) {
 		t.Fatal("no RefreshModels on the registered config")
 	}
 	run := func(ctx context.Context, mode string) error {
-		_, err := refresh(ai.RefreshModelsContext{Credential: &ai.Credential{Type: ai.CredentialOAuth, Access: mode}, Signal: ctx, Publish: func(ai.ModelsPublication) (bool, error) { return true, nil }})
+		_, err := refresh(ai.RefreshModelsContext{Credential: &ai.Credential{Type: ai.CredentialAPIKey, Key: mode}, Signal: ctx, Publish: func(ai.ModelsPublication) (bool, error) { return true, nil }})
 		return err
 	}
 	if err := run(t.Context(), "ok"); err != nil || configRefreshCount(host) != 0 {

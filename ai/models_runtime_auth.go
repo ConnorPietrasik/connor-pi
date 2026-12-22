@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"fmt"
 	"slices"
 )
 
@@ -297,8 +296,7 @@ func providerAllModels(provider *ModelsProvider) ([]AnyModel, error) {
 }
 
 func (m *Models) checkProviderAuth(ctx context.Context, provider *ModelsProvider, credential *Credential) (*AuthCheck, error) {
-	if credential != nil && credential.Type == CredentialOAuth {
-		// A stored OAuth credential has no handler any more: it is unconfigured.
+	if credential != nil && credential.Type != CredentialAPIKey {
 		return nil, nil
 	}
 	if provider.Auth.APIKey == nil {
@@ -320,69 +318,6 @@ func (m *Models) checkProviderAuth(ctx context.Context, provider *ModelsProvider
 		return nil, err
 	}
 	return &AuthCheck{Source: resolution.Source, Type: CredentialAPIKey}, nil
-}
-
-// Login runs a provider-owned login flow of a provider registered with this collection and persists its returned credential.
-func (m *Models) Login(ctx context.Context, providerID string, authType AuthType, interaction AuthInteraction, options ...LoginOptions) (Credential, error) {
-	if ctx.Err() != nil {
-		return Credential{}, context.Cause(ctx)
-	}
-	provider := m.GetProvider(providerID)
-	if provider == nil {
-		return Credential{}, NewModelsError(ModelsErrorProvider, "Unknown provider: "+providerID, nil)
-	}
-	return m.LoginProvider(ctx, provider, authType, interaction, options...)
-}
-
-// LoginProvider runs the provider's own login flow and persists the returned credential in this collection's credential store under the provider's ID. The provider need not be registered here, so a caller can log in a provider it composed itself.
-func (m *Models) LoginProvider(ctx context.Context, provider *ModelsProvider, authType AuthType, interaction AuthInteraction, options ...LoginOptions) (Credential, error) {
-	var loginOptions LoginOptions
-	if len(options) > 0 {
-		loginOptions = options[0]
-	}
-	providerID := provider.ID
-	if ctx.Err() != nil {
-		return Credential{}, context.Cause(ctx)
-	}
-	var login func(context.Context, AuthInteraction, LoginOptions) (Credential, error)
-	if authType != CredentialOAuth && provider.Auth.APIKey != nil && provider.Auth.APIKey.Login != nil {
-		apiKeyLogin := provider.Auth.APIKey.Login
-		login = func(ctx context.Context, interaction AuthInteraction, _ LoginOptions) (Credential, error) {
-			return apiKeyLogin(ctx, interaction)
-		}
-	}
-	if login == nil {
-		return Credential{}, NewModelsError(ModelsErrorAuth, fmt.Sprintf("%s does not support %s login", provider.Name, authType), nil)
-	}
-	credential, err := awaitModelsOperation(ctx, m.goOperation, func() (Credential, error) { return login(ctx, interaction, loginOptions) })
-	if err != nil {
-		return Credential{}, err
-	}
-	started := make(chan struct{})
-	mutation := make(chan error, 1)
-	m.operations.Go(func() {
-		_, err := m.credentials.Modify(ctx, providerID, func(*Credential) (*Credential, error) { close(started); return new(credential), nil })
-		mutation <- err
-	})
-	select {
-	case <-started:
-		err = <-mutation
-	case err = <-mutation:
-	case <-ctx.Done():
-		select {
-		case <-started:
-			err = <-mutation
-		default:
-			return Credential{}, context.Cause(ctx)
-		}
-	}
-	if err != nil {
-		if ctx.Err() != nil {
-			return Credential{}, context.Cause(ctx)
-		}
-		return Credential{}, NewModelsError(ModelsErrorAuth, "Credential store modify failed for "+providerID, err)
-	}
-	return credential, nil
 }
 
 func (m *Models) Logout(ctx context.Context, providerID string) error {

@@ -106,8 +106,6 @@ var bundledFiles = []string{
 	"model_stream_callbacks.go",
 	"model_types.go",
 	"mouse.go",
-	"oauth.go",
-	"oauth_credentials.go",
 	"optional.go",
 	"optional_member.go",
 	"ordered.go",
@@ -230,4 +228,4 @@ var bundledFiles = []string{
 }
 
 // stagedHash is the staging hash of the files, as pigsdk names a staged SDK by it: the first 16 hex digits.
-const stagedHash = "9f4e149cfd0ad486"
+const stagedHash = "742ed70141b4fb63"

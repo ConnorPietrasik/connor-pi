@@ -307,11 +307,11 @@ func TestInMemoryCredentialStoreDeleteRemovesOnlyTheNamedEntryLikeUpstream(t *te
 		t.Errorf("list after delete = %+v, %v", list, err)
 	}
 	// A deleted provider re-enters at the end of the key order, like a Map entry that was removed and set again.
-	if _, err := store.Modify(ctx, "b", func(*Credential) (*Credential, error) { return &Credential{Type: CredentialOAuth}, nil }); err != nil {
+	if _, err := store.Modify(ctx, "b", func(*Credential) (*Credential, error) { return &Credential{Type: CredentialType("oauth")}, nil }); err != nil {
 		t.Fatal(err)
 	}
 	list, _ = store.List(ctx)
-	if len(list) != 3 || list[2].ProviderID != "b" || list[2].Type != CredentialOAuth {
+	if len(list) != 3 || list[2].ProviderID != "b" || list[2].Type != CredentialType("oauth") {
 		t.Errorf("list after re-adding = %+v", list)
 	}
 	// An already cancelled operation fails before it touches the store.

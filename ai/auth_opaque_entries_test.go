@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"encoding/json"
 	"context"
 	"os"
 	"path/filepath"
@@ -39,7 +40,10 @@ func TestAuthStorageKeepsEntriesItCannotTypeAcrossWrites(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("GetRaw(incomplete) = %v, %v, %v", credential, ok, err)
 	}
-	credential.Access, credential.Refresh = "tok", "ref"
+	if credential.Extra == nil {
+		credential.Extra = map[string]json.RawMessage{}
+	}
+	credential.Extra["access"], credential.Extra["refresh"] = json.RawMessage(`"tok"`), json.RawMessage(`"ref"`)
 	if err := storage.Set("incomplete", credential); err != nil {
 		t.Fatal(err)
 	}

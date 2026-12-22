@@ -150,7 +150,7 @@ func BenchmarkInMemoryAuthStorageCredentialMetadata(b *testing.B) {
 				b.Fatal(err)
 			}
 			credential := isolationCredential()
-			credential.GatewayConfig = gateway
+			credential.Extra = map[string]json.RawMessage{"gatewayConfig": gateway}
 			store := NewInMemoryAuthStorage(map[string]Credential{"oauth": credential})
 			b.ReportAllocs()
 			for b.Loop() {

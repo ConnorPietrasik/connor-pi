@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"encoding/json"
 	"context"
 	"slices"
 	"strings"
@@ -24,12 +25,12 @@ func TestResolveProviderAuthStoredCredentialOwnsProvider(t *testing.T) {
 	env := testAuthContext(map[string]string{"OPENAI_API_KEY": "env-key"})
 	auth := ProviderAuth{APIKey: EnvAPIKeyAuth("OpenAI API key", "OPENAI_API_KEY")}
 
-	// A stored OAuth credential with no OAuth handler resolves nothing; the
+	// A stored entry of another type resolves nothing; the
 	// environment key is not a silent fallback.
-	stored := NewInMemoryAuthStorage(map[string]Credential{"openai": {Type: CredentialOAuth, Access: "a", Refresh: "r", Expires: 1}})
+	stored := NewInMemoryAuthStorage(map[string]Credential{"openai": {Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"a"`), "refresh": json.RawMessage(`"r"`), "expires": json.RawMessage("1")}}})
 	result, err := ResolveProviderAuth(ctx, "openai", auth, stored, env, AuthResolutionOverrides{})
 	if err != nil || result != nil {
-		t.Fatalf("stored oauth without handler = %+v, %v; want nil", result, err)
+		t.Fatalf("stored oauth entry = %+v, %v; want nil", result, err)
 	}
 
 	empty := NewInMemoryAuthStorage(nil)

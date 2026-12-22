@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// A credential file with a second hard link is written in place, whatever replacing it would have saved: a rename would leave the other name with the old credentials, and the replacement is atomic only where it changes nothing but the inode. A login and a token refresh write the same bytes through the link as they write to a plain file.
+// A credential file with a second hard link is written in place, whatever replacing it would have saved: a rename would leave the other name with the old credentials, and the replacement is atomic only where it changes nothing but the inode.
 func TestCredentialWritesGoInPlaceThroughAHardLink(t *testing.T) {
 	scratch := t.TempDir()
 	path := filepath.Join(scratch, "linked", "auth.json")
@@ -41,13 +41,13 @@ func TestCredentialWritesGoInPlaceThroughAHardLink(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Set(fixtureLiveOAuth[0], Credential{Type: CredentialOAuth, Access: "access-login", Refresh: "refresh-login", Expires: 4102444800000}); err != nil {
-			t.Fatalf("OAuth login through %s: %v", target, err)
+		if err := store.Set(fixtureLiveOAuth[0], Credential{Type: CredentialAPIKey, Key: "access-login"}); err != nil {
+			t.Fatalf("first write through %s: %v", target, err)
 		}
 		if err := store.Set(fixtureAPIKeys[0], Credential{Type: CredentialAPIKey, Key: "key-login"}); err != nil {
 			t.Fatalf("API key login through %s: %v", target, err)
 		}
-		if err := store.Set(fixtureExpiredOAuth, Credential{Type: CredentialOAuth, Access: "access-refreshed", Refresh: "refresh-refreshed", Expires: 4102444800000}); err != nil {
+		if err := store.Set(fixtureExpiredOAuth, Credential{Type: CredentialAPIKey, Key: "access-refreshed"}); err != nil {
 			t.Fatalf("second write through %s: %v", target, err)
 		}
 	}
@@ -57,7 +57,7 @@ func TestCredentialWritesGoInPlaceThroughAHardLink(t *testing.T) {
 	}
 	for _, name := range []string{path, other} {
 		if got, _ := os.ReadFile(name); !bytes.Equal(got, want) {
-			t.Errorf("%s after a login and a refresh is %d bytes, want the %d bytes a plain file ends with:\n%s", name, len(got), len(want), got)
+			t.Errorf("%s after the writes is %d bytes, want the %d bytes a plain file ends with:\n%s", name, len(got), len(want), got)
 		}
 	}
 	if inode(path) != before || inode(other) != before {
