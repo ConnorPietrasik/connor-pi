@@ -244,8 +244,8 @@ func graphModelObject(model ai.AnyModel) (json.RawMessage, error) {
 // authOverrides decodes Pi's ModelRuntimeAuthOverrides (the AbortSignal is the call's context).
 func graphAuthOverrides(args icodingagent.GraphArgs, i int) (ai.AuthResolutionOverrides, error) {
 	var wire struct {
-		APIKey             *string           `json:"apiKey"`
-		Env                map[string]string `json:"env"`
+		APIKey *string           `json:"apiKey"`
+		Env    map[string]string `json:"env"`
 	}
 	if err := args.Unmarshal(i, func(raw json.RawMessage) error { return json.Unmarshal(raw, &wire) }); err != nil {
 		return ai.AuthResolutionOverrides{}, err
@@ -461,16 +461,10 @@ func (g *GraphModelRuntime) Call(ctx context.Context, method string, raw json.Ra
 			out["headers"] = config.Headers
 		}
 		return out, nil
-	case "isUsingOAuth", "isUsingSubscription", "hasConfiguredAuth":
+	case "hasConfiguredAuth":
 		provider, err := args.String(0)
 		if err != nil {
 			return nil, err
-		}
-		switch method {
-		case "isUsingOAuth":
-			return runtime.IsUsingOAuth(provider), nil
-		case "isUsingSubscription":
-			return runtime.IsUsingSubscription(provider), nil
 		}
 		return runtime.HasConfiguredAuth(provider), nil
 	case "providerName":
@@ -657,7 +651,6 @@ func (g *GraphModelRuntime) resolveModel(ctx context.Context, args icodingagent.
 	}
 	return out, nil
 }
-
 
 // StreamModel implements subprocess.SessionGraphStreamer: Pi's ModelRuntime.stream and streamSimple of the model object and request the extension sent.
 func (g *GraphModelRuntime) StreamModel(ctx context.Context, model map[string]any, request map[string]any) (*ai.AssistantMessageEventStream, error) {

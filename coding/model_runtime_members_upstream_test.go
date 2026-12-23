@@ -9,7 +9,7 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// Pi model-runtime.ts getProviders, getAllAvailable, getAuth, getCompatibilityRequestConfig, getRegistered*, listCredentials, setRuntimeApiKey, removeRuntimeApiKey, unregisterProvider; model-registry.ts isUsingOAuth.
+// Pi model-runtime.ts getProviders, getAllAvailable, getAuth, getCompatibilityRequestConfig, getRegistered*, listCredentials, setRuntimeApiKey, removeRuntimeApiKey, unregisterProvider.
 
 func TestModelRuntimeRegistrationMembersUpstream(t *testing.T) {
 	// model-runtime.ts:514-524 getRegisteredProviderConfig, getRegisteredProviderIds, getRegisteredNativeProvider; 942-948 unregisterProvider.

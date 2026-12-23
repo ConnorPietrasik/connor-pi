@@ -829,10 +829,7 @@ type Footer struct {
 	// assistant message's prompt tokens that were cache reads, or nil when
 	// that message had no prompt tokens.
 	LatestCacheHitRate *float64
-	// UsingSubscription reports that the model's provider bills a
-	// subscription; PiG then shows the cost even when it is zero.
-	UsingSubscription bool
-	ContextUsage      ContextUsage
+	ContextUsage       ContextUsage
 	// AutoCompact reports that the session compacts automatically when the
 	// context fills up.
 	AutoCompact bool

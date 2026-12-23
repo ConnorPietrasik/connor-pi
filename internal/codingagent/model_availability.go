@@ -107,10 +107,6 @@ func (r *ModelRegistry) reconcileAvailability(ctx context.Context, providers []s
 	return result
 }
 
-// ProviderIsSubscription reports subscription-backed auth. No provider
-// authenticates by OAuth any more, so no provider is subscription-backed.
-func (r *ModelRegistry) ProviderIsSubscription(string) bool { return false }
-
 // ListCredentials enumerates the runtime overlay and shared credential storage.
 func (r *ModelRegistry) ListCredentials(ctx context.Context) ([]ai.CredentialInfo, error) {
 	return (registryCredentials{r}).List(ctx)

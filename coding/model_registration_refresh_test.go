@@ -231,9 +231,6 @@ func TestRegisterProviderPublishesProvisionalConfiguredAuth(t *testing.T) {
 					t.Fatalf("auth after registration=%+v, want provisional %+v", got, tc.provisional)
 				}
 				requireAvailableIDs(t, runtime, id, tc.available...)
-				if runtime.IsUsingOAuth(id) {
-					t.Fatal("IsUsingOAuth is true after the OAuth cut")
-				}
 				synctest.Wait()
 				if got := snapshotAuth(runtime, id); !reflect.DeepEqual(got, tc.provisional) {
 					t.Fatalf("provisional auth changed without a yield: %+v", got)
@@ -641,7 +638,6 @@ func TestAbortedScopedRefreshKeepsTheCoveredRegistrationRefresh(t *testing.T) {
 		})
 	}
 }
-
 
 // A provider-scoped GetAvailable starts the queued registration refresh and does not wait for it (model-runtime.ts:750 launches it unawaited; the scoped query selects only its own provider). Availability alone never calls RefreshModels, so a RefreshModels call proves the registration pass ran, which a scoped availability check does not do by itself. Without the start nothing else would run it.
 func TestScopedGetAvailableStartsTheRegistrationRefresh(t *testing.T) {

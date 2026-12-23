@@ -104,7 +104,6 @@ func TestFooterNodeCarriesThePiFooterData(t *testing.T) {
 		contextTokens:      50_000,
 		autoCompactEnabled: true,
 		providerCount:      2,
-		usingSubscription:  true,
 		extensionStatuses:  map[string]string{"b": "two\n  words", "a": "one", "c": " \t"},
 	}
 	want := frontend.Footer{
@@ -113,7 +112,6 @@ func TestFooterNodeCarriesThePiFooterData(t *testing.T) {
 		SessionName:        "fix",
 		UsageTotals:        frontend.UsageTotals{Input: 1200, Output: 340, CacheRead: 900, CacheWrite: 10, Cost: 0.0125},
 		LatestCacheHitRate: &rate,
-		UsingSubscription:  true,
 		ContextUsage:       frontend.ContextUsage{Tokens: 50_000, Percent: 25, ContextWindow: 200_000},
 		AutoCompact:        true,
 		Model:              "claude",

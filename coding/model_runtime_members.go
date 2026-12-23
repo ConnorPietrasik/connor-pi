@@ -1,6 +1,6 @@
 package coding
 
-// Ports the provider, registration, credential and auth members of packages/coding-agent/src/core/model-runtime.ts (getProviders, getAllAvailable, getAuth, getCompatibilityRequestConfig, getRegisteredNativeProvider, getRegisteredProviderConfig, getRegisteredProviderIds, listCredentials, setRuntimeApiKey, removeRuntimeApiKey, unregisterProvider) and ModelRegistry.isUsingOAuth of model-registry.ts.
+// Ports the provider, registration, credential and auth members of packages/coding-agent/src/core/model-runtime.ts (getProviders, getAllAvailable, getAuth, getCompatibilityRequestConfig, getRegisteredNativeProvider, getRegisteredProviderConfig, getRegisteredProviderIds, listCredentials, setRuntimeApiKey, removeRuntimeApiKey, unregisterProvider).
 
 import (
 	"context"

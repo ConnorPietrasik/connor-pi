@@ -22,11 +22,11 @@ import (
 
 // ExtensionModelRegistryState returns the registry snapshot for extension
 // processes: the catalog under "models", each provider's display name, base
-// URL, auth status, configured auth and OAuth use under "providers", and the
-// registry error under "error". Upstream ModelRuntime keeps the same facts in
-// its snapshot (all models, configured providers, auth checks) and answers
-// getAll, getAvailable, hasConfiguredAuth, getProviderAuthStatus, getProvider,
-// getProviderDisplayName, isUsingOAuth and getError from them.
+// URL, auth status and configured auth under "providers", and the registry
+// error under "error". Upstream ModelRuntime keeps the same facts in its
+// snapshot (all models, configured providers, auth checks) and answers getAll,
+// getAvailable, hasConfiguredAuth, getProviderAuthStatus, getProvider,
+// getProviderDisplayName and getError from them.
 func ExtensionModelRegistryState(registry *ModelRegistry, catalog []*ai.Model) map[string]any {
 	ordered := make([]*ai.Model, 0, len(catalog))
 	providerIDs := make([]string, 0, len(catalog))
@@ -199,7 +199,6 @@ func (r *ModelRegistry) extensionProviderState(providerID string) map[string]any
 		"name":       r.GetProviderDisplayName(providerID),
 		"authStatus": authStatus,
 		"configured": configured,
-		"usingOAuth": configured && r.usingOAuth(providerID),
 	}
 	r.mu.RLock()
 	if native, ok := r.native[providerID]; ok {
@@ -294,10 +293,6 @@ func configuredRequestAuthStatus(value string, fromExtension bool) ai.AuthStatus
 	}
 	return ai.AuthStatus{Configured: true, Source: ai.AuthSourceModelsJSONKey}
 }
-
-// usingOAuth mirrors upstream ModelRuntime.isUsingOAuth. No provider
-// authenticates by OAuth any more, so it is always false.
-func (r *ModelRegistry) usingOAuth(providerID string) bool { return false }
 
 // ExtensionProviderAuth mirrors upstream ModelRuntime.getAuth(provider): the
 // provider's request auth, or nil when it has none.

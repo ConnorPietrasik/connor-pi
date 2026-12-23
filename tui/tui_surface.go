@@ -1303,7 +1303,7 @@ func footersEqual(a, b frontend.Footer) bool {
 	a.UsageTotals.Cost, b.UsageTotals.Cost = 0, 0
 	return sameCost && sameRate &&
 		a.Cwd == b.Cwd && a.GitBranch == b.GitBranch && a.SessionName == b.SessionName &&
-		a.UsageTotals == b.UsageTotals && a.UsingSubscription == b.UsingSubscription &&
+		a.UsageTotals == b.UsageTotals &&
 		a.ContextUsage == b.ContextUsage && a.AutoCompact == b.AutoCompact && a.Experimental == b.Experimental &&
 		a.Model == b.Model && a.Provider == b.Provider && a.ThinkingLevel == b.ThinkingLevel && a.Routed == b.Routed &&
 		(a.ExtensionStatuses == nil) == (b.ExtensionStatuses == nil) && slices.Equal(a.ExtensionStatuses, b.ExtensionStatuses)

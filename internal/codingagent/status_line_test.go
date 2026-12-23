@@ -246,13 +246,9 @@ func TestRenderFooterTwoLines(t *testing.T) {
 	}
 }
 
-// Upstream footer.ts:141-145 gates the cost segment on `totalCost || usingSubscription`.
-// A priced model with no accrued cost and no subscription shows NO cost segment, not
-// "$0.000". pig previously gated on "model has a price" and always printed the computed
-// cost, so an idle priced model (e.g. github-copilot gpt-4.1 at session start) rendered
-// "$0.000" while real pi renders nothing. Pre-existing divergence surfaced by parity
-// footer/03 during the 0.79.10 sync (guard identical in v0.79.4/v0.79.10/v0.80.2).
-func TestRenderFooterOmitsZeroCostWithoutSubscription(t *testing.T) {
+// The cost segment gates on accrued cost: a priced model with no accrued
+// cost shows NO cost segment, not "$0.000".
+func TestRenderFooterOmitsZeroCost(t *testing.T) {
 	model := &ai.Model{
 		ID: "gpt-4.1",
 		Capabilities: ai.ModelCapabilities{
@@ -264,19 +260,6 @@ func TestRenderFooterOmitsZeroCostWithoutSubscription(t *testing.T) {
 	line2 := stripANSI(renderFooter(footerData{model: model}, 120)[1])
 	if strings.Contains(line2, "$") {
 		t.Errorf("idle priced model must render no cost segment (upstream hides $0.000); got %q", line2)
-	}
-}
-
-// The subscription arm of the same guard is preserved: an OAuth subscription
-// provider still shows "$0.000 (sub)" at zero accrued cost.
-func TestRenderFooterShowsZeroCostWithSubscription(t *testing.T) {
-	model := &ai.Model{
-		ID:           "gpt-4.1",
-		Capabilities: ai.ModelCapabilities{ContextWindow: 128_000, InputCostPer1M: 2.0},
-	}
-	line2 := stripANSI(renderFooter(footerData{model: model, usingSubscription: true}, 120)[1])
-	if !strings.Contains(line2, "$0.000 (sub)") {
-		t.Errorf("subscription provider must show $0.000 (sub) at zero cost; got %q", line2)
 	}
 }
 
@@ -479,7 +462,6 @@ func TestRenderFooterMultiProvider(t *testing.T) {
 	lines := renderFooter(footerData{
 		model:              model,
 		providerCount:      2,
-		usingSubscription:  true,
 		autoCompactEnabled: true,
 	}, 120)
 	line2 := stripANSI(lines[1])
@@ -500,7 +482,6 @@ func TestRenderFooterSingleProvider(t *testing.T) {
 	lines := renderFooter(footerData{
 		model:              model,
 		providerCount:      1,
-		usingSubscription:  true,
 		autoCompactEnabled: true,
 	}, 120)
 	line2 := stripANSI(lines[1])

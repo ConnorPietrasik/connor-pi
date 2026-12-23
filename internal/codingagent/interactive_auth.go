@@ -55,19 +55,11 @@ func (m *InteractiveMode) updateProviderInfo() {
 		providers[item.Provider] = struct{}{}
 	}
 	m.statusLine.SetProviderCount(len(providers))
-
-	m.statusLine.SetUsingSubscription(m.footerUsingSubscription(m.opts.Model))
 }
 
-// footerUsingSubscription reports whether the model uses subscription-backed
-// auth. No provider authenticates by OAuth any more, so none does.
-func (m *InteractiveMode) footerUsingSubscription(*ai.Model) bool { return false }
-
-// newFooter builds the footer bound to the session's stored usage totals and
-// to the active model's subscription marker.
+// newFooter builds the footer bound to the session's stored usage totals.
 func (m *InteractiveMode) newFooter() *FooterComponent {
 	footer := NewFooterComponentForSession(m, NewFooterDataProvider())
-	footer.SetSubscriptionResolver(m.footerUsingSubscription)
 	footer.SetModel(m.opts.Model)
 	footer.SetThinkingLevel(m.sessionThinkingLevel())
 	return footer

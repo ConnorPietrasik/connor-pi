@@ -97,12 +97,12 @@ func TestResumedPricedSessionFooterShowsStoredCost(t *testing.T) {
 
 func TestFooterUsagePartsUseJavaScriptRounding(t *testing.T) {
 	rate := 12.25
-	parts := strings.Join(footerUsageParts(footerUsageTotals{input: 5, cacheRead: 1, cost: 0.0625, latestCacheHitRate: &rate}, false), " ")
+	parts := strings.Join(footerUsageParts(footerUsageTotals{input: 5, cacheRead: 1, cost: 0.0625, latestCacheHitRate: &rate}), " ")
 	if parts != "↑5 R1 CH12.3% $0.063" {
 		t.Fatalf("parts = %q", parts)
 	}
-	if parts := footerUsageParts(footerUsageTotals{input: 5}, false); len(parts) != 1 {
-		t.Fatalf("zero cost without a subscription must hide the cost: %q", parts)
+	if parts := footerUsageParts(footerUsageTotals{input: 5}); len(parts) != 1 {
+		t.Fatalf("zero cost must hide the cost: %q", parts)
 	}
 }
 

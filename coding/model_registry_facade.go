@@ -64,11 +64,6 @@ func (registry *ModelRegistry) GetAPIKeyAndHeaders(ctx context.Context, model *a
 	return result
 }
 
-// IsUsingOAuth reports whether the model's provider is authenticated with OAuth in the latest published availability snapshot (model-registry.ts isUsingOAuth).
-func (registry *ModelRegistry) IsUsingOAuth(model *ai.Model) bool {
-	return registry.runtime.IsUsingOAuth(model.ProviderID())
-}
-
 // GetProviderAuth resolves current provider authentication without caching configuration commands.
 func (registry *ModelRegistry) GetProviderAuth(ctx context.Context, id string) (*ai.AuthResult, error) {
 	result, err := registry.ResolveRegistryProviderAuth(ctx, id)

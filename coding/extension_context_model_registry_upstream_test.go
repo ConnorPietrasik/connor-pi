@@ -101,8 +101,8 @@ func TestExtensionContextModelRegistryHasPiMembers(t *testing.T) {
 	if result.Aborted || len(result.Errors) != 0 {
 		t.Fatalf("refresh = %+v", result)
 	}
-	if registry.GetError() != "" || !registry.HasConfiguredAuth(model) || registry.IsUsingOAuth(model) {
-		t.Fatalf("getError = %q, hasConfiguredAuth = %v, isUsingOAuth = %v", registry.GetError(), registry.HasConfiguredAuth(model), registry.IsUsingOAuth(model))
+	if registry.GetError() != "" || !registry.HasConfiguredAuth(model) {
+		t.Fatalf("getError = %q, hasConfiguredAuth = %v", registry.GetError(), registry.HasConfiguredAuth(model))
 	}
 	if registry.GetProviderDisplayName("faux") != "Faux" || registry.GetProviderDisplayName("missing") != "missing" {
 		t.Fatalf("getProviderDisplayName = %q, %q", registry.GetProviderDisplayName("faux"), registry.GetProviderDisplayName("missing"))

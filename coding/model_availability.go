@@ -234,15 +234,6 @@ func (runtime *ModelRuntime) GetError() string {
 	return strings.Join(messages, "\n\n")
 }
 
-// IsUsingOAuth reports whether the provider's auth is OAuth. No provider
-// authenticates by OAuth any more, so it is always false.
-func (runtime *ModelRuntime) IsUsingOAuth(providerID string) bool { return false }
-
-// IsUsingSubscription requires both published OAuth usage and the provider's current subscription metadata.
-func (runtime *ModelRuntime) IsUsingSubscription(providerID string) bool {
-	return runtime.IsUsingOAuth(providerID) && runtime.services.Registry().ProviderIsSubscription(providerID)
-}
-
 // GetProviderAuthStatus uses the published availability snapshot for stored credentials. A stale operation cannot reintroduce deleted credential metadata.
 func (runtime *ModelRuntime) GetProviderAuthStatus(providerID string) ai.AuthStatus {
 	if _, ok := runtime.services.Registry().RuntimeAPIKey(providerID); ok {

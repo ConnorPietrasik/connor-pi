@@ -96,14 +96,7 @@ func TestFooterWidthUpstream(t *testing.T) {
 		footer := upstreamFooter(t, &ai.Usage{Input: 100, Output: 10, CacheRead: 50, CacheWrite: 50, Cost: ai.UsageCost{Total: 0.001}}, "test", "test-model")
 		assertUpstreamFooterStats(t, footer, "CH25.0%")
 	})
-	// .upstream/v0.87.1/packages/coding-agent/test/footer-width.test.ts:227
-	t.Run("marks explicitly identified subscription auth", func(t *testing.T) {
-		footer := upstreamFooter(t, nil, "anthropic", "test-model")
-		footer.SetUsingSubscription(true)
-		assertUpstreamFooterStats(t, footer, "$0.000 (sub)")
-	})
-	// .upstream/v0.87.1/packages/coding-agent/test/footer-width.test.ts:234
-	t.Run("does not mark generic OAuth sign-in as a subscription", func(t *testing.T) {
+	t.Run("shows cost without a subscription marker", func(t *testing.T) {
 		footer := upstreamFooter(t, &ai.Usage{Input: 100, Output: 10, Cost: ai.UsageCost{Total: 1.234}}, "openrouter", "test-model")
 		assertUpstreamFooterStats(t, footer, "$1.234")
 		if got := stripANSI(footer.Render(120)[1]); strings.Contains(got, "(sub)") {

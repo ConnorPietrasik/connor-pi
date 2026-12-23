@@ -55,8 +55,6 @@ type ModelRegistry interface {
 	GetProviderAuth(ctx context.Context, provider string) (*ai.AuthResult, error)
 	// GetAPIKeyForProvider is the provider's API key, or nil when authentication is absent or fails (model-registry.ts:198).
 	GetAPIKeyForProvider(ctx context.Context, provider string) *string
-	// IsUsingOAuth reports whether the model's provider authenticates with OAuth (model-registry.ts:206).
-	IsUsingOAuth(model *ai.Model) bool
 	// RegisterProvider registers a provider by name (model-registry.ts:211 registerProvider(providerName, config)).
 	RegisterProvider(name string, config ProviderConfigInput) error
 	// RegisterProviderObject registers a Provider (model-registry.ts:210 registerProvider(provider)).

@@ -423,10 +423,9 @@ type HostCallbacks struct {
 
 	// GetModelRegistryState returns the state behind upstream ModelRegistry's
 	// synchronous reads: the catalog, the available models, each provider's
-	// display name, auth status and OAuth use, and the registry error.
+	// display name, auth status and configured auth, and the registry error.
 	// upstream: model-registry.ts getAll, getAvailable, hasConfiguredAuth,
-	// getProviderAuthStatus, getProvider, getProviderDisplayName,
-	// isUsingOAuth, getError.
+	// getProviderAuthStatus, getProvider, getProviderDisplayName, getError.
 	GetModelRegistryState func() map[string]any
 
 	// GetProviderAuth resolves request auth for a provider, or nil when it has

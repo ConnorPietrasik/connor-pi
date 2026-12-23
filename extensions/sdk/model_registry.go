@@ -17,7 +17,6 @@ type registryProviderState struct {
 	BaseURL           string             `json:"baseUrl"`
 	AuthStatus        ProviderAuthStatus `json:"authStatus"`
 	Configured        bool               `json:"configured"`
-	UsingOAuth        bool               `json:"usingOAuth"`
 	AvailableModelIDs *[]string          `json:"availableModelIds"`
 }
 
@@ -78,14 +77,6 @@ func (r ModelRegistry) HasConfiguredAuth(model map[string]any) (bool, error) {
 	state, err := r.state()
 	provider, _ := model["provider"].(string)
 	return state.Providers[provider].Configured, err
-}
-func (r ModelRegistry) IsUsingOAuth(model map[string]any) (bool, error) {
-	if r.runtime != nil {
-		return r.runtime.IsUsingOAuth(modelProvider(model))
-	}
-	state, err := r.state()
-	provider, _ := model["provider"].(string)
-	return state.Providers[provider].UsingOAuth, err
 }
 func (r ModelRegistry) GetProviderAuthStatus(provider string) (ProviderAuthStatus, error) {
 	if r.runtime != nil {

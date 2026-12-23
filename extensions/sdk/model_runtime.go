@@ -165,16 +165,6 @@ func (r *ModelRuntime) GetCompatibilityRequestConfig(model map[string]any) (map[
 	return graphMethodCall[map[string]any](r.object, "getCompatibilityRequestConfig", model)
 }
 
-// IsUsingOAuth reports whether provider's configured auth is OAuth (always false).
-func (r *ModelRuntime) IsUsingOAuth(provider string) (bool, error) {
-	return graphMethodCall[bool](r.object, "isUsingOAuth", provider)
-}
-
-// IsUsingSubscription reports whether provider's configured auth is a subscription OAuth (always false).
-func (r *ModelRuntime) IsUsingSubscription(provider string) (bool, error) {
-	return graphMethodCall[bool](r.object, "isUsingSubscription", provider)
-}
-
 // HasConfiguredAuth reports whether provider has configured auth.
 func (r *ModelRuntime) HasConfiguredAuth(provider string) (bool, error) {
 	return graphMethodCall[bool](r.object, "hasConfiguredAuth", provider)
@@ -211,7 +201,6 @@ func (r *ModelRuntime) RemoveRuntimeAPIKey(provider string) error {
 func (r *ModelRuntime) ListCredentials() ([]CredentialInfo, error) {
 	return graphMethodAsync[[]CredentialInfo](r.object, "listCredentials")
 }
-
 
 // SettleCredentialWrites waits until the credential writes already in progress finish, so a process that exits next does not lose them (Pi's ModelRuntime.settleCredentialWrites). It waits only for writes started before the call, takes no cancellation of its own (Pi's takes no signal) and fails only when the host connection does.
 func (r *ModelRuntime) SettleCredentialWrites() error {

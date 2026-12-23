@@ -313,7 +313,6 @@ func footerNode(d footerData) frontend.Footer {
 			Cost:       d.usage.cost,
 		},
 		LatestCacheHitRate: d.usage.latestCacheHitRate,
-		UsingSubscription:  d.usingSubscription,
 		ContextUsage:       frontendContextUsage(d, contextWindow, pct),
 		AutoCompact:        d.autoCompactEnabled,
 		Experimental:       experimentalFeaturesEnabled(),

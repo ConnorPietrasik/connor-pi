@@ -58,8 +58,6 @@ type FooterComponent struct {
 	usageTotals func() footerUsageTotals
 	// routedModel reads, under a virtual model selection, the physical model of the latest response on each render (footer.ts reads session.routedModel).
 	routedModel func() *RoutedModelSelection
-	// subscriptionFor decides the "(sub)" marker for a newly bound model.
-	subscriptionFor func(*ai.Model) bool
 
 	// FooterDataProvider holds the cwd, git branch, extension statuses and provider count the footer reads on each render
 	// (footer.ts footerData; footer-data-provider.ts).
@@ -76,10 +74,6 @@ type FooterComponent struct {
 	// customWorkingMessage: extension-set message shown during streaming.
 	// Empty = use default spinner. Mirrors upstream loadingAnimation.setMessage.
 	customWorkingMessage string
-
-	// usingSubscription: OAuth subscription pricing (e.g. GitHub Copilot).
-	// Shows "(sub)" in cost display. Mirrors upstream footer.ts:128.
-	usingSubscription bool
 
 	// suppressedByExtFooter hides the standard footer. The custom footer owns
 	// keyed status presentation through its FooterData snapshot.
@@ -141,30 +135,12 @@ func (s *FooterComponent) SetAgentName(name string) {
 	s.Invalidate()
 }
 
-// SetModel rebinds the model. Upstream footer.ts derives the subscription
-// marker from the active model on every render, so a rebind re-evaluates it.
+// SetModel rebinds the model.
 func (s *FooterComponent) SetModel(m *ai.Model) {
-	s.mu.RLock()
-	subscriptionFor := s.subscriptionFor
-	s.mu.RUnlock()
-	usingSubscription := false
-	if subscriptionFor != nil {
-		usingSubscription = subscriptionFor(m)
-	}
 	s.mu.Lock()
 	s.model = m
-	if subscriptionFor != nil {
-		s.usingSubscription = usingSubscription
-	}
 	s.mu.Unlock()
 	s.Invalidate()
-}
-
-// SetSubscriptionResolver installs the "(sub)" decision used by SetModel.
-func (s *FooterComponent) SetSubscriptionResolver(resolve func(*ai.Model) bool) {
-	s.mu.Lock()
-	s.subscriptionFor = resolve
-	s.mu.Unlock()
 }
 
 // FooterSession is the members of Pi's AgentSession that FooterComponent reads (footer.ts:103-107, :241): sessionManager, whose entries carry the
@@ -227,15 +203,6 @@ func (s *FooterComponent) SetAutoCompactEnabled(enabled bool) {
 // Mirrors upstream footer.ts:165-170.
 func (s *FooterComponent) SetProviderCount(n int) {
 	s.FooterDataProvider.SetProviderCount(n)
-	s.Invalidate()
-}
-
-// SetUsingSubscription updates the OAuth subscription indicator.
-// When true, cost display shows "(sub)". Mirrors upstream footer.ts:128.
-func (s *FooterComponent) SetUsingSubscription(v bool) {
-	s.mu.Lock()
-	s.usingSubscription = v
-	s.mu.Unlock()
 	s.Invalidate()
 }
 
@@ -366,7 +333,6 @@ func (s *FooterComponent) footerDataLocked(totals footerUsageTotals, routed *Rou
 		thinkingLevel:           s.thinkingLevel,
 		autoCompactEnabled:      s.autoCompactEnabled,
 		providerCount:           snap.providerCount,
-		usingSubscription:       s.usingSubscription,
 		extensionStatuses:       snap.extensionStatuses,
 	}
 }
@@ -394,10 +360,6 @@ type footerData struct {
 	// When >1, the model line shows "(provider) model" instead of just "model".
 	// Mirrors upstream footer.ts:165-170 / footer-data-provider.ts.
 	providerCount int
-	// usingSubscription is true when the model's provider uses OAuth
-	// subscription pricing (e.g. GitHub Copilot). Shows "(sub)" in cost.
-	// Mirrors upstream footer.ts:128.
-	usingSubscription bool
 	// extensionStatuses: keyed status text set by extensions via setStatus.
 	// Rendered as a third footer line (sorted by key). Mirrors upstream
 	// footer.ts:205-215.
@@ -413,9 +375,8 @@ type footerUsageTotals struct {
 }
 
 // footerUsageParts renders footer.ts's token, cache-hit, and cost stats.
-// Kimi Coding and OAuth subscription logins show the cost even at zero, with
-// "(sub)"; otherwise a zero total shows no cost segment.
-func footerUsageParts(u footerUsageTotals, usingSubscription bool) []string {
+// A zero total shows no cost segment.
+func footerUsageParts(u footerUsageTotals) []string {
 	var parts []string
 	if u.input != 0 {
 		parts = append(parts, "↑"+formatTokens(u.input))
@@ -432,12 +393,8 @@ func footerUsageParts(u footerUsageTotals, usingSubscription bool) []string {
 	if (u.cacheRead > 0 || u.cacheWrite > 0) && u.latestCacheHitRate != nil {
 		parts = append(parts, "CH"+jsstring.ToFixed(*u.latestCacheHitRate, 1)+"%")
 	}
-	if (u.cost != 0 && !math.IsNaN(u.cost)) || usingSubscription {
-		costStr := "$" + jsstring.ToFixed(u.cost, 3)
-		if usingSubscription {
-			costStr += " (sub)"
-		}
-		parts = append(parts, costStr)
+	if u.cost != 0 && !math.IsNaN(u.cost) {
+		parts = append(parts, "$"+jsstring.ToFixed(u.cost, 3))
 	}
 	return parts
 }
@@ -491,7 +448,7 @@ func renderFooter(d footerData, width int) []string {
 
 	// ── Line 2: stats (left) + model (right) ─────────────────────────
 	// Left side: ↑in ↓out [Rcache] [Wcache] $cost context%/window (auto)
-	leftParts := footerUsageParts(d.usage, d.usingSubscription)
+	leftParts := footerUsageParts(d.usage)
 
 	// Context usage: context%/window (auto)
 	contextWindow, pct := footerContextUsage(d)

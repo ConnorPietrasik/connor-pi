@@ -360,7 +360,6 @@ type BugReportProvider struct {
 	BaseURL               *string             `json:"baseUrl"`
 	HeaderNames           []string            `json:"headerNames"`
 	AuthStatus            BugReportAuthStatus `json:"authStatus"`
-	UsingOAuth            bool                `json:"usingOAuth"`
 	RegisteredByExtension bool                `json:"registeredByExtension"`
 }
 
@@ -401,7 +400,6 @@ func (r *ModelRegistry) BugReportProviderInfo(providerID string) *BugReportProvi
 		Name:                  r.GetProviderDisplayName(providerID),
 		HeaderNames:           sortedKeys(headerNames),
 		AuthStatus:            BugReportAuthStatus{Configured: status.Configured, Source: string(status.Source), Label: status.Label},
-		UsingOAuth:            false,
 		RegisteredByExtension: registered,
 	}
 	// upstream: provider-composer.ts composeProvider: `extension?.baseUrl ?? config?.baseUrl ?? base?.baseUrl`; describeProvider (bug-report.ts) reports the provider's baseUrl.
