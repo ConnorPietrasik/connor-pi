@@ -198,19 +198,14 @@ func TestAltScreenGivesSelectionPageKeysToACapturingFocus(t *testing.T) {
 func TestSelectorComponentsMoveByTheirPage(t *testing.T) {
 	models := make([]ModelSelectorItem, 25)
 	scoped := make([]ModelItem, 25)
-	providers := make([]OAuthProvider, 20)
 	messages := make([]UserMessageItem, 25)
 	for i := range 25 {
 		models[i] = ModelSelectorItem{Provider: "p", ID: fmt.Sprintf("m%02d", i)}
 		scoped[i] = ModelItem{FullID: fmt.Sprintf("p/m%02d", i), Name: fmt.Sprintf("m%02d", i), Provider: "p"}
 		messages[i] = UserMessageItem{ID: fmt.Sprintf("u%02d", i), Text: fmt.Sprintf("message %02d", i)}
 	}
-	for i := range 20 {
-		providers[i] = OAuthProvider{ID: fmt.Sprintf("prov%02d", i), Name: fmt.Sprintf("Provider %02d", i), AuthType: "oauth"}
-	}
 	model := NewStaticModelSelectorComponent("Select model", nil, models, "p/m00")
 	model.SetFilter("m")
-	oauth := NewOAuthSelectorComponent("login", providers, func(string, string) {}, func() {})
 	scopedList := NewScopedModelsList(ScopedModelsConfig{AllModels: scoped})
 	userMessages := NewUserMessageSelectorComponent(messages, func(string) {}, func() {}, "u00")
 
@@ -224,7 +219,6 @@ func TestSelectorComponentsMoveByTheirPage(t *testing.T) {
 	}
 	for _, tc := range []selector{
 		{"model", model.HandleInput, func() int { return model.cursor }, 10, len(model.filtered) - 1, model},
-		{"oauth", oauth.HandleInput, func() int { return oauth.cursor }, 8, 19, oauth},
 		{"scoped models", scopedList.HandleInput, func() int { return scopedList.cursor }, 8, 24, scopedList},
 		{"user messages", userMessages.HandleInput, func() int { return userMessages.list.selectedIndex }, 10, 24, userMessages.GetMessageList()},
 	} {

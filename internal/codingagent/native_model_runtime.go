@@ -354,23 +354,7 @@ func (r *ModelRegistry) GetProviderAuth(ctx context.Context, id string) (*ai.Aut
 }
 
 
-// LogoutNativeProvider serializes deletion and local synchronization with other credential operations for this provider. A synchronization failure reports that deletion committed.
-func (r *ModelRegistry) LogoutNativeProvider(ctx context.Context, id string) error {
-	synced := false
-	defer r.coverCredentialOperation(ctx, id, &synced)()
-	release, err := r.beginCredentialOperation(ctx, id)
-	if err != nil {
-		return err
-	}
-	defer release()
-	if err := r.NativeModels().Logout(ctx, id); err != nil {
-		return err
-	}
-	synced = true
-	return r.synchronizeCredentialState(ctx, id, CredentialSynchronizationLogout, nil)
-}
-
-// coverCredentialOperation covers the provider's queued registration refresh for a login or logout and starts the refresh of the other queued providers without waiting for it. The operation's local synchronization recomposes and refreshes that provider (model-runtime.ts:515-535), and a pass started now would begin that provider's refresh after the operation's own and supersede it (models.ts beginProviderRefresh), dropping its synchronization error, where Pi's earlier-queued registration refresh begins first. The returned function returns the covered provider to the queue and starts it when the operation never reached synchronization or its context ended.
+// coverCredentialOperation covers the provider's queued registration refresh for a credential operation and starts the refresh of the other queued providers without waiting for it. The operation's local synchronization recomposes and refreshes that provider (model-runtime.ts:515-535), and a pass started now would begin that provider's refresh after the operation's own and supersede it (models.ts beginProviderRefresh), dropping its synchronization error, where Pi's earlier-queued registration refresh begins first. The returned function returns the covered provider to the queue and starts it when the operation never reached synchronization or its context ended.
 func (r *ModelRegistry) coverCredentialOperation(ctx context.Context, id string, synced *bool) func() {
 	covered := r.coverRegistrationRefresh([]string{id})
 	r.StartRegistrationRefresh(ctx)

@@ -95,13 +95,6 @@ func widthTableComponents() []widthTableComponent {
 		{"ModelSelectorNoAuth", func() Component {
 			return NewStaticModelSelectorComponent("Select a model", nil, []ModelSelectorItem{{Provider: "openai", ID: "gpt"}}, "")
 		}},
-		{"OAuthSelectorLogin", func() Component {
-			return NewOAuthSelectorComponent("login", []OAuthProvider{
-				{ID: "github-copilot", Name: "GitHub Copilot with a long provider name", AuthType: "oauth", Status: testAuthCheck{"oauth", ""}},
-				{ID: "openai", Name: "OpenAI", AuthType: "api_key", Status: testAuthCheck{"api_key", "OPENAI_API_KEY_WITH_LONG_NAME"}},
-			}, nil, nil)
-		}},
-		{"OAuthSelectorLogoutEmpty", func() Component { return NewOAuthSelectorComponent("logout", nil, nil, nil) }},
 		{"ScopedModelsList", func() Component {
 			s := NewScopedModelsList(ScopedModelsConfig{
 				AllModels: []ModelItem{

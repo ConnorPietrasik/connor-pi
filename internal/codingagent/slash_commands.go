@@ -333,7 +333,6 @@ type SlashContext struct {
 	OnSettingApplied func(id, value string)
 
 	// AgentDir is the pig config dir (typically ~/.pig/agent).
-	// Used by /login and /logout for auth.json access.
 	AgentDir string
 
 	// Parity harness hooks used only by env-gated test slash commands.
@@ -341,15 +340,6 @@ type SlashContext struct {
 	ProbeImageFallback     func() (string, error)
 	ProbeCancellableLoader func() (string, error)
 	ProbeSelectList        func() (string, error)
-
-	// Provider metadata and modal callbacks for /logout.
-	LogoutProviders    func() ([]tui.OAuthProvider, error)
-	SelectAuthProvider func(mode string, providers []tui.OAuthProvider, initialSearch string) (tui.OAuthProvider, bool)
-
-	// Logout removes stored credentials for the given provider.
-	// Mirrors upstream showOAuthSelector logout branch (interactive-mode.ts:4299).
-	// May be nil in headless/test contexts; handlers must guard.
-	Logout func(provider string) error
 
 	// ExtRunner is the extension runner for emitting events from slash commands.
 	// May be nil in headless/test contexts; handlers must guard.
@@ -654,7 +644,6 @@ func defaultBuiltins() []BuiltinSlashCommand {
 		{Name: "fork", Description: "Create a new fork from a previous user message", AdditiveArguments: func(rest string, headless bool) bool { return headless && widthx.JSTrim(rest) != "" }, Handler: forkHandler},
 		{Name: "clone", Description: "Duplicate the current session at the current position", Handler: cloneHandler},
 		{Name: "trust", Description: "Save project trust decision for future sessions", Handler: trustHandler},
-		{Name: "logout", Description: "Remove provider authentication", Handler: logoutHandler},
 		{Name: "new", Description: "Start a new session", Handler: newHandler},
 		{Name: "compact", Description: "Manually compact the session context", TakesArguments: true, Handler: compactHandler},
 		{Name: "resume", Description: "Resume another session", Handler: resumeHandler},
@@ -822,15 +811,6 @@ func scopedModelsHandler(sc *SlashContext) error {
 	}
 	sc.ShowScopedModels()
 	return nil
-}
-
-// logoutHandler removes a stored credential without changing environment or models.json configuration.
-func logoutHandler(sc *SlashContext) error {
-	if sc.LogoutProviders == nil || sc.Logout == nil {
-		sc.Append("Provider logout is not available in this context.")
-		return nil
-	}
-	return handleLogoutCommand(sc)
 }
 
 func copyHandler(sc *SlashContext) error {

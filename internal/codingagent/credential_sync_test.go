@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 const brokenCustomProvider = `{"providers":{"%s":{"api":"openai-completions","apiKey":"x","models":[{"id":"m1"}]}}}`
@@ -34,7 +33,7 @@ func syncRuntime(t *testing.T, dir, providerID string, credentials ai.Credential
 func TestSynchronizeCredentialStateReportsCompositionFailure(t *testing.T) {
 	dir := t.TempDir()
 	runtime := syncRuntime(t, dir, "myprov", ai.NewInMemoryAuthStorage(nil))
-	for _, op := range []CredentialSynchronizationOperation{CredentialSynchronizationLogin, CredentialSynchronizationLogout} {
+	for _, op := range []CredentialSynchronizationOperation{CredentialSynchronizationSetRuntimeAPIKey, CredentialSynchronizationRemoveRuntimeAPIKey} {
 		err := runtime.SynchronizeCredentialState(t.Context(), "myprov", op, nil)
 		syncErr, ok := errors.AsType[*CredentialSynchronizationError](err)
 		if !ok || syncErr.ProviderID != "myprov" || syncErr.Operation != op {
@@ -45,45 +44,13 @@ func TestSynchronizeCredentialStateReportsCompositionFailure(t *testing.T) {
 			t.Fatalf("%s: message %q cause %v", op, err, syncErr.Cause)
 		}
 	}
-	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationLogin, nil); err != nil {
+	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil); err != nil {
 		t.Fatalf("a built-in provider without a models.json entry failed to synchronize: %v", err)
 	}
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := runtime.SynchronizeCredentialState(cancelled, "anthropic", CredentialSynchronizationLogin, nil); err == nil {
+	if err := runtime.SynchronizeCredentialState(cancelled, "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil); err == nil {
 		t.Fatal("a cancelled synchronization succeeded")
-	}
-}
-
-// interactive-mode.ts:6012-6023: /logout commits the removal, then reports a
-// synchronization failure as "Credentials removed for <name>, but local model
-// state could not be synchronized: <message>" instead of "Logout failed".
-func TestLogoutReportsCredentialSynchronizationFailure(t *testing.T) {
-	m := newPostLoginTestMode(t)
-	m.runCtx = t.Context()
-	authPath := filepath.Join(m.opts.AgentDir, "auth.json")
-	auth, err := ai.NewAuthStorage(authPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(authPath, []byte(`{"myprov":{"type":"api_key","key":"sk-test"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	m.opts.RequestAuthRuntime = syncRuntime(t, m.opts.AgentDir, "myprov", auth)
-	sc := m.buildSlashContext(t.Context())
-	sc.LogoutProviders = func() ([]tui.OAuthProvider, error) {
-		return []tui.OAuthProvider{{ID: "myprov", Name: "My Provider", AuthType: "api_key"}}, nil
-	}
-	sc.SelectAuthProvider = func(_ string, providers []tui.OAuthProvider, _ string) (tui.OAuthProvider, bool) {
-		return providers[0], true
-	}
-	err = handleLogoutCommand(sc)
-	want := "Credentials removed for My Provider, but local model state could not be synchronized: Credential logout committed for myprov, but local synchronization failed"
-	if err == nil || err.Error() != want {
-		t.Fatalf("logout error = %v, want %q", err, want)
-	}
-	if _, ok, _ := auth.Get("myprov"); ok {
-		t.Fatal("the committed removal was rolled back")
 	}
 }
 
@@ -106,17 +73,17 @@ func (s failingReadStore) Read(ctx context.Context, providerID string) (*ai.Cred
 func TestSynchronizeCredentialStateChecksOnlyTheChangedProvider(t *testing.T) {
 	store := failingReadStore{CredentialStore: ai.NewInMemoryAuthStorage(nil), failing: "openai"}
 	runtime := syncRuntime(t, t.TempDir(), "myprov", store)
-	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationLogout, nil); err != nil {
+	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationRemoveRuntimeAPIKey, nil); err != nil {
 		t.Fatalf("an unrelated provider's credential failed anthropic's synchronization: %v", err)
 	}
-	err := runtime.SynchronizeCredentialState(t.Context(), "openai", CredentialSynchronizationLogin, nil)
+	err := runtime.SynchronizeCredentialState(t.Context(), "openai", CredentialSynchronizationSetRuntimeAPIKey, nil)
 	if syncErr, ok := errors.AsType[*CredentialSynchronizationError](err); !ok || syncErr.Cause.Error() != "credential unreadable" {
 		t.Fatalf("openai synchronization = %v", err)
 	}
 	if !strings.Contains(runtime.GetError(), "Availability refresh: credential unreadable") {
 		t.Fatalf("availability error = %q", runtime.GetError())
 	}
-	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationLogin, nil); err != nil || strings.Contains(runtime.GetError(), "Availability refresh") {
+	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil); err != nil || strings.Contains(runtime.GetError(), "Availability refresh") {
 		t.Fatalf("a later success kept the availability error: %v, %q", err, runtime.GetError())
 	}
 }
@@ -138,8 +105,8 @@ func TestSynchronizeCredentialStateLeavesProvidersForConcurrentAuthChecks(t *tes
 		}
 	})
 	for range 50 {
-		_ = runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationLogin, nil)
-		_ = runtime.SynchronizeCredentialState(t.Context(), "myprov", CredentialSynchronizationLogout, nil)
+		_ = runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil)
+		_ = runtime.SynchronizeCredentialState(t.Context(), "myprov", CredentialSynchronizationRemoveRuntimeAPIKey, nil)
 	}
 	close(stop)
 	wg.Wait()

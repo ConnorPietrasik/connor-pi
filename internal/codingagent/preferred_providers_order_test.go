@@ -3,14 +3,10 @@ package codingagent
 // pi: packages/coding-agent/src/core/preferred-providers.ts
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/ai"
-	"github.com/Pi-in-Go/PiG/internal/jsstring/localecompare"
-	"github.com/Pi-in-Go/PiG/tui"
 )
 
 // This fork names no preferred provider, so these tests install one for the duration of the run: what they cover is the
@@ -64,77 +60,4 @@ func TestCompareProvidersOrdersEveryProviderByNameWithoutAPartner(t *testing.T) 
 	}
 }
 
-
-// Port of oauth-selector.test.ts "lists preferred partners first, then the rest alphabetically": Pi's five providers in
-// its fixture order, as getLoginProviderOptions concatenates them (a provider's account option, then its API key
-// option), sorted by the shared comparator.
-func TestSortAuthProvidersMatchesPisPartnersFirstFixture(t *testing.T) {
-	withPreferredProviders(t, "radius", "openrouter")
-	providers := []tui.OAuthProvider{
-		{ID: "anthropic", Name: "Anthropic", AuthType: "api_key"},
-		{ID: "openrouter", Name: "OpenRouter", AuthType: "oauth"},
-		{ID: "openrouter", Name: "OpenRouter", AuthType: "api_key"},
-		{ID: "zai", Name: "Z.AI", AuthType: "api_key"},
-		{ID: "radius", Name: "Radius", AuthType: "oauth"},
-		{ID: "google", Name: "Google", AuthType: "api_key"},
-	}
-	sortAuthProviders(providers)
-	var got []string
-	for _, provider := range providers {
-		got = append(got, provider.ID+":"+provider.AuthType)
-	}
-	want := []string{"radius:oauth", "openrouter:oauth", "openrouter:api_key", "anthropic:api_key", "google:api_key", "zai:api_key"}
-	if !slices.Equal(got, want) {
-		t.Errorf("sorted login options = %v, want %v", got, want)
-	}
-}
-
-func assertPartnersFirst(t *testing.T, label string, options []tui.OAuthProvider) {
-	t.Helper()
-	partners := len(ai.PreferredProviderIDs)
-	var ids []string
-	for _, option := range options {
-		ids = append(ids, option.ID)
-	}
-	rank := func(id string) int {
-		if index := slices.Index(ai.PreferredProviderIDs, id); index >= 0 {
-			return index
-		}
-		return partners
-	}
-	for i := 1; i < len(options); i++ {
-		a, b := options[i-1], options[i]
-		if rank(a.ID) > rank(b.ID) {
-			t.Fatalf("%s: %q (partner rank %d) is listed before %q (rank %d): %v", label, a.ID, rank(a.ID), b.ID, rank(b.ID), ids)
-		}
-		if rank(a.ID) == partners && rank(b.ID) == partners && localecompare.Compare(a.Name, b.Name) > 0 {
-			t.Fatalf("%s: %q is listed before %q, not alphabetical: %v", label, a.Name, b.Name, ids)
-		}
-	}
-	if ids[0] != ai.PreferredProviderIDs[0] {
-		t.Fatalf("%s: the first provider is %q, want %q: %v", label, ids[0], ai.PreferredProviderIDs[0], ids)
-	}
-}
-
-// /logout lists the stored credentials with the same order.
-func TestLogoutProviderOptionsListPreferredPartnersFirst(t *testing.T) {
-	withPreferredProviders(t, "radius", "openrouter")
-	dir := t.TempDir()
-	content := `{"zai":{"type":"api_key","key":"k"},"openrouter":{"type":"api_key","key":"k"},"anthropic":{"type":"api_key","key":"k"},"radius":{"type":"api_key","key":"k"},"google":{"type":"api_key","key":"k"}}`
-	if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	m := &InteractiveMode{opts: InteractiveModeOptions{AgentDir: dir}}
-	providers, err := m.getLogoutProviderOptions()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, provider := range providers {
-		got = append(got, provider.ID)
-	}
-	if want := []string{"radius", "openrouter", "anthropic", "google", "zai"}; !slices.Equal(got, want) {
-		t.Fatalf("logout order = %v, want %v", got, want)
-	}
-}
 

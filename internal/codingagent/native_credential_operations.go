@@ -15,8 +15,6 @@ import (
 type CredentialSynchronizationOperation string
 
 const (
-	CredentialSynchronizationLogin               CredentialSynchronizationOperation = "login"
-	CredentialSynchronizationLogout              CredentialSynchronizationOperation = "logout"
 	CredentialSynchronizationSetRuntimeAPIKey    CredentialSynchronizationOperation = "setRuntimeApiKey"
 	CredentialSynchronizationRemoveRuntimeAPIKey CredentialSynchronizationOperation = "removeRuntimeApiKey"
 )

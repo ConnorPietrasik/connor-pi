@@ -51,7 +51,7 @@ var mcpExposures = []McpExposure{
 // mcpExposureAliases maps the exposures that were renamed to their current names (MCP_EXPOSURE_ALIASES).
 var mcpExposureAliases = map[string]McpExposure{"codemode-deferred": McpExposureDeferred, "codemode": McpExposureDeferred}
 
-// McpAuthConfig sends the token of a pi provider (`/login <provider>`) as the
+// McpAuthConfig sends the API key of a pi provider as the
 // bearer token instead of using OAuth.
 type McpAuthConfig struct {
 	Provider string `json:"provider"`

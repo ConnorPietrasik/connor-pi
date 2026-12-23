@@ -316,7 +316,7 @@ func TestUpstreamSelectSubmenuPagesWithSelectionPageKeys(t *testing.T) {
 	}
 }
 
-// Remapped selection page keys on the selectors of this package: the model, scoped models, OAuth and user-message
+// Remapped selection page keys on the selectors of this package: the model and scoped models and user-message
 // selectors and the SelectList-backed show-images and theme selectors page; the extension selector, as in Pi, ignores them.
 func TestUpstreamSelectorsPageWithRemappedKeys(t *testing.T) {
 	useRemappedPageKeys(t, map[string][]string{"tui.editor.pageUp": {"alt+v"}, "tui.editor.pageDown": {"ctrl+v"}, "tui.select.pageUp": {"alt+v"}, "tui.select.pageDown": {"ctrl+v"}})
@@ -348,18 +348,9 @@ func TestUpstreamSelectorsPageWithRemappedKeys(t *testing.T) {
 		t.Errorf("scoped models enabled %v, want every model but faux/model-8", got)
 	}
 
-	providers := make([]OAuthProvider, 10)
 	options := make([]string, 10)
-	for i := range providers {
-		providers[i] = OAuthProvider{ID: fmt.Sprintf("provider-%d", i), Name: fmt.Sprintf("Provider %d", i), AuthType: "api_key"}
+	for i := range options {
 		options[i] = fmt.Sprintf("option-%d", i)
-	}
-	var oauthID, oauthType string
-	oauth := NewOAuthSelectorComponent("login", providers, func(id, authType string) { oauthID, oauthType = id, authType }, func() {})
-	oauth.HandleInput("\x16")
-	oauth.HandleInput("\r")
-	if oauthID != "provider-8" || oauthType != "api_key" {
-		t.Errorf("oauth selector selected %q %q, want provider-8 api_key", oauthID, oauthType)
 	}
 	var option string
 	extension := NewExtensionSelectorComponent("Select", options, func(o string) { option = o }, func() {})

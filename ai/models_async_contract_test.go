@@ -58,52 +58,6 @@ func apiKeyCredential() Credential {
 
 // models.ts :838-839: an abort before the store's modify started rejects at once, without waiting for the store.
 
-// models.ts logout (:866-875): `signal.throwIfAborted()` first, the signal reaches the store, a failure is `Credential store delete failed for <id>` with the failure as
-// its cause, and an abort wins over that wrap.
-func TestModelsLogoutAbortStoreSignalAndFailureWrap(t *testing.T) {
-	reason := errors.New("operator interrupt")
-	diskFull := errors.New("disk full")
-	t.Run("aborted first", func(t *testing.T) {
-		ctx, cancel := context.WithCancelCause(t.Context())
-		cancel(reason)
-		models, store, _ := apiKeyModels()
-		store.remove = func(context.Context, string) error { t.Error("the store was asked after the abort"); return nil }
-		if err := models.Logout(ctx, "p"); !errors.Is(err, reason) {
-			t.Fatalf("Logout = %v, want the signal's reason", err)
-		}
-	})
-	t.Run("the store receives the signal", func(t *testing.T) {
-		ctx, cancel := context.WithCancelCause(t.Context())
-		models, store, _ := apiKeyModels()
-		var given context.Context
-		store.remove = func(ctx context.Context, _ string) error { given = ctx; return nil }
-		if err := models.Logout(ctx, "p"); err != nil {
-			t.Fatal(err)
-		}
-		cancel(reason)
-		if given == nil || given.Err() == nil {
-			t.Fatal("the store was not handed the caller's signal")
-		}
-	})
-	t.Run("wrapped", func(t *testing.T) {
-		models, store, _ := apiKeyModels()
-		store.remove = func(context.Context, string) error { return diskFull }
-		err := models.Logout(t.Context(), "p")
-		var modelsErr *ModelsError
-		if !errors.As(err, &modelsErr) || modelsErr.Code != ModelsErrorAuth || !errors.Is(err, diskFull) || modelsErr.Message != "Credential store delete failed for p: disk full" {
-			t.Fatalf("error = %v, want an auth ModelsError %q caused by the store failure", err, "Credential store delete failed for p: disk full")
-		}
-	})
-	t.Run("abort wins over the wrap", func(t *testing.T) {
-		ctx, cancel := context.WithCancelCause(t.Context())
-		models, store, _ := apiKeyModels()
-		store.remove = func(context.Context, string) error { cancel(reason); return diskFull }
-		if err := models.Logout(ctx, "p"); !errors.Is(err, reason) || errors.Is(err, diskFull) {
-			t.Fatalf("Logout = %v, want the signal's reason, not the store failure", err)
-		}
-	})
-}
-
 // models.ts generateImages (:1021-1038) is one try/catch around auth and generation: the signal reaches the provider, and the failure that follows an abort is an
 // `aborted` result, any other failure an `error` result carrying its message. transformHeaders (:914) is awaited with its rejection propagated the same way.
 func TestModelsGenerateImagesAbortedSignalReachesTheProviderAndEndsAborted(t *testing.T) {

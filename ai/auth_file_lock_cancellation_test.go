@@ -26,7 +26,7 @@ func (s authDeleteAdmissionStore) Delete(ctx context.Context, provider string) e
 // file operations acquire the cancellable file lock directly, even on the same storage instance as an active async modifier.
 // Related upstream tests: packages/coding-agent/test/auth-storage.test.ts:293-312,333-389.
 func TestAuthStorageFileLockWaitCancellation(t *testing.T) {
-	for _, operation := range []string{"delete", "read", "list", "modify", "logout"} {
+	for _, operation := range []string{"delete", "read", "list", "modify", "runtime-delete"} {
 		t.Run(operation, func(t *testing.T) {
 			store, err := NewAuthStorage(filepath.Join(t.TempDir(), "auth.json"))
 			if err != nil {
@@ -79,8 +79,8 @@ func TestAuthStorageFileLockWaitCancellation(t *testing.T) {
 						called.Store(true)
 						return &Credential{Type: CredentialAPIKey, Key: "cancelled"}, nil
 					})
-				case "logout":
-					err = models.Logout(base, "provider")
+				case "runtime-delete":
+					err = credentials.Delete(base, "provider")
 				}
 				result <- err
 			}()

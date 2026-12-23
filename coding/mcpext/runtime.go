@@ -74,11 +74,11 @@ const (
 // TransportFactory creates the transport of a server.
 type TransportFactory func(entry McpServerEntry, cwd string, authProvider mcp.AuthProvider) (mcp.Transport, error)
 
-// signInRequiredMessage names the command that signs in: `/login <provider>`
-// for a server with `auth.provider`. Only such servers reach it: needsSignIn
-// fires only when a provider token was rejected.
+// signInRequiredMessage names the API-key source for a server with
+// `auth.provider`. Only such servers reach it: needsSignIn fires only when a
+// provider token was rejected.
 func signInRequiredMessage(entry McpServerEntry) string {
-	return fmt.Sprintf(`MCP server "%s" requires sign-in. Run /login %s to sign in.`, entry.Name, entry.Config.Auth.Provider)
+	return fmt.Sprintf(`MCP server "%s" requires an API key for provider %s. Set it in models.json, an environment variable, or with --api-key.`, entry.Name, entry.Config.Auth.Provider)
 }
 
 // isTransientError: network failures and overloaded or restarting servers,

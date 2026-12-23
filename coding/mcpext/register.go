@@ -48,7 +48,7 @@ func (h apiHost) GetActiveTools() []string                       { return h.api.
 func (h apiHost) SetActiveTools(names []string)                  { h.api.SetActiveTools(names) }
 func (h apiHost) GetMcpServers() []extension.RegisteredMcpServer { return h.api.GetMcpServers() }
 
-// providerKeys is the part of the session's model registry that resolves the token of a provider (`/login <provider>`).
+// providerKeys is the part of the session's model registry that resolves the API key of a provider.
 type providerKeys interface {
 	GetAPIKeyForProvider(ctx context.Context, provider string) *string
 }

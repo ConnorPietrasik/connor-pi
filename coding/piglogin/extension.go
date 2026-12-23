@@ -99,7 +99,7 @@ func selectSpriteInteractively(ctx context.Context) error {
 const CreateOption = "Create your own..."
 
 // CreateHint explains how to create a sprite.
-const CreateHint = "To create your own sprite: log in with /login and pick a model with /model, then run /sprite create and describe your pig. PiG writes a sprite extension and loads it with /reload."
+const CreateHint = "To create your own sprite: set an API key for a provider, pick a model with /model, then run /sprite create and describe your pig. PiG writes a sprite extension and loads it with /reload."
 
 // CreateNeedsModel is what `/sprite create` shows when no model is selected.
 const CreateNeedsModel = "Designing a sprite needs a working model. Configure a model with an API key, select a model with /model, then run /sprite create."

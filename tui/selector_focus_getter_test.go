@@ -7,11 +7,10 @@ import (
 	"github.com/Pi-in-Go/PiG/tui/widthx"
 )
 
-// model-selector.ts:44-51, oauth-selector.ts and tree-selector.ts `get/set focused`: a selector is Focusable and propagates the
+// model-selector.ts:44-51 and tree-selector.ts `get/set focused`: a selector is Focusable and propagates the
 // TUI focus to its search input, which emits the hardware-cursor marker only while focused. Each case drives the same sequence
 // and reads the rendered marker, so a setter that does not reach the input, or a getter that does not follow it, fails.
 func TestSelectorsPropagateFocusToTheSearchInput(t *testing.T) {
-	providers := []OAuthProvider{{ID: "p", Name: "Provider"}}
 	for _, tc := range []struct {
 		name  string
 		build func() interface {
@@ -26,13 +25,6 @@ func TestSelectorsPropagateFocusToTheSearchInput(t *testing.T) {
 			Focused() bool
 		} {
 			return NewStaticModelSelectorComponent("Select model", mkItems("a/b"), mkItems("a/b"), "")
-		}},
-		{"oauth", func() interface {
-			Component
-			Focusable
-			Focused() bool
-		} {
-			return NewOAuthSelectorComponent("login", providers, nil, nil)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

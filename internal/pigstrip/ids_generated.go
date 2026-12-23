@@ -23,8 +23,6 @@ var knownIDs = map[string][]string{
 		"/fork",
 		"/hotkeys",
 		"/import",
-		"/login",
-		"/logout",
 		"/model",
 		"/name",
 		"/new",

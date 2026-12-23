@@ -67,13 +67,6 @@ func (m *Models) GetAllAvailableWith(ctx context.Context, providerID string, opt
 	return m.GetAllAvailable(ctx, providerID)
 }
 
-// LogoutWith is Models.logout(providerId, options).
-func (m *Models) LogoutWith(ctx context.Context, providerID string, options AuthOperationOptions) error {
-	ctx, release := operationContext(ctx, options.Signal)
-	defer release()
-	return m.Logout(ctx, providerID)
-}
-
 // ReadWith is InMemoryModelsStore.read(providerId, options).
 func (s *InMemoryModelsStore) ReadWith(ctx context.Context, providerID string, options ModelsStoreOperationOptions) (*ModelsStoreEntry, error) {
 	ctx, release := operationContext(ctx, options.Signal)

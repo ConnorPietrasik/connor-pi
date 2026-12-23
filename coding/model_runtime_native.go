@@ -24,8 +24,6 @@ func NewCredentialSynchronizationError(providerID string, operation CredentialSy
 type CredentialSynchronizationOperation = icodingagent.CredentialSynchronizationOperation
 
 const (
-	CredentialSynchronizationLogin               = icodingagent.CredentialSynchronizationLogin
-	CredentialSynchronizationLogout              = icodingagent.CredentialSynchronizationLogout
 	CredentialSynchronizationSetRuntimeAPIKey    = icodingagent.CredentialSynchronizationSetRuntimeAPIKey
 	CredentialSynchronizationRemoveRuntimeAPIKey = icodingagent.CredentialSynchronizationRemoveRuntimeAPIKey
 )
@@ -52,11 +50,6 @@ func (runtime *ModelRuntime) Refresh(ctx context.Context, options ...ai.ModelsRe
 	return runtime.services.Registry().RefreshModelRuntime(ctx, opts)
 }
 
-
-// Logout awaits same-provider credential operations before deleting credentials and synchronizing local models. A committed deletion whose synchronization fails returns CredentialSynchronizationError.
-func (runtime *ModelRuntime) Logout(ctx context.Context, id string) error {
-	return runtime.services.Registry().LogoutNativeProvider(ctx, id)
-}
 
 // StreamDeferred forwards the selected model, handle and optional request overrides through the same native model collection as FetchDeferred. A model of a provider an extension registered goes to that provider object's fetchDeferred after the same request authentication its stream gets.
 // upstream: packages/ai/src/models.ts:StreamDeferred

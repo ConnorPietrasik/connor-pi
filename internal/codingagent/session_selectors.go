@@ -1039,53 +1039,6 @@ func scopedModelIDsEqual(a, b []string) bool {
 	return slices.Equal(a, b)
 }
 
-// runEditorSlotOAuthSelector replaces the editor with the OAuth provider
-// picker and blocks until the user selects a provider or cancels.
-// Mirrors upstream showOAuthSelector pattern (interactive-mode.ts:2452).
-func (m *InteractiveMode) runEditorSlotOAuthSelector(sel *tui.OAuthSelectorComponent) (string, bool) {
-	if m.layout == nil {
-		return "", false
-	}
-	m.disposeActiveSelector()
-	previousFocus := m.tuiInst.GetFocusedComponent()
-	m.editorContainer.SetChildren(sel)
-	m.tuiInst.SetFocus(sel)
-	m.tuiInst.Render()
-	defer func() {
-		m.editorContainer.SetChildren(m.editor)
-		m.tuiInst.SetFocus(previousFocus)
-		m.tuiInst.RequestRender()
-	}()
-
-	inputCh, releaseInput := m.acquireModalInputChannel()
-	defer releaseInput()
-
-	for !sel.Done() {
-		buf, ok := m.readModalInputFor(sel, inputCh)
-		if !ok {
-			return "", false
-		}
-		for _, chunk := range dropKeyReleases(sel, []string{string(buf)}) {
-			sel.HandleInput(chunk)
-			if sel.Done() {
-				break
-			}
-		}
-		// Coalesce a burst of buffered keystrokes (key-repeat, paste) into a
-		// single render so the loop never queues one render per input message
-		// and falls behind, replaying keys late. End state is identical; only
-		// transient frames are skipped (same pattern as runEditorSlotTreeSelector).
-		m.drainModalInput(sel, inputCh, func(chunk string) bool {
-			sel.HandleInput(chunk)
-			return sel.Done()
-		})
-		m.tuiInst.Render()
-	}
-	if sel.Cancelled() {
-		return "", false
-	}
-	return sel.SelectedID(), true
-}
 
 
 

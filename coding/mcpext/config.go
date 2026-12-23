@@ -38,7 +38,7 @@ import (
 //
 // HTTP servers without an `Authorization` header use OAuth when they answer
 // 401 (sign in with `/mcp`). `"auth": { "provider": "<provider>" }` sends the
-// token of a `/login` provider instead. Project files cannot use it, so a
+// API key of a provider instead. Project files cannot use it, so a
 // repository cannot pick where the credential goes.
 //
 // The top-level `autoEnableCodemode` (default true) activates the tool_search

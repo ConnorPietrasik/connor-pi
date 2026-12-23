@@ -1150,35 +1150,10 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
 		ProbeImageFallback:     m.probeImageFallback,
 		ProbeCancellableLoader: m.probeCancellableLoader,
 		ProbeSelectList:        m.probeSelectList,
-		LogoutProviders:        m.getLogoutProviderOptions,
-		SelectAuthProvider: func(mode string, providers []tui.OAuthProvider, initialSearch string) (tui.OAuthProvider, bool) {
-			var chosen tui.OAuthProvider
-			sel := tui.NewOAuthSelectorComponentAnimated(mode, providers, func(providerID, authType string) {
-				for _, provider := range providers {
-					if provider.ID == providerID && provider.AuthType == authType {
-						chosen = provider
-						return
-					}
-				}
-			}, nil, initialSearch, currentRendererTUI{TUI: m.tuiInst, m: m})
-			defer sel.Dispose()
-			_, ok := m.runEditorSlotOAuthSelector(sel)
-			return chosen, ok
-		},
-		// /logout: remove stored credentials.
-		Logout: func(provider string) error {
-			return m.runOAuthLogout(ctx, provider)
-		},
 		ExtRunner: m.newRunner,
 		Skills:    m.opts.Skills,
 	}
 	return sc
-}
-
-// buildAuthProviderName returns the user-facing provider label used by /logout. Upstream renders provider.name in the login selector and in
-// login/logout status labels, so delegate to the catalog name.
-func buildAuthProviderName(provider string) string {
-	return ai.ProviderDisplayName(provider)
 }
 
 // newSessionTreeSelect builds the /tree selector over a tree that reads its entries on demand. It opens at the current leaf instead of the

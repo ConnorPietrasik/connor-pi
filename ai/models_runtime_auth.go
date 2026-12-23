@@ -320,16 +320,3 @@ func (m *Models) checkProviderAuth(ctx context.Context, provider *ModelsProvider
 	return &AuthCheck{Source: resolution.Source, Type: CredentialAPIKey}, nil
 }
 
-func (m *Models) Logout(ctx context.Context, providerID string) error {
-	if ctx.Err() != nil {
-		return context.Cause(ctx)
-	}
-	err := m.credentials.Delete(ctx, providerID)
-	if err != nil {
-		if ctx.Err() != nil {
-			return context.Cause(ctx)
-		}
-		return NewModelsError(ModelsErrorAuth, "Credential store delete failed for "+providerID, err)
-	}
-	return nil
-}

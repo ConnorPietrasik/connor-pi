@@ -620,7 +620,7 @@ func (c *mcpCLI) list(ctx context.Context, loaded LoadedMcpConfig, asJSON bool, 
 			c.log("  project override: " + report.override)
 		}
 		if report.state == string(StateNeedsAuth) && report.authProvider != "" {
-			c.log("  sign in with: /login " + report.authProvider + " in " + c.app)
+			c.log("  API key needed for: " + report.authProvider + " in " + c.app)
 		}
 		if len(report.tools) > 0 {
 			tools := make([]string, len(report.tools))

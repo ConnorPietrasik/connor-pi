@@ -1,12 +1,9 @@
 package codingagent
 
-// Ports packages/coding-agent/src/modes/interactive/interactive-mode.ts (footer wiring, logout).
+// Ports packages/coding-agent/src/modes/interactive/interactive-mode.ts (footer wiring).
 
 import (
-	"context"
-	"fmt"
 	"os/exec"
-	"path/filepath"
 	"slices"
 
 	"github.com/Pi-in-Go/PiG/ai"
@@ -26,45 +23,6 @@ func (m *InteractiveMode) maskSecretInput() bool {
 		return m.opts.SettingsManager.Get().GetMaskSecretInput()
 	}
 	return m.opts.Settings.GetMaskSecretInput()
-}
-
-// runOAuthLogout removes stored credentials for a provider.
-// Mirrors upstream showOAuthSelector logout branch (interactive-mode.ts:4296-4308).
-func (m *InteractiveMode) runOAuthLogout(ctx context.Context, provider string) error {
-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
-	if err != nil {
-		return fmt.Errorf("auth storage: %w", err)
-	}
-
-	deleted := false
-	if _, ok, _ := auth.Get(provider); ok {
-		if err := auth.Delete(ctx, provider); err != nil {
-			return fmt.Errorf("logout: %w", err)
-		}
-		deleted = true
-	}
-	// Upstream logout deletes through RuntimeCredentials, which also drops
-	// the provider's --api-key runtime key.
-	if m.opts.ModelRegistry != nil {
-		if _, ok := m.opts.ModelRegistry.RuntimeAPIKey(provider); ok {
-			m.opts.ModelRegistry.RemoveRuntimeAPIKey(provider)
-			deleted = true
-		}
-	}
-	// upstream: packages/coding-agent/src/core/model-runtime.ts:logout synchronizes after every logout; a failure keeps the committed removal.
-	if runtime := m.opts.RequestAuthRuntime; runtime != nil {
-		if err := runtime.SynchronizeCredentialState(ctx, provider, CredentialSynchronizationLogout, nil); err != nil {
-			return err
-		}
-	}
-	if !deleted {
-		m.showStatus(fmt.Sprintf("No credentials stored for %q.", provider))
-		return nil
-	}
-
-	m.updateProviderInfo()
-	m.tuiInst.Render()
-	return nil
 }
 
 // applyEditorMaxVisible sets the editor's max visible visual-line cap

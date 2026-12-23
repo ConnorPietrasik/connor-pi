@@ -306,7 +306,7 @@ func TestMCPConnectionsSendsTheProviderTokenAndAsksForTheProviderLoginWhenTheSer
 	}
 	defer connection.Close()
 	_, err = connection.GetClient(t.Context())
-	if want := `MCP server "radius" requires sign-in. Run /login radius to sign in.`; err == nil || err.Error() != want {
+	if want := `MCP server "radius" requires an API key for provider radius. Set it in models.json, an environment variable, or with --api-key.`; err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
 	}
 	if connection.State() != mcpext.StateNeedsAuth {
@@ -557,7 +557,7 @@ func TestMCPConnectionsExpandTheServerURLReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer connection.Close()
-	if _, err := connection.GetClient(t.Context()); err == nil || !strings.Contains(err.Error(), "requires sign-in") {
+	if _, err := connection.GetClient(t.Context()); err == nil || !strings.Contains(err.Error(), "requires an API key") {
 		t.Fatalf("err = %v, want the server's sign-in request", err)
 	}
 	mu.Lock()

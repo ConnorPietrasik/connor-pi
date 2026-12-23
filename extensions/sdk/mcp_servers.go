@@ -29,7 +29,7 @@ const (
 	McpExposureHidden   McpExposure = "hidden"
 )
 
-// McpAuthConfig sends the token of a pi provider (`/login <provider>`) as the bearer token. It is only allowed in the global mcp.json and from extensions, and requires https except on loopback hosts.
+// McpAuthConfig sends the API key of a pi provider as the bearer token. It is only allowed in the global mcp.json and from extensions, and requires https except on loopback hosts.
 type McpAuthConfig struct {
 	Provider string `json:"provider"`
 }

@@ -243,9 +243,9 @@ func TestMcpCommandSendsTheTokenOfTheProviderNamedByAuthProvider(t *testing.T) {
 		t.Fatalf("signed in list = %d %q (requested %v)", code, output, requested)
 	}
 
-	// Without the provider's credentials the hint names the provider's /login.
+	// Without the provider's credentials the hint names the provider needing an API key.
 	code, output = run(func(context.Context, string) string { return "" }, "list")
-	if code != 1 || !strings.Contains(output, "radius: needs sign-in (deferred, global)") || !strings.Contains(output, "  sign in with: /login radius in pi") {
+	if code != 1 || !strings.Contains(output, "radius: needs sign-in (deferred, global)") || !strings.Contains(output, "  API key needed for: radius in pi") {
 		t.Fatalf("signed out list = %d %q", code, output)
 	}
 	if code, output := run(nil, "list", "--json"); code != 1 || !strings.Contains(output, `"authProvider": "radius"`) {

@@ -198,9 +198,6 @@ func contractFixtures() map[string]contractFixture {
 		"MouseRegion": {build: func(*testing.T) Component {
 			return NewMouseRegion(NewText("region"), func(TuiMouseEvent) *TuiMouseEventResult { return nil })
 		}},
-		"OAuthSelectorComponent": {build: func(*testing.T) Component {
-			return NewOAuthSelectorComponent("login", []OAuthProvider{{ID: "a", Name: "Alpha", AuthType: "oauth"}, {ID: "b", Name: "Beta", AuthType: "api_key"}}, func(string, string) {}, noop)
-		}},
 		"ScopedModelsList": {build: func(*testing.T) Component {
 			return NewScopedModelsList(ScopedModelsConfig{AllModels: []ModelItem{{FullID: "p/a", Name: "A", Provider: "p"}, {FullID: "p/b", Name: "B", Provider: "p"}}})
 		}},

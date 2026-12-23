@@ -82,7 +82,7 @@ func McpConfigSchema() *Schema {
 		P("url", String(Opt{"pattern", `^https?://\S`}, D("Streamable HTTP endpoint. The legacy SSE transport is not supported."))),
 		Optional("headers", piMap(String(), D("Sent with every request. Values may reference environment variables (${NAME}) or run a command (!cmd)."))),
 		Optional("auth", piClosedObject([]Prop{
-			P("provider", String(Opt{"minLength", 1}, D("A provider name, as used with /login."))),
+			P("provider", String(Opt{"minLength", 1}, D("A provider name whose API key authorizes this server."))),
 		}, D("Send the credential of a pi provider. Allowed only in the user-level mcp.json, and requires an https url except on loopback hosts, since the credential is sent to url."))),
 	}, mcpSharedServerFields()...)
 	httpEntry := piClosedObject(httpProps, D("A server reached over streamable HTTP."))

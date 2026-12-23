@@ -532,12 +532,6 @@ func (g *GraphModelRuntime) Call(ctx context.Context, method string, raw json.Ra
 			out = append(out, map[string]any{"providerId": credential.ProviderID, "type": string(credential.Type)})
 		}
 		return out, nil
-	case "logout":
-		provider, err := args.String(0)
-		if err != nil {
-			return nil, err
-		}
-		return nil, runtime.Logout(ctx, provider)
 	case "settleCredentialWrites":
 		// Pi takes no signal; ctx is the call's own (the connection ending or the call being abandoned), the only thing that ends the wait early.
 		return nil, runtime.SettleCredentialWrites(ctx)

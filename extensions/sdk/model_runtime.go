@@ -213,12 +213,6 @@ func (r *ModelRuntime) ListCredentials() ([]CredentialInfo, error) {
 }
 
 
-// Logout deletes the stored credential of provider.
-func (r *ModelRuntime) Logout(provider string) error {
-	_, err := graphMethodAsync[graphDone](r.object, "logout", provider)
-	return err
-}
-
 // SettleCredentialWrites waits until the credential writes already in progress finish, so a process that exits next does not lose them (Pi's ModelRuntime.settleCredentialWrites). It waits only for writes started before the call, takes no cancellation of its own (Pi's takes no signal) and fails only when the host connection does.
 func (r *ModelRuntime) SettleCredentialWrites() error {
 	_, err := graphMethodAsync[graphDone](r.object, "settleCredentialWrites")

@@ -120,7 +120,7 @@
                     "provider": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A provider name, as used with /login."
+                      "description": "A provider name whose API key authorizes this server."
                     }
                   },
                   "required": [

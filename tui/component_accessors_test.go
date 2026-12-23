@@ -12,10 +12,6 @@ func TestFocusableComponentsStoreAndPropagateFocus(t *testing.T) {
 		name  string
 		build func() (Component, func() bool, func(bool), func() bool)
 	}{
-		{"OAuthSelectorComponent", func() (Component, func() bool, func(bool), func() bool) {
-			c := NewOAuthSelectorComponent("login", []OAuthProvider{{ID: "a", Name: "A"}}, nil, nil)
-			return c, c.Focused, c.SetFocused, func() bool { return c.search.Focused }
-		}},
 		{"ExtensionInputComponent", func() (Component, func() bool, func(bool), func() bool) {
 			c := NewExtensionInputComponent("Title", "", nil, nil)
 			return c, c.Focused, c.SetFocused, func() bool { return c.input.Focused }
