@@ -198,14 +198,14 @@ func TestResponsesConvertMessages_UserText(t *testing.T) {
 	}
 }
 
-// A foreign tool call replayed to a provider outside the pipe-id providers is sanitized by normalizeIdPart alone: Pi 1.0.3's convertResponsesMessages gives "call_1_fc_1" and no item id for "call_1|fc_1" (probed against the published pi-ai).
+// A pipe-joined id is split-normalized for every target: the call part is
+// kept and a foreign source's item part is hashed into an fc_ id.
 func TestResponsesConvertMessages_AssistantToolCall(t *testing.T) {
 	provider := &openAIResponsesProvider{}
 	items, _ := provider.convertTransformedForTest([]Message{AssistantMessage{Content: []AssistantContentBlock{
 		TextContent{Text: "Let me check."}, ToolCall{ID: "call_1|fc_1", Name: "read", Arguments: JsonObject{"path": "x.go"}},
 	}}}, nil)
-	// transformMessages closes the unanswered call with a synthetic result, which carries the normalized id.
-	if len(items) != 3 || items[0].Type != "message" || items[1].Type != "function_call" || items[1].CallID != "call_1_fc_1" || items[1].ID != "" || items[2].Type != "function_call_output" || items[2].CallID != "call_1_fc_1" {
+	if len(items) != 3 || items[0].Type != "message" || items[1].Type != "function_call" || items[1].CallID != "call_1" || !strings.HasPrefix(items[1].ID, "fc_") || items[2].Type != "function_call_output" || items[2].CallID != "call_1" {
 		t.Fatalf("items = %#v", items)
 	}
 }
@@ -362,7 +362,7 @@ func TestResponsesConvertMessages_CrossProviderThinkingSkipped(t *testing.T) {
 	model := &Model{ID: "gpt-5", ProviderMeta: ProviderMetadata{API: APIOpenAIResponses, ProviderID: "openai"}}
 	transformed := TransformMessages([]Message{AssistantMessage{Provider: "anthropic", Model: "claude", Content: []AssistantContentBlock{
 		ThinkingContent{Thinking: "reasoning", ThinkingSignature: "opaque"}, TextContent{Text: "answer"},
-	}}}, model, responsesToolCallNormalizer(nil))
+	}}}, model, responsesToolCallNormalizer())
 	items, err := provider.convertMessages(transformed, nil)
 	if err != nil || len(items) != 1 || items[0].Type != "message" {
 		t.Fatalf("items = %#v, err = %v", items, err)
@@ -385,18 +385,16 @@ func TestResponsesConvertMessages_StoredSignatureThatIsNotJSON(t *testing.T) {
 	}
 }
 
-// Pi's AZURE_TOOL_CALL_PROVIDERS and OPENAI_TOOL_CALL_PROVIDERS keep the pipe-joined {call_id}|{item_id} form for their listed providers; azure is listed for the Azure API only.
-func TestNormalizeResponsesToolCallIDProviderSets(t *testing.T) {
-	for _, tc := range []struct {
-		name, provider string
-		want           string
-	}{
-		{"other provider on the OpenAI API", "github-copilot", "call_1_item_1"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := normalizeResponsesToolCallID("call_1|item_1", responsesToolCallProviders, tc.provider, true); got != tc.want {
-				t.Errorf("normalizeResponsesToolCallID = %q, want %q", got, tc.want)
-			}
-		})
+// Pipe-joined ids are split-normalized for every target: a foreign source
+// hashes the item part, a same-source id keeps it.
+func TestNormalizeResponsesToolCallID(t *testing.T) {
+	if got := normalizeResponsesToolCallID("call_1|item_1", true); !strings.HasPrefix(got, "call_1|fc_") {
+		t.Errorf("foreign normalizeResponsesToolCallID = %q, want call_1|fc_<hash>", got)
+	}
+	if got := normalizeResponsesToolCallID("call_1|fc_1", false); got != "call_1|fc_1" {
+		t.Errorf("same-source normalizeResponsesToolCallID = %q, want call_1|fc_1", got)
+	}
+	if got := normalizeResponsesToolCallID("call_1", false); got != "call_1" {
+		t.Errorf("plain normalizeResponsesToolCallID = %q, want call_1", got)
 	}
 }

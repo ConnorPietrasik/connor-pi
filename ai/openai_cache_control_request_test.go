@@ -45,15 +45,13 @@ func TestCompletionsRequestAnthropicCacheControl(t *testing.T) {
 	}
 }
 
-func TestCompletionsRequestAnthropicCacheLongRetentionAutoDetection(t *testing.T) {
-	for _, providerID := range []string{"together"} {
-		t.Run(providerID, func(t *testing.T) {
-			body := captureShapeRequest(t, func(url string) Provider {
-				return NewOpenAIProvider(OpenAIConfig{BaseURL: url, APIKey: "test", Model: "test", ProviderID: providerID, Compat: &OpenAICompat{CacheControlFormat: "anthropic"}})
-			}, []Message{UserMessage{Content: UserText("hello")}}, StreamOptions{CacheRetention: CacheRetentionLong}, "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
-			assertShapeJSON(t, body["messages"], `[{"role":"user","content":[{"type":"text","text":"hello","cache_control":{"type":"ephemeral"}}]}]`)
-		})
-	}
+func TestCompletionsRequestAnthropicCacheLongRetentionDefault(t *testing.T) {
+	// Long retention is the generic default for every provider; only an
+	// explicit compat turns it off.
+	body := captureShapeRequest(t, func(url string) Provider {
+		return NewOpenAIProvider(OpenAIConfig{BaseURL: url, APIKey: "test", Model: "test", ProviderID: "custom", Compat: &OpenAICompat{CacheControlFormat: "anthropic"}})
+	}, []Message{UserMessage{Content: UserText("hello")}}, StreamOptions{CacheRetention: CacheRetentionLong}, "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	assertShapeJSON(t, body["messages"], `[{"role":"user","content":[{"type":"text","text":"hello","cache_control":{"type":"ephemeral","ttl":"1h"}}]}]`)
 }
 
 func TestCompletionsRequestAnthropicCacheRetention(t *testing.T) {

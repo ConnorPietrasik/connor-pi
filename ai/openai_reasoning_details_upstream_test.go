@@ -156,7 +156,6 @@ func TestReviewF_AI02_ReasoningFieldPrecedenceAndReplay(t *testing.T) {
 		{"content_wins_over_reasoning", "chutes", `{"reasoning":"think","reasoning_content":"think"}`, "reasoning_content", "reasoning_content"},
 		{"reasoning_wins_over_text", "x", `{"reasoning_text":"think","reasoning":"think"}`, "reasoning", "reasoning"},
 		{"empty_content_falls_through", "x", `{"reasoning_content":"","reasoning":"think"}`, "reasoning", "reasoning"},
-		{"opencode_go_remap", "opencode-go", `{"reasoning":"think"}`, "reasoning_content", "reasoning_content"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -5,7 +5,6 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -82,50 +81,7 @@ func openRouterFetch(body string) *http.Client {
 	})}
 }
 
-// pi-mono #9980: OpenRouter bills more or less than the catalog rates imply; the reported cost is authoritative.
-func TestOpenAICompletionsUsesOpenRouterReportedCost(t *testing.T) {
-	stream := func(provider, baseURL, usage string) *AssistantMessage {
-		t.Helper()
-		sse := `data: {"id":"chatcmpl-cost","model":"openrouter/auto","choices":[{"index":0,"delta":{"content":"done"},"finish_reason":"stop"}],"usage":` + usage + "}\n\ndata: [DONE]\n\n"
-		p := NewOpenAIProvider(OpenAIConfig{Model: "openrouter/auto", ProviderID: provider, APIKey: "test", BaseURL: baseURL})
-		s, err := p.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{Fetch: openRouterFetch(sse), ModelCost: ModelCost{Input: 1000000, Output: 1000000}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s.Result()
-	}
-	// non-BYOK: the reported total replaces the catalog total and the upstream cost is not added again.
-	message := stream("openrouter-work", "https://openrouter.ai/api/v1", `{"prompt_tokens":100,"completion_tokens":20,"cost":0.004,"is_byok":false,"cost_details":{"upstream_inference_cost":0.003}}`)
-	if message.Usage.Cost.Total != 0.004 || message.Usage.Cost.Input != 100 || message.Usage.Cost.Output != 20 || !fromProvider(message.Usage.Cost) {
-		t.Fatalf("non-BYOK cost = %+v", message.Usage.Cost)
-	}
-	// BYOK: OpenRouter's charge plus the upstream inference cost.
-	message = stream("openrouter", "https://openrouter.ai/api/v1", `{"prompt_tokens":100,"completion_tokens":20,"cost":0.0002,"is_byok":true,"cost_details":{"upstream_inference_cost":0.003}}`)
-	if math.Abs(message.Usage.Cost.Total-0.0032) > 1e-10 || !fromProvider(message.Usage.Cost) {
-		t.Fatalf("BYOK cost = %+v", message.Usage.Cost)
-	}
-	// Another provider that reports the same fields keeps the catalog total.
-	message = stream("custom", "https://example.com/v1", `{"prompt_tokens":100,"completion_tokens":20,"cost":0.004,"is_byok":false}`)
-	if message.Usage.Cost.Total != 120 || fromProvider(message.Usage.Cost) || message.Usage.Cost.TotalFromProvider == nil {
-		t.Fatalf("non-OpenRouter cost = %+v", message.Usage.Cost)
-	}
-}
-
 // fromProvider reports usage.cost.totalFromProvider as Pi reads it: absent means false.
 func fromProvider(cost UsageCost) bool {
 	return cost.TotalFromProvider != nil && *cost.TotalFromProvider
-}
-
-// openai-completions-provider-stream-event.test.ts "uses OpenRouter's reported total without double-counting non-BYOK upstream cost": a
-// model with no catalog rates, so every component is 0 and only the total carries the billed cost.
-func TestOpenAICompletionsOpenRouterReportedTotalWithoutCatalogRates(t *testing.T) {
-	sse := `data: {"id":"chatcmpl-cost","model":"openrouter/auto","choices":[{"index":0,"delta":{"content":"done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":20,"cost":0.004,"is_byok":false,"cost_details":{"upstream_inference_cost":0.003}}}` + "\n\ndata: [DONE]\n\n"
-	p := NewOpenAIProvider(OpenAIConfig{Model: "openrouter/auto", ProviderID: "openrouter-work", APIKey: "test", BaseURL: "https://openrouter.ai/api/v1"})
-	s, err := p.Stream(t.Context(), NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{Fetch: openRouterFetch(sse)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := s.Result().Usage.Cost, (UsageCost{Total: 0.004, TotalFromProvider: new(true)}); !reflect.DeepEqual(got, want) {
-		t.Fatalf("cost = %+v, want %+v", got, want)
-	}
 }

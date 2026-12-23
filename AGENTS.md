@@ -32,7 +32,7 @@ The API-level strip hides a model from discovery but does **not** refuse it ever
 
 The local server does not depend on any of it. `ai/compat.go` registers `openai-completions` from its own `builtinAPIs` table, and `getOpenAICompletionsCompat` resolves compat from the provider id and base URL, never from the catalog. What a provider absent from the catalog gets is `ProviderDisplayName` falling back to the id and `ProviderBaseURL` to "", so `builtinProviderNames` and `builtinProviderBaseURLs` are empty too.
 
-Three tables keyed by provider id are *not* dead and must stay: `builtinClassifiers`, `builtinFilterAllModels` and `builtinStreamWrappers`. `internal/codingagent/model_typed_provider.go` builds a `ModelsProvider` for a native or extension provider and asks them for its classifiers and filters, and `WrapBuiltinProvider` applies the stream-wrapper table per model.
+Two tables keyed by provider id are *not* dead and must stay: `builtinClassifiers` and `builtinFilterAllModels`. `internal/codingagent/model_typed_provider.go` builds a `ModelsProvider` for a native or extension provider and asks them for its classifiers and filters. `WrapBuiltinProvider` is now an identity function: the `builtinStreamWrappers` table (OpenCode session-header wrappers) was cut with the cloud-host compat heuristics, so no built-in provider wraps its API streams.
 
 The catalog's fixture casualties are fixed: `ai` and `coding` both pass with an empty catalog (measured fresh: `ai` ~40 s, `coding` ~46 s). Nothing reads a model id out of `GeneratedModels` any more. Do not re-add such a lookup; a model in a test comes from a fixture, an extension or `models.json`.
 

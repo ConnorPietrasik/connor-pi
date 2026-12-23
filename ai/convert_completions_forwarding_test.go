@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// api/openai-completions.ts convertMessages(model, context, compat): the instruction message role is `model.reasoning && compat.supportsDeveloperRole ? "developer" :
-// "system"` (:1233), and the compat is detected from the model's provider, base URL and id (detectCompat :1620-1650); user images are sent only for a model whose input includes
-// "image" (:1257-ish `model.input.includes("image")`). ConvertCompletionsMessages must hand each of those model fields to the conversion.
+// The instruction message role is `model.reasoning && compat.supportsDeveloperRole ? "developer" : "system"`,
+// with supportsDeveloperRole from the model's own compat (default false: no provider or base URL implies it);
+// user images are sent only for a model whose input includes "image".
 func TestConvertCompletionsMessagesUsesTheModelsProviderBaseURLIDAndInput(t *testing.T) {
 	transcript := NormalizeContext(Context{
 		SystemPrompt: "be brief",
@@ -19,6 +19,7 @@ func TestConvertCompletionsMessagesUsesTheModelsProviderBaseURLIDAndInput(t *tes
 	role := func(providerID, baseURL, modelID string) string {
 		t.Helper()
 		model := &Model{ID: modelID, ProviderMeta: ProviderMetadata{API: APIOpenAICompletions, ProviderID: providerID, BaseURL: baseURL, Reasoning: true}, Input: []string{"text"}}
+		_ = model
 		converted, err := ConvertCompletionsMessages(model, transcript, nil, ConvertCompletionsMessagesOptions{})
 		if err != nil || len(converted) == 0 {
 			t.Fatalf("convert: %v (%d messages)", err, len(converted))
@@ -30,8 +31,8 @@ func TestConvertCompletionsMessagesUsesTheModelsProviderBaseURLIDAndInput(t *tes
 		providerID, baseURL, id string
 		want                    string
 	}{
-		{"openai provider", "openai", "https://example.test/v1", "m", "developer"},
-		{"openai base URL", "custom", "https://api.openai.com/v1", "m", "developer"},
+		{"openai provider", "openai", "https://example.test/v1", "m", "system"},
+		{"openai base URL", "custom", "https://api.openai.com/v1", "m", "system"},
 		{"custom provider", "custom", "https://example.test/v1", "m", "system"},
 		{"non-standard base URL", "custom", "https://api.x.ai/v1", "m", "system"},
 		{"non-standard provider", "cerebras", "https://example.test/v1", "m", "system"},
@@ -44,6 +45,14 @@ func TestConvertCompletionsMessagesUsesTheModelsProviderBaseURLIDAndInput(t *tes
 		}
 	}
 
+	{
+		dev := true
+		model := &Model{ID: "m", ProviderMeta: ProviderMetadata{API: APIOpenAICompletions, ProviderID: "custom", BaseURL: "https://example.test/v1", Reasoning: true}, Input: []string{"text"}}
+		converted, err := ConvertCompletionsMessages(model, transcript, &OpenAICompat{SupportsDeveloperRole: &dev}, ConvertCompletionsMessagesOptions{})
+		if err != nil || len(converted) == 0 || converted[0].Role != "developer" {
+			t.Fatalf("explicit supportsDeveloperRole: converted = %#v, err = %v, want developer", converted, err)
+		}
+	}
 	hasImage := func(input []string) bool {
 		model := &Model{ID: "m", ProviderMeta: ProviderMetadata{API: APIOpenAICompletions, ProviderID: "custom", BaseURL: "https://example.test/v1"}, Input: input}
 		converted, err := ConvertCompletionsMessages(model, transcript, nil, ConvertCompletionsMessagesOptions{})

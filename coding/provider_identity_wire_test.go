@@ -25,18 +25,18 @@ var piIdentity = regexp.MustCompile(`(?i)(^pi$|^pi[ /(]|pi\.dev|^pi-coding-agent
 // provider's HTTP endpoint carrying PiG's attribution, never Pi's. The recorder
 // stands in for OpenRouter-, NVIDIA- and OpenCode-shaped endpoints selected by
 // provider id, as Pi's getAttributionHeaders selects them.
-func TestModelRuntimeRequestsCarryPiGAttributionNeverPis(t *testing.T) {
+func TestModelRuntimeRequestsCarryNoAttributionHeaders(t *testing.T) {
 	type wire struct {
 		provider string
 		want     map[string]string
 	}
+	// No provider attribution or session headers are sent for any provider;
+	// only the User-Agent identifies the request.
 	cases := []wire{
-		{provider: "openrouter", want: map[string]string{
-			"HTTP-Referer": pigidentity.AttributionURL, "X-OpenRouter-Title": pigidentity.AttributionName, "X-OpenRouter-Categories": pigidentity.AttributionCategory,
-		}},
-		{provider: "nvidia", want: map[string]string{"X-BILLING-INVOKE-ORIGIN": pigidentity.AttributionName}},
-		{provider: "opencode", want: map[string]string{"x-opencode-session": "session-1", "x-opencode-client": pigidentity.AttributionName}},
-		{provider: "opencode-go", want: map[string]string{"x-opencode-session": "session-1", "x-opencode-client": pigidentity.AttributionName}},
+		{provider: "openrouter", want: map[string]string{}},
+		{provider: "nvidia", want: map[string]string{}},
+		{provider: "opencode", want: map[string]string{}},
+		{provider: "opencode-go", want: map[string]string{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.provider, func(t *testing.T) {

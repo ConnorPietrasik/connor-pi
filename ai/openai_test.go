@@ -22,40 +22,34 @@ func (f openAITestRoundTripperFunc) RoundTrip(req *http.Request) (*http.Response
 // Mirrors upstream: packages/ai/test/openai-completions-prompt-cache.test.ts.
 // Each test corresponds to a specific upstream test case.
 
-// buildTestRequest simulates the request building path from Stream().
-// Exercises the same logic: checks isOpenAIDirectURL + cacheRetention + sessionID.
-func buildTestRequest(baseURL, sessionID string) oaiRequest {
+// buildTestRequest mirrors Stream's prompt-cache rule under the default
+// (auto) promptCacheKeyMode: the key is sent only with long retention,
+// whatever the base URL.
+func buildTestRequest(_ string, sessionID string) oaiRequest {
 	req := oaiRequest{
 		Model:    "gpt-4o",
 		Messages: []oaiMessage{{Role: "user", Content: "test"}},
 		Stream:   true,
 	}
-
-	// Mirror the exact logic from Stream()
-	cacheRetention := os.Getenv("PI_CACHE_RETENTION")
-	if sessionID != "" && isOpenAIDirectURL(baseURL) && cacheRetention != "none" {
+	if sessionID != "" && os.Getenv("PI_CACHE_RETENTION") == "long" {
 		sid := ClampOpenAIPromptCacheKey(sessionID)
 		req.PromptCacheKey = &sid
-		if cacheRetention == "long" {
-			ret := "24h"
-			req.PromptCacheRetention = &ret
-		}
+		ret := "24h"
+		req.PromptCacheRetention = &ret
 	}
-
 	return req
 }
 
-// TestPromptCache_SetsCacheKeyForOpenAI verifies that prompt_cache_key is
-// set to the session ID for direct OpenAI requests when caching is enabled.
-// Upstream: "sets prompt_cache_key for direct OpenAI requests when caching is enabled"
+// TestPromptCache_SetsCacheKeyForLongRetention verifies that prompt_cache_key
+// is set to the session ID with long retention, whatever the endpoint.
 func TestPromptCache_SetsCacheKeyForOpenAI(t *testing.T) {
-	t.Setenv("PI_CACHE_RETENTION", "") // default = "short"
+	t.Setenv("PI_CACHE_RETENTION", "long")
 	req := buildTestRequest("https://api.openai.com/v1", "session-123")
 	if req.PromptCacheKey == nil || *req.PromptCacheKey != "session-123" {
 		t.Fatalf("prompt_cache_key = %v, want 'session-123'", req.PromptCacheKey)
 	}
-	if req.PromptCacheRetention != nil {
-		t.Fatalf("prompt_cache_retention = %v, want nil (short retention)", *req.PromptCacheRetention)
+	if req.PromptCacheRetention == nil || *req.PromptCacheRetention != "24h" {
+		t.Fatalf("prompt_cache_retention = %v, want '24h' (long retention)", req.PromptCacheRetention)
 	}
 }
 
@@ -74,7 +68,7 @@ func TestPromptCache_SetsRetention24hForLong(t *testing.T) {
 }
 
 func TestPromptCache_ClampsCacheKeyForOpenAI(t *testing.T) {
-	t.Setenv("PI_CACHE_RETENTION", "")
+	t.Setenv("PI_CACHE_RETENTION", "long")
 	sessionID := strings.Repeat("🙂", 70)
 	req := buildTestRequest("https://api.openai.com/v1", sessionID)
 	if req.PromptCacheKey == nil {
@@ -100,24 +94,21 @@ func TestPromptCache_OmitsFieldsWhenNone(t *testing.T) {
 	}
 }
 
-// TestPromptCache_OmitsFieldsForNonOpenAI verifies that non-OpenAI endpoints
-// never receive cache fields regardless of settings.
-// Upstream: "omits prompt cache fields for non-OpenAI base URLs"
+// TestPromptCache_LongRetentionSetsKeyForAnyURL verifies that long retention
+// sends the cache key for a local or proxy endpoint too: no host gate.
 func TestPromptCache_OmitsFieldsForNonOpenAI(t *testing.T) {
 	t.Setenv("PI_CACHE_RETENTION", "long")
 	for _, baseURL := range []string{
 		"https://proxy.example.com/v1",
-		"https://api.groq.com/v1",
 		"http://localhost:11434/v1",
-		"https://api.fireworks.ai/inference/v1",
 	} {
 		t.Run(baseURL, func(t *testing.T) {
 			req := buildTestRequest(baseURL, "session-proxy")
-			if req.PromptCacheKey != nil {
-				t.Fatalf("prompt_cache_key = %v for %s, want nil", *req.PromptCacheKey, baseURL)
+			if req.PromptCacheKey == nil || *req.PromptCacheKey != "session-proxy" {
+				t.Fatalf("prompt_cache_key = %v for %s, want 'session-proxy'", req.PromptCacheKey, baseURL)
 			}
-			if req.PromptCacheRetention != nil {
-				t.Fatalf("prompt_cache_retention = %v for %s, want nil", *req.PromptCacheRetention, baseURL)
+			if req.PromptCacheRetention == nil || *req.PromptCacheRetention != "24h" {
+				t.Fatalf("prompt_cache_retention = %v for %s, want '24h'", req.PromptCacheRetention, baseURL)
 			}
 		})
 	}
@@ -198,35 +189,10 @@ func TestPromptCache_JSONOmitsNilFields(t *testing.T) {
 	}
 
 	if _, ok := wire["prompt_cache_key"]; ok {
-		t.Error("prompt_cache_key should be omitted for non-OpenAI URL")
+		t.Error("prompt_cache_key should be omitted for short retention")
 	}
 	if _, ok := wire["prompt_cache_retention"]; ok {
-		t.Error("prompt_cache_retention should be omitted for non-OpenAI URL")
-	}
-}
-
-// TestIsOpenAIDirectURL verifies the URL detection logic.
-func TestIsOpenAIDirectURL(t *testing.T) {
-	cases := []struct {
-		url  string
-		want bool
-	}{
-		{"https://api.openai.com/v1", true},
-		{"https://api.openai.com/v1/chat/completions", true},
-		{"https://proxy-api.openai.com/v1", true}, // subdomain still matches
-		{"https://api.groq.com/v1", false},
-		{"http://localhost:11434/v1", false},
-		{"https://openrouter.ai/api/v1", false},
-		{"https://api.fireworks.ai/inference/v1", false},
-		{"", false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.url, func(t *testing.T) {
-			got := isOpenAIDirectURL(tc.url)
-			if got != tc.want {
-				t.Errorf("isOpenAIDirectURL(%q) = %v, want %v", tc.url, got, tc.want)
-			}
-		})
+		t.Error("prompt_cache_retention should be omitted for short retention")
 	}
 }
 
@@ -590,110 +556,45 @@ func TestThinkingToReasoningEffort_UsesThinkingLevelMap(t *testing.T) {
 	}
 }
 
-func TestDetectCompat_Ollama(t *testing.T) {
-	c := DetectCompat("ollama", "http://localhost:11434/v1")
-	if c == nil {
-		t.Fatal("expected non-nil compat for ollama")
-		return
-	}
-	// openai-completions.ts detectCompat defaults supportsDeveloperRole to true only for api.openai.com (Pi b82477b7b).
-	if *c.SupportsDeveloperRole {
-		t.Error("ollama should default supportsDeveloperRole to false")
-	}
-	if !*c.SupportsReasoningEffort {
-		t.Error("ollama gets the standard reasoning effort setting")
-	}
-	if c.MaxTokensField != "max_completion_tokens" {
-		t.Errorf("ollama maxTokensField = %q, want max_completion_tokens", c.MaxTokensField)
-	}
-}
-
-func TestDetectCompat_OpenRouter(t *testing.T) {
-	c := DetectCompat("openrouter", "https://openrouter.ai/api/v1")
-	if c == nil {
-		t.Fatal("expected non-nil compat for openrouter")
-		return
-	}
-	// detectCompat: only api.openai.com defaults supportsDeveloperRole to true (Pi b82477b7b).
-	if *c.SupportsDeveloperRole {
-		t.Error("an unnamed openrouter model should not support developer role")
-	}
-	if *detectOpenAICompletionsCompat("openrouter", "https://openrouter.ai/api/v1", "openai/gpt-5").SupportsDeveloperRole {
-		t.Error("an openrouter openai/ model should default supportsDeveloperRole to false")
-	}
-	if c.ThinkingFormat != "openrouter" {
-		t.Errorf("openrouter thinkingFormat = %q, want openrouter", c.ThinkingFormat)
-	}
-	if c.MaxTokensField != "max_completion_tokens" {
-		t.Errorf("openrouter maxTokensField = %q, want max_completion_tokens", c.MaxTokensField)
+// The default compat is the same for every provider and base URL; a model's
+// own compat overlays it.
+func TestDefaultOpenAICompletionsCompat(t *testing.T) {
+	for _, tc := range []struct{ provider, baseURL string }{
+		{"ollama", "http://localhost:11434/v1"},
+		{"openai", "https://api.openai.com/v1"},
+		{"openrouter", "https://openrouter.ai/api/v1"},
+		{"deepseek", "https://api.deepseek.com/v1"},
+		{"together", "https://api.together.ai/v1"},
+		{"moonshotai", "https://api.moonshot.ai/v1"},
+		{"custom", "https://proxy.example.com/v1"},
+	} {
+		c := defaultOpenAICompletionsCompat()
+		if *c.SupportsDeveloperRole || !*c.SupportsReasoningEffort || !*c.SupportsStore || *c.SupportsStrictMode {
+			t.Errorf("%s: unexpected default flags: %+v", tc.provider, c)
+		}
+		if c.MaxTokensField != "max_completion_tokens" || c.ThinkingFormat != "openai" || c.SessionAffinityFormat != SessionAffinityOpenAI {
+			t.Errorf("%s: unexpected defaults: maxTokensField=%q thinkingFormat=%q affinity=%q", tc.provider, c.MaxTokensField, c.ThinkingFormat, c.SessionAffinityFormat)
+		}
+		if *c.SendSessionAffinityHeaders || !*c.SupportsLongCacheRetention || *c.RequiresReasoningContentOnAssistantMessages {
+			t.Errorf("%s: unexpected defaults: %+v", tc.provider, c)
+		}
 	}
 }
 
-func TestDetectCompat_DeepSeek(t *testing.T) {
-	c := DetectCompat("deepseek", "https://api.deepseek.com/v1")
-	if c == nil {
-		t.Fatal("expected non-nil compat for deepseek")
-		return
+func TestGetOpenAICompletionsCompatOverlay(t *testing.T) {
+	dev, no, yes := true, false, true
+	_ = no
+	resolved := getOpenAICompletionsCompat(&OpenAICompat{
+		SupportsDeveloperRole: &dev,
+		MaxTokensField:        "max_tokens",
+		ThinkingFormat:        "deepseek",
+		RequiresReasoningContentOnAssistantMessages: &yes,
+	})
+	if !*resolved.SupportsDeveloperRole || resolved.MaxTokensField != "max_tokens" || resolved.ThinkingFormat != "deepseek" || !*resolved.RequiresReasoningContentOnAssistantMessages {
+		t.Fatalf("overlay did not win: %+v", resolved)
 	}
-	if c.ThinkingFormat != "deepseek" {
-		t.Errorf("deepseek thinkingFormat = %q, want deepseek", c.ThinkingFormat)
-	}
-	if c.RequiresReasoningContentOnAssistantMessages == nil || !*c.RequiresReasoningContentOnAssistantMessages {
-		t.Fatal("deepseek should require reasoning_content on assistant messages")
-	}
-}
-
-func TestDetectCompat_Together(t *testing.T) {
-	c := DetectCompat("together", "https://api.together.ai/v1")
-	if c == nil {
-		t.Fatal("expected non-nil compat for together")
-	}
-	if c.ThinkingFormat != "together" {
-		t.Errorf("together thinkingFormat = %q, want together", c.ThinkingFormat)
-	}
-	if c.MaxTokensField != "max_tokens" {
-		t.Errorf("together maxTokensField = %q, want max_tokens", c.MaxTokensField)
-	}
-	if c.SupportsReasoningEffort == nil || *c.SupportsReasoningEffort {
-		t.Fatal("together should disable reasoning_effort by default")
-	}
-	if c.SupportsStrictMode == nil || *c.SupportsStrictMode {
-		t.Fatal("together should disable strict mode")
-	}
-	if c.SupportsLongCacheRetention == nil || *c.SupportsLongCacheRetention {
-		t.Fatal("together should disable long cache retention")
-	}
-}
-
-func TestDetectCompat_Moonshot(t *testing.T) {
-	moonshot := DetectCompat("moonshotai", "https://api.moonshot.ai/v1")
-	if moonshot == nil {
-		t.Fatal("expected non-nil compat for moonshot")
-	}
-	if moonshot.SupportsReasoningEffort == nil || *moonshot.SupportsReasoningEffort {
-		t.Fatal("moonshot should disable reasoning_effort")
-	}
-	if moonshot.SupportsStrictMode == nil || *moonshot.SupportsStrictMode {
-		t.Fatal("moonshot should disable strict mode")
-	}
-}
-
-func TestDetectCompat_OpenAIDirect(t *testing.T) {
-	c := DetectCompat("openai", "https://api.openai.com/v1")
-	// detectCompat always returns every flag; OpenAI itself is a standard provider.
-	if c == nil || !*c.SupportsStore || !*c.SupportsDeveloperRole || !*c.SupportsReasoningEffort || c.MaxTokensField != "max_completion_tokens" || c.ThinkingFormat != "openai" {
-		t.Fatalf("OpenAI direct compat = %+v", c)
-	}
-}
-
-func TestDetectCompat_GroqHasNoSpecialCase(t *testing.T) {
-	c := DetectCompat("groq", "https://api.groq.com/openai/v1")
-	if c == nil {
-		t.Fatal("expected non-nil compat for groq")
-	}
-	// detectCompat has no Groq case.
-	if c.MaxTokensField != "max_completion_tokens" {
-		t.Errorf("groq maxTokensField = %q, want max_completion_tokens", c.MaxTokensField)
+	if !*resolved.SupportsReasoningEffort || !*resolved.SupportsStore {
+		t.Fatalf("unset fields should keep defaults: %+v", resolved)
 	}
 }
 
@@ -707,7 +608,8 @@ func TestSystemPromptRole_NonReasoningModel(t *testing.T) {
 }
 
 func TestSystemPromptRole_ReasoningModelOnOpenAI(t *testing.T) {
-	p := &openAIProvider{cfg: OpenAIConfig{BaseURL: "https://api.openai.com/v1"}}
+	dev := true
+	p := &openAIProvider{cfg: OpenAIConfig{BaseURL: "https://api.openai.com/v1", Compat: &OpenAICompat{SupportsDeveloperRole: &dev}}}
 	role := p.systemPromptRole(true)
 	if role != "developer" {
 		t.Errorf("reasoning model on OpenAI role = %q, want developer", role)
@@ -744,7 +646,7 @@ func TestConvertMessagesWithCompat_DeepSeekAddsReasoningContent(t *testing.T) {
 }
 
 func TestParseChunkUsage_PromptCacheHitTokens(t *testing.T) {
-	u := parseChunkUsage(&oaiUsage{PromptTokens: 100, CompletionTokens: 25, PromptCacheHitTokens: new(60)}, ModelCost{}, false)
+	u := parseChunkUsage(&oaiUsage{PromptTokens: 100, CompletionTokens: 25, PromptCacheHitTokens: new(60)}, ModelCost{})
 	if u.Input != 40 || u.Output != 25 || u.CacheRead != 60 || u.TotalTokens != 125 {
 		t.Fatalf("unexpected usage: %+v", u)
 	}
@@ -765,7 +667,7 @@ func TestParseChunkUsage_PromptTokensDetailsPreferred(t *testing.T) {
 		CompletionTokensDetails: &struct {
 			ReasoningTokens int `json:"reasoning_tokens,omitempty"`
 		}{ReasoningTokens: 9},
-	}, ModelCost{}, false)
+	}, ModelCost{})
 	if u.Input != 73 || u.CacheRead != 20 || u.CacheWrite != 7 || u.Reasoning == nil || *u.Reasoning != 9 || u.TotalTokens != 125 {
 		t.Fatalf("unexpected usage: %+v", u)
 	}
@@ -775,20 +677,6 @@ func TestParseSSE_MissingFinishReasonIsError(t *testing.T) {
 	message := runOpenAICompletionsSSE(t, "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n")
 	if message.StopReason != StopReasonError || !strings.Contains(message.ErrorMessage, "finish_reason") {
 		t.Fatalf("message = %#v", message)
-	}
-}
-
-func TestConvertMessagesWithCompat_OpencodeGoRemapsHistoricalReasoning(t *testing.T) {
-	provider := &openAIProvider{cfg: OpenAIConfig{ProviderID: "opencode-go"}}
-	messages, err := provider.convertMessagesWithCompat([]Message{AssistantMessage{Content: []AssistantContentBlock{
-		ThinkingContent{Thinking: "prior reasoning", ThinkingSignature: "reasoning"},
-		TextContent{Text: "answer"},
-	}}}, nil, "system", toolAnchors{}, false, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(messages) != 1 || messages[0].ReasoningContent == nil || *messages[0].ReasoningContent != "prior reasoning" || messages[0].Reasoning != "" {
-		t.Fatalf("messages = %#v, want reasoning_content replay", messages)
 	}
 }
 

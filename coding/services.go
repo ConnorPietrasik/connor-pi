@@ -723,7 +723,6 @@ func (runtime *ModelRuntime) prepareRequest(ctx context.Context, model *ai.Model
 		prepared.APIKey = nativeAuth.Auth.APIKey
 		prepared.Headers = ai.MergeProviderHeaders(nativeAuth.Auth.Headers, prepared.Headers)
 	}
-	prepared.Headers = withOpenCodeSessionHeaders(providerID, requestModel.ProviderMeta.BaseURL, options.SessionID, prepared.Headers)
 	if options.TransformHeaders != nil {
 		transformed, err := options.TransformHeaders(ctx, maps.Clone(prepared.Headers))
 		if err != nil {

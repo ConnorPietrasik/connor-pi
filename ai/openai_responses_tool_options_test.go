@@ -10,7 +10,6 @@ import (
 // unconstrained function tool: true, null, false by default, and absent when supportsStrictMode is false.
 func TestConvertResponsesMessagesPassesToolOptionsToTheToolsItIssues(t *testing.T) {
 	model := sharedModel("gpt-5", "openai", APIOpenAIResponses, true, []string{"text"}, nil)
-	allowed := map[string]bool{"openai": true}
 	transcript := NormalizeContext(Context{SystemPrompt: "base", Messages: []Message{
 		UserMessage{Content: UserText("go"), Timestamp: 1},
 		SystemMessage{Content: SystemText("rule update"), ToolsAdded: mustTools(t, `[{"name":"extra","description":"e","parameters":{"type":"object","properties":{}}}]`), Timestamp: 2},
@@ -34,7 +33,7 @@ func TestConvertResponsesMessagesPassesToolOptionsToTheToolsItIssues(t *testing.
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			items, err := ConvertResponsesMessages(model, transcript, allowed, tt.options)
+			items, err := ConvertResponsesMessages(model, transcript, tt.options)
 			if err != nil {
 				t.Fatal(err)
 			}

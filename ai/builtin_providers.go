@@ -90,12 +90,6 @@ func builtinClassifiers(provider string) ProviderClassifierMap {
 // internal/codingagent asks it for every native or extension provider.
 var builtinFilterAllModels = map[string]func([]AnyModel, *Credential) []AnyModel{}
 
-// builtinStreamWrappers are the providers whose upstream constructor wraps their API streams (providers/opencode.ts, opencode-go.ts: withOpenCodeSessionHeader). WrapBuiltinProvider applies the same table to a per-model provider.
-var builtinStreamWrappers = map[string]func(*ProviderStreams) *ProviderStreams{
-	"opencode":    WithOpenCodeSessionHeader,
-	"opencode-go": WithOpenCodeSessionHeader,
-}
-
 // BuiltinProviders returns every built-in provider, freshly constructed. This fork's catalog lists no provider, so
 // there is none to construct: every model comes from the agent directory's models.json, an extension, or a models store.
 func BuiltinProviders() []*ModelsProvider { return nil }

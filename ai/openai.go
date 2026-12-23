@@ -176,27 +176,15 @@ type openAIProvider struct {
 	cfg    OpenAIConfig
 	client *http.Client
 
-	// compatProviderID and compatBaseURL preserve the provider ID and base URL
-	// as given, so detectOpenAICompletionsCompat reads the caller's own values
-	// rather than any default applied to p.cfg. When constructed via a struct
-	// literal, compatIdentitySet is false and compat() reads p.cfg directly.
-	compatIdentitySet bool
-	compatProviderID  string
-	compatBaseURL     string
-
 	compatOnce     sync.Once
 	resolvedCompat *OpenAICompat
 }
 
-// compat is the model's resolved compat settings (openai-completions.ts getCompat): detected from the provider, base URL and model id, then
-// overlaid with the model's own. It is never nil.
+// compat is the model's resolved compat settings: the generic default with
+// the model's own compat overlaid. It is never nil.
 func (p *openAIProvider) compat() *OpenAICompat {
 	p.compatOnce.Do(func() {
-		providerID, baseURL := p.cfg.ProviderID, p.cfg.BaseURL
-		if p.compatIdentitySet {
-			providerID, baseURL = p.compatProviderID, p.compatBaseURL
-		}
-		p.resolvedCompat = getOpenAICompletionsCompat(providerID, baseURL, p.cfg.Model, p.cfg.Compat)
+		p.resolvedCompat = getOpenAICompletionsCompat(p.cfg.Compat)
 	})
 	return p.resolvedCompat
 }
@@ -205,16 +193,12 @@ func (p *openAIProvider) compat() *OpenAICompat {
 // It applies no default base URL: Stream refuses a request whose resolved
 // base URL is empty.
 func NewOpenAIProvider(cfg OpenAIConfig) Provider {
-	compatProviderID, compatBaseURL := cfg.ProviderID, cfg.BaseURL
 	if cfg.ProviderID == "" {
 		cfg.ProviderID = "openai"
 	}
 	return &openAIProvider{
-		cfg:               cfg,
-		client:            newStreamingHTTPClient(cfg.Insecure),
-		compatIdentitySet: true,
-		compatProviderID:  compatProviderID,
-		compatBaseURL:     compatBaseURL,
+		cfg:    cfg,
+		client: newStreamingHTTPClient(cfg.Insecure),
 	}
 }
 
@@ -228,12 +212,6 @@ func (p *openAIProvider) thinkingModel() *Model {
 	model := &Model{ID: p.cfg.Model, Capabilities: ModelCapabilities{MaxThinking: ThinkingLevelHigh}}
 	if generated, ok := LookupModelExact(p.cfg.ProviderID + "/" + p.cfg.Model); ok {
 		model = generated.ToModel()
-	} else if p.cfg.ProviderID == "openrouter" {
-		if generated, ok := LookupModel(p.cfg.Model); ok {
-			model = generated.ToModel()
-		} else if generated, ok := LookupModel(strings.TrimPrefix(p.cfg.Model, "openrouter/")); ok {
-			model = generated.ToModel()
-		}
 	} else if generated, ok := LookupModel(p.cfg.ProviderID + "/" + p.cfg.Model); ok {
 		model = generated.ToModel()
 	} else if generated, ok := LookupModel(p.cfg.Model); ok {
@@ -338,15 +316,6 @@ func (p *openAIProvider) convertMessagesWithCompat(msgs []Message, grammarProps 
 	if err != nil {
 		return nil, err
 	}
-	if p.cfg.ProviderID == "opencode-go" {
-		for index := range out {
-			if out[index].Role == "assistant" && out[index].Reasoning != "" && out[index].ReasoningContent == nil {
-				out[index].ReasoningContent = new(out[index].Reasoning)
-				out[index].Reasoning = ""
-			}
-		}
-	}
-
 	return out, nil
 }
 
@@ -549,8 +518,7 @@ type oaiRequest struct {
 	// Store enables server-side storage of the conversation. Gated on compat.supportsStore.
 	Store *bool `json:"store,omitempty"`
 	// MaxTokens and MaxCompletionTokens are mutually exclusive: one is set
-	// based on compat.maxTokensField. Default: "max_completion_tokens" for
-	// api.openai.com, "max_tokens" for everything else.
+	// based on compat.maxTokensField (default "max_completion_tokens").
 	MaxTokens           int      `json:"max_tokens,omitempty"`
 	MaxCompletionTokens int      `json:"max_completion_tokens,omitempty"`
 	Temperature         *float64 `json:"temperature,omitempty"`
@@ -630,14 +598,12 @@ type oaiUsage struct {
 	} `json:"completion_tokens_details,omitempty"`
 	// ReasoningTokens is the count at the top level of usage, where GitHub Copilot reports it (Pi 86918f9eeb, #12019).
 	ReasoningTokens int `json:"reasoning_tokens,omitempty"`
-	// OpenRouter adds billing fields to streamed usage at runtime, although the OpenAI SDK does not type them (openai-completions.ts parseChunkUsage).
-	openRouterUsageAccounting
 }
 
 // parseChunkUsage mirrors upstream openai-completions.ts parseChunkUsage.
 // cached_tokens counts cache reads; a separately reported cache_write_tokens
 // is not subtracted from it, and both leave the uncached input.
-func parseChunkUsage(raw *oaiUsage, cost ModelCost, openRouter bool) *Usage {
+func parseChunkUsage(raw *oaiUsage, cost ModelCost) *Usage {
 	cacheReadTokens := 0
 	cacheWriteTokens := 0
 	if raw.PromptTokensDetails != nil {
@@ -669,9 +635,6 @@ func parseChunkUsage(raw *oaiUsage, cost ModelCost, openRouter bool) *Usage {
 		TotalTokens: input + raw.CompletionTokens + cacheReadTokens + cacheWriteTokens,
 	}
 	calculateUsageCost(cost, usage)
-	if openRouter {
-		applyOpenRouterReportedCost(usage, raw.openRouterUsageAccounting)
-	}
 	return usage
 }
 
@@ -738,11 +701,7 @@ func (p *openAIProvider) modelSupportsImages() bool {
 	}
 	var generated *GeneratedModel
 	var ok bool
-	if p.cfg.ProviderID == "openrouter" {
-		if generated, ok = LookupModel(p.cfg.Model); !ok {
-			generated, ok = LookupModel(strings.TrimPrefix(p.cfg.Model, "openrouter/"))
-		}
-	} else if generated, ok = LookupModel(p.cfg.ProviderID + "/" + p.cfg.Model); !ok {
+	if generated, ok = LookupModel(p.cfg.ProviderID + "/" + p.cfg.Model); !ok {
 		generated, ok = LookupModel(p.cfg.Model)
 	}
 	if !ok || generated == nil {
@@ -1276,19 +1235,6 @@ func parseLegacyOpenAIReasoningDetail(signature string) json.RawMessage {
 	return json.RawMessage(signature)
 }
 
-// isOpenAIDirectURL returns true when the base URL targets OpenAI's own API
-// (where prompt_cache_key is supported). Mirrors upstream's
-// `model.baseUrl.includes("api.openai.com")` check.
-func isOpenAIDirectURL(baseURL string) bool {
-	return strings.Contains(baseURL, "api.openai.com")
-}
-
-// DetectCompat is the compat flags a provider name and base URL imply (openai-completions.ts detectCompat for a model without an id).
-func DetectCompat(providerID, baseURL string) *OpenAICompat {
-	detected := detectOpenAICompletionsCompat(providerID, baseURL, "")
-	return &detected
-}
-
 var toolCallIDForbidden = lazyregexp.New(`[^a-zA-Z0-9_-]`)
 
 // ShortHash ports upstream packages/ai/src/utils/hash.ts shortHash: a 32-bit
@@ -1794,7 +1740,7 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 	longCache := cacheRetention == CacheRetentionLong && p.supportsLongCacheRetention()
 	promptCacheKeyMode := cmp.Or(p.compat().PromptCacheKeyMode, PromptCacheKeyAuto)
 	supportsPromptCacheKey := promptCacheKeyMode == PromptCacheKeyEnabled ||
-		promptCacheKeyMode == PromptCacheKeyAuto && (isOpenAIDirectURL(p.cfg.BaseURL) || longCache)
+		promptCacheKeyMode == PromptCacheKeyAuto && longCache
 	if opts.SessionID != "" && cacheRetention != CacheRetentionNone && supportsPromptCacheKey {
 		sid := ClampOpenAIPromptCacheKey(opts.SessionID)
 		req.PromptCacheKey = &sid
@@ -2001,8 +1947,8 @@ func resolveCompletionsCacheRetention(retention CacheRetention, env ProviderEnv)
 	return CacheRetentionShort
 }
 
-// supportsLongCacheRetention is the resolved compat flag (openai-completions.ts:1731 `model.compat.supportsLongCacheRetention ?? detected.supportsLongCacheRetention`); the detection lives in
-// detectOpenAICompletionsCompat, which always sets it.
+// supportsLongCacheRetention is the resolved compat flag: the model's own
+// compat, else the generic default.
 func (p *openAIProvider) supportsLongCacheRetention() bool {
 	return p.compatBool(func(c *OpenAICompat) *bool { return c.SupportsLongCacheRetention }, true)
 }
@@ -2089,8 +2035,6 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 	var finishReason string
 	finishReasonNotString := false
 	supportsFinishReason := p.compatBool(func(c *OpenAICompat) *bool { return c.SupportsFinishReason }, true)
-	openRouter := isOpenRouterModel(p.cfg.ProviderID, p.cfg.BaseURL)
-	var nativeFinishReason string
 	inferredStopReason := func() StopReason {
 		if nextStreamIndex > 0 {
 			return StopReasonToolUse
@@ -2170,25 +2114,16 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 
 		// Usage replaces the current object only when this chunk supplies it; content-bearing usage chunks still process their choices.
 		if chunk.Usage != nil {
-			builder.setUsage(parseChunkUsage(chunk.Usage, builder.modelCost, openRouter))
+			builder.setUsage(parseChunkUsage(chunk.Usage, builder.modelCost))
 			builder.touch()
 		} else if len(chunk.Choices) > 0 && chunk.Choices[0].Usage != nil {
-			// Fallback: some providers (e.g., Moonshot) return usage in
-			// choice.usage instead of the standard chunk.usage.
-			builder.setUsage(parseChunkUsage(chunk.Choices[0].Usage, builder.modelCost, openRouter))
+			// Fallback: some servers return usage in choice.usage instead
+			// of the standard chunk.usage.
+			builder.setUsage(parseChunkUsage(chunk.Choices[0].Usage, builder.modelCost))
 			builder.touch()
 		}
 
 		for _, choice := range chunk.Choices[:min(1, len(chunk.Choices))] {
-			if openRouter {
-				if native := readOpenRouterNativeFinishReason(&choice); native != "" {
-					if decodedFast {
-						nativeFinishReason = strings.Clone(native)
-					} else {
-						nativeFinishReason = native
-					}
-				}
-			}
 			if choice.FinishReason != "" || choice.finishReasonNotString {
 				hasFinishReason = true
 				finishReason, finishReasonNotString = choice.FinishReason, choice.finishReasonNotString
@@ -2201,9 +2136,6 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 				builder.partial.StopReason = stopReason
 				if errorMessage != "" {
 					builder.partial.ErrorMessage = errorMessage
-				}
-				if nativeFinishReason != "" {
-					applyOpenRouterNativeFinishReason(builder.partial, finishReason, nativeFinishReason)
 				}
 				builder.touch()
 			}
@@ -2219,9 +2151,6 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 			} {
 				if reasoning.value != "" {
 					signature := reasoning.field
-					if p.cfg.ProviderID == "opencode-go" && signature == "reasoning" {
-						signature = "reasoning_content"
-					}
 					streamedReasoningField = signature
 					contentIndex := ensureThinkingBlock(signature)
 					builder.thinkingBlockDelta(contentIndex, reasoning.value)
@@ -2339,9 +2268,6 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 	finishStreamedBlocks()
 	switch {
 	case hasFinishReason:
-		if nativeFinishReason != "" {
-			flagOpenRouterEmptyStop(builder.partial, nativeFinishReason)
-		}
 		if builder.partial.StopReason == StopReasonError {
 			msg := builder.partial.ErrorMessage
 			if msg == "" {
@@ -2353,9 +2279,6 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 		done(builder.partial.StopReason)
 	case !supportsFinishReason:
 		builder.partial.StopReason = inferredStopReason()
-		if nativeFinishReason != "" {
-			flagOpenRouterEmptyStop(builder.partial, nativeFinishReason)
-		}
 		if builder.partial.StopReason == StopReasonError {
 			fail(StopReasonError, errors.New(builder.partial.ErrorMessage))
 			return

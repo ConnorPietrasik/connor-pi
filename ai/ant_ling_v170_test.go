@@ -9,12 +9,12 @@ import (
 )
 
 func TestAntLingDeprecatedThinkingFormatAlias(t *testing.T) {
-	detected := DetectCompat("ant-ling", "https://api.ant-ling.com/v1")
-	if detected.ThinkingFormat != "deepseek" {
-		t.Fatalf("DetectCompat(ant-ling).ThinkingFormat = %q, want deepseek", detected.ThinkingFormat)
+	// The default is the generic openai format; only an explicit
+	// "ant-ling" thinkingFormat normalizes to deepseek.
+	if got := defaultOpenAICompletionsCompat().ThinkingFormat; got != "openai" {
+		t.Fatalf("default ThinkingFormat = %q, want openai", got)
 	}
-
-	resolved := getOpenAICompletionsCompat("ant-ling", "https://api.ant-ling.com/v1", "Ling-3.1-flash", &OpenAICompat{
+	resolved := getOpenAICompletionsCompat(&OpenAICompat{
 		ThinkingFormat: "ant-ling",
 	})
 	if resolved.ThinkingFormat != "deepseek" {

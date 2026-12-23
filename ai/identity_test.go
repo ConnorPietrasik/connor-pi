@@ -122,92 +122,26 @@ func TestIdentitySendsNoAttributionUnlessEnabled(t *testing.T) {
 }
 
 // pig divergence (D26): PiAttribution carries PiG's name, URL and category where Pi's PI_ATTRIBUTION carries `pi`, `https://pi.dev` and `cli-agent`.
-func TestIdentityAttributesOpenRouterRequests(t *testing.T) {
-	openRouter := identityTarget("openrouter", "https://openrouter.ai/api/v1")
-	piG := &ClientIdentity{Attribution: &PiAttribution}
-	if got, want := GetAttributionHeaders(openRouter, piG), map[string]string{"HTTP-Referer": pigidentity.AttributionURL, "X-OpenRouter-Title": pigidentity.AttributionName, "X-OpenRouter-Categories": pigidentity.AttributionCategory}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("PiG attribution = %v, want %v", got, want)
-	}
-	acme := &ClientAttribution{Name: "acme", URL: "https://acme.example", Categories: []string{"cli-agent", "cloud-agent"}}
-	if got, want := GetAttributionHeaders(openRouter, &ClientIdentity{Attribution: acme}), map[string]string{"HTTP-Referer": "https://acme.example", "X-OpenRouter-Title": "acme", "X-OpenRouter-Categories": "cli-agent,cloud-agent"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("categories = %v, want %v", got, want)
-	}
-	empty := &ClientAttribution{Name: "acme", URL: "https://acme.example", Categories: []string{}}
-	if got, want := GetAttributionHeaders(openRouter, &ClientIdentity{Attribution: empty}), map[string]string{"HTTP-Referer": "https://acme.example", "X-OpenRouter-Title": "acme"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("empty categories = %v, want %v", got, want)
-	}
-	// Custom providers routed through OpenRouter, including legacy base URLs that are not valid URLs.
-	if got := GetAttributionHeaders(identityTarget("custom", "not-a-url-openrouter.ai"), piG); got["X-OpenRouter-Title"] != pigidentity.AttributionName {
-		t.Fatalf("legacy base URL = %v", got)
-	}
-	// OpenRouter keeps Pi's case-sensitive substring rule.
-	if got := GetAttributionHeaders(identityTarget("custom", "https://OPENROUTER.AI/v1"), piG); len(got) != 0 {
-		t.Fatalf("upper-case OpenRouter host = %v, want none", got)
-	}
-}
-
-func TestIdentityAttributesNVIDIAWithACapitalizedNameAndOpenCodeWithTheName(t *testing.T) {
-	for _, tc := range []struct {
-		target      ClientIdentityTarget
-		attribution ClientAttribution
-		want        map[string]string
-	}{
-		{identityTarget("nvidia", "https://example.test/v1"), PiAttribution, map[string]string{"X-BILLING-INVOKE-ORIGIN": pigidentity.AttributionName}},
-		{identityTarget("custom-nim", "https://integrate.api.nvidia.com/v1"), acmeAttribution, map[string]string{"X-BILLING-INVOKE-ORIGIN": "Acme"}},
-		{identityTarget("opencode", "https://opencode.ai/zen/v1"), PiAttribution, map[string]string{"x-opencode-client": pigidentity.AttributionName}},
-		{identityTarget("custom", "https://opencode.ai/zen/v1"), acmeAttribution, map[string]string{"x-opencode-client": "acme"}},
-		// The host match is WHATWG hostname equality: case-insensitive for DNS hosts, never a substring, userinfo or path match.
-		{identityTarget("custom", "https://INTEGRATE.API.NVIDIA.COM:443/v1"), acmeAttribution, map[string]string{"X-BILLING-INVOKE-ORIGIN": "Acme"}},
-		{identityTarget("custom", "https://OPENCODE.AI/v1"), acmeAttribution, map[string]string{"x-opencode-client": "acme"}},
-		{identityTarget("custom", "https://INTEGRATE.API.NVIDIA.COM.example.test/v1"), acmeAttribution, map[string]string{}},
-		{identityTarget("custom", "https://INTEGRATE.API.NVIDIA.COM@other.test/v1"), acmeAttribution, map[string]string{}},
-		{identityTarget("custom", "https://other.test/opencode.ai"), acmeAttribution, map[string]string{}},
-		{identityTarget("custom", "https://opencode.ai./v1"), acmeAttribution, map[string]string{}},
-		{identityTarget("custom", ""), acmeAttribution, map[string]string{}},
-		{identityTarget("custom", "://opencode.ai"), acmeAttribution, map[string]string{}},
-		// A non-special scheme keeps its opaque host as written.
-		{identityTarget("custom", "custom://OPENCODE.AI/x"), acmeAttribution, map[string]string{}},
-		{identityTarget("custom", "custom://opencode.ai/x"), acmeAttribution, map[string]string{"x-opencode-client": "acme"}},
+func TestIdentitySendsNoAttributionHeaders(t *testing.T) {
+	// No target or attribution config produces attribution headers: only
+	// the User-Agent is sent.
+	for _, target := range []ClientIdentityTarget{
+		identityTarget("openrouter", "https://openrouter.ai/api/v1"),
+		identityTarget("nvidia", "https://integrate.api.nvidia.com/v1"),
+		identityTarget("opencode", "https://opencode.ai/zen/v1"),
+		identityTarget("custom", "https://example.test/v1"),
 	} {
-		attribution := tc.attribution
-		if got := GetAttributionHeaders(tc.target, &ClientIdentity{Attribution: &attribution}); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("%v: headers = %v, want %v", tc.target, got, tc.want)
+		for _, identity := range []*ClientIdentity{nil, {Attribution: &PiAttribution}, {Attribution: &acmeAttribution}} {
+			if got := GetAttributionHeaders(target, identity); len(got) != 0 {
+				t.Fatalf("%v headers = %v, want none", target, got)
+			}
+			if got, want := GetIdentityHeaders(target, identity), map[string]string{"User-Agent": FormatUserAgent(identity)}; !reflect.DeepEqual(got, want) {
+				t.Fatalf("%v identity headers = %v, want %v", target, got, want)
+			}
 		}
 	}
 }
 
-func TestIdentityDoesNotAttributeNVIDIAModelsRoutedThroughGateways(t *testing.T) {
-	identity := &ClientIdentity{Attribution: &PiAttribution}
-	if got := GetAttributionHeaders(identityTarget("openrouter", "https://openrouter.ai/api/v1"), identity); got["X-BILLING-INVOKE-ORIGIN"] != "" {
-		t.Fatalf("OpenRouter headers = %v, want no NVIDIA origin", got)
-	}
-	if got := GetAttributionHeaders(identityTarget("vercel-ai-gateway", "https://ai-gateway.vercel.sh/v1"), identity); len(got) != 0 {
-		t.Fatalf("Vercel AI Gateway headers = %v, want none", got)
-	}
-	// Cloudflare no longer has a User-Agent attribution (Pi removed provider-attribution.ts's Cloudflare case).
-	for _, target := range []ClientIdentityTarget{identityTarget("cloudflare-workers-ai", "https://api.cloudflare.com/client/v4"), identityTarget("cloudflare-ai-gateway", "https://gateway.ai.cloudflare.com/v1")} {
-		if got := GetAttributionHeaders(target, identity); len(got) != 0 {
-			t.Fatalf("%s headers = %v, want none", target.Provider, got)
-		}
-	}
-}
-
-func TestGetOpenCodeSessionHeaders(t *testing.T) {
-	if got := GetOpenCodeSessionHeaders(identityTarget("custom", "https://opencode.ai/zen/v1"), "session-1"); got == nil || got["x-opencode-session"] == nil || *got["x-opencode-session"] != "session-1" || len(got) != 1 {
-		t.Fatalf("OpenCode target = %v", got)
-	}
-	if got := GetOpenCodeSessionHeaders(identityTarget("opencode-go", ""), "session-1"); got == nil {
-		t.Fatal("opencode-go provider has no session header")
-	}
-	if got := GetOpenCodeSessionHeaders(identityTarget("opencode", "https://opencode.ai"), ""); got != nil {
-		t.Fatalf("no session = %v, want nil", got)
-	}
-	if got := GetOpenCodeSessionHeaders(identityTarget("openrouter", "https://openrouter.ai"), "session-1"); got != nil {
-		t.Fatalf("other target = %v, want nil", got)
-	}
-}
-
-// identityRequestHeaders streams one openai-completions request through a provider whose transport records the headers.
 func identityRequestHeaders(t *testing.T, config OpenAIConfig, options StreamOptions) http.Header {
 	t.Helper()
 	provider, ok := NewOpenAIProvider(config).(*openAIProvider)
@@ -234,8 +168,8 @@ func TestIdentityAppliesBelowModelAndRequestHeaders(t *testing.T) {
 	if _, present := header["Http-Referer"]; present {
 		t.Errorf("HTTP-Referer = %q, want it removed by the null request header", header.Get("HTTP-Referer"))
 	}
-	if got := header.Get("X-OpenRouter-Categories"); got != pigidentity.AttributionCategory {
-		t.Errorf("X-OpenRouter-Categories = %q", got)
+	if got := header.Get("X-OpenRouter-Categories"); got != "" {
+		t.Errorf("X-OpenRouter-Categories = %q, want none", got)
 	}
 }
 
@@ -390,46 +324,6 @@ func TestModelsMergeRequestIdentityOverTheModelsIdentity(t *testing.T) {
 	}
 }
 
-func TestModelsSendTheOpenCodeSessionHeaderToCustomProvidersPointingAtOpenCode(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		options StreamOptions
-		want    *string
-		absent  bool
-	}{
-		{name: "generated", options: StreamOptions{SessionID: "session-1"}, want: new("session-1")},
-		{name: "configured header wins case-insensitively", options: StreamOptions{SessionID: "session-1", Headers: ProviderHeaders{"X-OpenCode-Session": new("configured")}}, want: new("configured")},
-		{name: "null header removes it", options: StreamOptions{SessionID: "session-1", Headers: ProviderHeaders{"x-opencode-session": nil}}, absent: true},
-		{name: "without a session", options: StreamOptions{}, absent: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var calls []modelsRuntimeCall
-			model := modelsRuntimeModel("custom-opencode", "model-a")
-			model.ProviderMeta.BaseURL = "https://opencode.ai/zen/v1"
-			models := CreateModels()
-			models.SetProvider(modelsRuntimeProvider(modelsRuntimeProviderInput{id: "custom-opencode", models: []*Model{model}, calls: &calls}))
-			models.StreamSimple(t.Context(), models.GetModel("custom-opencode", "model-a"), modelsRuntimeContext(), tc.options).Result()
-			if len(calls) != 1 {
-				t.Fatalf("%d provider calls", len(calls))
-			}
-			var present *string
-			found := false
-			for name, value := range calls[0].options.Headers {
-				if strings.EqualFold(name, "x-opencode-session") {
-					present, found = value, true
-				}
-			}
-			switch {
-			case tc.absent && found && present != nil:
-				t.Fatalf("session header = %q, want it absent", *present)
-			case !tc.absent && (present == nil || *present != *tc.want):
-				t.Fatalf("session header = %v, want %q", present, *tc.want)
-			}
-		})
-	}
-}
-
-// Every HTTP API sends the identity's User-Agent below its model and request headers (utils/identity.ts getIdentityHeaders).
 func TestProviderIdentityUserAgents(t *testing.T) {
 	custom := &ClientIdentity{UserAgent: new(UserAgentCustom("acme/1.0"))}
 	for _, tc := range userAgentProviderCases(t) {
@@ -450,30 +344,3 @@ func TestProviderIdentityUserAgents(t *testing.T) {
 }
 
 // utils/identity.ts matchesHost is new URL(baseUrl).hostname === host: the WHATWG parser trims, skips and decodes before the comparison.
-func TestIdentityHostMatchingFollowsTheWHATWGParser(t *testing.T) {
-	for _, tc := range []struct {
-		name, baseURL string
-		want          bool
-	}{
-		{"subdomain", "https://zen.opencode.ai/v1", false},
-		{"lookalike", "https://notopencode.ai/v1", false},
-		{"not a URL", "opencode.ai", false},
-		{"invalid port", "https://opencode.ai:99999/v1", false},
-		{"non-special scheme keeps case", "foo://OpenCode.ai/v1", false},
-		{"any letter case", "HTTPS://OpenCode.AI/zen/v1", true},
-		{"leading space", " https://opencode.ai/v1", true},
-		{"tab and newline", "\thttps://open\ncode.ai/v1", true},
-		{"no slashes after a special scheme", "https:opencode.ai/v1", true},
-		{"backslash path", "https://opencode.ai\\v1", true},
-		{"userinfo and port", "https://user@opencode.ai:8080/x", true},
-		{"percent-encoded host", "https://opencode%2Eai/", true},
-		{"special non-http scheme lowercases", "ws://OpenCode.ai", true},
-		{"non-special scheme", "foo://opencode.ai/x", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := GetOpenCodeSessionHeaders(identityTarget("custom", tc.baseURL), "s1") != nil; got != tc.want {
-				t.Fatalf("matches = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}

@@ -27,7 +27,6 @@ func TestParseSSE_ReasoningFieldSignatureReplaysOnLaterTurns(t *testing.T) {
 		field      string
 	}{
 		{name: "reasoning_content", providerID: "deepseek", field: "reasoning_content"},
-		{name: "opencode_go_reasoning_remap", providerID: "opencode-go", field: "reasoning"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -33,7 +33,7 @@ func TestResponsesToolCallWithoutCallIDDoesNotWedgeReplay(t *testing.T) {
 	}
 	replay := func(t *testing.T, call ToolCall) []ResponsesInputItem {
 		t.Helper()
-		items, err := ConvertResponsesMessages(model, transcriptWith(call), map[string]bool{"openai": true}, ConvertResponsesMessagesOptions{})
+		items, err := ConvertResponsesMessages(model, transcriptWith(call), ConvertResponsesMessagesOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

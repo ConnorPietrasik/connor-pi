@@ -34,7 +34,7 @@ func TestOpenAIResponsesReplaysToolCallsWithStatusCompleted(t *testing.T) {
 		},
 	})
 
-	items, err := ConvertResponsesMessages(model, ctx, map[string]bool{"openai": true}, ConvertResponsesMessagesOptions{
+	items, err := ConvertResponsesMessages(model, ctx, ConvertResponsesMessagesOptions{
 		GrammarToolInputProperties: map[string]string{"codemode": "code"},
 	})
 	if err != nil {

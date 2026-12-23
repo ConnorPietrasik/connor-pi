@@ -500,10 +500,9 @@ func (provider *requestOptionsProvider) SimpleStreamOptions(model *ai.Model, tra
 	return prepareSimpleStreamOptions(model, transcript, options)
 }
 
-// Stream merges the configured headers under the request's and runs the request's header transform (before_provider_headers) on the result, as ModelRuntime applyAuth does for a registry-built provider. The built-in OpenCode providers add the session header below both, as providers/opencode.ts withOpenCodeSessionHeader does; a direct pi-ai call that the extension bridge streams through BuildModel carries no attribution, as under Pi.
+// Stream merges the configured headers under the request's and runs the request's header transform (before_provider_headers) on the result, as ModelRuntime applyAuth does for a registry-built provider.
 func (provider *requestOptionsProvider) Stream(ctx context.Context, transcript ai.TranscriptContext, options ai.StreamOptions) (*ai.AssistantMessageEventStream, error) {
 	configured := ai.ProviderHeadersFromStrings(provider.configured)
-	configured = ai.MergeProviderHeaders(ai.GetOpenCodeSessionHeaders(ai.ClientIdentityTarget{Provider: provider.providerID}, options.SessionID), configured)
 	options.Headers = ai.MergeProviderHeaders(configured, options.Headers)
 	// The request's header transform (before_provider_headers) runs on the merged headers.
 	if options.TransformHeaders != nil {
@@ -518,9 +517,4 @@ func (provider *requestOptionsProvider) Stream(ctx context.Context, transcript a
 		options.TransformHeaders = nil
 	}
 	return provider.Provider.Stream(ctx, transcript, options)
-}
-
-// withOpenCodeSessionHeaders adds OpenCode's per-conversation routing header, including for custom providers pointing at OpenCode, below the auth and request headers and before the request's header transform sees them (model-runtime.ts applyAuth getOpenCodeSessionHeaders).
-func withOpenCodeSessionHeaders(providerID, baseURL, sessionID string, headers ai.ProviderHeaders) ai.ProviderHeaders {
-	return ai.MergeProviderHeaders(ai.GetOpenCodeSessionHeaders(ai.ClientIdentityTarget{Provider: providerID, BaseURL: baseURL}, sessionID), headers)
 }

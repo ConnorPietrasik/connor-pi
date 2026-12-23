@@ -87,7 +87,7 @@ func TestParseChunkUsageTopLevelReasoningTokens(t *testing.T) {
 		if err := json.Unmarshal([]byte(text), &raw); err != nil {
 			t.Fatal(err)
 		}
-		return parseChunkUsage(&raw, cost, false)
+		return parseChunkUsage(&raw, cost)
 	}
 	for _, row := range []struct {
 		name        string

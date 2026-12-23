@@ -98,6 +98,5 @@ func TestResponsesToolCallID_UnattributedItemIsHashed(t *testing.T) {
 // convertResponsesMessages writes them.
 func (p *openAIResponsesProvider) convertTransformedForTest(messages []Message, grammarProps map[string]string) ([]ResponsesInputItem, error) {
 	target := &Model{ID: p.cfg.Model, ProviderMeta: ProviderMetadata{API: p.api(), ProviderID: p.cfg.ProviderID}, Input: []string{"text", "image"}}
-	allowed := p.messageConverter(getResponsesCompat(p.cfg.Compat, p.cfg.StrictModeDefault), grammarProps).allowedToolCallProviders
-	return p.convertMessages(TransformMessages(messages, target, responsesToolCallNormalizer(allowed)), grammarProps)
+	return p.convertMessages(TransformMessages(messages, target, responsesToolCallNormalizer()), grammarProps)
 }

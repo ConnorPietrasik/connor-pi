@@ -1,8 +1,7 @@
 package coding
 
-// Ports .upstream/current/packages/ai/test/opencode-provider-headers.test.ts.
-// Pi adds x-opencode-session in ai/providers/opencode-headers.ts; PiG adds it
-// in the request options wrapper every built-in OpenCode provider stream passes through; the Model Runtime adds it for every OpenCode target (client_identity_test.go).
+// Request headers pass through the request-options wrapper unchanged: no
+// provider-specific session header is fabricated.
 
 import (
 	"context"
@@ -19,18 +18,6 @@ func streamOpenCodeAttribution(t *testing.T, providerID string, options ai.Strea
 		t.Fatal(err)
 	}
 	return capture.options.Headers
-}
-
-func TestOpenCodeSessionHeaderMapsSessionIDWithoutCacheRetention(t *testing.T) {
-	// Regression for earendil-works/pi#9326: the header must not depend on
-	// prompt-cache retention.
-	t.Setenv("PI_CACHE_RETENTION", "none")
-	for _, providerID := range []string{"opencode", "opencode-go"} {
-		headers := streamOpenCodeAttribution(t, providerID, ai.StreamOptions{SessionID: "conversation-1"})
-		if value := headers["x-opencode-session"]; value == nil || *value != "conversation-1" {
-			t.Fatalf("%s headers = %#v, want x-opencode-session conversation-1", providerID, headers)
-		}
-	}
 }
 
 func TestOpenCodeSessionHeaderPreservesCaseInsensitiveCallerOverride(t *testing.T) {

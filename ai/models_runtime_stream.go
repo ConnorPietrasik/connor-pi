@@ -36,23 +36,6 @@ type requestAuth struct {
 	identity *ClientIdentity
 }
 
-// requestIdentityTarget is the provider and endpoint a request to model goes to; authBaseURL, when set, replaces the model's base URL as it does for the request.
-func requestIdentityTarget(model AnyModel, authBaseURL string) ClientIdentityTarget {
-	target := ClientIdentityTarget{Provider: model.ProviderID(), BaseURL: authBaseURL}
-	if authBaseURL != "" {
-		return target
-	}
-	switch typed := model.(type) {
-	case *Model:
-		target.BaseURL = typed.ProviderMeta.BaseURL
-	case *ImageModel:
-		target.BaseURL = typed.BaseURL
-	case *ClassifierModel:
-		target.BaseURL = typed.BaseURL
-	}
-	return target
-}
-
 // resolveRequestAuth resolves provider auth for model and merges it under the request's own key, headers and env.
 // apiKeySet marks an explicit empty request key, which suppresses the resolved key.
 func (m *Models) resolveRequestAuth(ctx context.Context, model AnyModel, apiKey string, apiKeySet bool, headers ProviderHeaders, env ProviderEnv, sessionID string, identity *ClientIdentity, transform func(context.Context, ProviderHeaders) (ProviderHeaders, error)) (requestAuth, error) {
@@ -70,9 +53,7 @@ func (m *Models) resolveRequestAuth(ctx context.Context, model AnyModel, apiKey 
 	if resolution == nil {
 		return requestAuth{}, NewModelsError(ModelsErrorAuth, "Provider is not configured: "+model.ProviderID(), nil)
 	}
-	// The OpenCode session header is the lowest layer, so configured, auth and request headers override it (models.ts applyAuth).
-	opencode := GetOpenCodeSessionHeaders(requestIdentityTarget(model, resolution.Auth.BaseURL), sessionID)
-	out := requestAuth{baseURL: resolution.Auth.BaseURL, apiKey: apiKey, headers: MergeProviderHeaders(MergeProviderHeaders(opencode, resolution.Auth.Headers), headers), env: env, identity: MergeClientIdentity(m.identity, identity)}
+	out := requestAuth{baseURL: resolution.Auth.BaseURL, apiKey: apiKey, headers: MergeProviderHeaders(resolution.Auth.Headers, headers), env: env, identity: MergeClientIdentity(m.identity, identity)}
 	if apiKey == "" && !apiKeySet {
 		out.apiKey = resolution.Auth.APIKey
 	}

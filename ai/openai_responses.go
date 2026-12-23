@@ -716,12 +716,11 @@ type ConvertResponsesMessagesOptions struct {
 
 // responsesMessageConverter holds what convertResponsesMessages reads from its model and options.
 type responsesMessageConverter struct {
-	providerID, modelID      string
-	api                      API
-	instructionRole          string
-	supportsImages           bool
-	allowedToolCallProviders map[string]bool
-	options                  ConvertResponsesMessagesOptions
+	providerID, modelID string
+	api                 API
+	instructionRole     string
+	supportsImages      bool
+	options             ConvertResponsesMessagesOptions
 }
 
 // responsesInstructionRole is upstream's instructionRole: developer for reasoning models unless compat sets supportsDeveloperRole
@@ -744,14 +743,12 @@ func (p *openAIResponsesProvider) instructionRole() string {
 
 // messageConverter is the converter for this provider's configured model and compat flags.
 func (p *openAIResponsesProvider) messageConverter(compat responsesCompat, grammarProps map[string]string) responsesMessageConverter {
-	allowed := responsesToolCallProviders
 	return responsesMessageConverter{
-		providerID:               p.cfg.ProviderID,
-		modelID:                  p.cfg.Model,
-		api:                      p.api(),
-		instructionRole:          p.instructionRole(),
-		supportsImages:           p.modelSupportsImages(),
-		allowedToolCallProviders: allowed,
+		providerID:      p.cfg.ProviderID,
+		modelID:         p.cfg.Model,
+		api:             p.api(),
+		instructionRole: p.instructionRole(),
+		supportsImages:  p.modelSupportsImages(),
 		options: ConvertResponsesMessagesOptions{
 			GrammarToolInputProperties:     grammarProps,
 			SupportsMidConvoSystemMessages: compat.SupportsMidConvoSystemMessages,
@@ -1088,17 +1085,17 @@ func configurationUpdateItem(effort string) ResponsesInputItem {
 }
 
 // responsesToolCallNormalizer is convertResponsesMessages' normalizeToolCallId, which transformMessages applies to another model's tool call ids.
-func responsesToolCallNormalizer(allowedToolCallProviders map[string]bool) func(string, *Model, AssistantMessage) string {
+func responsesToolCallNormalizer() func(string, *Model, AssistantMessage) string {
 	return func(id string, target *Model, source AssistantMessage) string {
-		return normalizeResponsesToolCallID(id, allowedToolCallProviders, target.ProviderMeta.ProviderID, source.Provider != target.ProviderMeta.ProviderID || source.API != target.ProviderMeta.API)
+		return normalizeResponsesToolCallID(id, source.Provider != target.ProviderMeta.ProviderID || source.API != target.ProviderMeta.API)
 	}
 }
 
 // prepareResponsesTranscript resolves the transcript's system updates, transforms its messages for the model and resolves which
 // tools the request carries (convertResponsesMessages: resolveTranscript, transformMessages, resolveTranscriptTools).
-func prepareResponsesTranscript(model *Model, transcript TranscriptContext, allowedToolCallProviders map[string]bool, supportsMidConvoSystemMessages bool, toolSupport TranscriptToolSupport) ([]Message, TranscriptTools) {
+func prepareResponsesTranscript(model *Model, transcript TranscriptContext, supportsMidConvoSystemMessages bool, toolSupport TranscriptToolSupport) ([]Message, TranscriptTools) {
 	resolved := resolvedMessages(transcript, supportsMidConvoSystemMessages)
-	messages := omitEmptyResponsesCallIDs(TransformMessages(resolved, model, responsesToolCallNormalizer(allowedToolCallProviders)))
+	messages := omitEmptyResponsesCallIDs(TransformMessages(resolved, model, responsesToolCallNormalizer()))
 	return messages, ResolveTranscriptTools(resolved, toolSupport)
 }
 
@@ -1152,25 +1149,24 @@ type PreparedResponsesPrompt struct {
 	RequestEffortBaseline string
 }
 
-func renderResponsesTranscript(model *Model, transcript TranscriptContext, allowedToolCallProviders map[string]bool, options ConvertResponsesMessagesOptions) ([]ResponsesInputItem, TranscriptTools, string, error) {
+func renderResponsesTranscript(model *Model, transcript TranscriptContext, options ConvertResponsesMessagesOptions) ([]ResponsesInputItem, TranscriptTools, string, error) {
 	toolSupport := GetResponsesToolSupport(ResponsesToolSupportOptions{
 		SupportsMidConvoSystemMessages: options.SupportsMidConvoSystemMessages,
 		SupportsAdditionalTools:        options.SupportsAdditionalTools,
 		SupportsToolSearch:             options.SupportsToolSearch,
 	})
-	messages, transcriptTools := prepareResponsesTranscript(model, transcript, allowedToolCallProviders, options.SupportsMidConvoSystemMessages, toolSupport)
+	messages, transcriptTools := prepareResponsesTranscript(model, transcript, options.SupportsMidConvoSystemMessages, toolSupport)
 	var supportsDeveloperRole *bool
 	if model.ProviderMeta.Compat != nil {
 		supportsDeveloperRole = model.ProviderMeta.Compat.SupportsDeveloperRole
 	}
 	converter := responsesMessageConverter{
-		providerID:               model.ProviderMeta.ProviderID,
-		modelID:                  model.ID,
-		api:                      model.ProviderMeta.API,
-		instructionRole:          responsesInstructionRole(model.ProviderMeta.Reasoning, supportsDeveloperRole),
-		supportsImages:           slices.Contains(model.Input, "image"),
-		allowedToolCallProviders: allowedToolCallProviders,
-		options:                  options,
+		providerID:      model.ProviderMeta.ProviderID,
+		modelID:         model.ID,
+		api:             model.ProviderMeta.API,
+		instructionRole: responsesInstructionRole(model.ProviderMeta.Reasoning, supportsDeveloperRole),
+		supportsImages:  slices.Contains(model.Input, "image"),
+		options:         options,
 	}
 	input, baseline, err := converter.convertAnchoredWithBaseline(messages, transcriptTools)
 	if err != nil {
@@ -1182,8 +1178,8 @@ func renderResponsesTranscript(model *Model, transcript TranscriptContext, allow
 // PrepareResponsesPrompt places transcript-derived declarations and effort changes consistently
 // in input items and top-level request fields
 // (packages/ai/src/api/openai-responses-shared.ts prepareResponsesPrompt, Pi a588a7bc4).
-func PrepareResponsesPrompt(model *Model, transcript TranscriptContext, allowedToolCallProviders map[string]bool, options ConvertResponsesMessagesOptions) (PreparedResponsesPrompt, error) {
-	input, transcriptTools, baseline, err := renderResponsesTranscript(model, transcript, allowedToolCallProviders, options)
+func PrepareResponsesPrompt(model *Model, transcript TranscriptContext, options ConvertResponsesMessagesOptions) (PreparedResponsesPrompt, error) {
+	input, transcriptTools, baseline, err := renderResponsesTranscript(model, transcript, options)
 	if err != nil {
 		return PreparedResponsesPrompt{}, err
 	}
@@ -1202,25 +1198,14 @@ func PrepareResponsesPrompt(model *Model, transcript TranscriptContext, allowedT
 }
 
 // ConvertResponsesMessages converts a transcript to the Responses API "input" array for model: the leading system message,
-// user, assistant and tool-result messages, with tool-call ids normalized for the providers
-// in allowedToolCallProviders. Tools are declared as GetResponsesToolSupport says: in additional_tools items, in synthetic tool
+// user, assistant and tool-result messages, with pipe-joined tool-call ids normalized. Tools are declared as GetResponsesToolSupport says: in additional_tools items, in synthetic tool
 // search items, or not at all (the request's tool list carries them).
-// Ports packages/ai/src/api/openai-responses-shared.ts convertResponsesMessages.
-func ConvertResponsesMessages(model *Model, transcript TranscriptContext, allowedToolCallProviders map[string]bool, options ConvertResponsesMessagesOptions) ([]ResponsesInputItem, error) {
-	input, _, _, err := renderResponsesTranscript(model, transcript, allowedToolCallProviders, options)
+func ConvertResponsesMessages(model *Model, transcript TranscriptContext, options ConvertResponsesMessagesOptions) ([]ResponsesInputItem, error) {
+	input, _, _, err := renderResponsesTranscript(model, transcript, options)
 	if err != nil {
 		return nil, err
 	}
 	return input, nil
-}
-
-// responsesToolCallProviders lists the openai-responses providers whose models
-// emit pipe-joined {call_id}|{item_id} tool-call ids that need normalization.
-// Mirrors upstream openai-responses.ts OPENAI_TOOL_CALL_PROVIDERS.
-var responsesToolCallProviders = map[string]bool{
-	"openai":       true,
-	"openai-codex": true,
-	"opencode":     true,
 }
 
 // normalizeResponsesIDPart mirrors upstream openai-responses-shared.ts
@@ -1276,12 +1261,10 @@ func buildForeignResponsesItemID(itemID string) string {
 	return normalized
 }
 
-// normalizeResponsesToolCallID normalizes cross-model IDs for supported target providers. Source provider/API identity, not an item prefix, determines whether the item needs a foreign namespace.
-func normalizeResponsesToolCallID(id string, allowed map[string]bool, providerID string, foreign bool) string {
-	// upstream: packages/ai/src/api/openai-responses-shared.ts:normalizeToolCallId
-	if !allowed[providerID] {
-		return normalizeResponsesIDPart(id)
-	}
+// normalizeResponsesToolCallID normalizes pipe-joined {call_id}|{item_id}
+// tool-call ids. A foreign source (another provider or API) gets a hashed
+// item id; a same-source id keeps its item id.
+func normalizeResponsesToolCallID(id string, foreign bool) string {
 	before, after, ok := strings.Cut(id, "|")
 	if !ok {
 		return normalizeResponsesIDPart(id)
@@ -1406,7 +1389,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		SupportsAdditionalTools:        compat.SupportsAdditionalTools,
 		SupportsToolSearch:             compat.SupportsToolSearch,
 	})
-	messages, transcriptTools := prepareResponsesTranscript(target, transcript, p.messageConverter(compat, nil).allowedToolCallProviders, compat.SupportsMidConvoSystemMessages, toolSupport)
+	messages, transcriptTools := prepareResponsesTranscript(target, transcript, compat.SupportsMidConvoSystemMessages, toolSupport)
 	// Pi's stream functions pass buildParams the transcript after resolveTranscript and before transformMessages, so the request
 	// tools and the anchored system messages resolve over the same messages: a transcript whose first message is an aborted
 	// assistant has no initial system message there, though transformMessages drops that assistant.
@@ -1521,11 +1504,6 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 				req.Reasoning = &respReasoning{Effort: effort}
 			}
 		}
-		// xAI returns encrypted reasoning that must be replayed; request the
-		// include even when thinking is off. Mirrors upstream openai-responses.ts.
-		if p.cfg.ProviderID == "xai" {
-			req.Include = []string{"reasoning.encrypted_content"}
-		}
 	}
 
 	// Prompt caching.
@@ -1617,9 +1595,6 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	}
 	if opts.SessionID != "" && cacheRetention != "none" {
 		format := SessionAffinityOpenAI
-		if p.cfg.ProviderID == "openrouter" || strings.Contains(p.cfg.BaseURL, "openrouter.ai") {
-			format = SessionAffinityOpenRouter
-		}
 		if p.cfg.Compat != nil && p.cfg.Compat.SessionAffinityFormat != "" {
 			format = p.cfg.Compat.SessionAffinityFormat
 		}

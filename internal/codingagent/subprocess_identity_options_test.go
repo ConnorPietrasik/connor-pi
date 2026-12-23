@@ -24,9 +24,8 @@ func TestSubprocessStreamOptionsCarryTheRequestIdentity(t *testing.T) {
 		return request
 	}
 	attribution := ai.ClientAttribution{Name: pigidentity.AttributionName, URL: pigidentity.AttributionURL, Categories: []string{pigidentity.AttributionCategory}}
-	headers := map[string]string{"HTTP-Referer": pigidentity.AttributionURL, "X-OpenRouter-Title": pigidentity.AttributionName, "X-OpenRouter-Categories": pigidentity.AttributionCategory}
 
-	t.Run("attribution reaches the OpenRouter headers", func(t *testing.T) {
+	t.Run("attribution config round-trips but sends no headers", func(t *testing.T) {
 		request := wire(t, `{"identity":{"userAgent":"detailed","version":"9.9.9","attribution":{"name":"`+attribution.Name+`","url":"`+attribution.URL+`","categories":["`+pigidentity.AttributionCategory+`"]}}}`)
 		options, err := subprocessStreamOptions(request, ai.StreamOptions{})
 		if err != nil {
@@ -35,11 +34,8 @@ func TestSubprocessStreamOptionsCarryTheRequestIdentity(t *testing.T) {
 		if options.Identity == nil || options.Identity.AttributionNull || options.Identity.Attribution == nil {
 			t.Fatalf("identity = %+v, want the request's attribution", options.Identity)
 		}
-		got := ai.GetAttributionHeaders(ai.ClientIdentityTarget{Provider: "openrouter"}, options.Identity)
-		for name, want := range headers {
-			if got[name] != want {
-				t.Errorf("%s = %q, want %q (PiG's attribution, not Pi's or empty)", name, got[name], want)
-			}
+		if got := ai.GetAttributionHeaders(ai.ClientIdentityTarget{Provider: "openrouter"}, options.Identity); len(got) != 0 {
+			t.Errorf("attribution headers = %v, want none", got)
 		}
 		if ua := ai.FormatUserAgent(options.Identity); ua == "" || piUserAgent.MatchString(ua) {
 			t.Errorf("User-Agent = %q, want PiG's with the request's version", ua)

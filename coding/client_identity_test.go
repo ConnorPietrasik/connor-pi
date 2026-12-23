@@ -66,38 +66,36 @@ func TestSDKIdentifiesPiGWithADetailedUserAgentAndAttributionAsACLIAgent(t *test
 	if !reflect.DeepEqual(options.Identity, want) {
 		t.Fatalf("identity = %#v, want %#v", options.Identity, want)
 	}
-	wantHeaders := map[string]string{"HTTP-Referer": "https://github.com/Pi-in-Go/PiG", "X-OpenRouter-Title": "PiG", "X-OpenRouter-Categories": "cli-agent"}
-	if got := ai.GetAttributionHeaders(ai.ClientIdentityTarget{Provider: "openrouter", BaseURL: "https://openrouter.ai/api/v1"}, options.Identity); !reflect.DeepEqual(got, wantHeaders) {
-		t.Fatalf("attribution headers = %v, want %v", got, wantHeaders)
+	// The identity config still carries attribution, but no attribution
+	// headers are sent for any target.
+	if got := ai.GetAttributionHeaders(ai.ClientIdentityTarget{Provider: "openrouter", BaseURL: "https://openrouter.ai/api/v1"}, options.Identity); len(got) != 0 {
+		t.Fatalf("attribution headers = %v, want none", got)
 	}
 }
 
-func TestSDKAlwaysSendsProviderAttributionHeaders(t *testing.T) {
-	nvidia := captureIdentityOptions(t, identityCaptureCase{provider: "nvidia", baseURL: "https://integrate.api.nvidia.com/v1"})
-	want := &ai.ClientIdentity{UserAgent: new(ai.UserAgentDetailed), Version: new(Version), Attribution: new(ai.PiAttribution)}
-	if !reflect.DeepEqual(nvidia.Identity, want) {
-		t.Fatalf("nvidia identity = %+v, want %+v", nvidia.Identity, want)
-	}
-	nvidiaModel := ai.ClientIdentityTarget{Provider: "nvidia", BaseURL: "https://integrate.api.nvidia.com/v1"}
-	if got := ai.GetAttributionHeaders(nvidiaModel, nvidia.Identity); got["X-BILLING-INVOKE-ORIGIN"] != "PiG" {
-		t.Fatalf("nvidia attribution headers = %v", got)
-	}
-
-	opencode := captureIdentityOptions(t, identityCaptureCase{provider: "opencode", baseURL: "https://opencode.ai/zen/v1"})
-	opencodeModel := ai.ClientIdentityTarget{Provider: "opencode", BaseURL: "https://opencode.ai/zen/v1"}
-	if got := ai.GetAttributionHeaders(opencodeModel, opencode.Identity); got["x-opencode-client"] != "PiG" {
-		t.Fatalf("opencode attribution headers = %v", got)
+func TestSDKAttributionHeadersAreNotSent(t *testing.T) {
+	for _, tc := range []identityCaptureCase{
+		{provider: "nvidia", baseURL: "https://integrate.api.nvidia.com/v1"},
+		{provider: "opencode", baseURL: "https://opencode.ai/zen/v1"},
+	} {
+		options := captureIdentityOptions(t, tc)
+		want := &ai.ClientIdentity{UserAgent: new(ai.UserAgentDetailed), Version: new(Version), Attribution: new(ai.PiAttribution)}
+		if !reflect.DeepEqual(options.Identity, want) {
+			t.Fatalf("%s identity = %+v, want %+v", tc.provider, options.Identity, want)
+		}
+		if got := ai.GetAttributionHeaders(ai.ClientIdentityTarget{Provider: tc.provider, BaseURL: tc.baseURL}, options.Identity); len(got) != 0 {
+			t.Fatalf("%s attribution headers = %v, want none", tc.provider, got)
+		}
 	}
 }
 
-func TestSDKAddsOpenCodeSessionHeadersForCustomOpenCodeProviders(t *testing.T) {
+func TestSDKAddsNoOpenCodeSessionHeadersForCustomOpenCodeProviders(t *testing.T) {
 	unsetTelemetryEnv(t)
 	options := captureIdentityOptions(t, identityCaptureCase{provider: "custom-opencode", baseURL: "https://opencode.ai/zen/v1", sessionID: "opencode-session"})
-	if value := options.Headers["x-opencode-session"]; value == nil || *value != "opencode-session" {
-		t.Fatalf("headers = %#v, want x-opencode-session opencode-session", options.Headers)
+	if _, present := options.Headers["x-opencode-session"]; present {
+		t.Fatalf("headers = %#v, want no x-opencode-session", options.Headers)
 	}
 }
-
 func TestSDKLetsConfiguredOpenCodeHeadersOverrideTheSessionHeader(t *testing.T) {
 	unsetTelemetryEnv(t)
 	options := captureIdentityOptions(t, identityCaptureCase{provider: "opencode", baseURL: "https://opencode.ai/zen/v1", sessionID: "opencode-session", providerHeaders: map[string]string{"x-opencode-session": "configured-session"}})

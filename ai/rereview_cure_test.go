@@ -31,7 +31,7 @@ func TestPrepareResponsesPromptAndConvertResponsesMessagesSeparation(t *testing.
 		},
 		Tools: []ToolSchema{validTool},
 	})
-	prepared, err := PrepareResponsesPrompt(model, validCtx, responsesToolCallProviders, ConvertResponsesMessagesOptions{
+	prepared, err := PrepareResponsesPrompt(model, validCtx, ConvertResponsesMessagesOptions{
 		ConfigurationUpdateEffort: "high",
 		EffortBaseline:            "initial",
 	})
@@ -62,10 +62,10 @@ func TestPrepareResponsesPromptAndConvertResponsesMessagesSeparation(t *testing.
 		},
 		Tools: []ToolSchema{badTool},
 	})
-	if _, err := PrepareResponsesPrompt(model, badCtx, responsesToolCallProviders, ConvertResponsesMessagesOptions{ToolOptions: ConvertResponsesToolsOptions{SupportsStrictMode: new(false)}}); err == nil {
+	if _, err := PrepareResponsesPrompt(model, badCtx, ConvertResponsesMessagesOptions{ToolOptions: ConvertResponsesToolsOptions{SupportsStrictMode: new(false)}}); err == nil {
 		t.Fatalf("PrepareResponsesPrompt(bad tool) succeeded, want error")
 	}
-	input, err := ConvertResponsesMessages(model, badCtx, responsesToolCallProviders, ConvertResponsesMessagesOptions{ToolOptions: ConvertResponsesToolsOptions{SupportsStrictMode: new(false)}})
+	input, err := ConvertResponsesMessages(model, badCtx, ConvertResponsesMessagesOptions{ToolOptions: ConvertResponsesToolsOptions{SupportsStrictMode: new(false)}})
 	if err != nil {
 		t.Fatalf("ConvertResponsesMessages(bad tool) failed: %v", err)
 	}

@@ -19,7 +19,7 @@ func TestOpenAIResponsesSharedPathUnchangedMatrix(t *testing.T) {
 			SystemPrompt: "Follow rules.",
 			Messages:     []Message{UserMessage{Content: UserText("Hi"), Timestamp: 1}},
 		})
-		items, err := ConvertResponsesMessages(model, transcript, responsesToolCallProviders, ConvertResponsesMessagesOptions{})
+		items, err := ConvertResponsesMessages(model, transcript, ConvertResponsesMessagesOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
