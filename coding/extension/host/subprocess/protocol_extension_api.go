@@ -119,7 +119,7 @@ type SetModelResult struct {
 // ResolveModelResult.
 const CallResolveModel = "resolveModel"
 
-// ResolveModelArgs is the argument of CallResolveModel. Spec is `provider/id`; a spec with no slash names an openai model.
+// ResolveModelArgs is the argument of CallResolveModel. Spec is `provider/id`; a spec with no slash is refused.
 type ResolveModelArgs struct {
 	Spec string `json:"spec"`
 }

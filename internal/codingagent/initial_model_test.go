@@ -49,14 +49,14 @@ func TestFindInitialModelUsesAvailableSnapshotAndSavedIdentity(t *testing.T) {
 	}{
 		{
 			name:       "configured catalog default is unavailable",
-			models:     []RuntimeModel{{Provider: "openai", ID: providerDefault("openai")}},
+			models:     []RuntimeModel{{Provider: "openai", ID: "gpt-6.2-sol"}},
 			available:  []RuntimeModel{{Provider: "custom-endpoint", ID: "second"}, {Provider: "custom-endpoint", ID: "first"}},
 			configured: map[string]bool{"openai": true}, want: "custom-endpoint/second", thinking: DefaultThinkingLevel,
 			calls: []string{"available"},
 		},
 		{
 			name:   "empty snapshot does not reconstruct configured catalog",
-			models: []RuntimeModel{{Provider: "openai", ID: providerDefault("openai")}}, configured: map[string]bool{"openai": true},
+			models: []RuntimeModel{{Provider: "openai", ID: "gpt-6.2-sol"}}, configured: map[string]bool{"openai": true},
 			thinking: DefaultThinkingLevel, calls: []string{"available"},
 		},
 		{
@@ -75,11 +75,10 @@ func TestFindInitialModelUsesAvailableSnapshotAndSavedIdentity(t *testing.T) {
 			calls: []string{"model:absent/saved", "available"},
 		},
 		{
-			// The snapshot lists groq first, but openai is declared earlier, and the declaration wins.
-			// Anthropic was this row's earlier provider; it is gone, so the pair is one that still exists.
-			name:      "provider declaration order precedes snapshot order",
-			available: []RuntimeModel{{Provider: "groq", ID: providerDefault("groq")}, {Provider: "openai", ID: providerDefault("openai")}},
-			want:      "openai/" + providerDefault("openai"), thinking: DefaultThinkingLevel, calls: []string{"available"},
+			// No per-provider default biases the choice: the first available model wins.
+			name:      "first available model wins",
+			available: []RuntimeModel{{Provider: "groq", ID: "openai/gpt-oss-120b"}, {Provider: "openai", ID: "gpt-6.2-sol"}},
+			want:      "groq/openai/gpt-oss-120b", thinking: DefaultThinkingLevel, calls: []string{"available"},
 		},
 	} {
 		t.Run(row.name, func(t *testing.T) {

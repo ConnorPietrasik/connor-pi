@@ -16,9 +16,9 @@ func TestBatch2SelectedModelDataSurvivesCustomFetchConstruction(t *testing.T) {
 			legacy := ThinkingLevelMap{ThinkingHigh: new("ignored-legacy")}
 			var provider Provider
 			if api == APIOpenAICompletions {
-				provider = NewOpenAIProvider(OpenAIConfig{APIKey: "key", Model: selected.ID, ProviderID: "openai", ModelMetadata: selected, ThinkingLevelMap: legacy})
+				provider = NewOpenAIProvider(OpenAIConfig{BaseURL: "https://example.test/v1", APIKey: "key", Model: selected.ID, ProviderID: "openai", ModelMetadata: selected, ThinkingLevelMap: legacy})
 			} else {
-				provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "key", Model: selected.ID, ProviderID: "openai", ModelMetadata: selected, ThinkingLevelMap: legacy, IsReasoning: true})
+				provider = NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: "https://example.test/v1", APIKey: "key", Model: selected.ID, ProviderID: "openai", ModelMetadata: selected, ThinkingLevelMap: legacy, IsReasoning: true})
 			}
 			payload := captureSamplingPayload(t, provider, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserContentBlocks{TextContent{Text: "describe"}, ImageContent{Data: "ZmFrZQ==", MimeType: "image/png"}}}}}), StreamOptions{Thinking: ThinkingLevelHigh, IsReasoning: true})
 			if api == APIOpenAICompletions {

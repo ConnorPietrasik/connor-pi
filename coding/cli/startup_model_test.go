@@ -127,9 +127,8 @@ func TestFindInitialModelMatchesUpstream(t *testing.T) {
 	gatewayOpus := codingagent.RuntimeModel{Provider: "vercel-ai-gateway", ID: "anthropic/claude-opus-4-6"}
 	savedDeepSeek := codingagent.RuntimeModel{Provider: "deepseek", ID: "deepseek-v4-flash"}
 	localDeepSeek := codingagent.RuntimeModel{Provider: "spark-two", ID: "deepseek-v4-flash"}
-	// anthropic is no longer a default provider of this fork, so the ordering case walks to xai instead.
-	xaiDefault := codingagent.RuntimeModel{Provider: "xai", ID: "grok-4.7"}
-	openAIDefault := codingagent.RuntimeModel{Provider: "openai", ID: codingagent.DefaultModelPerProvider()["openai"]}
+	xaiModel := codingagent.RuntimeModel{Provider: "xai", ID: "grok-4.7"}
+	openAIModel := codingagent.RuntimeModel{Provider: "openai", ID: "gpt-6.2-sol"}
 	for _, tc := range []struct {
 		name            string
 		models          []codingagent.RuntimeModel
@@ -140,8 +139,8 @@ func TestFindInitialModelMatchesUpstream(t *testing.T) {
 	}{
 		{name: "selects the ai-gateway default when available", models: []codingagent.RuntimeModel{gatewayOpus}, authenticated: []string{"vercel-ai-gateway"}, want: "vercel-ai-gateway/anthropic/claude-opus-4-6"},
 		{name: "ignores an unauthenticated saved default", models: []codingagent.RuntimeModel{savedDeepSeek, localDeepSeek}, authenticated: []string{"spark-two"}, defaultProvider: "deepseek", defaultModel: "deepseek-v4-flash", want: "spark-two/deepseek-v4-flash"},
-		{name: "uses an authenticated saved default", models: []codingagent.RuntimeModel{openAIDefault, savedDeepSeek}, authenticated: []string{"deepseek", "openai"}, defaultProvider: "deepseek", defaultModel: "deepseek-v4-flash", want: "deepseek/deepseek-v4-flash"},
-		{name: "walks known provider defaults in declaration order", models: []codingagent.RuntimeModel{localDeepSeek, openAIDefault, xaiDefault}, authenticated: []string{"spark-two", "xai"}, want: "xai/grok-4.7"},
+		{name: "uses an authenticated saved default", models: []codingagent.RuntimeModel{openAIModel, savedDeepSeek}, authenticated: []string{"deepseek", "openai"}, defaultProvider: "deepseek", defaultModel: "deepseek-v4-flash", want: "deepseek/deepseek-v4-flash"},
+		{name: "first available model wins with no saved default", models: []codingagent.RuntimeModel{localDeepSeek, openAIModel, xaiModel}, authenticated: []string{"spark-two", "xai"}, want: "spark-two/deepseek-v4-flash"},
 		{name: "falls back to the first available model", models: []codingagent.RuntimeModel{savedDeepSeek, localDeepSeek}, authenticated: []string{"spark-two"}, want: "spark-two/deepseek-v4-flash"},
 		{name: "no available model", models: []codingagent.RuntimeModel{savedDeepSeek}},
 	} {

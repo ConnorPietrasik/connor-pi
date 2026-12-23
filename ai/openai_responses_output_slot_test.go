@@ -5,6 +5,12 @@ import (
 	"testing"
 )
 
+// responsesTestModel is an openai-responses model on the given base URL.
+func responsesTestModel(baseURL string, compat *ModelCompat) *Model {
+	return &Model{ID: "gpt-5-mini", DisplayName: "GPT-5 Mini", Input: []string{"text"}, Capabilities: ModelCapabilities{ContextWindow: 400000, MaxOutputTokens: 128000},
+		ProviderMeta: ProviderMetadata{API: APIOpenAIResponses, ProviderID: "openai", BaseURL: baseURL, Reasoning: true, Compat: compat}}
+}
+
 // createSlot replaces the slot at an output index only for an item type that opens a block; for any other item it returns undefined and leaves the
 // slot in place (openai-responses-shared.ts createSlot). Without output_index every event shares one index, so a web_search_call added in the middle of
 // a message must not drop the rest of the message's text.
@@ -18,7 +24,7 @@ func TestResponsesOutputItemWithoutABlockKeepsTheOpenSlot(t *testing.T) {
 		`{"type":"response.output_item.done","item":{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ab"}]}}`,
 		`{"type":"response.completed","response":{"id":"resp_slot","status":"completed"}}`,
 	}
-	provider, err := directAPIProvider(chatGPTTestModel("https://api.openai.com/v1", nil), "sk-test", nil)
+	provider, err := directAPIProvider(responsesTestModel("https://api.openai.com/v1", nil), "sk-test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

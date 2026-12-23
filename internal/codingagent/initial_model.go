@@ -57,15 +57,8 @@ func FindInitialModel(options FindInitialModelOptions) (InitialModelResult, erro
 			return InitialModelResult{Model: found, ThinkingLevel: level}, nil
 		}
 	}
+	// No per-provider default biases the choice: the first available model wins.
 	available := runtime.GetAvailableSnapshot()
-	for _, entry := range DefaultModelPerProviderOrder {
-		for index := range available {
-			model := &available[index]
-			if model.Provider == entry.Provider && model.ID == entry.ModelID {
-				return InitialModelResult{Model: model, ThinkingLevel: DefaultThinkingLevel}, nil
-			}
-		}
-	}
 	result := InitialModelResult{ThinkingLevel: DefaultThinkingLevel}
 	if len(available) > 0 {
 		result.Model = &available[0]

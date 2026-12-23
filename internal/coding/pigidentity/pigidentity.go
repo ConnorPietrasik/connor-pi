@@ -19,14 +19,10 @@ const (
 	AttributionURL = "https://github.com/Pi-in-Go/PiG"
 	// AttributionCategory is PI_ATTRIBUTION.categories' one entry, unchanged from Pi.
 	AttributionCategory = "cli-agent"
-	// ChatGPTAgentName replaces the `agent_name_hint=Pi` of the Sign in with ChatGPT authorization URL.
-	ChatGPTAgentName = "PiG"
 	// XAIReferrer replaces the xAI device-code `referrer: pi`.
 	XAIReferrer = "pig"
 	// AgentMarker replaces the `AI_AGENT=pi` marker child processes inherit.
 	AgentMarker = "pig"
 	// UserAgentProduct replaces the `pi` product name in Pi's user agents.
 	UserAgentProduct = "pig"
-	// HostedOrigin is the PiG-operated origin that replaces Pi's pi.dev (D64).
-	HostedOrigin = "https://pi-in-go.dev"
 )

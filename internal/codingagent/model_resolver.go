@@ -26,15 +26,11 @@ type ResolveCliModelResult struct {
 	Error         string
 }
 
-// buildFallbackModel copies a provider's default model, or its first model, under the requested custom ID.
-// upstream: model-resolver.ts buildFallbackModel
+// buildFallbackModel copies a provider's first model under the requested
+// custom ID. There is no per-provider default model: the provider's own
+// listing order decides.
 func buildFallbackModel(providerModels []RuntimeModel, modelID string) *RuntimeModel {
 	base := providerModels[0]
-	if defaultID, ok := DefaultModelPerProvider()[base.Provider]; ok {
-		if index := slices.IndexFunc(providerModels, func(model RuntimeModel) bool { return model.ID == defaultID }); index >= 0 {
-			base = providerModels[index]
-		}
-	}
 	base.ID = modelID
 	base.Name = modelID
 	if source := base.SourceModel(); source != nil {

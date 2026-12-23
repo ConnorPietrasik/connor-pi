@@ -31,7 +31,8 @@ import (
 
 // OpenAIConfig configures an OpenAI-compatible provider.
 type OpenAIConfig struct {
-	// BaseURL is the API base (default: https://api.openai.com/v1).
+	// BaseURL is the API base. It is required: a request with no base URL
+	// (and no GetBaseURL) is refused rather than sent to a default host.
 	BaseURL string
 	// APIKey is the bearer token. May be empty for local endpoints.
 	APIKey string
@@ -175,14 +176,10 @@ type openAIProvider struct {
 	cfg    OpenAIConfig
 	client *http.Client
 
-	// compatProviderID and compatBaseURL preserve the model's own provider ID
-	// and base URL as given before NewOpenAIProvider applies HTTP defaults, so
-	// detectOpenAICompletionsCompat mirrors Pi's detectCompat(model) (which
-	// reads model.provider and model.baseUrl directly). When both ProviderID
-	// and BaseURL are omitted, NewOpenAIProvider defaults both to OpenAI direct
-	// (matching prompt_cache_key on the defaulted BaseURL). When constructed
-	// via a struct literal, compatIdentitySet is false and compat() reads
-	// p.cfg.ProviderID and p.cfg.BaseURL.
+	// compatProviderID and compatBaseURL preserve the provider ID and base URL
+	// as given, so detectOpenAICompletionsCompat reads the caller's own values
+	// rather than any default applied to p.cfg. When constructed via a struct
+	// literal, compatIdentitySet is false and compat() reads p.cfg directly.
 	compatIdentitySet bool
 	compatProviderID  string
 	compatBaseURL     string
@@ -205,18 +202,12 @@ func (p *openAIProvider) compat() *OpenAICompat {
 }
 
 // NewOpenAIProvider creates a Provider backed by the OpenAI Completions API.
+// It applies no default base URL: Stream refuses a request whose resolved
+// base URL is empty.
 func NewOpenAIProvider(cfg OpenAIConfig) Provider {
-	compatProviderID := cfg.ProviderID
-	compatBaseURL := cfg.BaseURL
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.openai.com/v1"
-	}
+	compatProviderID, compatBaseURL := cfg.ProviderID, cfg.BaseURL
 	if cfg.ProviderID == "" {
 		cfg.ProviderID = "openai"
-	}
-	if compatProviderID == "" && compatBaseURL == "" {
-		compatProviderID = cfg.ProviderID
-		compatBaseURL = cfg.BaseURL
 	}
 	return &openAIProvider{
 		cfg:               cfg,
@@ -1840,6 +1831,9 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 		} else if u != "" {
 			baseURL = u
 		}
+	}
+	if baseURL == "" {
+		return nil, fmt.Errorf("openai: no base URL configured for provider %q: set \"baseUrl\" in models.json", p.cfg.ProviderID)
 	}
 
 	apiKey := p.cfg.APIKey

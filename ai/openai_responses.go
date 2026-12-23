@@ -38,7 +38,8 @@ const openAIResponsesMinOutputTokens = 16
 type OpenAIResponsesConfig struct {
 	// requestModel selects a deployment on the wire without changing logical model identity or replay capabilities.
 	requestModel string
-	// BaseURL is the API base (default: https://api.openai.com/v1).
+	// BaseURL is the API base. It is required: a request with no base URL
+	// (and no GetBaseURL) is refused rather than sent to a default host.
 	BaseURL string
 	// APIKey is the bearer token.
 	APIKey string
@@ -94,10 +95,9 @@ type openAIResponsesProvider struct {
 }
 
 // NewOpenAIResponsesProvider creates a Provider backed by the OpenAI Responses API.
+// It applies no default base URL: Stream refuses a request whose resolved
+// base URL is empty.
 func NewOpenAIResponsesProvider(cfg OpenAIResponsesConfig) Provider {
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.openai.com/v1"
-	}
 	if cfg.ProviderID == "" {
 		cfg.ProviderID = "openai"
 	}
@@ -110,35 +110,14 @@ func NewOpenAIResponsesProvider(cfg OpenAIResponsesConfig) Provider {
 	return &openAIResponsesProvider{cfg: cfg, client: streamingHTTPClient()}
 }
 
-const chatGPTUsageURL = "https://chatgpt.com/settings/usage"
-
-// chatGPTWorkspaceLimitHint is openai-responses.ts CHATGPT_WORKSPACE_LIMIT_HINT.
-const chatGPTWorkspaceLimitHint = "You've reached your ChatGPT workspace's usage limit. Ask your workspace admin to increase it at admin.openai.com → Workspace → Usage limits."
-
-// withChatGPTUsageLink points a Sign in with ChatGPT user at their usage page: the subscription's usage limit is shared with other apps.
-// On ChatGPT Business plans the workspace admin also sets a per-user limit, and the hint names the admin (openai-responses.ts stream catch, Pi cedefc5326).
-func withChatGPTUsageLink(message string) string {
-	if strings.Contains(message, "subscription_sharing_usage_limit_exceeded") {
-		return message + "\nCheck your ChatGPT usage: " + chatGPTUsageURL
-	}
-	if strings.Contains(message, "subscription_sharing_workplace_individual_usage_limit_exceeded") {
-		return message + "\n" + chatGPTWorkspaceLimitHint
-	}
-	return message
-}
-
 // configurationUpdateRequestEffort is the fixed reasoning.effort while configuration_update items carry the thinking
 // level (openai-responses.ts CONFIGURATION_UPDATE_REQUEST_EFFORT).
 const configurationUpdateRequestEffort = "medium"
 
 // configurationUpdateEffort is upstream getConfigurationUpdateEffort: the mapped effort to send in configuration_update
-// items, or "" to send it as reasoning.effort. It needs the model's supportsMidConvoEffort compat and a requested level;
-// Sign in with ChatGPT rejects the items, and Azure does not read it.
-func (p *openAIResponsesProvider) configurationUpdateEffort(compat responsesCompat, opts StreamOptions, apiKey string) string {
+// items, or "" to send it as reasoning.effort. It needs the model's supportsMidConvoEffort compat and a requested level.
+func (p *openAIResponsesProvider) configurationUpdateEffort(compat responsesCompat, opts StreamOptions) string {
 	if !compat.SupportsMidConvoEffort {
-		return ""
-	}
-	if p.isChatGPTSignIn(apiKey) {
 		return ""
 	}
 	model := p.resolvedModel()
@@ -153,12 +132,6 @@ func (p *openAIResponsesProvider) configurationUpdateEffort(compat responsesComp
 		return *mapped
 	}
 	return string(level)
-}
-
-// isChatGPTSignIn reports whether apiKey is a Sign in with ChatGPT access token: OpenAI API keys start with `sk-`, so a different credential sent directly to OpenAI is one.
-// It rejects max_output_tokens, temperature and the prompt cache retention fields (openai-responses.ts isChatGPTSignIn).
-func (p *openAIResponsesProvider) isChatGPTSignIn(apiKey string) bool {
-	return p.cfg.ProviderID == "openai" && p.cfg.BaseURL == "https://api.openai.com/v1" && apiKey != "" && !strings.HasPrefix(apiKey, "sk-")
 }
 
 func (p *openAIResponsesProvider) ID() string   { return p.cfg.ProviderID }
@@ -1442,7 +1415,6 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	if err != nil {
 		return nil, err
 	}
-	// upstream resolves the API key before it builds the request: Sign in with ChatGPT changes the request fields.
 	apiKey := p.cfg.APIKey
 	if p.cfg.GetAPIKey != nil {
 		if k, err := p.cfg.GetAPIKey(ctx); err != nil {
@@ -1451,7 +1423,7 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 			apiKey = k
 		}
 	}
-	configurationUpdateEffort := p.configurationUpdateEffort(compat, opts, apiKey)
+	configurationUpdateEffort := p.configurationUpdateEffort(compat, opts)
 	converter := p.messageConverter(compat, grammarProps)
 	converter.options.ConfigurationUpdateEffort = configurationUpdateEffort
 	// The system prompt goes into a leading developer item, not top-level `instructions`.
@@ -1495,12 +1467,11 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		}
 		req.Tools = convertedTools
 	}
-	omitUnsupportedFields := p.isChatGPTSignIn(apiKey)
-	if !omitUnsupportedFields && opts.MaxTokens > 0 && (p.cfg.Compat == nil || p.cfg.Compat.SupportsMaxOutputTokens == nil || *p.cfg.Compat.SupportsMaxOutputTokens) {
+	if opts.MaxTokens > 0 && (p.cfg.Compat == nil || p.cfg.Compat.SupportsMaxOutputTokens == nil || *p.cfg.Compat.SupportsMaxOutputTokens) {
 		// OpenAI Responses rejects max_output_tokens below 16 (earendil-works/pi#6265).
 		req.MaxOutputTokens = max(opts.MaxTokens, openAIResponsesMinOutputTokens)
 	}
-	if !omitUnsupportedFields && (opts.TemperatureSet || opts.Temperature != 0) {
+	if opts.TemperatureSet || opts.Temperature != 0 {
 		req.Temperature = new(opts.Temperature)
 	}
 
@@ -1563,12 +1534,10 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		req.PromptCacheKey = ClampOpenAIPromptCacheKey(opts.SessionID)
 	}
 	// Retention and write policy do not depend on a session-affinity key.
-	if !omitUnsupportedFields {
-		if ret := getPromptCacheRetention(compat, cacheRetention); ret != nil {
-			req.PromptCacheRetention = *ret
-		}
-		req.PromptCacheOptions = getPromptCacheOptions(compat, cacheRetention)
+	if ret := getPromptCacheRetention(compat, cacheRetention); ret != nil {
+		req.PromptCacheRetention = *ret
 	}
+	req.PromptCacheOptions = getPromptCacheOptions(compat, cacheRetention)
 
 	payload := any(req)
 	// Last so model and request sampling parameters override named request fields (openai-responses.ts:383-385 buildParams).
@@ -1588,6 +1557,9 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 		} else if u != "" {
 			baseURL = u
 		}
+	}
+	if baseURL == "" {
+		return nil, fmt.Errorf("openai-responses: no base URL configured for provider %q: set \"baseUrl\" in models.json", p.cfg.ProviderID)
 	}
 
 	if opts.OnPayload != nil {
@@ -1661,7 +1633,6 @@ func (p *openAIResponsesProvider) Stream(ctx context.Context, transcript Transcr
 	builder.requestServiceTier = requestServiceTierOf(opts)
 	builder.setResponseMetadata("", "", "", configurationUpdateEffort, nil)
 	builder.setProviderEventObserver(opts, providerEventModel(p.cfg.ModelMetadata, p.api(), p.cfg.ProviderID, p.cfg.Model))
-	builder.errorMessage = withChatGPTUsageLink
 	requestContext, abort := context.WithCancel(httpReq.Context())
 	builder.abort = abort
 	httpReq = httpReq.WithContext(requestContext)

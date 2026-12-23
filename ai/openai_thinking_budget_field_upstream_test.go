@@ -28,7 +28,7 @@ func TestOpenAICompletionsThinkingBudgetFieldSelectsTheWireKeyLikePi(t *testing.
 		t.Run(tc.name, func(t *testing.T) {
 			compat := tc.compat
 			model := &Model{ID: "zai-org/glm-5.2", Input: []string{"text"}, Capabilities: ModelCapabilities{MaxThinking: ThinkingLevelHigh, MaxOutputTokens: 16384}}
-			provider := NewOpenAIProvider(OpenAIConfig{Model: model.ID, ModelMetadata: model, ProviderID: "local-vllm", APIKey: "test", Compat: &compat})
+			provider := NewOpenAIProvider(OpenAIConfig{BaseURL: "https://example.test/v1", Model: model.ID, ModelMetadata: model, ProviderID: "local-vllm", APIKey: "test", Compat: &compat})
 			captured := errors.New("captured")
 			var payload map[string]any
 			options := StreamOptions{IsReasoning: true, Thinking: ThinkingLevelHigh, MaxTokens: 16384, OnPayload: func(request any, _ *Model) (any, error) {

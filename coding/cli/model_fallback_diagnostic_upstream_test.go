@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,9 +46,8 @@ func modelFallbackSession(t *testing.T, projectDir, sessionDir, provider, modelI
 // the fallback rule chooses.
 type fallbackShape struct {
 	name string
-	// models and settings are the contents of the agent directory's models.json and settings.json; keys are API keys of built-in providers in the environment.
+	// models and settings are the contents of the agent directory's models.json and settings.json.
 	models, settings string
-	keys             []string
 	savedProvider    string
 	savedModel       string
 	// using is the provider/model the fallback chooses.
@@ -62,22 +60,6 @@ type fallbackShape struct {
 
 const fakeProviderModels = `{"providers":{"fake":{"baseUrl":"http://127.0.0.1:9/v1","api":"openai-completions","apiKey":"test","models":[{"id":"zzz-model"},{"id":"aaa-model"}]}}}`
 
-// builtinProviderKeys names the environment variable of each built-in provider a shape holds a key of.
-var builtinProviderKeys = map[string]string{"groq": "GROQ_API_KEY", "mistral": "MISTRAL_API_KEY", "xai": "XAI_API_KEY"}
-
-// firstByDefaultOrder is the model Pi's findInitialModel falls back to when only these providers have a login and no default model is set: the first of defaultModelPerProvider
-// whose provider is available (model-resolver.ts:589-596), read from the same shared data PiG's findInitialModel reads.
-func firstByDefaultOrder(t *testing.T, providers ...string) string {
-	t.Helper()
-	for _, entry := range codingagent.DefaultModelPerProviderOrder {
-		if slices.Contains(providers, entry.Provider) {
-			return entry.Provider + "/" + entry.ModelID
-		}
-	}
-	t.Fatalf("none of %v has a default model", providers)
-	return ""
-}
-
 func fallbackShapes(t *testing.T) []fallbackShape {
 	t.Helper()
 	return []fallbackShape{
@@ -87,9 +69,6 @@ func fallbackShapes(t *testing.T) []fallbackShape {
 		{name: "oauth-provider-without-login", models: fakeProviderModels, settings: `{"defaultProvider":"fake","defaultModel":"zzz-model"}`, savedProvider: "anthropic", savedModel: "claude-sonnet-4-5", using: "fake/zzz-model", network: true},
 		// No default model: the first model of the only available provider, in models.json order (not sorted).
 		{name: "no-default-model", models: fakeProviderModels, settings: `{}`, savedProvider: "gone", savedModel: "missing-model", using: "fake/zzz-model", network: true},
-		// Keys of two built-in providers and no default model: the provider order of defaultModelPerProvider decides, not one provider.
-		{name: "two-built-in-keys-groq-mistral", settings: `{}`, keys: []string{"mistral", "groq"}, savedProvider: "gone", savedModel: "missing-model", using: firstByDefaultOrder(t, "mistral", "groq")},
-		{name: "two-built-in-keys-xai-mistral", settings: `{}`, keys: []string{"xai", "mistral"}, savedProvider: "gone", savedModel: "missing-model", using: firstByDefaultOrder(t, "xai", "mistral")},
 	}
 }
 
@@ -115,9 +94,6 @@ func (s fallbackShape) env(t *testing.T) []string {
 		if err := os.WriteFile(filepath.Join(agentDir, "auth.json"), []byte(s.auth), 0o600); err != nil {
 			t.Fatal(err)
 		}
-	}
-	for _, provider := range s.keys {
-		env = append(env, builtinProviderKeys[provider]+"=test-key")
 	}
 	return env
 }

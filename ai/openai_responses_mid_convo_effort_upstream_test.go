@@ -153,7 +153,6 @@ func TestOpenAIResponsesConfigurationUpdateUpstream(t *testing.T) {
 		name, apiKey, level, effort string
 		compat                      *OpenAIResponsesCompat
 	}{
-		{name: "Sign in with ChatGPT", apiKey: "chatgpt-access-token", compat: enabled, level: "low", effort: "low"},
 		{name: "the compat flag turned off", apiKey: "sk-test", compat: &OpenAIResponsesCompat{SupportsMidConvoEffort: new(false)}, level: "low", effort: "low"},
 		{name: "thinking off", apiKey: "sk-test", compat: enabled, effort: "none"},
 	} {

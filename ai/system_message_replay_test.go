@@ -234,7 +234,7 @@ func payloadNames(t *testing.T, values any, path ...string) []string {
 }
 
 func TestTranscriptFoldsOpenAIResponsesUpdatesIntoLeadingDeveloperMessage(t *testing.T) {
-	provider := NewOpenAIResponsesProvider(OpenAIResponsesConfig{APIKey: "test", Model: "custom-model", ProviderID: "openai", IsReasoning: true}).(*openAIResponsesProvider)
+	provider := NewOpenAIResponsesProvider(OpenAIResponsesConfig{BaseURL: "https://example.test/v1", APIKey: "test", Model: "custom-model", ProviderID: "openai", IsReasoning: true}).(*openAIResponsesProvider)
 	payload := capturePayloadVia(t, func(client *http.Client) { provider.client = client }, func() (*AssistantMessageEventStream, error) {
 		return provider.Stream(context.Background(), foldContext(), StreamOptions{})
 	}, "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n")

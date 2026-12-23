@@ -18,7 +18,6 @@ func TestIdentityValuesAreThePiGBrand(t *testing.T) {
 		"XAIReferrer":         "pig",
 		"AgentMarker":         "pig",
 		"UserAgentProduct":    "pig",
-		"HostedOrigin":        "https://pi-in-go.dev",
 	}
 	got := map[string]string{
 		"AttributionName":     AttributionName,
@@ -27,7 +26,6 @@ func TestIdentityValuesAreThePiGBrand(t *testing.T) {
 		"XAIReferrer":         XAIReferrer,
 		"AgentMarker":         AgentMarker,
 		"UserAgentProduct":    UserAgentProduct,
-		"HostedOrigin":        HostedOrigin,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("identity = %v, want %v", got, want)
@@ -50,11 +48,9 @@ func TestIdentityJSONIsTheSingleSource(t *testing.T) {
 		"attributionName":     AttributionName,
 		"attributionUrl":      AttributionURL,
 		"attributionCategory": AttributionCategory,
-		"chatgptAgentName":    ChatGPTAgentName,
 		"xaiReferrer":         XAIReferrer,
 		"agentMarker":         AgentMarker,
 		"userAgentProduct":    UserAgentProduct,
-		"hostedOrigin":        HostedOrigin,
 	}
 	if !reflect.DeepEqual(file, want) {
 		t.Fatalf("identity.json = %v, want the exported values %v", file, want)

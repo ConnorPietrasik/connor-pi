@@ -24,10 +24,11 @@ import (
 // request would send to a host the caller did not configure. A caller that wants a custom id on a provider uses [BuildFallbackModel], the copy of the
 // provider's default model that `--model` makes (model-resolver.ts buildFallbackModel).
 //
-// A bare "<model>" with no slash is interpreted as "openai/<model>" for backward compatibility with environments that hardcode OpenAI.
+// A spec needs its provider: a bare "<model>" with no slash is refused, so a
+// model is never sent to a provider the caller did not name.
 //
-// No provider id has a base URL of its own, as in Pi: a model is sent to the base URL its models.json or catalog entry states, and an OpenAI-compatible
-// model whose entry states none goes to the OpenAI default, https://api.openai.com/v1. A local server such as Ollama is a models.json provider with its
+// No provider id has a base URL of its own: a model is sent to the base URL its models.json or catalog entry states. A model whose entry states none is refused at request time
+// (the provider applies no default host). A local server such as Ollama is a models.json provider with its
 // "baseUrl" and an "apiKey".
 //
 // Library consumers can use this to construct models without hand-rolling provider switching:
@@ -49,8 +50,7 @@ func buildModel(spec string, svcs *AgentSessionServices, apiKey string) (*ai.Mod
 	}
 	parts := strings.SplitN(spec, "/", 2)
 	if len(parts) == 1 {
-		// No provider prefix: assume openai for back-compat.
-		parts = []string{"openai", parts[0]}
+		return nil, fmt.Errorf("coding: BuildModel: %q has no provider: use provider/model", spec)
 	}
 	providerID := parts[0]
 	modelID := parts[1]

@@ -63,7 +63,7 @@ func newPostLoginTestMode(t *testing.T) *InteractiveMode {
 	}
 	registry.SetAuthStorage(auth)
 	m := NewInteractiveMode(nil, InteractiveModeOptions{
-		AgentDir: dir, CWD: t.TempDir(), DefaultModelPerProvider: DefaultModelPerProvider(), ModelRegistry: registry, SettingsManager: NewSettingsManager(t.TempDir(), dir),
+		AgentDir: dir, CWD: t.TempDir(), ModelRegistry: registry, SettingsManager: NewSettingsManager(t.TempDir(), dir),
 		ModelBuilder: func(spec string) (*ai.Model, error) {
 			provider, id, _ := strings.Cut(spec, "/")
 			return &ai.Model{ID: id, ProviderMeta: ai.ProviderMetadata{ProviderID: provider}, Capabilities: ai.ModelCapabilities{MaxThinking: ai.ThinkingLevelHigh}}, nil
@@ -79,5 +79,3 @@ func newPostLoginTestMode(t *testing.T) *InteractiveMode {
 	t.Cleanup(func() { m.backgroundCancel(); m.backgroundTasks.Wait() })
 	return m
 }
-
-func providerDefault(provider string) string { return DefaultModelPerProvider()[provider] }

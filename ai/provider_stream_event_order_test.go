@@ -75,7 +75,7 @@ func TestProviderStreamEventObserverFollowsNormalization(t *testing.T) {
 	responsesB := func(event map[string]any) bool { return event["delta"] == "b" }
 
 	t.Run("openai-responses, API key", func(t *testing.T) {
-		provider, err := directAPIProvider(chatGPTTestModel("https://api.openai.com/v1", nil), "sk-test", nil)
+		provider, err := directAPIProvider(responsesTestModel("https://api.openai.com/v1", nil), "sk-test", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

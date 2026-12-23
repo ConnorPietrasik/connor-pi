@@ -1140,16 +1140,15 @@ func Main(cliArgs []string, options *MainOptions) {
 		ModelBuilder: func(spec string) (*ai.Model, error) {
 			return coding.BuildModel(spec, services)
 		},
-		DefaultModelPerProvider: codingagent.DefaultModelPerProvider(),
-		ModelBinder:             codingSess.ModelRuntime().BindModelObject,
-		ModelLookup:             codingSess.ModelRuntime().GetModel,
-		ModelCatalog:            codingSess.ModelRuntime().GetModels,
-		ModelClassify:           codingSess.ModelRuntime().Classify,
-		ModelGenerateImages:     codingSess.ModelRuntime().GenerateImages,
-		RequestAuthRuntime:      requestAuthRuntime,
-		ModelRegistry:           services.Registry().ModelRegistry,
-		ExtensionRunner:         codingSess.ExtensionRunner(),
-		ExtensionContext:        rt.ExtensionContext(),
+		ModelBinder:         codingSess.ModelRuntime().BindModelObject,
+		ModelLookup:         codingSess.ModelRuntime().GetModel,
+		ModelCatalog:        codingSess.ModelRuntime().GetModels,
+		ModelClassify:       codingSess.ModelRuntime().Classify,
+		ModelGenerateImages: codingSess.ModelRuntime().GenerateImages,
+		RequestAuthRuntime:  requestAuthRuntime,
+		ModelRegistry:       services.Registry().ModelRegistry,
+		ExtensionRunner:     codingSess.ExtensionRunner(),
+		ExtensionContext:    rt.ExtensionContext(),
 		ReplacementResources: func(session codingagent.InteractiveSessionHandle) codingagent.InteractiveReplacement {
 			current := session.(*coding.Session)
 			next, _ := sessionFactory.StateFor(current)

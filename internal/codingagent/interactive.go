@@ -1286,9 +1286,6 @@ type InteractiveModeOptions struct {
 	// (handler falls back to print-only).
 	ModelBuilder func(spec string) (*ai.Model, error)
 
-	// DefaultModelPerProvider shares the startup resolver's provider defaults with /login.
-	DefaultModelPerProvider map[string]string
-
 	// ModelBinder gives a model object an extension passed to setModel over the wire the Session runtime's backend (coding.ModelRuntime.BindModelObject).
 	ModelBinder func(*ai.Model) *ai.Model
 	// ModelLookup resolves a provider/model identity through the Session-owned runtime.

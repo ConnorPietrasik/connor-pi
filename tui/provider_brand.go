@@ -1,12 +1,10 @@
 package tui
 
-// Port of coding-agent components/provider-brand.ts: animated brand styles for the names of preferred partner
-// providers in selectors. Selectors apply them to the selected row only. This fork has no preferred partner, so only
-// a provider named in models.json can reach the one style left here.
+// Port of coding-agent components/provider-brand.ts: animated brand styles for provider names
+// in selectors. Selectors apply them to the selected row only.
 
 import (
 	"math"
-	"strings"
 	"sync"
 	"time"
 )
@@ -22,51 +20,6 @@ func GetProviderBrandStyle(providerID string) ProviderBrandStyle {
 		return openRouterGlow
 	}
 	return nil
-}
-
-// radiusColors are the four colors of the Radius logo, in the order they stream across the text.
-var radiusColors = sync.OnceValue(func() []Color {
-	colors := make([]Color, 0, 4)
-	for _, hex := range []string{"#4d9abf", "#83ccd2", "#f1be57", "#f09082"} {
-		color, err := ParseColor(hex)
-		if err != nil {
-			panic(err)
-		}
-		colors = append(colors, color)
-	}
-	return colors
-})
-
-const (
-	// radiusCharsPerColor is the width of each color band, in characters.
-	radiusCharsPerColor  = 4
-	radiusCharsPerSecond = 10
-)
-
-// RadiusShimmer colors text with the Radius logo colors flowing left to right; elapsed is the animation time
-// (radiusShimmer).
-func RadiusShimmer(text string, elapsed time.Duration, mode TerminalColorMode) string {
-	colors := radiusColors()
-	cycle := float64(len(colors) * radiusCharsPerColor)
-	offset := float64(elapsed.Seconds() * radiusCharsPerSecond)
-	var result strings.Builder
-	index := 0
-	for _, char := range text {
-		position := math.Mod(math.Mod(float64(index)-offset, cycle)+cycle, cycle)
-		band := int(math.Floor(position / radiusCharsPerColor))
-		t := position/radiusCharsPerColor - float64(band)
-		// Smoothstep keeps each band recognizable while still blending into the next one.
-		amount := t * t * (3 - float64(2*t))
-		mixed, err := MixColors(colors[band], colors[(band+1)%len(colors)], amount, ColorMixSpaceSrgb)
-		if err != nil {
-			mixed = colors[band]
-		}
-		result.WriteString(ForegroundAnsi(mixed, mode))
-		result.WriteRune(char)
-		index++
-	}
-	result.WriteString("\x1b[39m")
-	return result.String()
 }
 
 // openRouterGlowColors are OpenRouter's brand colors per theme appearance: lime on dark backgrounds, violet on light
