@@ -113,7 +113,7 @@ const (
 	SystemOneImageInputAssets SystemOneImageInput = "assets"
 	// SystemOneImageInputImages is Clef's images list of data URLs: PNG, JPEG and WebP, at most four.
 	SystemOneImageInputImages SystemOneImageInput = "images"
-	// SystemOneImageInputStateImageURLs is OpenRouter's form: data URL parts placed before the state.
+	// SystemOneImageInputStateImageURLs places data URL parts before the state.
 	SystemOneImageInputStateImageURLs SystemOneImageInput = "state-image-urls"
 )
 
@@ -330,14 +330,7 @@ func ClassifySystemOne(ctx context.Context, transport SystemOneTransport, model 
 		}
 	}
 	// Set before parsing answers: a request with malformed answers was still billed.
-	usage := ParseClassifierUsage(result["usage"], model)
-	if usage != nil {
-		if isOpenRouterModel(model.Provider, model.BaseURL) {
-			var accounting openRouterUsageAccounting
-			if json.Unmarshal(result["usage"], &accounting) == nil {
-				applyOpenRouterReportedCost(usage, accounting)
-			}
-		}
+	if usage := ParseClassifierUsage(result["usage"], model); usage != nil {
 		output.Usage = usage
 	}
 	answers, err := parseAnswers(transport.Label, result["answers"], request)
@@ -370,7 +363,7 @@ func addSystemOneImages(label string, model ClassifierModel, input SystemOneImag
 		request.Images = urls
 		return nil
 	case SystemOneImageInputStateImageURLs:
-		// OpenRouter validates the images against the model that serves the request.
+		// The service validates the images against the model that serves the request.
 		state := make([]any, 0, len(images)+1)
 		for _, image := range images {
 			state = append(state, map[string]any{"type": "image_url", "image_url": map[string]any{"url": "data:" + image.MimeType + ";base64," + image.Data}})
@@ -422,16 +415,11 @@ func resolveServiceURL(baseURL, path string) (string, error) {
 	return resolved.Href(), nil
 }
 
-// typesafeSystemOneTransport is TypeSafe's native System One protocol. OpenRouter serves the same protocol, so both
-// providers use this API with different base URLs.
+// typesafeSystemOneTransport is TypeSafe's native System One protocol.
 var typesafeSystemOneTransport = SystemOneTransport{
 	API:   ClassifierAPITypesafeSystemOne,
 	Label: "System One API",
-	// OpenRouter by provider ID, which survives baseUrl overrides, or by host, which covers regional endpoints.
-	DetectCompat: func(model ClassifierModel) ResolvedSystemOneCompat {
-		if isOpenRouterModel(model.Provider, model.BaseURL) {
-			return ResolvedSystemOneCompat{ImageInput: SystemOneImageInputStateImageURLs}
-		}
+	DetectCompat: func(ClassifierModel) ResolvedSystemOneCompat {
 		return ResolvedSystemOneCompat{ImageInput: SystemOneImageInputAssets, SendImageOptInHeader: true}
 	},
 	URL: func(model ClassifierModel) string { return serviceURL(model.BaseURL, "systemone") },
@@ -450,7 +438,7 @@ var typesafeSystemOneTransport = SystemOneTransport{
 }
 
 // ClassifyTypesafeSystemOne runs TypeSafe's native System One protocol with public bool values mapped to wire-level
-// noul. OpenRouter, OpenCode Zen and Vercel AI Gateway serve the same protocol at other base URLs.
+// noul. Other services serve the same protocol at other base URLs.
 func ClassifyTypesafeSystemOne(ctx context.Context, model ClassifierModel, request ClassifierContext, options ClassifierOptions) ClassifierResult {
 	return ClassifySystemOne(ctx, typesafeSystemOneTransport, model, request, options)
 }

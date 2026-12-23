@@ -879,15 +879,6 @@ func TestStreamQwenThinkingPayload(t *testing.T) {
 	}
 }
 
-func TestStreamOpenRouterThinkingPayload(t *testing.T) {
-	compat := &OpenAICompat{ThinkingFormat: "openrouter", MaxTokensField: "max_tokens"}
-	req := captureThinkingPayload(t, "openrouter", "https://openrouter.ai/api/v1", compat, ThinkingHigh)
-	r, ok := req.Reasoning.(map[string]any)
-	if !ok || r["effort"] != "high" {
-		t.Fatalf("openrouter reasoning = %#v, want {effort:high}", req.Reasoning)
-	}
-}
-
 func TestConvertMessagesWithCompat_ThinkingAsText(t *testing.T) {
 	tr := true
 	p := &openAIProvider{cfg: OpenAIConfig{

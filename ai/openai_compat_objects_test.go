@@ -50,17 +50,16 @@ func legacyCompatJSON(t *testing.T, compat OpenAICompat) string {
 	return string(data)
 }
 
-// Pi sends compat.openRouterRouting as the entry's own object (openai-completions.ts:979-980) and enumerates chatTemplateKwargs and
-// chatTemplateArgs with Object.entries (:1033), so the order in which an entry lists the members of those objects, nested objects
-// included, is on the wire. A compat decoded from JSON keeps it and writes it back; an entry that lists them sorted needs no record and
-// is encoded as it always was.
+// Pi enumerates chatTemplateKwargs and chatTemplateArgs with Object.entries (:1033), so the order in which an entry lists the
+// members of those objects, nested objects included, is on the wire. A compat decoded from JSON keeps it and writes it back; an entry
+// that lists them sorted needs no record and is encoded as it always was.
 func TestOpenAICompatKeepsObjectMemberOrder(t *testing.T) {
 	for _, text := range []string{
-		`{"openRouterRouting":{"order":["a","b"],"only":["a"],"max_price":{"prompt":1,"completion":2},"allow_fallbacks":false}}`,
-		`{"openRouterRouting":{"allow_fallbacks":false,"max_price":{"prompt":1,"completion":2}}}`,
+		`{"chatTemplateKwargs":{"order":["a","b"],"only":["a"],"max_price":{"prompt":1,"completion":2},"allow_fallbacks":false}}`,
+		`{"chatTemplateKwargs":{"allow_fallbacks":false,"max_price":{"prompt":1,"completion":2}}}`,
 		`{"chatTemplateKwargs":{"preserve_thinking":true,"enable_thinking":{"$var":"thinking.enabled"},"budget":{"$var":"thinking.budget"},"a":1}}`,
 		`{"chatTemplateArgs":{"thinking":{"$var":"thinking.enabled"},"effort":{"omitWhenOff":true,"$var":"thinking.effort"},"clear":false}}`,
-		`{"supportsStore":false,"openRouterRouting":{"only":["a"],"order":["b"]},"chatTemplateKwargs":{"b":1,"a":2},"chatTemplateArgs":{"z":"x","y":null},"unmodeled":{"z":1,"a":2}}`,
+		`{"supportsStore":false,"chatTemplateKwargs":{"b":1,"a":2},"chatTemplateArgs":{"z":"x","y":null},"unmodeled":{"z":1,"a":2}}`,
 	} {
 		compat := compatFromJSON(t, text)
 		if compat.objectOrder == nil {
@@ -71,7 +70,7 @@ func TestOpenAICompatKeepsObjectMemberOrder(t *testing.T) {
 		}
 	}
 	for _, text := range []string{
-		`{"openRouterRouting":{"allow_fallbacks":false,"max_price":{"completion":2,"prompt":1},"only":["a"],"order":["a","b"]}}`,
+		`{"chatTemplateKwargs":{"allow_fallbacks":false,"max_price":{"completion":2,"prompt":1},"only":["a"],"order":["a","b"]}}`,
 		`{"chatTemplateKwargs":{"a":1,"enable_thinking":{"$var":"thinking.enabled"}},"chatTemplateArgs":{"clear":false,"thinking":{"$var":"thinking.enabled"}}}`,
 		`{"supportsStore":false}`,
 	} {
@@ -121,7 +120,7 @@ func TestBundledCatalogCompatObjectsRoundTrip(t *testing.T) {
 		if again := compatJSON(t, compatFromJSON(t, encoded)); again != encoded {
 			t.Errorf("%s/%s: compat is encoded\n  %s\nand after a decode\n  %s", model.Provider, model.ID, encoded, again)
 		}
-		if model.Compat.OpenRouterRouting == nil && model.Compat.ChatTemplateKwargs == nil && model.Compat.ChatTemplateArgs == nil {
+		if model.Compat.ChatTemplateKwargs == nil && model.Compat.ChatTemplateArgs == nil {
 			if legacy := legacyCompatJSON(t, *model.Compat); encoded != legacy {
 				t.Errorf("%s/%s: compat is encoded\n  %s\nand was encoded\n  %s", model.Provider, model.ID, encoded, legacy)
 			}
@@ -156,24 +155,24 @@ func TestBundledCatalogCompatObjectsRoundTrip(t *testing.T) {
 	t.Logf("%d compats, %d with one of %v, %d entries with samplingParams", compats, withObjects, compatObjectMembers, withSampling)
 }
 
-// mergeCompat (provider-composer.ts:124-146) is `{ ...base, ...override }` with openRouterRouting, chatTemplateKwargs and chatTemplateArgs
+// mergeCompat (provider-composer.ts:124-146) is `{ ...base, ...override }` with chatTemplateKwargs and chatTemplateArgs
 // spread member by member (:141). A spread keeps base's members in base's order, an overridden one in its place with the override's
 // value, and appends the override's new members in the override's order; a nested object such as max_price is one member's value and
 // comes whole from the side that gives it.
 func TestMergeOpenAICompatSpreadsObjectMembers(t *testing.T) {
 	for _, tc := range []struct{ name, base, override, want string }{
 		{"an overridden member keeps its place and new members follow in the override's order",
-			`{"openRouterRouting":{"order":["a"],"only":["b"],"allow_fallbacks":true}}`,
-			`{"openRouterRouting":{"zdr":true,"only":["c"],"data_collection":"deny"}}`,
-			`{"openRouterRouting":{"order":["a"],"only":["c"],"allow_fallbacks":true,"zdr":true,"data_collection":"deny"}}`},
+			`{"chatTemplateKwargs":{"order":["a"],"only":["b"],"allow_fallbacks":true}}`,
+			`{"chatTemplateKwargs":{"zdr":true,"only":["c"],"data_collection":"deny"}}`,
+			`{"chatTemplateKwargs":{"order":["a"],"only":["c"],"allow_fallbacks":true,"zdr":true,"data_collection":"deny"}}`},
 		{"an overridden nested object takes the override's members in the override's order",
-			`{"openRouterRouting":{"sort":"price","max_price":{"prompt":1,"completion":2},"only":["b"]}}`,
-			`{"openRouterRouting":{"max_price":{"request":3,"completion":4}}}`,
-			`{"openRouterRouting":{"sort":"price","max_price":{"request":3,"completion":4},"only":["b"]}}`},
+			`{"chatTemplateKwargs":{"sort":"price","max_price":{"prompt":1,"completion":2},"only":["b"]}}`,
+			`{"chatTemplateKwargs":{"max_price":{"request":3,"completion":4}}}`,
+			`{"chatTemplateKwargs":{"sort":"price","max_price":{"request":3,"completion":4},"only":["b"]}}`},
 		{"a nested object the override leaves out keeps base's order",
-			`{"openRouterRouting":{"sort":"price","max_price":{"prompt":1,"completion":2},"only":["b"]}}`,
-			`{"openRouterRouting":{"only":["c"],"max_price_note":{"z":1,"a":2}}}`,
-			`{"openRouterRouting":{"sort":"price","max_price":{"prompt":1,"completion":2},"only":["c"],"max_price_note":{"z":1,"a":2}}}`},
+			`{"chatTemplateKwargs":{"sort":"price","max_price":{"prompt":1,"completion":2},"only":["b"]}}`,
+			`{"chatTemplateKwargs":{"only":["c"],"max_price_note":{"z":1,"a":2}}}`,
+			`{"chatTemplateKwargs":{"sort":"price","max_price":{"prompt":1,"completion":2},"only":["c"],"max_price_note":{"z":1,"a":2}}}`},
 		{"two sorted objects merge into base's members then the override's",
 			`{"chatTemplateKwargs":{"b":1}}`,
 			`{"chatTemplateKwargs":{"a":2}}`,
@@ -183,9 +182,9 @@ func TestMergeOpenAICompatSpreadsObjectMembers(t *testing.T) {
 			`{"chatTemplateArgs":{"effort":{"$var":"thinking.effort"},"clear":true}}`,
 			`{"chatTemplateArgs":{"thinking":{"$var":"thinking.enabled"},"clear":true,"effort":{"$var":"thinking.effort"}}}`},
 		{"an override without the object keeps base's",
-			`{"openRouterRouting":{"order":["a"],"only":["b"]}}`,
+			`{"chatTemplateKwargs":{"order":["a"],"only":["b"]}}`,
 			`{"supportsStore":false}`,
-			`{"supportsStore":false,"openRouterRouting":{"order":["a"],"only":["b"]}}`},
+			`{"supportsStore":false,"chatTemplateKwargs":{"order":["a"],"only":["b"]}}`},
 		{"a base without the object takes the override's",
 			`{"supportsStore":false}`,
 			`{"chatTemplateKwargs":{"b":1,"a":2}}`,
@@ -206,7 +205,7 @@ func TestMergeOpenAICompatSpreadsObjectMembers(t *testing.T) {
 			t.Errorf("%s: the merge changed override to %s", tc.name, got)
 		}
 	}
-	text := `{"openRouterRouting":{"order":["a"],"only":["b"]}}`
+	text := `{"chatTemplateKwargs":{"order":["a"],"only":["b"]}}`
 	if got := compatJSON(t, MergeOpenAICompat(compatFromJSON(t, text), nil)); got != text {
 		t.Errorf("a compat merged with no override is %s, want %s", got, text)
 	}

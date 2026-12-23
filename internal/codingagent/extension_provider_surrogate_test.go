@@ -17,7 +17,7 @@ func TestExtensionProviderRegistrationKeepsALoneSurrogate(t *testing.T) {
 	const unit = "\xed\xa0\xbd"
 	var config extension.ProviderConfig
 	if err := json.Unmarshal([]byte(`{"baseUrl":"http://127.0.0.1:9/v1","apiKey":"k","api":"openai-completions","models":[{"id":"xm","name":"XN[\ud83d]","reasoning":false,"input":["text"],`+
-		`"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":128000,"maxTokens":4096,"compat":{"openRouterRouting":{"sort":"XS[\ud83d]"}}}]}`), &config); err != nil {
+		`"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":128000,"maxTokens":4096,"compat":{"chatTemplateKwargs":{"sort":"XS[\ud83d]"}}}]}`), &config); err != nil {
 		t.Fatal(err)
 	}
 	registry := NewModelRegistryWithModelsPath(filepath.Join(t.TempDir(), "models.json"))
@@ -35,7 +35,7 @@ func TestExtensionProviderRegistrationKeepsALoneSurrogate(t *testing.T) {
 	if compat == nil {
 		t.Fatal("the model has no compat")
 	}
-	if routing := fmt.Sprint(compat.OpenRouterRouting); !strings.Contains(routing, "XS["+unit+"]") {
-		t.Errorf("openRouterRouting = %q, want its sort to hold the unit", routing)
+	if kwargs := fmt.Sprint(compat.ChatTemplateKwargs); !strings.Contains(kwargs, "XS["+unit+"]") {
+		t.Errorf("chatTemplateKwargs = %q, want its sort to hold the unit", kwargs)
 	}
 }

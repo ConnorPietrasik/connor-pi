@@ -1,7 +1,7 @@
 package ai
 
 // Ports packages/ai/src/api/openai-completions.ts.
-// Covers OpenAI, OpenRouter, Groq, Cerebras, Fireworks, xAI, Ollama, vLLM, llama.cpp,
+// Covers OpenAI, Groq, Cerebras, Fireworks, xAI, Ollama, vLLM, llama.cpp,
 // and any other OpenAI-compatible endpoint.
 
 import (
@@ -42,7 +42,7 @@ type OpenAIConfig struct {
 	ModelMetadata *Model
 	// ThinkingLevelMap supplies an explicit map when selected ModelMetadata is absent.
 	ThinkingLevelMap ThinkingLevelMap
-	// ProviderID is the provider label (e.g. "openai", "openrouter", "ollama").
+	// ProviderID is the provider label (e.g. "openai", "ollama").
 	ProviderID string
 	// ExtraHeaders are added to every request.
 	ExtraHeaders   map[string]string
@@ -93,22 +93,19 @@ type OpenAICompat struct {
 	SupportsExplicitPromptCacheMode             *bool  `json:"supportsExplicitPromptCacheMode,omitempty"`
 	SupportsStrictTools                         *bool  `json:"supportsStrictTools,omitempty"`
 	// ThinkingFormat controls how reasoning/thinking content is sent to the provider.
-	// Values: "openai" (default), "deepseek", "zai", "qwen", "openrouter".
+	// Values: "openai" (default), "deepseek", "zai", "qwen".
 	// - "openai": standard reasoning_effort parameter
 	// - "deepseek": thinking: {type:"enabled"|"disabled"} plus reasoning_effort
 	// - "zai": zai-specific thinking format
 	// - "qwen": QwenThinkingType with content_type: "thinking"
-	// - "openrouter": openrouter reasoning with include_reasoning: true
 	ThinkingFormat string `json:"thinkingFormat,omitempty"`
 	// CacheControlFormat selects cache markers on the first instruction's last text part, last tool definition, and last user/assistant/tool text part.
 	// Values: "" (none), "anthropic".
-	CacheControlFormat         string `json:"cacheControlFormat,omitempty"`
-	SendSessionAffinityHeaders *bool  `json:"sendSessionAffinityHeaders,omitempty"`
-	SupportsStrictMode         *bool  `json:"supportsStrictMode,omitempty"`
-	// OpenRouterRouting contains OpenRouter-specific routing config.
-	OpenRouterRouting  OpenRouterRouting                 `json:"openRouterRouting,omitempty"`
-	ChatTemplateKwargs map[string]ChatTemplateKwargValue `json:"chatTemplateKwargs,omitempty"`
-	VLLMPriority       *float64                          `json:"vllmPriority,omitempty"`
+	CacheControlFormat         string                            `json:"cacheControlFormat,omitempty"`
+	SendSessionAffinityHeaders *bool                             `json:"sendSessionAffinityHeaders,omitempty"`
+	SupportsStrictMode         *bool                             `json:"supportsStrictMode,omitempty"`
+	ChatTemplateKwargs         map[string]ChatTemplateKwargValue `json:"chatTemplateKwargs,omitempty"`
+	VLLMPriority               *float64                          `json:"vllmPriority,omitempty"`
 	// VercelGatewayRouting contains Vercel AI Gateway routing preferences.
 	VercelGatewayRouting            *VercelGatewayRouting `json:"vercelGatewayRouting,omitempty"`
 	SupportsLongCacheRetention      *bool                 `json:"supportsLongCacheRetention,omitempty"`
@@ -135,9 +132,8 @@ type OpenAICompat struct {
 	// SessionAffinityFormat selects which session-affinity headers are sent
 	// from options.SessionID. "openai" sends session_id + x-client-request-id
 	// + x-session-affinity (Completions) / session-id + x-client-request-id
-	// (Responses); "openai-nosession" omits the session header; "openrouter" sends
-	// x-session-id. Empty = auto-detect (openrouter base URL => "openrouter",
-	// else "openai"). Replaces the pre-0.81 sendSessionIdHeader flag.
+	// (Responses); "openai-nosession" omits the session header.
+	// Empty = "openai". Replaces the pre-0.81 sendSessionIdHeader flag.
 	SessionAffinityFormat SessionAffinityFormat `json:"sessionAffinityFormat,omitempty"`
 	// PromptCacheKeyMode controls the prompt_cache_key request field. Empty = auto (see PromptCacheKeyAuto).
 	PromptCacheKeyMode PromptCacheKeyMode `json:"promptCacheKeyMode,omitempty"`
@@ -164,7 +160,7 @@ type OpenAICompat struct {
 	// Extra holds the members PiG does not model, as written. Pi's compat schemas allow additional properties and a compat object keeps
 	// them (model-config.ts getProvider, provider-composer.ts mergeCompat), so a custom API can read its own compat settings.
 	Extra map[string]json.RawMessage `json:"-"`
-	// objectOrder is the member order of OpenRouterRouting, ChatTemplateKwargs and ChatTemplateArgs, nested objects included, where the JSON the
+	// objectOrder is the member order of ChatTemplateKwargs and ChatTemplateArgs, nested objects included, where the JSON the
 	// compat was decoded from or a merge of two compats lists them in another order than the sorted one encoding/json writes. A compat
 	// built in Go has none.
 	objectOrder schemaObjectOrder
@@ -546,9 +542,8 @@ type oaiRequest struct {
 	ThinkingTokenBudget  int `json:"thinking_token_budget,omitempty"`
 	ThinkingBudget       int `json:"thinking_budget,omitempty"`
 	ThinkingBudgetTokens int `json:"thinking_budget_tokens,omitempty"`
-	// Provider/ProviderOptions carry OpenRouter / Vercel AI Gateway routing
-	// preferences. Mirrors openai-completions.ts:988-1000.
-	Provider        any `json:"provider,omitempty"`
+	// ProviderOptions carry Vercel AI Gateway routing preferences.
+	// Mirrors openai-completions.ts:988-1000.
 	ProviderOptions any `json:"providerOptions,omitempty"`
 }
 
@@ -1676,12 +1671,6 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 			if reasoningOn && supportsRE {
 				req.ReasoningEffort = new(mappedEffort())
 			}
-		case "openrouter":
-			if reasoningOn {
-				req.Reasoning = map[string]any{"effort": mappedEffort()}
-			} else if v, emit := offEffort(); emit {
-				req.Reasoning = map[string]any{"effort": v}
-			}
 		case "together":
 			req.Reasoning = map[string]any{"enabled": reasoningOn}
 			if reasoningOn && supportsRE {
@@ -1717,11 +1706,6 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 				req.ThinkingBudgetTokens = thinkingBudget
 			}
 		}
-	}
-	// OpenRouter provider routing preferences. Mirrors openai-completions.ts:613
-	// (no baseURL gate as of 0.79.1: applies whenever compat sets it).
-	if p.compat().OpenRouterRouting != nil {
-		req.Provider = p.compat().requestObject(p.compat().OpenRouterRouting, "openRouterRouting")
 	}
 	// Vercel AI Gateway provider routing preferences. Pi applies them to every request whose compat sets them, with no base URL gate (openai-completions.ts:992-1001).
 	if p.compat().VercelGatewayRouting != nil && (p.compat().VercelGatewayRouting.Only != nil || p.compat().VercelGatewayRouting.Order != nil) {
@@ -1954,10 +1938,6 @@ func (p *openAIProvider) supportsLongCacheRetention() bool {
 }
 
 func applyOpenAISessionAffinityHeaders(headers http.Header, sessionID string, format SessionAffinityFormat, completions bool) {
-	if format == SessionAffinityOpenRouter {
-		headers.Set("x-session-id", sessionID)
-		return
-	}
 	if format == SessionAffinityOpenAI {
 		if completions {
 			headers.Set("session_id", sessionID)

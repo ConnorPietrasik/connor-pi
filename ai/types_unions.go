@@ -2,9 +2,6 @@ package ai
 
 // Union and record aliases for packages/ai/src/types.ts and api/google-shared.ts.
 
-// OpenRouterRouting is OpenRouter's provider-routing preferences, sent verbatim as the request's `provider` field (types.ts:977).
-type OpenRouterRouting = map[string]any
-
 // VercelGatewayRouting is the Vercel AI Gateway routing preference: which upstream providers the gateway may use and in which order (types.ts VercelGatewayRouting).
 type VercelGatewayRouting struct {
 	// Only lists provider slugs to exclusively use for a request, for example ["bedrock", "anthropic"]. An empty list is set.

@@ -7,13 +7,7 @@ import (
 	"sync"
 )
 
-const (
-	APIImagesOpenRouterChat ImageAPI = "openrouter-chat-images"
-	APIImagesOpenRouter     ImageAPI = "openrouter-images"
-	APIImagesPiImage        ImageAPI = "pi-image"
-)
-
-const ProviderImagesOpenRouter = "openrouter"
+const APIImagesPiImage ImageAPI = "pi-image"
 
 // ImagesContext is the input to an image-generation request.
 type ImagesContext struct {

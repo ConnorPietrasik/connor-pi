@@ -81,11 +81,11 @@ var marshalerCensus = map[string]censusRow{
 	}},
 	"ai.compatObject": {probe: func() any {
 		return compatObject{value: map[string]any{"sort": loneSurrogateProbe, "order": []any{loneSurrogateProbe}, loneSurrogateProbe: map[string]any{"k": loneSurrogateProbe}},
-			order: schemaObjectOrder{"/openRouterRouting": {"sort", "order", loneSurrogateProbe}}, path: "/openRouterRouting"}
+			order: schemaObjectOrder{"/chatTemplateKwargs": {"sort", "order", loneSurrogateProbe}}, path: "/chatTemplateKwargs"}
 	}},
 	// A compat is copied through its JSON form (a model record, an extension's registration), so its marshaler writes the unit its reader keeps.
 	"ai.OpenAICompat": {probe: func() any {
-		return OpenAICompat{OpenRouterRouting: OpenRouterRouting{"sort": loneSurrogateProbe}, Extra: map[string]json.RawMessage{loneSurrogateProbe: json.RawMessage(`1`)}}
+		return OpenAICompat{ChatTemplateKwargs: map[string]ChatTemplateKwargValue{"sort": loneSurrogateProbe}, Extra: map[string]json.RawMessage{loneSurrogateProbe: json.RawMessage(`1`)}}
 	}},
 	"ai.ToolCall":    {probe: func() any { return ToolCall{ID: "call_1", Name: loneSurrogateProbe} }, sameUnderEncodingJSON: true},
 	"ai.TextContent": {probe: func() any { return TextContent{Text: loneSurrogateProbe} }, sameUnderEncodingJSON: true},

@@ -673,8 +673,6 @@ const (
 	SessionAffinityOpenAI SessionAffinityFormat = "openai"
 	// SessionAffinityOpenAINoSession omits session_id.
 	SessionAffinityOpenAINoSession SessionAffinityFormat = "openai-nosession"
-	// SessionAffinityOpenRouter sends x-session-id.
-	SessionAffinityOpenRouter SessionAffinityFormat = "openrouter"
 )
 
 // PromptCacheKeyMode controls the prompt_cache_key request field on OpenAI-compatible APIs (types.ts PromptCacheKeyMode).

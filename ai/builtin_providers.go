@@ -1,7 +1,7 @@
 package ai
 
 // Ports packages/ai/src/providers/all.ts (built-in model accessors and provider assembly), providers/typesafe.ts
-// and the classifier registrations of providers/{opencode,openrouter,vercel-ai-gateway}.ts.
+// and the classifier registrations of providers/{opencode,vercel-ai-gateway}.ts.
 //
 // Ports packages/ai/src/providers/github-copilot.ts (its classifier registration: builtinClassifiers, the typesafe-system-one entry).
 
@@ -74,7 +74,7 @@ func GetAllBuiltinModels(provider string) []AnyModel {
 // builtinClassifiers are the classifier implementations of the providers that serve classifier models.
 func builtinClassifiers(provider string) ProviderClassifierMap {
 	switch provider {
-	case "typesafe", "opencode", "opencode-go", "baseten", "openrouter", "vercel-ai-gateway": //portlint:allow providerliteral upstream packages/ai/src/providers/all.ts registers built-in classifier providers
+	case "typesafe", "opencode", "opencode-go", "baseten", "vercel-ai-gateway": //portlint:allow providerliteral upstream packages/ai/src/providers/all.ts registers built-in classifier providers
 		return ProviderClassifierMap{ClassifierAPITypesafeSystemOne: TypesafeSystemOneAPI()}
 	case "openai": //portlint:allow providerliteral the built-in registry entry for providers/openai.ts:31 `classifiers: { "openai-decisions": ... }`
 		return ProviderClassifierMap{ClassifierAPIOpenAIDecisions: OpenAIDecisionsAPI()}

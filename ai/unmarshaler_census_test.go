@@ -64,7 +64,7 @@ var unmarshalerCensus = map[string]readCensusRow{
 	}, units: 4},
 	"ai.OpenAICompat": {probe: func() (any, error) {
 		var compat OpenAICompat
-		err := json.Unmarshal([]byte(`{"openRouterRouting":{"sort":"p\ud83dq","k\ud83d":["p\ud83dq"]},"x\ud83d":"p\ud83dq"}`), &compat)
+		err := json.Unmarshal([]byte(`{"chatTemplateKwargs":{"sort":"p\ud83dq","k\ud83d":["p\ud83dq"]},"x\ud83d":"p\ud83dq"}`), &compat)
 		return compat, err
 	}, units: 5},
 

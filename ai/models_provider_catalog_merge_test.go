@@ -44,7 +44,7 @@ func catalogMergeTestImage(provider, id, name string) *ImageModel {
 	return &ImageModel{
 		ID:       id,
 		Name:     name,
-		API:      APIImagesOpenRouter,
+		API:      ImageAPI("test-images"),
 		Provider: provider,
 		BaseURL:  "https://example.test/v1",
 	}

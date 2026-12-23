@@ -16,7 +16,7 @@ func TestModelRuntimeForwardsConfiguredThinkingMap(t *testing.T) {
 	for _, api := range []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses} {
 		t.Run(string(api), func(t *testing.T) {
 			dir := t.TempDir()
-			config := fmt.Sprintf(`{"providers":{"mapped":{"api":%q,"baseUrl":"https://example.invalid","apiKey":"test-key","compat":{"thinkingFormat":"openrouter"},"models":[{"id":"model","name":"Model","reasoning":true,"thinkingLevelMap":{"off":null,"minimal":null,"low":"vendor-low","medium":null,"high":"vendor-high","xhigh":null,"max":null}}]}}}`, api)
+			config := fmt.Sprintf(`{"providers":{"mapped":{"api":%q,"baseUrl":"https://example.invalid","apiKey":"test-key","compat":{"thinkingFormat":"together"},"models":[{"id":"model","name":"Model","reasoning":true,"thinkingLevelMap":{"off":null,"minimal":null,"low":"vendor-low","medium":null,"high":"vendor-high","xhigh":null,"max":null}}]}}}`, api)
 			if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(config), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -42,8 +42,12 @@ func TestModelRuntimeForwardsConfiguredThinkingMap(t *testing.T) {
 			if captured == nil {
 				t.Fatal("provider was not reached")
 			}
-			reasoning, ok := captured["reasoning"].(map[string]any)
-			if !ok || reasoning["effort"] != "vendor-low" {
+			if api == ai.APIOpenAIResponses {
+				reasoning, ok := captured["reasoning"].(map[string]any)
+				if !ok || reasoning["effort"] != "vendor-low" {
+					t.Fatalf("configured map was lost: %#v", captured)
+				}
+			} else if captured["reasoning_effort"] != "vendor-low" {
 				t.Fatalf("configured map was lost: %#v", captured)
 			}
 		})

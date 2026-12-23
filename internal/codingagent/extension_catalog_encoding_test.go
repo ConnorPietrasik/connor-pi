@@ -102,7 +102,7 @@ func TestExtensionCatalogEncodingNestedMutationAndEmpty(t *testing.T) {
 }
 
 func TestExtensionCatalogEncodingDoesNotEvaluateUserMarshalers(t *testing.T) {
-	for _, field := range []string{"sampling", "routing", "template", "args"} {
+	for _, field := range []string{"sampling", "template", "args"} {
 		t.Run(field, func(t *testing.T) {
 			calls := 0
 			data := map[string]any{"nested": []any{map[string]any{"value": catalogCountingValue{calls: &calls}}}}
@@ -110,8 +110,6 @@ func TestExtensionCatalogEncodingDoesNotEvaluateUserMarshalers(t *testing.T) {
 			switch field {
 			case "sampling":
 				model.SamplingParams = data
-			case "routing":
-				model.ProviderMeta.Compat.OpenRouterRouting = data
 			case "template":
 				model.ProviderMeta.Compat.ChatTemplateKwargs = data
 			case "args":

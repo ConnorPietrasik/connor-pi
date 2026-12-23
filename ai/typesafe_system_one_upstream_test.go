@@ -81,7 +81,7 @@ func TestTypesafeSystemOneUpstream(t *testing.T) {
 		}
 	})
 	// .upstream/v0.99.1/packages/ai/test/typesafe-system-one.test.ts:83
-	t.Run("posts OpenRouter System One requests to its TypeSafe-compatible endpoint", func(t *testing.T) {
+	t.Run("posts System One requests to a TypeSafe-compatible endpoint", func(t *testing.T) {
 		var requested string
 		fetch := clsClient(func(r *http.Request) (*http.Response, error) {
 			requested = r.URL.String()
@@ -89,21 +89,20 @@ func TestTypesafeSystemOneUpstream(t *testing.T) {
 			if payload["model"] != "typesafe/jev-1.13" || !reflect.DeepEqual(payload["state"], map[string]any{"text": "The deployment succeeded, thank you."}) {
 				t.Errorf("payload=%v", payload)
 			}
-			// Response shape observed from the live OpenRouter endpoint.
 			return clsJSON(200, `{"id":"gen-dec-1","provider":"TypeSafe","answers":`+typesafeWireAnswers+`,"usage":{"input_tokens":308,"output_tokens":23,"cost":0.000012936}}`), nil
 		})
 		model := typesafeTestModel()
-		model.ID, model.Provider, model.BaseURL, model.Cost.Input = "typesafe/jev-1.13", "openrouter", "https://openrouter.ai/api/v1", 0.042
+		model.ID, model.Provider, model.BaseURL, model.Cost.Input = "typesafe/jev-1.13", "custom", "https://proxy.example.com/api/v1", 0.042
 
 		result := ClassifyTypesafeSystemOne(t.Context(), model, typesafeTestContext(), ClassifierOptions{APIKey: "secret", Fetch: fetch})
 
-		if requested != "https://openrouter.ai/api/v1/systemone" {
+		if requested != "https://proxy.example.com/api/v1/systemone" {
 			t.Errorf("url=%s", requested)
 		}
 		if result.StopReason != "stop" || clsAnswer(t, result.Answers, "approved") != (ClassifierBoolAnswer{Probability: 0.95}) {
 			t.Fatalf("result=%+v", result)
 		}
-		// Priced from the catalog like chat usage; matches OpenRouter's reported cost.
+		// Priced from the catalog like chat usage.
 		if result.Usage == nil || math.Abs(result.Usage.Cost.Total-0.000012936) > 5e-13 {
 			t.Errorf("usage=%+v", result.Usage)
 		}
@@ -208,10 +207,10 @@ func TestTypesafeSystemOneUpstream(t *testing.T) {
 		}
 	})
 	// .upstream/v1.3.0+7f225f25/packages/ai/test/typesafe-system-one.test.ts:192
-	t.Run("sends images to OpenRouter as image_url parts in the state", func(t *testing.T) {
+	t.Run("sends images as image_url parts in the state when compat selects it", func(t *testing.T) {
 		var requests []recordedRequest
 		model := typesafeTestModel()
-		model.ID, model.Provider, model.BaseURL, model.Input = "typesafe/jev-1.14", "openrouter", "https://openrouter.ai/api/v1", []string{"text", "image"}
+		model.ID, model.Input, model.Compat = "typesafe/jev-1.14", []string{"text", "image"}, &SystemOneCompat{ImageInput: SystemOneImageInputStateImageURLs, SendImageOptInHeader: new(false)}
 		request := typesafeTestContext()
 		request.Images = []ImageContent{pngImage}
 
@@ -220,7 +219,6 @@ func TestTypesafeSystemOneUpstream(t *testing.T) {
 		if result.StopReason != "stop" || len(requests) != 1 {
 			t.Fatalf("result=%+v requests=%d", result, len(requests))
 		}
-		// OpenRouter answers 200 for assets but drops them, and rejects a top-level images list.
 		body := requests[0].body
 		if body["model"] != "typesafe/jev-1.14" || !reflect.DeepEqual(body["state"], imageURLState(map[string]any{"text": "The deployment succeeded, thank you."})) || body["questions"] == nil || len(body) != 3 {
 			t.Errorf("body=%v", body)
@@ -236,11 +234,9 @@ func TestTypesafeSystemOneUpstream(t *testing.T) {
 		baseURL  string
 		compat   *SystemOneCompat
 	}{
-		{"OpenRouter behind a proxy", "openrouter", "https://proxy.example.com/v1", nil},
-		{"a regional OpenRouter endpoint", "custom", "https://us.openrouter.ai/api/v1", nil},
 		{"a proxy declared through compat", "custom", "https://proxy.example.com/v1", &SystemOneCompat{ImageInput: SystemOneImageInputStateImageURLs, SendImageOptInHeader: new(false)}},
 	} {
-		t.Run("sends OpenRouter's image form to "+tc.name, func(t *testing.T) {
+		t.Run("sends the state-image-urls form to "+tc.name, func(t *testing.T) {
 			var requests []recordedRequest
 			model := typesafeTestModel()
 			model.ID, model.Provider, model.BaseURL, model.Input, model.Compat = "typesafe/jev-1.14", tc.provider, tc.baseURL, []string{"text", "image"}, tc.compat

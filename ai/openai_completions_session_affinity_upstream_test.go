@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// With a session id and compat.sendSessionAffinityHeaders, the "openrouter"
-// format sends x-session-id alone, "openai" sends session_id,
-// x-client-request-id and x-session-affinity, and any other format sends
-// the last two. No provider or host implies either: the model's own compat
-// sets them. No session id is passed when cacheRetention is "none".
+// With a session id and compat.sendSessionAffinityHeaders, "openai" sends
+// session_id, x-client-request-id and x-session-affinity, and any other
+// format sends the last two. No provider or host implies either: the
+// model's own compat sets them. No session id is passed when cacheRetention
+// is "none".
 func TestOpenAICompletionsSessionAffinityHeadersFollowThePiCompat(t *testing.T) {
 	yes, no := true, false
 	const id = "sess-42"
@@ -30,7 +30,6 @@ func TestOpenAICompletionsSessionAffinityHeadersFollowThePiCompat(t *testing.T) 
 		{name: "the model compat turns it on with the openai format", provider: "custom", compat: &OpenAICompat{SendSessionAffinityHeaders: &yes}, session: id, want: headers{underscore: id, clientRequestID: id, affinity: id}},
 		{name: "the nosession format omits session_id", provider: "custom", compat: &OpenAICompat{SendSessionAffinityHeaders: &yes, SessionAffinityFormat: SessionAffinityOpenAINoSession}, session: id, want: headers{clientRequestID: id, affinity: id}},
 		{name: "the model compat turns it off", provider: "custom", compat: &OpenAICompat{SendSessionAffinityHeaders: &no}, session: id},
-		{name: "the model compat picks the openrouter format elsewhere", provider: "custom", compat: &OpenAICompat{SendSessionAffinityHeaders: &yes, SessionAffinityFormat: SessionAffinityOpenRouter}, session: id, want: headers{sessionID: id}},
 		{name: "no session id sends none", provider: "openrouter"},
 		{name: "cache retention none sends none", provider: "openrouter", retention: CacheRetentionNone, session: id},
 	}

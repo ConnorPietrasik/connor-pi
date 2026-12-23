@@ -303,7 +303,7 @@ func TestClassifyPiDecisionAndOpenRouterClassifier(t *testing.T) {
 		}
 	})
 
-	t.Run("OpenRouter typesafe-system-one exposes responseId and reported cost (bare, BYOK sum, native fallback)", func(t *testing.T) {
+	t.Run("typesafe-system-one exposes responseId and prices usage from the catalog", func(t *testing.T) {
 		req := ClassifierContext{
 			State:     JsonObject{"x": 1},
 			Questions: ClassifierQuestions{{ID: "safe", Question: ClassifierBoolQuestion{Instructions: "safe?", Criteria: ClassifierBoolCriteria{True: "y", False: "n"}}}},
@@ -316,28 +316,7 @@ func TestClassifyPiDecisionAndOpenRouterClassifier(t *testing.T) {
 			wantFromProvider bool
 		}{
 			{
-				name:             "OpenRouter non-BYOK reported cost",
-				provider:         "openrouter",
-				usageJSON:        `{"input_tokens": 1000, "output_tokens": 0, "cost": 0.0042, "is_byok": false}`,
-				wantCost:         0.0042,
-				wantFromProvider: true,
-			},
-			{
-				name:             "OpenRouter bare cost without is_byok falls back to catalog price",
-				provider:         "openrouter",
-				usageJSON:        `{"input_tokens": 1000000, "output_tokens": 0, "cost": 0.0042}`,
-				wantCost:         0.02,
-				wantFromProvider: false,
-			},
-			{
-				name:             "OpenRouter BYOK sums cost and upstream_inference_cost",
-				provider:         "openrouter",
-				usageJSON:        `{"input_tokens": 1000, "output_tokens": 0, "cost": 0.001, "is_byok": true, "cost_details": {"upstream_inference_cost": 0.003}}`,
-				wantCost:         0.004,
-				wantFromProvider: true,
-			},
-			{
-				name:             "native TypeSafe ignores OpenRouter reported cost and uses catalog price",
+				name:             "a reported cost is ignored and the catalog price is used",
 				provider:         "typesafe",
 				usageJSON:        `{"input_tokens": 1000000, "output_tokens": 0, "cost": 99.0, "is_byok": false}`,
 				wantCost:         0.02,

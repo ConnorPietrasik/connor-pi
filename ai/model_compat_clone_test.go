@@ -26,7 +26,7 @@ func TestCloneCompatPreservesSerializedCopy(t *testing.T) {
 	if len(GeneratedModels) == 0 {
 		t.Skip("the built-in catalog is empty in this fork")
 	}
-	values := []*ModelCompat{nil, {}, {OpenRouterRouting: map[string]any{}}, {AllowedFallbackModels: []AnthropicAllowedFallbackModel{}}, {ChatTemplateArgs: map[string]any{"n": 42, "nested": []any{"x"}}}, {VLLMPriority: new(math.NaN())}, {ThinkingFormat: string([]byte{0xff})}}
+	values := []*ModelCompat{nil, {}, {ChatTemplateKwargs: map[string]ChatTemplateKwargValue{}}, {AllowedFallbackModels: []AnthropicAllowedFallbackModel{}}, {ChatTemplateArgs: map[string]any{"n": 42, "nested": []any{"x"}}}, {VLLMPriority: new(math.NaN())}, {ThinkingFormat: string([]byte{0xff})}}
 	for _, model := range GeneratedModels {
 		values = append(values, model.Compat)
 	}

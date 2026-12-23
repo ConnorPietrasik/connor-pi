@@ -14,8 +14,8 @@ import (
 func TestModelsJSONKeepsALoneSurrogate(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models.json")
 	content := `{"providers":{"local":{"api":"openai-completions","baseUrl":"http://127.0.0.1:9/v1","apiKey":"k","models":[` +
-		`{"id":"MX[\ud83d]","name":"NM[\ud83d]","reasoning":false,"input":["text"],"compat":{"openRouterRouting":{"sort":"RS[\ud83d]"},"X[\ud83d]":"V[\ud83d]"}}]},` +
-		`"PV[\ud83d]":{"api":"openai-completions","baseUrl":"http://127.0.0.1:9/v1","apiKey":"k","compat":{"openRouterRouting":{"sort":"PS[\ud83d]"}},"models":[{"id":"m2","reasoning":false,"input":["text"]}]}}}`
+		`{"id":"MX[\ud83d]","name":"NM[\ud83d]","reasoning":false,"input":["text"],"compat":{"chatTemplateKwargs":{"sort":"RS[\ud83d]"},"X[\ud83d]":"V[\ud83d]"}}]},` +
+		`"PV[\ud83d]":{"api":"openai-completions","baseUrl":"http://127.0.0.1:9/v1","apiKey":"k","compat":{"chatTemplateKwargs":{"sort":"PS[\ud83d]"}},"models":[{"id":"m2","reasoning":false,"input":["text"]}]}}}`
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -36,15 +36,15 @@ func TestModelsJSONKeepsALoneSurrogate(t *testing.T) {
 	if compat == nil {
 		t.Fatal("the model has no compat")
 	}
-	if routing := fmt.Sprint(compat.OpenRouterRouting); !strings.Contains(routing, "RS["+unit+"]") {
-		t.Errorf("openRouterRouting = %q, want its sort to hold the unit", routing)
+	if kwargs := fmt.Sprint(compat.ChatTemplateKwargs); !strings.Contains(kwargs, "RS["+unit+"]") {
+		t.Errorf("chatTemplateKwargs = %q, want its sort to hold the unit", kwargs)
 	}
 	// A provider is named by the member name models.json gives it, and its compat reaches its models.
 	second := registry.GetProviderModelDataByID("PV["+unit+"]", "m2")
 	if second == nil {
 		t.Fatal("no model under the provider name models.json gives")
 	}
-	if second.ProviderMeta.Compat == nil || !strings.Contains(fmt.Sprint(second.ProviderMeta.Compat.OpenRouterRouting), "PS["+unit+"]") {
+	if second.ProviderMeta.Compat == nil || !strings.Contains(fmt.Sprint(second.ProviderMeta.Compat.ChatTemplateKwargs), "PS["+unit+"]") {
 		t.Errorf("the provider's compat = %+v, want its sort to hold the unit", second.ProviderMeta.Compat)
 	}
 	extra, ok := compat.Extra["X["+unit+"]"]

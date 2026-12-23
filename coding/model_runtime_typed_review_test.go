@@ -47,12 +47,12 @@ func typedModelIDs(models []ai.AnyModel) []string {
 func TestModelRuntimeExtensionImageComposesUnderItsProviderBaseURL(t *testing.T) {
 	services, _ := nativeCompatServices(t, `{"providers":{}}`, nil)
 	runtime := services.ModelRuntime()
-	image := &ai.ImageModel{ID: "proxy-image", Name: "Proxy image", API: ai.APIImagesOpenRouter, Input: []string{"text"}, Output: []string{"image"}}
+	image := &ai.ImageModel{ID: "proxy-image", Name: "Proxy image", API: ai.ImageAPI("test-images"), Input: []string{"text"}, Output: []string{"image"}}
 	if err := runtime.RegisterProvider("ext-images", ProviderConfigInput{BaseURL: "https://or-config.test/v1", APIKey: "extension-secret", Models: []ai.AnyModel{image}}); err != nil {
 		t.Fatal(err)
 	}
 	model, _ := runtime.GetModelOfType(ai.ModelTypeImage, "ext-images", image.ID).(*ai.ImageModel)
-	if model == nil || model.BaseURL != "https://or-config.test/v1" || model.API != ai.APIImagesOpenRouter {
+	if model == nil || model.BaseURL != "https://or-config.test/v1" || model.API != ai.ImageAPI("test-images") {
 		t.Fatalf("image model = %+v", model)
 	}
 }

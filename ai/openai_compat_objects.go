@@ -12,16 +12,14 @@ import (
 )
 
 // compatObjectMembers are the compat members whose value is an object that a catalog entry, models.json or an extension supplies and that
-// Pi hands on as it is: openRouterRouting is the request's provider member (openai-completions.ts:979-980), and buildChatTemplateValues
-// enumerates chatTemplateKwargs and chatTemplateArgs (:1033). JSON.stringify writes an object's members in the order its source listed
-// them, and a Go map has no order, so OpenAICompat keeps that order beside the maps (objectOrder), under the member's name as the path.
-var compatObjectMembers = [...]string{"openRouterRouting", "chatTemplateKwargs", "chatTemplateArgs"}
+// Pi hands on as it is: buildChatTemplateValues enumerates chatTemplateKwargs and chatTemplateArgs (:1033). JSON.stringify writes an object's
+// members in the order its source listed them, and a Go map has no order, so OpenAICompat keeps that order beside the maps (objectOrder),
+// under the member's name as the path.
+var compatObjectMembers = [...]string{"chatTemplateKwargs", "chatTemplateArgs"}
 
 // object is the value of one of compatObjectMembers.
 func (compat *OpenAICompat) object(member string) map[string]any {
 	switch member {
-	case "openRouterRouting":
-		return compat.OpenRouterRouting
 	case "chatTemplateKwargs":
 		return compat.ChatTemplateKwargs
 	}
@@ -110,7 +108,7 @@ type oaiQwenChatTemplateKwargs struct {
 }
 
 // MergeOpenAICompat merges two compats, a setting of override replacing base's, and returns nil when both are nil. It is Pi's mergeCompat
-// (provider-composer.ts:124-146): `{ ...base, ...override }`, with openRouterRouting, vercelGatewayRouting, chatTemplateKwargs and
+// (provider-composer.ts:124-146): `{ ...base, ...override }`, with vercelGatewayRouting, chatTemplateKwargs and
 // chatTemplateArgs merged member by member (`{ ...base.x, ...override.x }`). A spread keeps base's members in base's order, an overridden
 // member in its place, and puts override's new members after them in override's order; the merged compat records that order with the values.
 func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
@@ -185,7 +183,6 @@ func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
 	if ovr.SupportsStrictMode != nil {
 		merged.SupportsStrictMode = ovr.SupportsStrictMode
 	}
-	merged.OpenRouterRouting = mergeCompatObject(&merged.objectOrder, "openRouterRouting", base, ovr)
 	merged.ChatTemplateKwargs = mergeCompatObject(&merged.objectOrder, "chatTemplateKwargs", base, ovr)
 	if ovr.VLLMPriority != nil {
 		merged.VLLMPriority = ovr.VLLMPriority
