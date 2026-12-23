@@ -10,6 +10,12 @@ PIG_BIN ?= $(HOME)/.local/bin/pig
 # measures a whole package in one process (about 800 s here).
 GO_TEST_TIMEOUT ?= 30m
 
+# Timing gates (internal/testenv.TimingGate) are report-only by default: a
+# full parallel run loads the machine and collapses timing ratios, so only
+# the dedicated quiet perf run blocks on them. Export
+# PIG_PERF_TIMING_REPORT_ONLY=0 (or any value other than 1) to block.
+PIG_PERF_TIMING_REPORT_ONLY ?= 1
+
 # Every build tag that compiles a built-in out of the binary, as a Piglet
 # Binary's strip list does. `make vet-stripped` proves those paths still compile.
 PIG_STRIP_TAGS := $(shell grep -rhoE '^//go:build .*' --include='*.go' . 2>/dev/null \
@@ -39,8 +45,8 @@ clean: ## Remove bin/ and tmp/
 
 ##@ Check
 
-test: ## Run every package's tests
-	go test -timeout $(GO_TEST_TIMEOUT) ./...
+test: ## Run every package's tests (timing gates report-only by default)
+	PIG_PERF_TIMING_REPORT_ONLY=$(PIG_PERF_TIMING_REPORT_ONLY) go test -timeout $(GO_TEST_TIMEOUT) ./...
 
 vet: ## Run go vet over every package
 	go vet ./...

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 // referenceSSELines is the splitter before it kept a scan offset: it searches the whole buffer for a line ending on every call.
@@ -99,9 +101,7 @@ func TestSSELineSplitterDoesNotRescanALongLineAfterEveryRead(t *testing.T) {
 	}
 	whole := best(len(line), newSSELineSplitter().split)
 	pieces := best(4<<10, newSSELineSplitter().split)
-	if pieces > 10*whole+60*time.Millisecond {
-		t.Fatalf("a 16 MB line in 4 KB reads takes %v, delivered at once %v", pieces, whole)
-	}
+	testenv.TimingGateFatal(t, pieces > 10*whole+60*time.Millisecond, "a 16 MB line in 4 KB reads takes %v, delivered at once %v", pieces, whole)
 }
 
 func BenchmarkSSELongLine(b *testing.B) {

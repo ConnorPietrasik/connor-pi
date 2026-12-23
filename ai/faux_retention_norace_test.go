@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 // fauxLongSession is the shape of the long-session row (bench long_session.py): each prompt is one user message and five model
@@ -109,7 +111,5 @@ func TestFauxEstimateCostDoesNotGrowWithHistoryBytes(t *testing.T) {
 	}
 	small, large := perCall(4<<10), perCall(40<<10)
 	t.Logf("per call: %v with 4 KiB reads, %v with 40 KiB reads", small, large)
-	if large > 3*small+200*time.Microsecond {
-		t.Fatalf("a call costs %v over 40 KiB reads and %v over 4 KiB reads: the estimate grows with the history's bytes", large, small)
-	}
+	testenv.TimingGateFatal(t, large > 3*small+200*time.Microsecond, "a call costs %v over 40 KiB reads and %v over 4 KiB reads: the estimate grows with the history's bytes", large, small)
 }

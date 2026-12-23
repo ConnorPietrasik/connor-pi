@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 type chunkedReader struct {
@@ -63,9 +65,7 @@ func TestSSEDecoderChunkBoundariesAndLargeEvents(t *testing.T) {
 		}
 		whole := run(len(stream))
 		pieces := run(4 << 10)
-		if pieces > 10*whole+60*time.Millisecond {
-			t.Fatalf("16 MiB SSE event in 4 KiB chunks took %v vs whole %v", pieces, whole)
-		}
+		testenv.TimingGateFatal(t, pieces > 10*whole+60*time.Millisecond, "16 MiB SSE event in 4 KiB chunks took %v vs whole %v", pieces, whole)
 	})
 
 	t.Run("sseFrameDecoder decodes 16 MiB event in 4 KiB chunks in linear time", func(t *testing.T) {
@@ -91,8 +91,6 @@ func TestSSEDecoderChunkBoundariesAndLargeEvents(t *testing.T) {
 		}
 		whole := run(len(stream))
 		pieces := run(4 << 10)
-		if pieces > 10*whole+60*time.Millisecond {
-			t.Fatalf("16 MiB Codex SSE event in 4 KiB chunks took %v vs whole %v", pieces, whole)
-		}
+		testenv.TimingGateFatal(t, pieces > 10*whole+60*time.Millisecond, "16 MiB Codex SSE event in 4 KiB chunks took %v vs whole %v", pieces, whole)
 	})
 }

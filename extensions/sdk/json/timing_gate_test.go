@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// timingGate is internal/testenv.TimingGate for this module, which cannot import the main module's internal packages: a test that fails on a measured timing calls it, and with PIG_PERF_TIMING_REPORT_ONLY=1 (pull-request CI) the failure is a GitHub Actions warning instead. testenv's TestTimingGatesAreListed keeps this copy's contract equal to the original.
+// timingGate is internal/testenv.TimingGate for this module, which cannot import the main module's internal packages: a test that fails on a measured timing calls it, and with PIG_PERF_TIMING_REPORT_ONLY=1 (pull-request CI) the failure is a GitHub Actions warning instead. The main module's testenv census covers the root module only, so this copy's contract is kept equal to the original by inspection.
 func timingGate(t testing.TB, failed bool, format string, args ...any) {
 	t.Helper()
 	if !failed {

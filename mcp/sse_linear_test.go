@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Pi-in-Go/PiG/internal/testenv"
 )
 
 type sseChunkReader struct {
@@ -46,9 +48,7 @@ func TestConsumeSSEStreamLargeEventAndLineLimit(t *testing.T) {
 		}
 		whole := run(len(stream))
 		pieces := run(4 << 10)
-		if pieces > 10*whole+60*time.Millisecond {
-			t.Fatalf("16 MiB MCP SSE event in 4 KiB chunks took %v vs whole %v", pieces, whole)
-		}
+		testenv.TimingGateFatal(t, pieces > 10*whole+60*time.Millisecond, "16 MiB MCP SSE event in 4 KiB chunks took %v vs whole %v", pieces, whole)
 	})
 
 	t.Run("rejects an unterminated line exceeding MaxEventBytes", func(t *testing.T) {
