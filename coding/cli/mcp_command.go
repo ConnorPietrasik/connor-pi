@@ -45,13 +45,11 @@ func runMcpCommand(args []string) int {
 		AppName:       codingagent.AppName,
 		ConfigDirName: codingagent.ConfigDirName(),
 		ProviderToken: providerToken,
-		OpenURL:       codingagent.OpenBrowser,
 		IsProjectTrusted: func(cwd string) (bool, error) {
 			decision, err := trust.Get(cwd)
 			return err == nil && decision != nil && *decision, err
 		},
-		Interactive: term.IsTerminal(int(os.Stdin.Fd())),
-		Color:       chalkColorLevel(environMap(os.Environ()), args, term.IsTerminal(int(os.Stdout.Fd()))) > 0,
+		Color: chalkColorLevel(environMap(os.Environ()), args, term.IsTerminal(int(os.Stdout.Fd()))) > 0,
 	})
 }
 

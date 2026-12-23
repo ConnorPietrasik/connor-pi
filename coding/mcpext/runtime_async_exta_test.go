@@ -57,7 +57,6 @@ func newGatedConnection(t *testing.T, gateFirst bool) *gatedConnection {
 			}
 			return &loggedTransport{Transport: createFakeTransport(servers, fakeTransportOptions{}), n: n, log: g.log}, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -152,32 +151,7 @@ func TestMCPReconnectWaitsForAnInFlightOpenThenReplacesItsClient(t *testing.T) {
 	})
 }
 
-// runtime.ts:306-316: signOut awaits an open in progress, then drops the client it produced and marks the server as needing sign-in.
-func TestMCPSignOutWaitsForAnInFlightOpenThenDropsItsClient(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		g := newGatedConnection(t, true)
-		go func() { _, _ = g.GetClient(context.Background()) }()
-		synctest.Wait()
-		signedOut := make(chan struct{})
-		go func() { g.SignOut(); close(signedOut) }()
-		synctest.Wait()
-		if isDone(signedOut) {
-			t.Fatal("SignOut returned while the open it must wait for was still running")
-		}
-		g.release()
-		synctest.Wait()
-		if !isDone(signedOut) {
-			t.Fatal("SignOut did not return after the open finished")
-		}
-		assertLog(t, g.log, "create 1", "close 1")
-		if state := g.State(); state != mcpext.StateNeedsAuth {
-			t.Fatalf("state = %v, want needs-auth", state)
-		}
-	})
-}
 
-// runtime.ts:445-454: close closes the client and then waits for the token refresh that is running (authProvider.settled), so a
-// rotated refresh token is saved before close returns.
 func TestMCPCloseClosesTheClientThenWaitsForTokenSettlement(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newGatedConnection(t, false)

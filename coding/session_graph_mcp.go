@@ -1,4 +1,4 @@
-// pig-specific: the function options of createMcpExtension (extensions/mcp/index.ts McpExtensionOptions: loadConfig, createTransport, credentials, openUrl, updateConfig) for an extension that passes the compiled-in MCP extension to a DefaultResourceLoader it constructs. Pi's options are functions of the caller; they stay in the caller's process and the host calls them over the wire that exists, the session graph callback (subprocess.RequestSessionGraphCallback), with JSON in and JSON out. No request kind is added.
+// pig-specific: the function options of createMcpExtension (extensions/mcp/index.ts McpExtensionOptions: loadConfig, createTransport, updateConfig) for an extension that passes the compiled-in MCP extension to a DefaultResourceLoader it constructs. Pi's options are functions of the caller; they stay in the caller's process and the host calls them over the wire that exists, the session graph callback (subprocess.RequestSessionGraphCallback), with JSON in and JSON out. No request kind is added.
 
 //go:build !pig_strip_mcp
 
@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"runtime"
 	"sync"
 	"sync/atomic"
 
@@ -21,10 +20,9 @@ import (
 	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
 	_ "github.com/Pi-in-Go/PiG/internal/tlsdistrust" // hardens http.DefaultClient, which the token fetch of an MCP auth provider uses (pig additive (D191))
 	"github.com/Pi-in-Go/PiG/mcp"
-	"github.com/Pi-in-Go/PiG/mcp/oauth"
 )
 
-// mcpFactory is createMcpExtension: the data options logPath and startupWaitMs, and the function options (loadConfig, createTransport, credentials, openUrl, updateConfig), which the extension names by callback id.
+// mcpFactory is createMcpExtension: the data options logPath and startupWaitMs, and the function options (loadConfig, createTransport, updateConfig), which the extension names by callback id.
 func (f graphExtensionFactory) mcpFactory(scope subprocess.SessionGraphScope, agentDir string) (extension.InlineExtension, error) {
 	var options struct {
 		LogPath       string   `json:"logPath"`
@@ -49,8 +47,6 @@ func (f graphExtensionFactory) mcpFactory(scope subprocess.SessionGraphScope, ag
 type graphMcpFunctions struct {
 	LoadConfig      string `json:"loadConfig"`
 	CreateTransport string `json:"createTransport"`
-	Credentials     string `json:"credentials"`
-	OpenURL         string `json:"openUrl"`
 	UpdateConfig    string `json:"updateConfig"`
 }
 
@@ -61,15 +57,6 @@ func (f graphMcpFunctions) apply(scope subprocess.SessionGraphScope, options *mc
 	}
 	if f.CreateTransport != "" {
 		options.CreateTransport = graphMcpTransportFactory(scope, f.CreateTransport)
-	}
-	if f.Credentials != "" {
-		options.Credentials = mcpext.NewMcpOAuthCredentialStoreOver(&graphMcpCredentials{scope: scope, id: f.Credentials})
-	}
-	if f.OpenURL != "" {
-		options.OpenURL = func(url string) {
-			//portlint:allow ctxbackground Pi's openUrl is a synchronous function of the sign-in flow and carries no signal
-			_, _ = scope.Callback(context.Background(), f.OpenURL, mustMarshalArgs(url))
-		}
 	}
 	if f.UpdateConfig != "" {
 		options.UpdateConfig = func(entry mcpext.McpServerEntry, patch mcpext.McpServerConfigPatch) error {
@@ -393,130 +380,6 @@ func (t *graphMcpTransport) Close() error {
 	}
 	if t.auth != "" {
 		t.scope.Remove(t.auth)
-	}
-	return err
-}
-
-// graphMcpCredentials is the credentials option: the extension's object serves forServer, tokens and remove, and a per-server store with load, save and a refresh lock, all behind one callback id taking `[op, ...]`.
-type graphMcpCredentials struct {
-	scope subprocess.SessionGraphScope
-	id    string
-}
-
-var _ mcpext.McpOAuthCredentials = (*graphMcpCredentials)(nil)
-
-func (c *graphMcpCredentials) call(ctx context.Context, args ...any) (json.RawMessage, error) {
-	return c.scope.Callback(ctx, c.id, mustMarshalArgs(args...))
-}
-
-// ForServer implements mcpext.McpOAuthCredentials.
-func (c *graphMcpCredentials) ForServer(name, serverURL string) (oauth.McpOAuthServerStore, error) {
-	//portlint:allow ctxbackground forServer is a synchronous function of Pi's credential store and carries no signal
-	raw, err := c.call(context.Background(), "forServer", name, serverURL)
-	if err != nil {
-		return nil, err
-	}
-	var made struct {
-		Store string `json:"store"`
-	}
-	if err := json.Unmarshal(raw, &made); err != nil || made.Store == "" {
-		return nil, errors.New("forServer answered no store")
-	}
-	store := &graphMcpServerStore{credentials: c, id: made.Store}
-	runtime.AddCleanup(store, func(release graphMcpStoreRelease) {
-		//portlint:allow golifetime the release of a collected store is one call that ends with the connection
-		go func() {
-			//portlint:allow ctxbackground the release of a collected store has no caller
-			_, _ = release.credentials.call(context.Background(), "release", release.id)
-		}()
-	}, graphMcpStoreRelease{credentials: c, id: made.Store})
-	return store, nil
-}
-
-// graphMcpStoreRelease is what the cleanup of a collected store needs; it holds no reference to the store.
-type graphMcpStoreRelease struct {
-	credentials *graphMcpCredentials
-	id          string
-}
-
-// Tokens implements mcpext.McpOAuthCredentials.
-func (c *graphMcpCredentials) Tokens(name, serverURL string) *oauth.OAuthTokens {
-	//portlint:allow ctxbackground tokens is a synchronous function of Pi's credential store and carries no signal
-	raw, err := c.call(context.Background(), "tokens", name, serverURL)
-	if err != nil {
-		return nil
-	}
-	var tokens *oauth.OAuthTokens
-	if len(raw) == 0 || json.Unmarshal(raw, &tokens) != nil {
-		return nil
-	}
-	return tokens
-}
-
-// Remove implements mcpext.McpOAuthCredentials.
-func (c *graphMcpCredentials) Remove(name, serverURL string) (bool, error) {
-	//portlint:allow ctxbackground remove is a synchronous function of Pi's credential store and carries no signal
-	raw, err := c.call(context.Background(), "remove", name, serverURL)
-	if err != nil {
-		return false, err
-	}
-	var removed bool
-	if err := json.Unmarshal(raw, &removed); err != nil {
-		return false, errors.New("remove answered something other than a boolean")
-	}
-	return removed, nil
-}
-
-type graphMcpServerStore struct {
-	credentials *graphMcpCredentials
-	id          string
-}
-
-var _ oauth.McpOAuthServerStore = (*graphMcpServerStore)(nil)
-
-// Load implements oauth.McpOAuthStateStore.
-func (s *graphMcpServerStore) Load(ctx context.Context) (*oauth.McpOAuthState, error) {
-	raw, err := s.credentials.call(ctx, "load", s.id)
-	if err != nil {
-		return nil, err
-	}
-	var state *oauth.McpOAuthState
-	if len(raw) == 0 {
-		return nil, nil
-	}
-	if err := json.Unmarshal(raw, &state); err != nil {
-		return nil, fmt.Errorf("load answered something other than a state: %w", err)
-	}
-	return state, nil
-}
-
-// Save implements oauth.McpOAuthStateStore.
-func (s *graphMcpServerStore) Save(ctx context.Context, state oauth.McpOAuthState) error {
-	_, err := s.credentials.call(ctx, "save", s.id, state)
-	return err
-}
-
-// WithRefreshLock implements oauth.McpOAuthServerStore. The extension's withRefreshLock function holds its lock while fn runs here: `lock` answers when it entered, and `unlock` lets it return with fn's outcome.
-func (s *graphMcpServerStore) WithRefreshLock(ctx context.Context, fn func(ctx context.Context) error) error {
-	raw, err := s.credentials.call(ctx, "lock", s.id)
-	if err != nil {
-		return err
-	}
-	var held struct {
-		Lock string `json:"lock"`
-	}
-	if err := json.Unmarshal(raw, &held); err != nil || held.Lock == "" {
-		return errors.New("lock answered no lock")
-	}
-	failure := ""
-	fnErr := fn(ctx)
-	if fnErr != nil {
-		failure = fnErr.Error()
-	}
-	//portlint:allow ctxmapping the lock is released whatever became of ctx: the extension's function waits for it
-	_, err = s.credentials.call(context.Background(), "unlock", s.id, held.Lock, failure, fnErr != nil)
-	if fnErr != nil {
-		return fnErr
 	}
 	return err
 }

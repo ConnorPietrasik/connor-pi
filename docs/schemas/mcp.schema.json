@@ -114,10 +114,6 @@
                   },
                   "description": "Sent with every request. Values may reference environment variables (${NAME}) or run a command (!cmd)."
                 },
-                "oauth": {
-                  "$ref": "#/$defs/McpOAuth",
-                  "description": "OAuth client settings for servers that do not support dynamic client registration."
-                },
                 "auth": {
                   "type": "object",
                   "properties": {
@@ -131,7 +127,7 @@
                     "provider"
                   ],
                   "additionalProperties": false,
-                  "description": "Send the credential of a pi provider instead of using OAuth. Allowed only in the user-level mcp.json, and requires an https url except on loopback hosts, since the credential is sent to url."
+                  "description": "Send the credential of a pi provider. Allowed only in the user-level mcp.json, and requires an https url except on loopback hosts, since the credential is sent to url."
                 },
                 "description": {
                   "type": "string",
@@ -245,62 +241,6 @@
           "description": "Alias for \"codemode\"."
         }
       ]
-    },
-    "McpOAuth": {
-      "type": "object",
-      "properties": {
-        "clientId": {
-          "type": "string",
-          "description": "Pre-registered client id. Without it, the application registers a client with the authorization server."
-        },
-        "clientSecret": {
-          "type": "string",
-          "description": "May reference environment variables (${NAME}) or run a command (!cmd)."
-        },
-        "callbackPort": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 65535,
-          "description": "Port of the loopback callback server, for clients registered with a fixed redirect URI. Without callbackUrl, the redirect URI is http://127.0.0.1:<port>/callback."
-        },
-        "callbackUrl": {
-          "type": "string",
-          "pattern": "^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?(/[^?#]*)?$",
-          "description": "Redirect URI registered for clientId: an http URI on localhost, 127.0.0.1, or [::1] without query or fragment. Without a port, the callback server listens on callbackPort or a free port, which is added to the URI; when both name a port, they must match."
-        },
-        "scope": {
-          "type": "string",
-          "description": "Scopes to request, separated by spaces. Default: the scopes the server advertises."
-        },
-        "clientName": {
-          "type": "string",
-          "pattern": "\\S",
-          "description": "client_name sent with dynamic client registration, for servers that only accept known clients. Default: pi."
-        },
-        "clientRegistration": {
-          "anyOf": [
-            {
-              "const": "auto",
-              "description": "The application's Client ID Metadata Document when the authorization server supports them for public clients, otherwise dynamic client registration (default)."
-            },
-            {
-              "const": "dcr",
-              "description": "Always dynamic client registration."
-            },
-            {
-              "const": "cimd",
-              "description": "Always the Client ID Metadata Document; sign-in fails without support. Cannot be combined with clientId or clientName."
-            }
-          ],
-          "description": "How pi identifies itself without clientId. auto (default): pi's Client ID Metadata Document on pi.dev when the authorization server supports it, otherwise dynamic client registration; with clientName or a callbackUrl other than /callback on localhost or 127.0.0.1, always dynamic client registration. dcr: always dynamic client registration. cimd: always the document; cannot be combined with clientId or clientName, and callbackUrl must be /callback on localhost or 127.0.0.1."
-        },
-        "authServerMetadataUrl": {
-          "type": "string",
-          "pattern": "^(https://\\S|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])([:/]|$))",
-          "description": "Authorization server metadata document (RFC 8414 or OpenID Connect discovery) to use instead of discovery through the server, for servers that advertise a wrong authorization server or none. The document is trusted as configured. Must use https, except on loopback hosts."
-        }
-      },
-      "additionalProperties": false
     }
   }
 }

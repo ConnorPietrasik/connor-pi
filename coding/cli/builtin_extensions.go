@@ -17,7 +17,7 @@ func nativeBuiltInExtensions(settings *codingagent.SettingsManager) []extension.
 		// The package-initialization list (builtInExtensions) is built before main can report an unresolvable home directory; it is the name list, and the session's list is built from the session's settings.
 		agentDir = dir
 	}
-	options.ConfigureMcp(agentDir, codingagent.ConfigDirName(), codingagent.OpenBrowser, codingagent.CopyToClipboard)
+	options.ConfigureMcp(agentDir, codingagent.ConfigDirName())
 	var inline []extension.InlineExtension
 	for _, entry := range builtin.All(options) {
 		inline = append(inline, extension.NamedInlineExtension{Name: entry.Name, Factory: entry.Factory, Replaceable: entry.Replaceable, Builtin: true})

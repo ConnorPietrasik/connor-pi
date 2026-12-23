@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,7 +16,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/mcpext"
 	"github.com/Pi-in-Go/PiG/mcp"
 	"github.com/Pi-in-Go/PiG/mcp/mcptest"
-	"github.com/Pi-in-Go/PiG/mcp/oauth"
 )
 
 // Not upstream tests: regression guards for the Go realization.
@@ -36,7 +34,6 @@ func TestSessionShutdownReturnsWhileAServerIsStillConnecting(t *testing.T) {
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     filepath.Join(t.TempDir(), "mcp.log"),
 	})
 	ctx := eventContext(t.TempDir(), &notifications{})
@@ -116,42 +113,6 @@ func TestFormatMcpLogMessageHandlesNonObjectParams(t *testing.T) {
 		if got := mcpext.FormatMcpLogMessage("s", json.RawMessage(raw), now); got != want {
 			t.Errorf("format(%s) = %q, want %q", raw, got, want)
 		}
-	}
-}
-
-// syncBrowser follows the authorization redirect inside ShowAuthorizationURL, so
-// the callback arrives before the sign-in goes on to wait for it.
-type syncBrowser struct{ t *testing.T }
-
-func (b syncBrowser) ShowAuthorizationURL(u oauth.URL) {
-	response, err := http.Get(u.String())
-	if err != nil {
-		b.t.Error(err)
-		return
-	}
-	_ = response.Body.Close()
-}
-
-func (syncBrowser) PromptForRedirectURL(ctx context.Context) (string, error) {
-	<-ctx.Done()
-	return "", nil
-}
-
-// A browser can reach the loopback callback before the sign-in waits for it, so
-// the wait must be registered before the URL is shown.
-func TestSignInRegistersTheCallbackWaitBeforeShowingTheAuthorizationURL(t *testing.T) {
-	server := startOAuthMcpServer(t)
-	store, err := mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, "").ForServer("test", server.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	if err := mcpext.SignInMcpServer(ctx, mcpext.SignInOptions{ServerURL: server.URL, Store: store, Prompt: syncBrowser{t}}); err != nil {
-		t.Fatal(err)
-	}
-	if entries := server.logEntries(); !slices.Contains(entries, "token code") {
-		t.Fatalf("log = %v", entries)
 	}
 }
 
@@ -241,7 +202,6 @@ func TestStartupProblemsReportPanicShowsAsLoadFailure(t *testing.T) {
 		CreateTransport: func(mcpext.McpServerEntry, string, mcp.AuthProvider) (mcp.Transport, error) {
 			return nil, errors.New("no transport")
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	})
 	t.Cleanup(ext.SessionShutdown)

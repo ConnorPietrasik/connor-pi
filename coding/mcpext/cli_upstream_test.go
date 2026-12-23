@@ -190,21 +190,6 @@ func TestMcpCommandPrintsJSONForScripts(t *testing.T) {
 	}
 }
 
-func TestMcpCommandRejectsUnknownServersAndServersWithoutOAuthForLoginAndLogout(t *testing.T) {
-	// mcp-command.test.ts:83
-	servers := commandServers()
-	login := runMcp(t, []string{"login", "nope"}, servers, "")
-	if login.exitCode != 1 || login.output != `No MCP server named "nope". Configured: fixture, broken, parked.` {
-		t.Fatalf("login nope = %d %q", login.exitCode, login.output)
-	}
-	logout := runMcp(t, []string{"logout", "fixture"}, servers, "")
-	if logout.exitCode != 1 || logout.output != `MCP server "fixture" does not use OAuth. Only HTTP servers without an Authorization header do.` {
-		t.Fatalf("logout fixture = %d %q", logout.exitCode, logout.output)
-	}
-	if frobnicate := runMcp(t, []string{"frobnicate"}, servers, ""); frobnicate.exitCode != 1 {
-		t.Fatalf("frobnicate exit code = %d", frobnicate.exitCode)
-	}
-}
 
 func TestMcpCommandAddsStdioServersAndPassesOptionsAfterTheCommandThrough(t *testing.T) {
 	// mcp-command.test.ts:98
@@ -261,22 +246,10 @@ func TestMcpCommandAddsHTTPServersAndKeepsOtherContentOfTheFile(t *testing.T) {
 		t.Fatalf("config = %#v, want %#v", got, want)
 	}
 
-	oauth := runMcp(t, []string{"add", "sentry", "--url", "https://mcp.sentry.dev/mcp", "--oauth-client-id", "pi", "--oauth-client-name", "Claude Code"}, nil, result.agentDir)
-	mustContain(t, oauth.output, "If it requires sign-in: pig mcp login sentry")
-	sentry := readMcpConfig(t, configPath)["mcpServers"].(map[string]any)["sentry"].(map[string]any)
-	if sentry["url"] != "https://mcp.sentry.dev/mcp" || !reflect.DeepEqual(sentry["oauth"], map[string]any{"clientId": "pi", "clientName": "Claude Code"}) {
-		t.Fatalf("sentry = %#v", sentry)
-	}
-
-	// Pi 908aa7b7: --oauth-client-registration sets oauth.clientRegistration.
-	runMcp(t, []string{"add", "linear", "--url", "https://mcp.linear.app/mcp", "--oauth-client-registration", "dcr"}, nil, result.agentDir)
-	linear := readMcpConfig(t, configPath)["mcpServers"].(map[string]any)["linear"].(map[string]any)
-	if linear["url"] != "https://mcp.linear.app/mcp" || !reflect.DeepEqual(linear["oauth"], map[string]any{"clientRegistration": "dcr"}) {
-		t.Fatalf("linear = %#v", linear)
-	}
-}
 
 // cli.ts add writes the value validateMcpServerConfig returns (addMcpServerConfig(path, name, validated)), a copy with exposure aliases resolved (mcp-servers.ts resolveExposureAliases), so `--exposure codemode-deferred` is saved as `deferred` in its place among the members.
+}
+
 func TestMcpCommandAddSavesTheResolvedExposureAlias(t *testing.T) {
 	added := runMcp(t, []string{"add", "docs", "--url", "https://example.com/mcp", "--exposure", "codemode-deferred", "--description", "Docs"}, nil, "")
 	if added.exitCode != 0 {

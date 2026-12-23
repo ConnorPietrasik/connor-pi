@@ -29,7 +29,7 @@ func forbidden(deps []string) []string {
 
 // The MCP client itself is fully headless: no terminal UI and no word-segmentation dictionaries.
 func TestMcpClientLinksNoTerminalUI(t *testing.T) {
-	if bad := forbidden(goList(t, `{{join .Deps "\n"}}`, modulePath+"mcp", modulePath+"mcp/oauth")); len(bad) > 0 {
+	if bad := forbidden(goList(t, `{{join .Deps "\n"}}`, modulePath+"mcp")); len(bad) > 0 {
 		t.Fatalf("package mcp links the terminal UI: %v", bad)
 	}
 }

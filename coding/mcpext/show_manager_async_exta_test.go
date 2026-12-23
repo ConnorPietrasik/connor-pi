@@ -61,7 +61,7 @@ func (u *showManagerUI) Custom(ctx context.Context, factory extension.CustomFact
 func TestShowManagerNotifiesTheFailureBeforeEndingTheView(t *testing.T) {
 	log := &orderLog{}
 	events := mcpext.EventContext{Notify: func(message, level string) { log.add("notify " + level + ": " + message) }}
-	err := mcptui.ShowManager(context.Background(), &showManagerUI{log: log}, events, nil, func(mcpext.McpUi) error {
+	err := mcptui.ShowManager(context.Background(), &showManagerUI{log: log}, events, func(mcpext.McpUi) error {
 		log.add("manage")
 		return errors.New("boom")
 	})
@@ -84,7 +84,7 @@ func TestShowManagerNotifiesTheFailureBeforeEndingTheView(t *testing.T) {
 func TestShowManagerEndsTheViewWithoutANoticeWhenManageSucceeds(t *testing.T) {
 	log := &orderLog{}
 	events := mcpext.EventContext{Notify: func(message, level string) { log.add("notify " + message) }}
-	if err := mcptui.ShowManager(context.Background(), &showManagerUI{log: log}, events, nil, func(mcpext.McpUi) error { return nil }); err != nil {
+	if err := mcptui.ShowManager(context.Background(), &showManagerUI{log: log}, events, func(mcpext.McpUi) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if got := log.snapshot(); len(got) != 1 || got[0] != "done" {
@@ -105,7 +105,7 @@ func TestShowManagerJoinsTheManageGoroutineWhenCustomReturnsEarly(t *testing.T) 
 		started := make(chan struct{})
 		returned := make(chan error, 1)
 		go func() {
-			returned <- mcptui.ShowManager(ctx, &showManagerUI{log: log}, events, nil, func(mcpext.McpUi) error {
+			returned <- mcptui.ShowManager(ctx, &showManagerUI{log: log}, events, func(mcpext.McpUi) error {
 				close(started)
 				<-release
 				return errors.New("late")

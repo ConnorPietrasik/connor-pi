@@ -30,7 +30,6 @@ func TestConnectionNeverReusesAStdioServerThatDied(t *testing.T) {
 			}
 			return transport, err
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})
 	if err != nil {
 		t.Fatal(err)

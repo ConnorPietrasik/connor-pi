@@ -51,17 +51,6 @@ func TestSettingsStorageLockPanicIsTheCallsError(t *testing.T) {
 	}
 }
 
-type panickingMcpStore struct{ McpOAuthServerStore }
-
-func (panickingMcpStore) WithRefreshLock(func() error) error { panic("lock boom") }
-
-func TestMcpRefreshLockPanicIsTheCallsError(t *testing.T) {
-	shim := &mcpCredentialsShim{}
-	if _, err := shim.lock("store", panickingMcpStore{}); err == nil || !strings.Contains(err.Error(), "panicked: lock boom") {
-		t.Fatalf("lock error = %v, want the store's panic", err)
-	}
-}
-
 // A component whose HandleInput panics: the host waits for ui.editor.inputDone after every key and has no deadline, so the SDK sends it however the call
 // ended, and the keys after it still reach the component.
 type panickingInput struct {

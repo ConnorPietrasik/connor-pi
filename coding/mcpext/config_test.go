@@ -141,51 +141,12 @@ func TestMCPConfigValidatesExposureAndReadsAutoEnableCodemodeWithProjectPreceden
 	}
 }
 
-func TestMCPConfigValidatesTheOAuthCallbackURLScopeAndClientName(t *testing.T) {
-	paths := setupConfig(t, `{"mcpServers":{
-		"ok":{"url":"https://a.example/mcp","oauth":{"callbackUrl":"http://localhost:8080/callback","scope":"a b"}},
-		"ipv6":{"url":"https://a.example/mcp","oauth":{"callbackUrl":"http://[::1]/cb","callbackPort":9000}},
-		"same":{"url":"https://a.example/mcp","oauth":{"callbackUrl":"http://127.0.0.1:2/cb","callbackPort":2}},
-		"remote":{"url":"https://a.example/mcp","oauth":{"callbackUrl":"https://example.com/callback"}},
-		"both":{"url":"https://a.example/mcp","oauth":{"callbackUrl":"http://127.0.0.1:1/cb","callbackPort":2}},
-		"scope":{"url":"https://a.example/mcp","oauth":{"scope":["a"]}},
-		"named":{"url":"https://a.example/mcp","oauth":{"clientName":"Claude Code"}},
-		"unnamed":{"url":"https://a.example/mcp","oauth":{"clientName":" "}},
-		"metadata":{"url":"https://a.example/mcp","oauth":{"authServerMetadataUrl":"https://idp.example/m"}},
-		"plainMetadata":{"url":"https://a.example/mcp","oauth":{"authServerMetadataUrl":"http://idp.example/m"}},
-		"cimd":{"url":"https://a.example/mcp","oauth":{"clientRegistration":"cimd","callbackUrl":"http://localhost/callback"}},
-		"auto":{"url":"https://a.example/mcp","oauth":{"clientRegistration":"auto","clientName":"x"}},
-		"badRegistration":{"url":"https://a.example/mcp","oauth":{"clientRegistration":"oidc"}},
-		"cimdClient":{"url":"https://a.example/mcp","oauth":{"clientRegistration":"cimd","clientId":"x"}},
-		"cimdPath":{"url":"https://a.example/mcp","oauth":{"clientRegistration":"cimd","callbackUrl":"http://127.0.0.1/cb"}},
-		"cimdDots":{"url":"https://a.example/mcp","oauth":{"clientRegistration":"cimd","callbackUrl":"http://127.0.0.1/a/../callback"}},
-		"cimdIPv6":{"url":"https://a.example/mcp","oauth":{"clientRegistration":"cimd","callbackUrl":"http://[::1]/callback"}}
-	}}`, `{}`)
+
+func TestMCPConfigRejectsOAuthBlocks(t *testing.T) {
+	paths := setupConfig(t, `{"mcpServers":{"docs":{"url":"https://a.example/mcp","oauth":{"clientId":"x"}}}}`, `{}`)
 	loaded := mcpext.LoadMcpConfig(withTrust(paths, false))
-	var names []string
-	for _, s := range loaded.Servers {
-		names = append(names, s.Name)
-	}
-	// cimdDots and cimdIPv6 are PiG additions: `new URL()` removes dot segments, and IPv6 loopback is rejected.
-	jsonEqual(t, names, `["ok","ipv6","same","named","metadata","cimd","auto","cimdDots"]`)
-	wants := []string{
-		`server "remote": oauth.callbackUrl must be an http URI on localhost`,
-		`server "both": oauth.callbackUrl and oauth.callbackPort name different ports`,
-		`server "scope": oauth.scope must be a string`,
-		`server "unnamed": oauth.clientName must be a non-empty string`,
-		`server "plainMetadata": oauth.authServerMetadataUrl must be an https URL`,
-		`server "badRegistration": oauth.clientRegistration must be "auto", "dcr", or "cimd"`,
-		`server "cimdClient": oauth.clientRegistration "cimd" cannot be combined`,
-		`server "cimdPath": oauth.clientRegistration "cimd" requires oauth.callbackUrl`,
-		`server "cimdIPv6": oauth.clientRegistration "cimd" requires oauth.callbackUrl`,
-	}
-	if len(loaded.Errors) != len(wants) {
-		t.Fatalf("errors = %q", loaded.Errors)
-	}
-	for i, want := range wants {
-		if !strings.Contains(loaded.Errors[i], want) {
-			t.Errorf("errors[%d] = %q, want it to contain %q", i, loaded.Errors[i], want)
-		}
+	if len(loaded.Servers) != 0 || len(loaded.Errors) != 1 || !strings.Contains(loaded.Errors[0], `server "docs": oauth is not supported`) {
+		t.Fatalf("servers = %v, errors = %q", loaded.Servers, loaded.Errors)
 	}
 }
 

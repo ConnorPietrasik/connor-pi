@@ -7,7 +7,7 @@ import (
 )
 
 // Ports packages/mcp/src/config.ts (Pi 76c040a2a). The implementation lives in internal/mcpshared, because coding/extension validates server
-// entries and names namespaces in a pig_strip_mcp build, which links neither this package nor mcp/oauth.
+// entries and names namespaces in a pig_strip_mcp build, which links neither this package.
 
 // Aliases of the validation types in internal/mcpshared.
 type (

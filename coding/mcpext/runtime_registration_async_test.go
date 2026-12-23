@@ -43,7 +43,6 @@ func newRegistrationRig(t *testing.T) *registrationRig {
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	})
 	t.Cleanup(rig.ext.SessionShutdown)

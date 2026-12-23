@@ -1,7 +1,6 @@
 package mcpext
 
-// Ports the `/mcp` command of packages/coding-agent/src/extensions/mcp/index.ts (registerCommand "mcp", pickServer,
-// loginCommand, MCP_USAGE).
+// Ports the `/mcp` command of packages/coding-agent/src/extensions/mcp/index.ts (registerCommand "mcp", pickServer).
 
 import (
 	"context"
@@ -11,12 +10,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
-	"github.com/Pi-in-Go/PiG/mcp/oauth"
 )
 
 // McpUsage is MCP_USAGE.
 // upstream: packages/coding-agent/src/extensions/mcp/index.ts:160
-const McpUsage = "Usage: /mcp, /mcp login [server], /mcp logout [server], /mcp reconnect [server]"
+const McpUsage = "Usage: /mcp, /mcp reconnect [server]"
 
 // CommandContext is the part of ExtensionCommandContext the `/mcp` handler uses.
 type CommandContext struct {
@@ -45,17 +43,14 @@ func (e *Extension) CompleteCommand(prefix string) []extension.AutocompleteItem 
 	if len(words) > 2 {
 		return nil
 	}
-	action := words[0]
 	if len(words) == 1 {
 		var items []extension.AutocompleteItem
-		for _, item := range []string{"login", "logout", "reconnect"} {
-			if strings.HasPrefix(item, action) {
-				items = append(items, extension.AutocompleteItem{Value: item + " ", Label: item})
-			}
+		if strings.HasPrefix("reconnect", words[0]) {
+			items = append(items, extension.AutocompleteItem{Value: "reconnect ", Label: "reconnect"})
 		}
 		return items
 	}
-	if action != "login" && action != "logout" && action != "reconnect" {
+	if words[0] != "reconnect" {
 		return nil
 	}
 	name := words[1]
@@ -64,27 +59,14 @@ func (e *Extension) CompleteCommand(prefix string) []extension.AutocompleteItem 
 	e.mu.Unlock()
 	var items []extension.AutocompleteItem
 	for _, s := range servers {
-		eligible := e.usesOAuth(s)
-		if action == "reconnect" {
-			eligible = e.hasConnection(s)
-		}
-		if !eligible || !strings.HasPrefix(s.entry.Name, name) {
+		if !e.hasConnection(s) || !strings.HasPrefix(s.entry.Name, name) {
 			continue
 		}
 		items = append(items, extension.AutocompleteItem{
-			Value: action + " " + s.entry.Name, Label: s.entry.Name, Description: describeState(s, true),
+			Value: "reconnect " + s.entry.Name, Label: s.entry.Name, Description: describeState(s, true),
 		})
 	}
 	return items
-}
-
-// usesOAuth reports whether the server has a connection that signs in with OAuth.
-// upstream: packages/coding-agent/src/extensions/mcp/index.ts:758
-func (e *Extension) usesOAuth(s *server) bool {
-	e.mu.Lock()
-	connection := s.connection.Load()
-	e.mu.Unlock()
-	return connection != nil && connection.OAuthURL() != ""
 }
 
 func (e *Extension) hasConnection(s *server) bool {
@@ -108,14 +90,6 @@ type pick struct {
 	eligible  func(*server) bool
 	preferred func(*server) bool
 	none      string
-}
-
-func (e *Extension) oauthPick() pick {
-	return pick{
-		eligible:  e.usesOAuth,
-		preferred: func(s *server) bool { return e.connectionState(s) == StateNeedsAuth },
-		none:      "No enabled MCP server uses OAuth. Only HTTP servers without an Authorization header do.",
-	}
 }
 
 // pickServer resolves the server for a subcommand, asking when the name is omitted and ambiguous.
@@ -166,8 +140,7 @@ func (e *Extension) pickServer(ctx context.Context, name string, c CommandContex
 	return nil
 }
 
-// RunCommand is the handler of `/mcp`. It returns what upstream's handler throws: a manager view that could not be
-// shown and a sign-out whose credentials could not be removed. The runner reports it as a command error.
+// RunCommand is the handler of `/mcp`.
 // upstream: packages/coding-agent/src/extensions/mcp/index.ts:925-977
 func (e *Extension) RunCommand(ctx context.Context, args string, c CommandContext) error {
 	words := strings.FieldsFunc(args, isJSWhitespace)
@@ -190,24 +163,6 @@ func (e *Extension) RunCommand(ctx context.Context, args string, c CommandContex
 		name = words[1]
 	}
 	switch action {
-	case "login":
-		if s := e.pickServer(ctx, name, c, e.oauthPick()); s != nil {
-			return e.loginCommand(ctx, s, c)
-		}
-	case "logout":
-		s := e.pickServer(ctx, name, c, e.oauthPick())
-		if s == nil {
-			return nil
-		}
-		removed, err := e.SignOut(s.entry.Name)
-		switch {
-		case err != nil:
-			return err
-		case removed:
-			c.notify(fmt.Sprintf(`Signed out of MCP server "%s".`, s.entry.Name), "info")
-		default:
-			c.notify(fmt.Sprintf(`No stored credentials for MCP server "%s".`, s.entry.Name), "info")
-		}
 	case "reconnect":
 		s := e.pickServer(ctx, name, c, pick{
 			eligible: e.hasConnection,
@@ -230,79 +185,4 @@ func (e *Extension) RunCommand(ctx context.Context, args string, c CommandContex
 		c.notify(McpUsage, "warning")
 	}
 	return nil
-}
-
-// loginCommand signs in to a server. The terminal UI uses the manager view's sign-in screen, which shows the URL with
-// a copy key; other modes show the URL as a notice and ask for the redirect URL in an input. It returns what
-// upstream's handler throws: a manager view that could not be shown.
-// upstream: packages/coding-agent/src/extensions/mcp/index.ts:loginCommand (1.0.1)
-func (e *Extension) loginCommand(ctx context.Context, s *server, c CommandContext) error {
-	name := s.entry.Name
-	if !c.HasUI {
-		c.notify(fmt.Sprintf(`Signing in to MCP server "%s" requires interactive mode.`, name), "error")
-		return nil
-	}
-	e.mu.Lock()
-	session := e.session
-	e.mu.Unlock()
-	var failure string
-	if c.Mode == extension.ModeTUI && c.ShowManager != nil {
-		if err := c.ShowManager(ctx, func(ui McpUi) error {
-			failure = e.signInWithUI(ctx, ui, name)
-			return nil
-		}); err != nil {
-			return err
-		}
-	} else {
-		failure = e.SignIn(ctx, name, &commandSignIn{e: e, ctx: c, name: name})
-	}
-	// The session ended meanwhile, which cancelled the sign-in and made the context stale.
-	if session.Err() != nil {
-		return nil
-	}
-	if failure != "" {
-		level := "error"
-		if failure == "Sign-in cancelled." {
-			level = "info"
-		}
-		c.notify(failure, level)
-		return nil
-	}
-	e.EnsureDiscoveryActive(c.EventContext)
-	e.mu.Lock()
-	connection := s.connection.Load()
-	e.mu.Unlock()
-	tools := 0
-	if connection != nil {
-		tools = len(connection.Tools())
-	}
-	c.notify(fmt.Sprintf(`Signed in to MCP server "%s" (%d tools).`, name, tools), "info")
-	return nil
-}
-
-type commandSignIn struct {
-	e    *Extension
-	ctx  CommandContext
-	name string
-}
-
-func (p *commandSignIn) ShowAuthorizationURL(u oauth.URL) {
-	href := u.Href()
-	p.ctx.notify(fmt.Sprintf("Sign in to MCP server \"%s\" in your browser:\n%s", p.name, href), "info")
-	p.e.openURL(href)
-}
-
-func (p *commandSignIn) PromptForRedirectURL(ctx context.Context) (string, error) {
-	if p.ctx.Input == nil {
-		return "", nil
-	}
-	value, _ := p.ctx.Input(ctx, fmt.Sprintf(`Waiting for sign-in to "%s". If the browser cannot reach this machine, paste the URL it was redirected to.`, p.name), "http://127.0.0.1:.../callback?code=...")
-	return value, nil
-}
-
-// openURL opens an authorization URL in the browser the host supplies.
-func (e *Extension) openURL(u string) {
-	if e.options.OpenURL != nil {
-		e.options.OpenURL(u)
-	}
 }

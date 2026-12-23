@@ -53,12 +53,6 @@ type commandHarness struct {
 // newCommandHarness starts a session with one fake server per name; a name starting with "stdio-" is a stdio server.
 func newCommandHarness(t *testing.T, names ...string) *commandHarness {
 	t.Helper()
-	return newCommandHarnessWithCredentials(t, &mcpext.InMemoryAuthStorageBackend{}, names...)
-}
-
-// newCommandHarnessWithCredentials is newCommandHarness with the credential store kept in backend.
-func newCommandHarnessWithCredentials(t *testing.T, backend mcpext.AuthStorageBackend, names ...string) *commandHarness {
-	t.Helper()
 	h := &commandHarness{notes: &leveledNotes{}}
 	host := newFakeHost()
 	host.registerBuiltin(mcpext.ToolSearchToolName, "builtin:tool-search")
@@ -84,7 +78,6 @@ func newCommandHarnessWithCredentials(t *testing.T, backend mcpext.AuthStorageBa
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(backend, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 		UpdateConfig: func(_ mcpext.McpServerEntry, patch mcpext.McpServerConfigPatch) error {
 			h.updates = append(h.updates, patch)
@@ -144,88 +137,26 @@ func TestMcpCommandWithoutArgumentsShowsTheManagerInTheTerminalUIAndTheStatusEls
 // index.ts:160,931-934,974: more than one argument, or an action that is not login, logout or reconnect, is a usage warning.
 func TestMcpCommandWarnsWithTheUsageForAnUnknownActionOrExtraArguments(t *testing.T) {
 	h := newCommandHarness(t, "docs")
-	if mcpext.McpUsage != "Usage: /mcp, /mcp login [server], /mcp logout [server], /mcp reconnect [server]" {
+	if mcpext.McpUsage != "Usage: /mcp, /mcp reconnect [server]" {
 		t.Fatalf("usage = %q", mcpext.McpUsage)
 	}
-	for _, args := range []string{"bogus", "login docs extra", "reconnect a b", "status"} {
+	for _, args := range []string{"bogus", "reconnect a b", "status"} {
 		expectNotes(t, h.run(t, args), leveledNote{mcpext.McpUsage, "warning"})
-	}
-}
-
-// index.ts:766-771: signing in outside interactive mode is an error, after the server is chosen.
-func TestMcpLoginNeedsInteractiveMode(t *testing.T) {
-	h := newCommandHarness(t, "docs")
-	expectNotes(t, h.run(t, "login docs"), leveledNote{`Signing in to MCP server "docs" requires interactive mode.`, "error"})
-}
-
-// index.ts loginCommand (1.0.1): in the terminal UI, `/mcp login` signs in on the manager view's sign-in screen, which
-// shows the URL with a copy key, instead of a notice with the URL; the outcome is reported after the view closes.
-func TestMcpLoginSignsInOnTheManagerSignInScreenInTheTerminalUI(t *testing.T) {
-	h := newCommandHarness(t, "docs")
-	h.ctx.Mode, h.ctx.HasUI = extension.ModeTUI, true
-	ui := &scriptedUI{}
-	h.ctx.ShowManager = func(_ context.Context, manage func(mcpext.McpUi) error) error {
-		h.managed++
-		return manage(ui)
-	}
-	notes := h.run(t, "login docs")
-	if h.err != nil || h.managed != 1 {
-		t.Fatalf("err = %v, manager views = %d, want the sign-in in one view", h.err, h.managed)
-	}
-	if len(ui.statuses) == 0 || ui.statuses[0] != [2]string{"Sign in to docs", "Contacting the authorization server…"} {
-		t.Fatalf("sign-in screen = %q", ui.statuses)
-	}
-	for _, note := range notes {
-		if strings.Contains(note.message, "in your browser") {
-			t.Fatalf("the URL was shown as a notice: %q", notes)
-		}
-	}
-	if len(notes) != 1 || notes[0].level != "error" {
-		t.Fatalf("notifications = %q, want the failed sign-in after the view closed", notes)
-	}
-
-	// A manager view that cannot be shown is the command's error, as upstream's showMcpManager throws.
-	failed := errors.New("no view")
-	h.ctx.ShowManager = func(context.Context, func(mcpext.McpUi) error) error { return failed }
-	expectNotes(t, h.run(t, "login docs"))
-	if !errors.Is(h.err, failed) {
-		t.Fatalf("command error = %v, want %v", h.err, failed)
 	}
 }
 
 // index.ts:236-244 pickServer: a name that matches no server, and a server that does not use OAuth.
 func TestMcpCommandNamesTheServerItCannotUse(t *testing.T) {
 	h := newCommandHarness(t, "docs", "stdio-tool")
-	expectNotes(t, h.run(t, "logout missing"), leveledNote{`No MCP server named "missing".`, "error"})
-	expectNotes(t, h.run(t, "login stdio-tool"),
-		leveledNote{"No enabled MCP server uses OAuth. Only HTTP servers without an Authorization header do.", "error"})
 	expectNotes(t, h.run(t, "reconnect missing"), leveledNote{`No MCP server named "missing".`, "error"})
 }
-
-// index.ts:733-744: with no name, no eligible server is an info notice.
 func TestMcpCommandWithoutAServerToPickSaysSo(t *testing.T) {
-	h := newCommandHarness(t, "stdio-tool")
-	expectNotes(t, h.run(t, "logout"),
-		leveledNote{"No enabled MCP server uses OAuth. Only HTTP servers without an Authorization header do.", "info"})
-	h = newCommandHarness(t)
+	h := newCommandHarness(t)
 	expectNotes(t, h.run(t, "reconnect"), leveledNote{"No enabled MCP server to reconnect.", "info"})
 	if len(h.asked) != 0 {
 		t.Fatalf("asked %v", h.asked)
 	}
 }
-
-// index.ts:747: logout of an OAuth server without stored credentials.
-func TestMcpLogoutWithoutStoredCredentials(t *testing.T) {
-	h := newCommandHarness(t, "docs")
-	expectNotes(t, h.run(t, "logout docs"), leveledNote{`No stored credentials for MCP server "docs".`, "info"})
-	// A single eligible server needs no question.
-	expectNotes(t, h.run(t, "logout"), leveledNote{`No stored credentials for MCP server "docs".`, "info"})
-	if len(h.asked) != 0 {
-		t.Fatalf("asked %v", h.asked)
-	}
-}
-
-// index.ts:951-969: reconnect names the state the server ended in, and activates discovery.
 func TestMcpReconnectReportsTheStateOfTheServer(t *testing.T) {
 	h := newCommandHarness(t, "docs")
 	expectNotes(t, h.run(t, "reconnect docs"), leveledNote{`Reconnected to MCP server "docs" (connected · 3 tools).`, "info"})
@@ -262,17 +193,15 @@ func TestMcpCommandCompletions(t *testing.T) {
 		prefix string
 		want   []string
 	}{
-		{"", []string{"login |login|", "logout |logout|", "reconnect |reconnect|"}},
-		{"  lo", []string{"login |login|", "logout |logout|"}},
+		{"", []string{"reconnect |reconnect|"}},
+		{"  lo", nil},
 		{"re", []string{"reconnect |reconnect|"}},
 		{"x", nil},
 		// The server is being typed: only servers that fit the action.
-		{"login ", []string{"login docs|docs|connected · 3 tools"}},
 		{"reconnect ", []string{"reconnect docs|docs|connected · 3 tools", "reconnect stdio-tool|stdio-tool|connected · 3 tools"}},
 		{"reconnect st", []string{"reconnect stdio-tool|stdio-tool|connected · 3 tools"}},
-		{"logout z", nil},
 		{"status ", nil},
-		{"login docs extra", nil},
+		{"reconnect docs extra", nil},
 	} {
 		if got := values(h.ext.CompleteCommand(tc.prefix)); !slices.Equal(got, tc.want) {
 			t.Errorf("CompleteCommand(%q) = %q, want %q", tc.prefix, got, tc.want)
@@ -288,14 +217,14 @@ func TestMcpFactoryRegistersTheCommand(t *testing.T) {
 	if !ok {
 		t.Fatal("no /mcp command registered")
 	}
-	if command.Description != "Manage MCP servers: sign in, reconnect, enable or disable, and change exposure" {
+	if command.Description != "Manage MCP servers: reconnect, enable or disable, and change exposure" {
 		t.Fatalf("description = %q", command.Description)
 	}
 	if command.Handler == nil || command.GetArgumentCompletions == nil {
 		t.Fatal("handler or completions missing")
 	}
-	items, err := command.GetArgumentCompletions("lo")
-	if err != nil || len(items) != 2 || items[0].Value != "login " {
+	items, err := command.GetArgumentCompletions("re")
+	if err != nil || len(items) != 1 || items[0].Value != "reconnect " {
 		t.Fatalf("completions = %v, %v", items, err)
 	}
 }
@@ -336,25 +265,6 @@ func TestMcpReconnectPrefersTheOnlyServerThatFailed(t *testing.T) {
 }
 
 // failingCredentials is a credential store whose file cannot be read or written.
-type failingCredentials struct{}
-
-var errCredentials = errors.New("mcp-auth.json is unreadable")
-
-func (failingCredentials) WithLock(func(string, bool) (*string, error)) error { return errCredentials }
-
-// index.ts:465-471,943-950: signOut awaits the credential removal, so a removal that throws rejects the handler (the
-// runner reports it as a command error), prints no sign-out notice, and leaves the connection signed in.
-func TestMcpLogoutFailureIsTheCommandsError(t *testing.T) {
-	h := newCommandHarnessWithCredentials(t, failingCredentials{}, "docs")
-	expectNotes(t, h.run(t, "logout docs"))
-	if !errors.Is(h.err, errCredentials) {
-		t.Fatalf("command error = %v, want %v", h.err, errCredentials)
-	}
-	if items := h.ext.CompleteCommand("logout "); len(items) != 1 || items[0].Description != "connected · 3 tools" {
-		t.Fatalf("server after the failed logout = %+v, want it still connected", items)
-	}
-}
-
 // index.ts:928-929: a manager view that cannot be shown rejects the handler instead of becoming a notice.
 func TestMcpManagerThatCannotBeShownIsTheCommandsError(t *testing.T) {
 	h := newCommandHarness(t, "docs")
@@ -371,7 +281,7 @@ func TestMcpManagerThatCannotBeShownIsTheCommandsError(t *testing.T) {
 // character whose last UTF-8 byte is 0xA0 or 0x85 is still one word, and U+0085 is not a separator.
 func TestMcpCommandCompletionsSplitOnJavaScriptWhitespace(t *testing.T) {
 	h := newCommandHarness(t, "voilà", "a\u0085b")
-	for prefix, want := range map[string]string{"login voilà": "login voilà", "logout a\u0085b": "logout a\u0085b", "\uFEFFlogin vo": "login voilà"} {
+	for prefix, want := range map[string]string{"reconnect voilà": "reconnect voilà", "reconnect a\u0085b": "reconnect a\u0085b", "\uFEFFreconnect vo": "reconnect voilà"} {
 		items := h.ext.CompleteCommand(prefix)
 		if len(items) != 1 || items[0].Value != want {
 			t.Errorf("CompleteCommand(%q) = %+v, want one item %q", prefix, items, want)
@@ -456,7 +366,6 @@ func TestMcpToolCallPassesTheInputInItsMemberOrderToReachesTools(t *testing.T) {
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})(api)
 	t.Cleanup(ext.SessionShutdown)
 	ctx := extension.WithContext(t.Context(), extension.NewContext(t.TempDir(), nil, func() error { return nil }, extension.ContextActions{}))

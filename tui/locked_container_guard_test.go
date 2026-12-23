@@ -26,7 +26,6 @@ const guardTUIImport = "github.com/Pi-in-Go/PiG/tui"
 // lockedContainerExempt names, with the reason, a type that embeds a Container and has a mutex that guards nothing its children render.
 // An entry that is no longer such a type fails the guard.
 var lockedContainerExempt = map[string]string{
-	"tui.AuthURL":    "its mutex guards the copy outcome, which the hint child reads through texts() under that mutex on every render; the promoted Render and IsDirty reach no other guarded state (TestAuthURLCopyOutcomeRendersRaceFreeThroughAParent)",
 	"tui.ScrollView": "its mutex guards the scroll and scrollbar state, which Render reads through GetContentWidth under that mutex; the promoted IsDirty scans only the wrapped child, which reads none of it",
 	"tui.tuiBase":    "the renderer both TUI types embed is the root of the frame, not a child a parent container renders or asks IsDirty; its overlayMu guards the overlay stack, which no Container child reads",
 }

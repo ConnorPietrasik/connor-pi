@@ -18,7 +18,7 @@ import (
 	"github.com/Pi-in-Go/PiG/mcp"
 )
 
-// The wire of updateConfig and openUrl is the documented one: Pi's entry and patch objects as JSON, and the function's error is the error of the call.
+// The wire of updateConfig is the documented one: Pi's entry and patch objects as JSON, and the function's error is the error of the call.
 func TestGraphMcpUpdateConfigAndOpenURLWire(t *testing.T) {
 	t.Parallel()
 	scope := &mcpFakeScope{serve: func(id string, _ []json.RawMessage) (any, error) {
@@ -28,15 +28,13 @@ func TestGraphMcpUpdateConfigAndOpenURLWire(t *testing.T) {
 		return nil, nil
 	}}
 	var options mcpext.Options
-	graphMcpFunctions{OpenURL: "cb-open", UpdateConfig: "cb-update"}.apply(scope, &options)
-	options.OpenURL("https://auth.example/authorize?state=1")
+	graphMcpFunctions{UpdateConfig: "cb-update"}.apply(scope, &options)
 	disabled := false
 	err := options.UpdateConfig(mcpext.McpServerEntry{Name: "demo", Config: extension.McpServerConfig{Command: "srv"}, Source: "/cfg/mcp.json", Scope: "global", Override: "/proj/mcp.json"}, mcpext.McpServerConfigPatch{Enabled: &disabled, Exposure: extension.McpExposureDirect})
 	if err == nil || err.Error() != "read-only file" {
 		t.Fatalf("updateConfig error = %v, want the extension's", err)
 	}
 	want := []string{
-		`cb-open ["https://auth.example/authorize?state=1"]`,
 		`cb-update [{"name":"demo","config":{"command":"srv"},"source":"/cfg/mcp.json","scope":"global","override":"/proj/mcp.json"},{"enabled":false,"exposure":"direct"}]`,
 	}
 	if got := scope.sent(); !slices.Equal(got, want) {
@@ -55,50 +53,6 @@ func TestGraphMcpLoadConfigErrorIsAThrow(t *testing.T) {
 		}
 	}()
 	load(context.Background())
-}
-
-// The credentials object's refresh lock: lock answers when the extension's function entered, the host's function runs while it holds, and unlock carries its outcome back.
-func TestGraphMcpCredentialsRefreshLock(t *testing.T) {
-	t.Parallel()
-	var order []string
-	scope := &mcpFakeScope{serve: func(_ string, args []json.RawMessage) (any, error) {
-		var op string
-		_ = json.Unmarshal(args[0], &op)
-		order = append(order, op)
-		switch op {
-		case "forServer":
-			return map[string]any{"store": "s1"}, nil
-		case "lock":
-			return map[string]any{"lock": "s1.2"}, nil
-		case "load":
-			return nil, nil
-		}
-		return nil, nil
-	}}
-	store, err := (&graphMcpCredentials{scope: scope, id: "cb-cred"}).ForServer("demo", "https://x.example/mcp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if state, err := store.Load(context.Background()); err != nil || state != nil {
-		t.Fatalf("Load = %v, %v; want nil, nil for an absent state", state, err)
-	}
-	ran := false
-	failure := errors.New("refresh failed")
-	err = store.WithRefreshLock(context.Background(), func(context.Context) error {
-		ran = true
-		order = append(order, "fn")
-		return failure
-	})
-	if !ran || !errors.Is(err, failure) {
-		t.Fatalf("WithRefreshLock ran=%v err=%v, want the function's error", ran, err)
-	}
-	want := []string{"forServer", "load", "lock", "fn", "unlock"}
-	if !slices.Equal(order, want) {
-		t.Fatalf("order = %v, want %v", order, want)
-	}
-	if last := scope.sent()[len(scope.sent())-1]; last != `cb-cred ["unlock","s1","s1.2","refresh failed",true]` {
-		t.Fatalf("unlock request = %s", last)
-	}
 }
 
 // graphMcpExtensionSide is the extension's end of a transport: what the SDK shim does, in a few lines.

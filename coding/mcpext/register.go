@@ -134,12 +134,12 @@ func Factory(options Options) func(api API) *Extension {
 			return nil
 		})
 		api.RegisterCommand("mcp", extension.CommandOptions{
-			Description: "Manage MCP servers: sign in, reconnect, enable or disable, and change exposure",
+			Description: "Manage MCP servers: reconnect, enable or disable, and change exposure",
 			GetArgumentCompletions: func(prefix string) ([]extension.AutocompleteItem, error) {
 				return e.CompleteCommand(prefix), nil
 			},
 			Handler: func(ctx context.Context, args string) error {
-				return e.RunCommand(ctx, args, commandContext(ctx, options.CopyToClipboard, options.Terminal))
+				return e.RunCommand(ctx, args, commandContext(ctx, options.Terminal))
 			},
 		})
 		api.OnSessionShutdown(func(ctx context.Context, _ extension.SessionShutdownEvent) error {
@@ -151,7 +151,7 @@ func Factory(options Options) func(api API) *Extension {
 }
 
 // commandContext builds the command context from the extension context a runner puts in ctx.
-func commandContext(ctx context.Context, copyToClipboard func(text string) error, terminal *Terminal) CommandContext {
+func commandContext(ctx context.Context, terminal *Terminal) CommandContext {
 	c := extension.FromContext(ctx)
 	out := CommandContext{EventContext: eventContext(ctx)}
 	if c == nil {
@@ -179,7 +179,7 @@ func commandContext(ctx context.Context, copyToClipboard func(text string) error
 		return out
 	}
 	out.ShowManager = func(ctx context.Context, manage func(McpUi) error) error {
-		return terminal.ShowManager(ctx, ui, out.EventContext, copyToClipboard, manage)
+		return terminal.ShowManager(ctx, ui, out.EventContext, manage)
 	}
 	return out
 }

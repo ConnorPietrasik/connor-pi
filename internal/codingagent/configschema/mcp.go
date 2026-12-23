@@ -66,24 +66,6 @@ func McpExposureSchema() *Schema {
 	return mcpExposureSchema(D("How tools reach the model."))
 }
 
-// McpOAuthSchema builds the McpOAuth $def schema.
-func McpOAuthSchema() *Schema {
-	return piClosedObject([]Prop{
-		Optional("clientId", String(D("Pre-registered client id. Without it, the application registers a client with the authorization server."))),
-		Optional("clientSecret", String(D("May reference environment variables (${NAME}) or run a command (!cmd)."))),
-		Optional("callbackPort", Integer(Opt{"minimum", 1}, Opt{"maximum", 65535}, D("Port of the loopback callback server, for clients registered with a fixed redirect URI. Without callbackUrl, the redirect URI is http://127.0.0.1:<port>/callback."))),
-		Optional("callbackUrl", String(Opt{"pattern", `^http://` + mcpLoopbackURL + `(:[0-9]+)?(/[^?#]*)?$`}, D("Redirect URI registered for clientId: an http URI on localhost, 127.0.0.1, or [::1] without query or fragment. Without a port, the callback server listens on callbackPort or a free port, which is added to the URI; when both name a port, they must match."))),
-		Optional("scope", String(D("Scopes to request, separated by spaces. Default: the scopes the server advertises."))),
-		Optional("clientName", String(Opt{"pattern", `\S`}, D("client_name sent with dynamic client registration, for servers that only accept known clients. Default: pi."))),
-		Optional("clientRegistration", Union([]*Schema{
-			piLit("auto", D("The application's Client ID Metadata Document when the authorization server supports them for public clients, otherwise dynamic client registration (default).")),
-			piLit("dcr", D("Always dynamic client registration.")),
-			piLit("cimd", D("Always the Client ID Metadata Document; sign-in fails without support. Cannot be combined with clientId or clientName.")),
-		}, D("How pi identifies itself without clientId. auto (default): pi's Client ID Metadata Document on pi.dev when the authorization server supports it, otherwise dynamic client registration; with clientName or a callbackUrl other than /callback on localhost or 127.0.0.1, always dynamic client registration. dcr: always dynamic client registration. cimd: always the document; cannot be combined with clientId or clientName, and callbackUrl must be /callback on localhost or 127.0.0.1."))),
-		Optional("authServerMetadataUrl", String(Opt{"pattern", `^(https://\S|http://` + mcpLoopbackURL + `([:/]|$))`}, D("Authorization server metadata document (RFC 8414 or OpenID Connect discovery) to use instead of discovery through the server, for servers that advertise a wrong authorization server or none. The document is trusted as configured. Must use https, except on loopback hosts."))),
-	}, D("OAuth client settings for servers that do not support dynamic client registration."))
-}
-
 // McpConfigSchema builds the top-level mcp.json JSON Schema.
 func McpConfigSchema() *Schema {
 	stdioProps := append([]Prop{
@@ -99,10 +81,9 @@ func McpConfigSchema() *Schema {
 		Optional("type", Union([]*Schema{piLit("http"), piLit("streamable-http")})),
 		P("url", String(Opt{"pattern", `^https?://\S`}, D("Streamable HTTP endpoint. The legacy SSE transport is not supported."))),
 		Optional("headers", piMap(String(), D("Sent with every request. Values may reference environment variables (${NAME}) or run a command (!cmd)."))),
-		Optional("oauth", McpOAuthSchema()),
 		Optional("auth", piClosedObject([]Prop{
 			P("provider", String(Opt{"minLength", 1}, D("A provider name, as used with /login."))),
-		}, D("Send the credential of a pi provider instead of using OAuth. Allowed only in the user-level mcp.json, and requires an https url except on loopback hosts, since the credential is sent to url."))),
+		}, D("Send the credential of a pi provider. Allowed only in the user-level mcp.json, and requires an https url except on loopback hosts, since the credential is sent to url."))),
 	}, mcpSharedServerFields()...)
 	httpEntry := piClosedObject(httpProps, D("A server reached over streamable HTTP."))
 
@@ -133,7 +114,6 @@ func mcpArtifact() Artifact {
 		Schema: McpConfigSchema(),
 		Definitions: []Definition{
 			{"McpExposure", McpExposureSchema()},
-			{"McpOAuth", McpOAuthSchema()},
 		},
 	}
 }

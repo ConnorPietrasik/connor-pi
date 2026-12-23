@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 
-	"github.com/Pi-in-Go/PiG/internal/jsstring"
 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
 	"github.com/Pi-in-Go/PiG/internal/nodeurl"
 )
@@ -14,10 +12,10 @@ import (
 // Ports packages/mcp/src/config.ts (Pi 76c040a2a, moved from coding-agent's core/mcp-servers.ts).
 //
 // The `mcpServers` configuration shape that MCP clients share, so configurations can be copied between them: stdio servers (`command`, `args`,
-// `env`, `cwd`), Streamable HTTP servers (`url`, `headers`, `oauth`), and `enabled`, `description` and `timeout` for both. Applications add fields
+// `env`, `cwd`), Streamable HTTP servers (`url`, `headers`), and `enabled`, `description` and `timeout` for both. Applications add fields
 // of their own: [ValidateMcpServerConfig] keeps fields it does not know for the caller to check afterwards.
 //
-// Go mechanic: Pi's `McpStdioServerConfig`, `McpHttpServerConfig` and `McpOAuthConfig` interfaces type an entry for the caller. An entry here is the
+// Go mechanic: Pi's `McpStdioServerConfig` and `McpHttpServerConfig` interfaces type an entry for the caller. An entry here is the
 // JSON object as given (and its members by name), which each host decodes into its own config type: coding/extension's McpServerConfig is the
 // application's type with the shared and its own fields.
 
@@ -47,10 +45,6 @@ type McpServerConfigResult struct {
 
 // McpServerConfigOptions is what the application adds to the validation of server entries.
 type McpServerConfigOptions struct {
-	// CheckMetadataDocumentCallback checks the `oauth.callbackUrl` (callbackURL is nil when none is configured) of an entry with
-	// `oauth.clientRegistration: "cimd"`: the application's Client ID Metadata Documents must list it. It returns an error message, or "". Without
-	// this check, `"cimd"` is refused.
-	CheckMetadataDocumentCallback func(callbackURL *string) string
 	// ExpandURL, when not nil, is applied to the `url` of an http entry before it is checked. Go mechanic of D156: PiG resolves
 	// environment references in a URL before using it, so the URL checked is the expanded one.
 	ExpandURL func(string) string
@@ -133,7 +127,10 @@ func validateHTTPFields(fields map[string]json.RawMessage, url string, options M
 	if raw, ok := fields["headers"]; ok && !isStringRecord(raw) {
 		return nodeurl.HTTPURL{}, "headers must map names to strings"
 	}
-	return parsed, validateOAuth(fields, options)
+	if _, ok := fields["oauth"]; ok {
+		return nodeurl.HTTPURL{}, "oauth is not supported: authenticate HTTP servers with headers or auth.provider"
+	}
+	return parsed, ""
 }
 
 func validateStdioFields(fields map[string]json.RawMessage) string {
@@ -190,91 +187,6 @@ func isStringRecord(raw json.RawMessage) bool {
 		}
 	}
 	return true
-}
-
-var loopbackHosts = []string{"localhost", "127.0.0.1", "[::1]"}
-
-func validateOAuth(fields map[string]json.RawMessage, options McpServerConfigOptions) string {
-	raw, ok := fields["oauth"]
-	if !ok {
-		return ""
-	}
-	oauth, isObject := objectMembers(raw)
-	if !isObject {
-		return "oauth must be an object"
-	}
-	if v, ok := oauth["clientId"]; ok && !isQuotedString(v) {
-		return "oauth.clientId must be a string"
-	}
-	if v, ok := oauth["clientSecret"]; ok && !isQuotedString(v) {
-		return "oauth.clientSecret must be a string"
-	}
-	port, hasPort := 0, false
-	if v, ok := oauth["callbackPort"]; ok {
-		var n float64
-		//portlint:allow numbers a JSON number is finite, and a value outside the int range converts to a different float, so the check still rejects it like Number.isInteger (config.ts validateOAuth)
-		if err := json.Unmarshal(v, &n); err != nil || len(v) == 0 || v[0] == '"' || n != float64(int(n)) || n < 1 || n > 65535 {
-			return "oauth.callbackPort must be a port number"
-		}
-		//portlint:allow numbers n is an integer from 1 to 65535 here (config.ts validateOAuth)
-		port, hasPort = int(n), true
-	}
-	var callbackURL *string
-	if _, ok := oauth["callbackUrl"]; ok {
-		s, isString := stringMember(oauth, "callbackUrl")
-		if !isString || !isLoopbackRedirectURI(s) {
-			return "oauth.callbackUrl must be an http URI on localhost, 127.0.0.1, or [::1] without query or fragment"
-		}
-		callbackURL = &s
-		u, _ := nodeurl.ParseHTTPURL(s)
-		if u.Port != "" && hasPort {
-			//portlint:allow numbers u.Port is the serialized port of a parsed URL: at most five decimal digits, or empty (config.ts validateOAuth)
-			if p, _ := strconv.Atoi(u.Port); p != port {
-				return "oauth.callbackUrl and oauth.callbackPort name different ports"
-			}
-		}
-	}
-	if v, ok := oauth["scope"]; ok && !isQuotedString(v) {
-		return "oauth.scope must be a string"
-	}
-	if _, ok := oauth["clientName"]; ok {
-		s, isString := stringMember(oauth, "clientName")
-		if !isString || jsstring.Trim(s) == "" {
-			return "oauth.clientName must be a non-empty string"
-		}
-	}
-	if v, ok := oauth["clientRegistration"]; ok && string(v) != `"auto"` && string(v) != `"dcr"` {
-		if string(v) != `"cimd"` {
-			return `oauth.clientRegistration must be "auto", "dcr", or "cimd"`
-		}
-		_, hasClientID := oauth["clientId"]
-		_, hasClientName := oauth["clientName"]
-		if hasClientID || hasClientName {
-			return `oauth.clientRegistration "cimd" cannot be combined with oauth.clientId or oauth.clientName`
-		}
-		if options.CheckMetadataDocumentCallback == nil {
-			return `oauth.clientRegistration "cimd" is not supported: there are no Client ID Metadata Documents`
-		}
-		if message := options.CheckMetadataDocumentCallback(callbackURL); message != "" {
-			return message
-		}
-	}
-	if _, ok := oauth["authServerMetadataUrl"]; ok {
-		s, isString := stringMember(oauth, "authServerMetadataUrl")
-		u, err := nodeurl.ParseHTTPURL(s)
-		secure := u.Protocol == "https:" || (u.Protocol == "http:" && slices.Contains(loopbackHosts, u.Hostname))
-		if !isString || err != nil || !secure {
-			return "oauth.authServerMetadataUrl must be an https URL, or http on localhost, 127.0.0.1, or [::1]"
-		}
-	}
-	return ""
-}
-
-// isLoopbackRedirectURI reports whether a redirect URI can be served by a loopback callback server: an `http` URI on `localhost`, `127.0.0.1`, or
-// `[::1]` without query or fragment. The URI is parsed as `new URL(value)` does.
-func isLoopbackRedirectURI(value string) bool {
-	u, err := nodeurl.ParseHTTPURL(value)
-	return err == nil && u.Protocol == "http:" && slices.Contains(loopbackHosts, u.Hostname) && u.Search == "" && u.Hash == ""
 }
 
 // McpEntry is an entry of the `mcpServers` shape as an object with named members. Go mechanic: Pi's functions take the parsed JSON object; hosts hold

@@ -51,61 +51,6 @@ var mcpExposures = []McpExposure{
 // mcpExposureAliases maps the exposures that were renamed to their current names (MCP_EXPOSURE_ALIASES).
 var mcpExposureAliases = map[string]McpExposure{"codemode-deferred": McpExposureDeferred, "codemode": McpExposureDeferred}
 
-// McpOAuthConfig is OAuth client settings for servers that do not support
-// dynamic client registration.
-type McpOAuthConfig struct {
-	// ClientID is a pre-registered client id. Without it, a client is registered
-	// with the authorization server.
-	ClientID string `json:"clientId,omitempty"`
-	// ClientSecret may reference environment variables (`${NAME}`) or commands (`!cmd`).
-	ClientSecret string `json:"clientSecret,omitempty"`
-	// CallbackPort is the port of the loopback callback server, for clients
-	// registered with a fixed redirect URI. Without CallbackURL, the redirect URI
-	// is `http://127.0.0.1:<port>/callback`.
-	CallbackPort *int `json:"callbackPort,omitempty"`
-	// CallbackURL is the redirect URI registered for ClientID, for example
-	// `http://localhost:8080/oauth/callback`. It must be an `http` URI on
-	// `localhost`, `127.0.0.1`, or `[::1]`. Without a port, the callback server
-	// listens on CallbackPort or a free port, which is added to the URI (RFC 8252).
-	CallbackURL string `json:"callbackUrl,omitempty"`
-	// Scope lists the scopes to request, separated by spaces. Default: the
-	// scopes the server advertises.
-	Scope string `json:"scope,omitempty"`
-	// ClientName is the `client_name` sent with dynamic client registration,
-	// for servers that only accept known clients. Default: the app name.
-	ClientName string `json:"clientName,omitempty"`
-	// ClientRegistration is how pi identifies itself without ClientID. `auto`
-	// (default): pi's Client ID Metadata Document on pi-in-go.dev when the
-	// authorization server supports it for public clients, otherwise dynamic
-	// client registration; with ClientName or a CallbackURL other than
-	// `/callback` on localhost or 127.0.0.1, always dynamic client
-	// registration. `cimd`: always the document, and sign-in fails without
-	// support. `dcr`: always dynamic client registration.
-	ClientRegistration string `json:"clientRegistration,omitempty"`
-	// AuthServerMetadataURL is an authorization server metadata document
-	// (RFC 8414 or OpenID Connect discovery) to use instead of discovery
-	// through the server, for servers that advertise a wrong authorization
-	// server or none. The document is trusted as configured. It must use
-	// https, except on loopback hosts.
-	AuthServerMetadataURL string `json:"authServerMetadataUrl,omitempty"`
-}
-
-// UnmarshalJSON reads `callbackPort` as a JavaScript number, so `8080.0` and `8e3` are the integers validation accepts.
-func (c *McpOAuthConfig) UnmarshalJSON(data []byte) error {
-	type plain McpOAuthConfig
-	aux := struct {
-		*plain
-		CallbackPort *float64 `json:"callbackPort"`
-	}{plain: (*plain)(c)}
-	err := json.Unmarshal(data, &aux)
-	c.CallbackPort = nil
-	if aux.CallbackPort != nil && *aux.CallbackPort == float64(int(*aux.CallbackPort)) {
-		port := int(*aux.CallbackPort)
-		c.CallbackPort = &port
-	}
-	return err
-}
-
 // McpAuthConfig sends the token of a pi provider (`/login <provider>`) as the
 // bearer token instead of using OAuth.
 type McpAuthConfig struct {
@@ -150,8 +95,7 @@ type McpServerConfig struct {
 	URL string `json:"url,omitempty"`
 	// Headers values may reference environment variables (`${NAME}`) or commands (`!cmd`).
 	Headers *OrderedStrings `json:"headers,omitempty"`
-	OAuth   *McpOAuthConfig `json:"oauth,omitempty"`
-	// Auth sends the token of a pi provider instead of using OAuth. Not allowed
+	// Auth sends the token of a pi provider. Not allowed
 	// in project `mcp.json` files, and requires https except on loopback hosts.
 	Auth *McpAuthConfig `json:"auth,omitempty"`
 }
@@ -454,12 +398,6 @@ func ValidateMcpServerConfig(name string, value json.RawMessage) (McpServerConfi
 		value, _ = resolveExposureAliases(value, mustObjectMap(value))
 	}
 	result := mcpshared.ValidateMcpServerConfig(name, value, mcpshared.McpServerConfigOptions{
-		CheckMetadataDocumentCallback: func(callbackURL *string) string {
-			if callbackURL == nil || IsClientMetadataDocumentCallback(*callbackURL) {
-				return ""
-			}
-			return `oauth.clientRegistration "cimd" requires oauth.callbackUrl on localhost or 127.0.0.1 with path /callback`
-		},
 		// pig divergence (D156): the URL is checked after environment expansion, as headers and env values are resolved (Pi #10654).
 		ExpandURL: ExpandMcpURL,
 	})
@@ -483,7 +421,7 @@ func mustObjectMap(raw json.RawMessage) map[string]json.RawMessage {
 
 // ExpandMcpURL expands the environment references of a server URL the way header and env values are resolved
 // (`$VAR`, `${VAR}`, `$$`). A URL that cannot be expanded now (a `!command`, or a variable that is unset) stays as
-// written, so a literal URL that contains a `$` keeps working. Validation, the transport and the OAuth URL use the
+// written, so a literal URL that contains a `$` keeps working. Validation and the transport use the
 // expansion; the stored config keeps the reference.
 //
 // pig divergence (D156): Pi uses the URL as written (Pi #10654).
@@ -624,13 +562,3 @@ func (r *McpServerRegistry) ObserveChange(observe func()) func() {
 	return r.observers.Add(observe)
 }
 
-// IsClientMetadataDocumentCallback reports whether pi's Client ID Metadata Documents list a redirect URI for the loopback
-// callbackUrl: they list `/callback` on localhost and 127.0.0.1, on any port. An empty callbackUrl means pi uses such a URI.
-// upstream: packages/coding-agent/src/core/mcp-servers.ts:isClientMetadataDocumentCallback
-func IsClientMetadataDocumentCallback(callbackURL string) bool {
-	if callbackURL == "" {
-		return true
-	}
-	u, err := nodeurl.ParseHTTPURL(callbackURL)
-	return err == nil && u.Hostname != "[::1]" && u.Pathname == "/callback"
-}

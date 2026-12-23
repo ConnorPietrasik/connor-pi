@@ -30,7 +30,6 @@ func TestSessionReloadAfterBindExtensionsWithEmptyBindingsReconnectsTheMcpServer
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	}}
 	loadMcp := func() ([]extension.Extension, *extension.ExtensionRuntime) {

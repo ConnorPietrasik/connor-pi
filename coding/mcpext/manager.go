@@ -10,7 +10,6 @@ import (
 
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/internal/jsstring/localecompare"
-	"github.com/Pi-in-Go/PiG/mcp/oauth"
 )
 
 // McpMenuItem is one row of a [McpMenu]; it has the fields of tui.SelectItem so a terminal view converts it directly.
@@ -47,9 +46,6 @@ type McpUi interface {
 	Menu(ctx context.Context, build func() McpMenu, subscribe func(listener func()) (unsubscribe func())) (value string, ok bool)
 	// Status shows a message while an operation runs. With onCancel, the cancel key calls it.
 	Status(title, message string, onCancel func())
-	// RedirectURL shows the authorization URL and waits for a pasted redirect URL; ok is false when the user
-	// cancelled or ctx ended (the browser reached the callback).
-	RedirectURL(ctx context.Context, title, authorizationURL string) (value string, ok bool)
 }
 
 // exposureDescriptions are the descriptions of the exposures a server can be set to, in menu order.
@@ -169,17 +165,11 @@ func (e *Extension) serverMenu(name string) McpMenu {
 			items = append(items, McpMenuItem{Value: "enable-project", Label: "Enable in this project", Description: inProjectSaved})
 		}
 	} else {
-		if state == StateNeedsAuth {
-			items = append(items, McpMenuItem{Value: "signin", Label: "Sign in", Description: "opens the browser"})
-		}
 		if state == StateConnected {
 			items = append(items, McpMenuItem{Value: "tools", Label: "Tools", Description: fmt.Sprintf("%d offered", len(connection.Tools()))})
 		}
 		if state == StateFailed || state == StateDisconnected || state == StateConnected || state == StateNeedsAuth {
 			items = append(items, McpMenuItem{Value: "reconnect", Label: "Reconnect"})
-		}
-		if state == StateConnected && connection.OAuthURL() != "" {
-			items = append(items, McpMenuItem{Value: "signout", Label: "Sign out", Description: "deletes the stored credentials"})
 		}
 		items = append(items,
 			McpMenuItem{Value: "exposure", Label: "Exposure", Description: string(exposureOf(entry))},
@@ -306,8 +296,7 @@ func (e *Extension) runInBackground(ec EventContext, s *server, begin func() fun
 	})
 }
 
-// runAction runs one action of the server menu. It returns what upstream's runAction throws: a sign-out whose
-// credentials could not be removed, which ends the manager.
+// runAction runs one action of the server menu.
 // upstream: packages/coding-agent/src/extensions/mcp/index.ts:runAction
 func (e *Extension) runAction(ctx context.Context, ui McpUi, ec EventContext, s *server, action string) error {
 	name := s.entry.Name
@@ -316,8 +305,6 @@ func (e *Extension) runAction(ctx context.Context, ui McpUi, ec EventContext, s 
 	e.mu.Unlock()
 	var message string
 	switch action {
-	case "signin":
-		message = e.signInWithUI(ctx, ui, name)
 	case "reconnect":
 		// Connection state and error already report failures, including required sign-ins.
 		e.runInBackground(ec, s, func() func() string {
@@ -327,10 +314,6 @@ func (e *Extension) runAction(ctx context.Context, ui McpUi, ec EventContext, s 
 				return ""
 			}
 		})
-	case "signout":
-		if _, err := e.SignOut(name); err != nil {
-			return err
-		}
 	case "tools":
 		e.showTools(ctx, ui, s)
 	case "exposure":
@@ -349,39 +332,6 @@ func (e *Extension) runAction(ctx context.Context, ui McpUi, ec EventContext, s 
 	e.EnsureDiscoveryActive(ec)
 	e.emitChange()
 	return nil
-}
-
-// signInWithUI signs in with the manager view's sign-in screen, which shows the URL with a copy key and cancels with
-// the cancel key at every step.
-// upstream: packages/coding-agent/src/extensions/mcp/index.ts:signInWithUi
-func (e *Extension) signInWithUI(ctx context.Context, ui McpUi, name string) string {
-	cancelCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	prompt := &managerSignIn{ui: ui, title: "Sign in to " + name, cancel: cancel, e: e}
-	prompt.status("Contacting the authorization server…")
-	return e.SignIn(cancelCtx, name, prompt)
-}
-
-// managerSignIn is the sign-in prompt of the manager: the authorization URL goes to the view, and a pasted redirect URL comes from it.
-type managerSignIn struct {
-	e      *Extension
-	ui     McpUi
-	title  string
-	cancel context.CancelFunc
-	url    string
-}
-
-func (p *managerSignIn) status(message string) { p.ui.Status(p.title, message, p.cancel) }
-
-func (p *managerSignIn) ShowAuthorizationURL(u oauth.URL) {
-	p.url = u.Href()
-	p.e.openURL(p.url)
-}
-
-func (p *managerSignIn) PromptForRedirectURL(ctx context.Context) (string, error) {
-	value, _ := p.ui.RedirectURL(ctx, p.title, p.url)
-	p.status("Connecting…")
-	return value, nil
 }
 
 // Manage runs the manager in ui until the user closes it.

@@ -82,7 +82,6 @@ func setupMCPRegistered(t *testing.T, opts mcpRegisteredOptions) (*mcpSession, *
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	}}
 	loaded = append(loaded, loadMcpBuiltin(t, host.Runtime(), "tool-search", options))

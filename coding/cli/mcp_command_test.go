@@ -61,7 +61,7 @@ func TestPigMcpHelpIsPisHelpWithPiGsIdentity(t *testing.T) {
 			"Usage:\n  pig mcp add <server> [options] -- <command> [args...]\n",
 			"Reads ~/.pig/agent/mcp.json and, in trusted projects, .pig/mcp.json.\n",
 			"  -l, --local             Use .pig/mcp.json in the current project instead of the global file\n",
-			"  --timeout <seconds>     Time limit for the whole sign-in (default: 300)",
+			"  --json                  Print the list as JSON",
 		} {
 			if !strings.Contains(run.stdout, want) {
 				t.Fatalf("pig %v help lacks %q:\n%s", args, want, run.stdout)

@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/agent"
@@ -19,7 +18,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/mcpext"
 	"github.com/Pi-in-Go/PiG/mcp"
 	"github.com/Pi-in-Go/PiG/mcp/mcptest"
-	"github.com/Pi-in-Go/PiG/mcp/oauth"
 )
 
 // config.ts readConfigFile reports `${path}: ${error.message}` for a file
@@ -148,41 +146,6 @@ func TestGetMcpToolExposurePatternsDoNotMatchAcrossLineTerminators(t *testing.T)
 	}
 }
 
-// oauth.ts McpOAuthCredentialStore.write stores JSON.stringify(states, null, 2):
-// servers stay in the order they were first saved, and JSON.stringify does
-// not escape "&", "<" or ">" as encoding/json does.
-func TestMcpOAuthCredentialStoreKeepsServerOrderAndJSONStringifyEscapes(t *testing.T) {
-	dir := t.TempDir()
-	store := mcpext.NewMcpOAuthCredentialStore(dir)
-	for _, url := range []string{"https://z.example/mcp", "https://a.example/mcp?x=1&y=2"} {
-		server, err := store.ForServer("test", url)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := server.Save(t.Context(), oauth.McpOAuthState{ServerURL: url, Tokens: &oauth.OAuthTokens{AccessToken: "<a&b>", TokenType: "Bearer"}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	data, err := os.ReadFile(filepath.Join(dir, "mcp-auth.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(data)
-	z, a := strings.Index(text, `"https://z.example/mcp"`), strings.Index(text, `"https://a.example/mcp?x=1&y=2"`)
-	if z < 0 || a < 0 || z > a {
-		t.Fatalf("servers are not in save order:\n%s", text)
-	}
-	if strings.Contains(text, `\u00`) || !strings.Contains(text, `"access_token": "<a&b>"`) {
-		t.Fatalf("file is not JSON.stringify output:\n%s", text)
-	}
-	// Credentials are keyed by server name and URL.
-	if !strings.HasPrefix(text, "{\n  \"mcp__test|https://z.example/mcp\": {\n    \"serverUrl\"") || !strings.HasSuffix(text, "}\n") {
-		t.Fatalf("file is not indented by two spaces:\n%s", text)
-	}
-}
-
-// runtime.ts connectOnce identifies the client with `version: VERSION`, the
-// running release, not a placeholder.
 func TestConnectionIdentifiesItselfWithTheRunningVersion(t *testing.T) {
 	clientInfo := make(chan json.RawMessage, 1)
 	connection, err := mcpext.NewConnection(mcpext.ConnectionOptions{
@@ -211,7 +174,6 @@ func TestConnectionIdentifiesItselfWithTheRunningVersion(t *testing.T) {
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})
 	if err != nil {
 		t.Fatal(err)

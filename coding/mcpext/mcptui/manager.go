@@ -21,9 +21,9 @@ type ManagerHost interface{ RequestRender(force ...bool) }
 // upstream: packages/coding-agent/src/extensions/mcp/ui.ts:MAX_VISIBLE_ITEMS
 const maxVisibleItems = 12
 
-// McpManagerView is the `/mcp` manager view: menus that rebuild while servers connect, a read-only status screen, and
-// the sign-in screen that accepts a pasted redirect URL. The manager calls Menu, Status and RedirectURL from its own
-// goroutine; Render and HandleInput run on the interactive loop.
+// McpManagerView is the `/mcp` manager view: menus that rebuild while servers connect and a read-only status
+// screen. The manager calls Menu and Status from its own goroutine; Render and HandleInput run on the
+// interactive loop.
 // upstream: packages/coding-agent/src/extensions/mcp/ui.ts:McpManagerView
 type McpManagerView struct {
 	host        ManagerHost
@@ -37,8 +37,6 @@ type McpManagerView struct {
 	capturesViewportInput bool
 	inputTarget           interface{ SetFocused(bool) }
 	focused               bool
-	// copyToClipboard copies the sign-in URL on `app.message.copy`.
-	copyToClipboard func(text string) error
 }
 
 // NewMcpManagerView returns the view, showing "Loading…" until the manager shows its first menu.
@@ -220,65 +218,6 @@ func (v *McpManagerView) Status(title, message string, onCancel func()) {
 	}, false, nil)
 }
 
-// SetCopyToClipboard supplies the clipboard writer `app.message.copy` uses for the authorization URL on the sign-in
-// screen. Without one, the key is ignored.
-func (v *McpManagerView) SetCopyToClipboard(copyToClipboard func(text string) error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	v.copyToClipboard = copyToClipboard
-}
-
-// RedirectURL shows the authorization URL and waits for a pasted redirect URL.
-func (v *McpManagerView) RedirectURL(ctx context.Context, title, authorizationURL string) (string, bool) {
-	if ctx.Err() != nil {
-		return "", false
-	}
-	type answer struct {
-		value string
-		ok    bool
-	}
-	result := make(chan answer, 1)
-	var once sync.Once
-	finish := func(value string, ok bool) { once.Do(func() { result <- answer{value, ok} }) }
-	input := tui.NewInput(tui.InputOptions{})
-	v.mu.Lock()
-	copyToClipboard := v.copyToClipboard
-	v.mu.Unlock()
-	link := tui.NewAuthURL(authorizationURL, copyToClipboard, func() {
-		v.Invalidate()
-		v.host.RequestRender()
-	})
-	body := []tui.Component{
-		tui.NewSpacer(1),
-		tui.NewPaddedText(v.theme.Fg("muted", "Approve access in your browser. If it did not open, visit:"), 1, 0, nil),
-		link,
-		tui.NewSpacer(1),
-		tui.NewPaddedText(v.theme.Fg("muted", "If the browser runs on another machine, paste the URL it was redirected to:"), 1, 0, nil),
-		input,
-	}
-	footer := v.keyHint(tui.KBSelectConfirm, "submit") + " • " + v.keyHint(tui.KBSelectCancel, "cancel")
-	v.setContent(v.frame(title, body, footer), func(data string) {
-		switch {
-		case v.keybindings.Matches(data, tui.KBSelectConfirm):
-			if value := strings.TrimFunc(input.GetValue(), isJSWhitespace); value != "" {
-				finish(value, true)
-			}
-		case v.keybindings.Matches(data, tui.KBSelectCancel):
-			finish("", false)
-		case v.keybindings.Matches(data, "app.message.copy"):
-			link.Copy()
-		default:
-			input.HandleInput(data)
-		}
-	}, false, input)
-	select {
-	case got := <-result:
-		return got.value, got.ok
-	case <-ctx.Done():
-		return "", false
-	}
-}
-
 // CapturesViewportInput is ui.ts McpManagerView capturesViewportInput: the current input handler's flag, true while a menu list is shown.
 func (v *McpManagerView) CapturesViewportInput() bool {
 	v.mu.Lock()
@@ -323,12 +262,11 @@ func (v *McpManagerView) Invalidate() {
 
 // ShowManager runs manage in the manager view until it returns (showMcpManager).
 // upstream: packages/coding-agent/src/extensions/mcp/ui.ts:showMcpManager
-func ShowManager(ctx context.Context, ui extension.UIContext, events mcpext.EventContext, copyToClipboard func(text string) error, manage func(mcpext.McpUi) error) error {
+func ShowManager(ctx context.Context, ui extension.UIContext, events mcpext.EventContext, manage func(mcpext.McpUi) error) error {
 	var running sync.WaitGroup
 	defer running.Wait()
 	_, err := ui.Custom(ctx, extension.CustomFactory(func(host extension.TUI, theme *tui.Theme, keybindings extension.KeybindingsManager, done func(any)) (extension.DisposableComponent, error) {
 		view := NewMcpManagerView(host, themeOf(theme), keybindingsOf(keybindings))
-		view.SetCopyToClipboard(copyToClipboard)
 		running.Go(func() {
 			if err := manage(view); err != nil {
 				if events.Notify != nil {

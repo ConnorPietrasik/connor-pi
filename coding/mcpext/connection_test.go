@@ -41,7 +41,6 @@ func connect(t *testing.T, entry mcpext.McpServerEntry, transports []transportSo
 		CreateTransport: func(mcpext.McpServerEntry, string, mcp.AuthProvider) (mcp.Transport, error) {
 			return transports[opened.Add(1)-1](), nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		Log:         log,
 	})
 	if err != nil {
@@ -112,7 +111,6 @@ func TestMCPConnectionsExpandsTildeInTheCommandArgumentsAndCwdOfStdioServers(t *
 		}},
 		Cwd:             os.TempDir(),
 		CreateTransport: mcpext.CreateDefaultTransport,
-		Credentials:     mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -277,23 +275,6 @@ func TestMCPConnectionsRetriesResourceReadsButNotToolCallsAfterATransientHTTPErr
 	}
 }
 
-func TestMCPConnectionsAsksOAuthServersThatKeepRejectingRequestsForANewSignIn(t *testing.T) {
-	servers := &serverSet{}
-	connection, _ := connect(t, mcpext.McpServerEntry{Name: "fake", Config: extension.McpServerConfig{URL: "http://unused.invalid"}, Source: "test"}, []transportSource{
-		func() mcp.Transport {
-
-			return failingSend(servers, mcp.NewMcpAuthRequiredError(unauthorizedResponse(), ""))
-		},
-	}, nil)
-	_, err := connection.GetClient(t.Context())
-	if err == nil || err.Error() != `MCP server "fake" requires sign-in. Run /mcp to sign in.` {
-		t.Fatalf("err = %v", err)
-	}
-	if connection.State() != mcpext.StateNeedsAuth {
-		t.Fatalf("state = %s", connection.State())
-	}
-}
-
 // mcp-extension.test.ts "sends the provider token and asks for the provider login when the server rejects it".
 func TestMCPConnectionsSendsTheProviderTokenAndAsksForTheProviderLoginWhenTheServerRejectsIt(t *testing.T) {
 	var mu sync.Mutex
@@ -313,7 +294,6 @@ func TestMCPConnectionsSendsTheProviderTokenAndAsksForTheProviderLoginWhenTheSer
 		},
 		Cwd:             ".",
 		CreateTransport: mcpext.CreateDefaultTransport,
-		Credentials:     mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		ProviderToken: func(_ context.Context, provider string) string {
 			if provider == "radius" {
 				return "tok"
@@ -325,9 +305,6 @@ func TestMCPConnectionsSendsTheProviderTokenAndAsksForTheProviderLoginWhenTheSer
 		t.Fatal(err)
 	}
 	defer connection.Close()
-	if connection.OAuthURL() != "" {
-		t.Fatalf("oauthUrl = %q, want none for a server with auth.provider", connection.OAuthURL())
-	}
 	_, err = connection.GetClient(t.Context())
 	if want := `MCP server "radius" requires sign-in. Run /login radius to sign in.`; err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
@@ -373,24 +350,6 @@ func TestMCPConnectionsAppendsServerLogMessagesToTheLogFile(t *testing.T) {
 	}
 }
 
-func TestMCPConnectionsResolvesTheOAuthClientSecretLazily(t *testing.T) {
-	servers := &serverSet{}
-	connection, _ := connect(t, mcpext.McpServerEntry{
-		Name: "fake", Source: "test",
-		Config: extension.McpServerConfig{URL: "http://unused.invalid", OAuth: &extension.McpOAuthConfig{ClientSecret: "!exit 1"}},
-	}, []transportSource{func() mcp.Transport { return createFakeTransport(servers, fakeTransportOptions{}) }}, nil)
-	result, err := connection.CallTool(t.Context(), "echo", map[string]any{}, mcp.RequestOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	jsonEqual(t, result, echoResult())
-	if _, err := connection.OAuthSettings(); err == nil || !strings.Contains(err.Error(), "oauth.clientSecret") {
-		t.Fatalf("oauthSettings err = %v", err)
-	}
-}
-
-// #10249: "closes a connection that is still initializing before close returns". The server receives `initialize` and
-// never answers it; Close returns only after the transport is closed and the pending GetClient has failed.
 func TestMCPConnectionsClosesAConnectionThatIsStillInitializingBeforeCloseReturns(t *testing.T) {
 	clientTransport, serverTransport := mcptest.NewInMemoryTransportPair()
 	initializing := make(chan struct{})
@@ -484,7 +443,6 @@ func TestMCPConnectionsAppendsTheLastUTF16UnitsOfAFailedStdioServersStderr(t *te
 		}},
 		Cwd:             os.TempDir(),
 		CreateTransport: mcpext.CreateDefaultTransport,
-		Credentials:     mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -541,10 +499,10 @@ func TestMCPConnectionsCallTheTransportFactoryWithEntryCwdAndAuthProvider(t *tes
 		calls = append(calls, call{entry, cwd, authProvider})
 		return createFakeTransport(servers, fakeTransportOptions{}), nil
 	}
-	entry := httpEntry("X-Test: 1")
+	entry := httpEntry()
+	entry.Config.Auth = &extension.McpAuthConfig{Provider: "radius"}
 	connection, err := mcpext.NewConnection(mcpext.ConnectionOptions{
 		Entry: entry, Cwd: "/work/dir", CreateTransport: factory,
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -561,7 +519,6 @@ func TestMCPConnectionsCallTheTransportFactoryWithEntryCwdAndAuthProvider(t *tes
 	broken, err := mcpext.NewConnection(mcpext.ConnectionOptions{
 		Entry: stdioEntry(), Cwd: ".",
 		CreateTransport: func(mcpext.McpServerEntry, string, mcp.AuthProvider) (mcp.Transport, error) { return nil, failing },
-		Credentials:     mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -594,7 +551,6 @@ func TestMCPConnectionsExpandTheServerURLReferences(t *testing.T) {
 		Entry:           entry,
 		Cwd:             ".",
 		CreateTransport: mcpext.CreateDefaultTransport,
-		Credentials:     mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		ProviderToken:   func(context.Context, string) string { return "tok" },
 	})
 	if err != nil {
@@ -610,19 +566,4 @@ func TestMCPConnectionsExpandTheServerURLReferences(t *testing.T) {
 	}
 	mu.Unlock()
 
-	oauth := entry
-	oauth.Config = extension.McpServerConfig{URL: "${PIG_MCP_CONNECT_URL}"}
-	oauthConnection, err := mcpext.NewConnection(mcpext.ConnectionOptions{
-		Entry:           oauth,
-		Cwd:             ".",
-		CreateTransport: mcpext.CreateDefaultTransport,
-		Credentials:     mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer oauthConnection.Close()
-	if got := oauthConnection.OAuthURL(); got != server.URL+"/expanded" {
-		t.Fatalf("OAuthURL() = %q, want the expanded url", got)
-	}
 }

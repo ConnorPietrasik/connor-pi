@@ -8,20 +8,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/coding/mcpext"
 )
 
-// `pig mcp` cases that mcp-command.test.ts does not run: the help text, argument errors, and the OAuth commands. Every expected text below was also produced by upstream 0.99.1's `pi mcp` for the same input (compared with PiG's identity substituted), except where a case says otherwise.
+// `pig mcp` cases that mcp-command.test.ts does not run: the help text and argument errors. Every expected text below was also produced by upstream 0.99.1's `pi mcp` for the same input (compared with PiG's identity substituted), except where a case says otherwise.
 
 func TestMcpCommandHelpIsPisHelpWithPiGsIdentity(t *testing.T) {
 	// cli.ts:31-70, HELP; testdata/mcp_help.txt is `pi mcp --help` of Pi 148622bc6 (the --timeout line) with `pi` → `pig` and `.pi` → `.pig`.
@@ -61,10 +59,6 @@ func TestMcpCommandReportsArgumentErrors(t *testing.T) {
 		{[]string{"list", "extra"}, "Usage: pig mcp list [--json]\n" + hint},
 		{[]string{"list", "--bogus"}, "Unknown option --bogus.\n" + hint},
 		{[]string{"list", "-l"}, "Unknown option -l.\n" + hint},
-		{[]string{"login"}, "Usage: pig mcp login <server> [-l]\n" + hint},
-		{[]string{"logout", "a", "b"}, "Usage: pig mcp logout <server> [-l]\n" + hint},
-		{[]string{"login", "x", "--timeout"}, "--timeout needs a value."},
-		{[]string{"logout", "x", "--timeout", "5"}, "Unknown option --timeout.\n" + hint},
 		{[]string{"remove"}, "Usage: pig mcp remove <server> [-l]\n" + hint},
 		{[]string{"remove", "x", "y"}, "Usage: pig mcp remove <server> [-l]\n" + hint},
 		{[]string{"add"}, "Usage: pig mcp add <server> [options] (--url <url> | -- <command> [args...])\n" + hint},
@@ -76,21 +70,10 @@ func TestMcpCommandReportsArgumentErrors(t *testing.T) {
 		{[]string{"add", "x", "--env", "A=1", "--url", "https://example.com"}, "--env only applies to stdio servers."},
 		{[]string{"add", "x", "--url", "ftp://example.com"}, `server "x": url must be an http or https URL`},
 		{[]string{"add", "x", "--exposure", "loud", "--", "c"}, `server "x": exposure must be one of "deferred", "direct", "hidden"`},
-		{[]string{"add", "x", "--url", "https://example.com", "--oauth-callback-port", "abc"}, `server "x": oauth.callbackPort must be a port number`},
-		{[]string{"add", "x", "--url", "https://example.com", "--oauth-callback-port", "1.5"}, `server "x": oauth.callbackPort must be a port number`},
 	}
 	for _, c := range cases {
 		if result := runMcp(t, c.args, nil, ""); result.exitCode != 1 || result.output != c.want {
 			t.Errorf("mcp %v = %d %q, want 1 %q", c.args, result.exitCode, result.output, c.want)
-		}
-	}
-	for _, timeout := range []string{"abc", "0", "-1", "Infinity"} {
-		args := []string{"login", "fixture", "--timeout", timeout}
-		if result := runMcp(t, args, commandServers()[:1], ""); result.exitCode != 1 || result.output != "--timeout must be a positive number of seconds." {
-			// The server is looked up first: a stdio server has no OAuth, so its own error comes before the timeout check.
-			if !strings.Contains(result.output, "does not use OAuth") {
-				t.Errorf("mcp %v = %d %q", args, result.exitCode, result.output)
-			}
 		}
 	}
 }
@@ -169,202 +152,6 @@ func TestMcpCommandReadsProjectServersOnlyWhenTheProjectIsTrusted(t *testing.T) 
 	}
 }
 
-type oauthRun struct {
-	agentDir string
-	server   *oauthMcpServer
-	entry    []serverEntry
-	// oauth is the `oauth` member of the server entry, as JSON.
-	oauth string
-}
-
-func newOAuthRun(t *testing.T) oauthRun {
-	t.Helper()
-	server := startOAuthMcpServer(t)
-	return oauthRun{agentDir: t.TempDir(), server: server, entry: []serverEntry{{"oauth", `{"url":"` + server.URL + `"}`}}}
-}
-
-func (o oauthRun) run(t *testing.T, options mcpext.McpCommandOptions, args ...string) (int, string) {
-	t.Helper()
-	var mu sync.Mutex
-	var output []string
-	add := func(line string) {
-		mu.Lock()
-		output = append(output, line)
-		mu.Unlock()
-	}
-	oauth := ""
-	if o.oauth != "" {
-		oauth = `,"oauth":` + o.oauth
-	}
-	content := `{"mcpServers":{"oauth":{"url":"` + o.server.URL + `"` + oauth + `}}}`
-	if err := os.WriteFile(filepath.Join(o.agentDir, "mcp.json"), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	options.Cwd, options.AgentDir, options.Log, options.Error = o.agentDir, o.agentDir, add, add
-	code := mcpext.RunMcpCommand(context.Background(), args, options)
-	mu.Lock()
-	defer mu.Unlock()
-	return code, strings.Join(output, "\n")
-}
-
-// follow opens an authorization URL like a browser: it follows the redirect to the loopback callback.
-func follow(t *testing.T, wg *sync.WaitGroup) func(string) {
-	return func(target string) {
-		wg.Go(func() {
-			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			response, err := http.DefaultClient.Do(request)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			_, _ = io.Copy(io.Discard, response.Body)
-			_ = response.Body.Close()
-		})
-	}
-}
-
-func TestMcpCommandSignsInAndOutOfAnOAuthServer(t *testing.T) {
-	o := newOAuthRun(t)
-	if code, output := o.run(t, mcpext.McpCommandOptions{}, "list"); code != 1 ||
-		!strings.Contains(output, "oauth: needs sign-in (deferred, global)\n  "+o.server.URL+"\n  sign in with: pig mcp login oauth") {
-		t.Fatalf("list before sign-in = %d %q", code, output)
-	}
-
-	var browsers sync.WaitGroup
-	code, output := o.run(t, mcpext.McpCommandOptions{OpenURL: follow(t, &browsers)}, "login", "oauth")
-	browsers.Wait()
-	if code != 0 || !strings.HasPrefix(output, `Sign in to MCP server "oauth" in your browser:`+"\n"+o.server.origin+"/authorize?") || !strings.HasSuffix(output, "\n"+`Signed in to MCP server "oauth" (1 tools).`) {
-		t.Fatalf("login = %d %q", code, output)
-	}
-	if code, output := o.run(t, mcpext.McpCommandOptions{}, "login", "oauth"); code != 0 || output != `Already signed in to MCP server "oauth" (1 tools).` {
-		t.Fatalf("second login = %d %q", code, output)
-	}
-	if code, output := o.run(t, mcpext.McpCommandOptions{}, "list"); code != 0 || !strings.HasPrefix(output, "oauth: connected, 1 tool (deferred, global)\n") {
-		t.Fatalf("list after sign-in = %d %q", code, output)
-	}
-	if code, output := o.run(t, mcpext.McpCommandOptions{}, "logout", "oauth"); code != 0 || output != `Signed out of MCP server "oauth".` {
-		t.Fatalf("logout = %d %q", code, output)
-	}
-	if code, output := o.run(t, mcpext.McpCommandOptions{}, "logout", "oauth"); code != 0 || output != `No stored credentials for MCP server "oauth".` {
-		t.Fatalf("second logout = %d %q", code, output)
-	}
-	if code, output := o.run(t, mcpext.McpCommandOptions{}, "list"); code != 1 || !strings.Contains(output, "oauth: needs sign-in") {
-		t.Fatalf("list after logout = %d %q", code, output)
-	}
-}
-
-// agent-session-mcp-oauth.test.ts "registers with the configured client name" (#10226): the client name of the dynamic
-// client registration is oauth.clientName, else the app name.
-func TestMcpLoginRegistersWithTheConfiguredClientName(t *testing.T) {
-	configured := newOAuthRun(t)
-	configured.oauth = `{"clientName":"Claude Code"}`
-	var browsers sync.WaitGroup
-	if code, output := configured.run(t, mcpext.McpCommandOptions{OpenURL: follow(t, &browsers)}, "login", "oauth"); code != 0 {
-		t.Fatalf("login = %d %q", code, output)
-	}
-	browsers.Wait()
-	if got := configured.server.registrationClientNames(); !reflect.DeepEqual(got, []any{"Claude Code"}) {
-		t.Fatalf("client names = %v, want [Claude Code]", got)
-	}
-
-	fallback := newOAuthRun(t)
-	if code, output := fallback.run(t, mcpext.McpCommandOptions{OpenURL: follow(t, &browsers)}, "login", "oauth"); code != 0 {
-		t.Fatalf("login = %d %q", code, output)
-	}
-	browsers.Wait()
-	if got := fallback.server.registrationClientNames(); !reflect.DeepEqual(got, []any{"pig"}) {
-		t.Fatalf("client names = %v, want [pig]", got)
-	}
-	// OpenID Connect servers reject the loopback redirect URI of a `web` client (agent-session-mcp-oauth.test.ts, 1.0.4, #10493).
-	if got := fallback.server.registrationApplicationTypes(); !reflect.DeepEqual(got, []any{"native"}) {
-		t.Fatalf("application types = %v, want [native]", got)
-	}
-}
-
-// A terminal takes the pasted redirect URL instead of the browser callback (cli.ts:548-575).
-func TestMcpCommandAcceptsAPastedRedirectURL(t *testing.T) {
-	o := newOAuthRun(t)
-	reader, writer := io.Pipe()
-	defer func() { _ = writer.Close() }()
-	var prompt strings.Builder
-	var mu sync.Mutex
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	code, output := o.run(t, mcpext.McpCommandOptions{
-		Interactive: true, Stdin: reader, PromptOutput: writerFunc(func(p []byte) (int, error) {
-			mu.Lock()
-			defer mu.Unlock()
-			return prompt.Write(p)
-		}),
-		OpenURL: func(target string) {
-			go func() {
-				request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				response, err := client.Do(request)
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				_ = response.Body.Close()
-				redirect, err := url.Parse(response.Header.Get("Location"))
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				// A browser that cannot reach this machine: only the address bar's URL arrives.
-				_, _ = io.WriteString(writer, redirect.String()+"\n")
-			}()
-		},
-	}, "login", "oauth")
-	if code != 0 || !strings.HasSuffix(output, `Signed in to MCP server "oauth" (1 tools).`) {
-		t.Fatalf("login = %d %q", code, output)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if prompt.String() != "If the browser cannot reach this machine, paste the URL it was redirected to: " {
-		t.Fatalf("prompt = %q", prompt.String())
-	}
-}
-
-type writerFunc func([]byte) (int, error)
-
-func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
-
-// Without a browser callback or a terminal the sign-in ends at --timeout (cli.ts:520-528, 538-541).
-func TestMcpCommandEndsASignInThatIsNotCompletedInTime(t *testing.T) {
-	o := newOAuthRun(t)
-	started := time.Now()
-	code, output := o.run(t, mcpext.McpCommandOptions{OpenURL: func(string) {}}, "login", "oauth", "--timeout", "0.3")
-	if code != 1 || !strings.HasSuffix(output, `Sign-in to MCP server "oauth" was cancelled or not completed within 0 seconds.`) {
-		t.Fatalf("login = %d %q", code, output)
-	}
-	if time.Since(started) > 30*time.Second {
-		t.Fatalf("the sign-in took %v", time.Since(started))
-	}
-	// Math.round(1600 / 1000) is 2: the printed count is rounded, not truncated.
-	code, output = o.run(t, mcpext.McpCommandOptions{OpenURL: func(string) {}}, "login", "oauth", "--timeout", "1.6")
-	if code != 1 || !strings.HasSuffix(output, "within 2 seconds.") {
-		t.Fatalf("login = %d %q", code, output)
-	}
-}
-
-func TestMcpCommandRejectsATimeoutThatIsNotPositive(t *testing.T) {
-	o := newOAuthRun(t)
-	for _, timeout := range []string{"abc", "0", "-1", "Infinity", ""} {
-		code, output := o.run(t, mcpext.McpCommandOptions{}, "login", "oauth", "--timeout", timeout)
-		if code != 1 || output != "--timeout must be a positive number of seconds." {
-			t.Errorf("--timeout %q = %d %q", timeout, code, output)
-		}
-	}
-}
-
-// `list` connects to every enabled server at once (cli.ts:404-437, Promise.all): each fixture server answers `initialize` only after all of them started.
 func TestMcpCommandListConnectsToTheServersConcurrently(t *testing.T) {
 	rendezvous := t.TempDir()
 	entry := func(name string) serverEntry {
@@ -383,34 +170,51 @@ func TestMcpCommandListConnectsToTheServersConcurrently(t *testing.T) {
 	}
 }
 
-// #10565: --timeout limits the whole sign-in, also while the authorization server hangs (agent-session-mcp-oauth.test.ts "gives up on pi mcp login after --timeout").
-func TestMcpCommandEndsASignInAtTimeoutWhileTheAuthorizationServerHangs(t *testing.T) {
-	o := newOAuthRun(t)
-	o.server.stallPath("/.well-known/oauth-authorization-server")
-	type result struct {
-		code   int
-		output string
-	}
-	done := make(chan result, 1)
-	go func() {
-		code, output := o.run(t, mcpext.McpCommandOptions{OpenURL: func(string) {}}, "login", "oauth", "--timeout", "0.5")
-		done <- result{code, output}
-	}()
-	select {
-	case got := <-done:
-		if got.code != 1 || !strings.HasSuffix(got.output, "was cancelled or not completed within 1 seconds.") {
-			t.Fatalf("login = %d %q", got.code, got.output)
+// bearerMcpServer is an MCP server over streamable HTTP that accepts only
+// "Bearer tok": a 401 without it, initialize and tools/list with it.
+func bearerMcpServer(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
 		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("the sign-in ignored --timeout while the authorization server hung")
-	}
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		data, _ := io.ReadAll(r.Body)
+		var message map[string]any
+		_ = json.Unmarshal(data, &message)
+		id, hasID := message["id"]
+		if !hasID {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		var result map[string]any
+		switch message["method"] {
+		case "initialize":
+			w.Header().Set("Mcp-Session-Id", "session-1")
+			result = map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "bearer-fixture", "version": "1.0.0"}}
+		case "tools/list":
+			result = map[string]any{"tools": []any{map[string]any{"name": "echo", "inputSchema": map[string]any{"type": "object"}}}}
+		default:
+			result = map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
+	}))
+	t.Cleanup(server.Close)
+	return server.URL + "/mcp"
 }
 
-// Ports packages/coding-agent/test/mcp-command.test.ts "sends the token of the provider named by auth.provider" (Pi 4d72d05bc).
 func TestMcpCommandSendsTheTokenOfTheProviderNamedByAuthProvider(t *testing.T) {
-	server := startOAuthMcpServer(t)
 	agentDir := t.TempDir()
-	content := `{"mcpServers":{"radius":{"url":"` + server.URL + `","auth":{"provider":"radius"}}}}`
+	content := `{"mcpServers":{"radius":{"url":"` + bearerMcpServer(t) + `","auth":{"provider":"radius"}}}}`
 	if err := os.WriteFile(filepath.Join(agentDir, "mcp.json"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -427,32 +231,24 @@ func TestMcpCommandSendsTheTokenOfTheProviderNamedByAuthProvider(t *testing.T) {
 		defer mu.Unlock()
 		return code, strings.Join(output, "\n")
 	}
-	token := server.issueAccessToken()
 	var mu sync.Mutex
 	var requested []string
 	code, output := run(func(_ context.Context, provider string) string {
 		mu.Lock()
 		requested = append(requested, provider)
 		mu.Unlock()
-		return token
+		return "tok"
 	}, "list")
 	if code != 0 || !strings.Contains(output, "radius: connected, 1 tool") || !slices.Contains(requested, "radius") {
 		t.Fatalf("signed in list = %d %q (requested %v)", code, output, requested)
 	}
 
-	// Without the provider's credentials the hint names the provider's /login, not `pi mcp login`.
+	// Without the provider's credentials the hint names the provider's /login.
 	code, output = run(func(context.Context, string) string { return "" }, "list")
 	if code != 1 || !strings.Contains(output, "radius: needs sign-in (deferred, global)") || !strings.Contains(output, "  sign in with: /login radius in pi") {
 		t.Fatalf("signed out list = %d %q", code, output)
 	}
 	if code, output := run(nil, "list", "--json"); code != 1 || !strings.Contains(output, `"authProvider": "radius"`) {
 		t.Fatalf("list --json = %d %q", code, output)
-	}
-
-	for _, command := range []string{"login", "logout"} {
-		want := `MCP server "radius" uses the credentials of provider "radius". Run "pi auth ` + command + ` radius".`
-		if code, output := run(nil, command, "radius"); code != 1 || output != want {
-			t.Fatalf("%s radius = %d %q, want %q", command, code, output, want)
-		}
 	}
 }

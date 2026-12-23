@@ -3,7 +3,6 @@ package mcpext
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -23,7 +22,6 @@ import (
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/internal/nodepath"
 	"github.com/Pi-in-Go/PiG/mcp"
-	"github.com/Pi-in-Go/PiG/mcp/oauth"
 )
 
 // Ports packages/coding-agent/src/extensions/mcp/index.ts.
@@ -120,15 +118,8 @@ type Options struct {
 	LoadConfig func(ctx context.Context) LoadedMcpConfig
 	// CreateTransport defaults to stdio and streamable HTTP transports built from the server config.
 	CreateTransport TransportFactory
-	// Credentials defaults to `mcp-auth.json` in the agent directory.
-	Credentials *McpOAuthCredentialStore
 	// LogPath is the file server log messages are appended to. Defaults to `mcp.log` in the agent directory.
 	LogPath string
-	// OpenURL opens the OAuth authorization URL. Defaults to doing nothing; the host supplies the platform browser.
-	OpenURL func(url string)
-	// CopyToClipboard copies the OAuth authorization URL when `app.message.copy` is pressed on the sign-in screen.
-	// Defaults to nil, which ignores the key; the host supplies the system clipboard.
-	CopyToClipboard func(text string) error
 	// UpdateConfig saves `/mcp` changes to the server's config file: its project Override when set, else its
 	// Source. Defaults to editing that `mcp.json`.
 	UpdateConfig func(entry McpServerEntry, patch McpServerConfigPatch) error
@@ -138,7 +129,7 @@ type Options struct {
 	StartupWaitMs *int
 	// RefuseConfigFiles, when set, is the refusal message of a host that does not accept `mcp.json`.
 	RefuseConfigFiles string
-	// AgentDir and ConfigDirName locate the configuration and the credentials.
+	// AgentDir and ConfigDirName locate the configuration.
 	AgentDir      string
 	ConfigDirName string
 	// ClientName and ClientVersion identify this client to servers.
@@ -363,16 +354,11 @@ type Extension struct {
 	sessionCwd string
 	// providerToken resolves the tokens of `auth.provider` servers from the session's model registry.
 	providerToken func(ctx context.Context, provider string) string
-	credentials   *McpOAuthCredentialStore
 	serverLog     *McpServerLog
 	listeners     map[int]func()
 	nextListener  int
-	// tokensAtSignIn holds the stored tokens of servers waiting for a sign-in,
-	// as they were when the sign-in was needed. `pi mcp login` in another
-	// process (for example run by the agent) changes them.
-	tokensAtSignIn map[*Connection]string
-	// background is the work registered with [Extension.track]: connections opening or closing, manager
-	// actions, and sign-ins.
+	// background is the work registered with [Extension.track]: connections opening or closing and manager
+	// actions.
 	background backgroundTasks
 
 	toolMu sync.Mutex
@@ -399,9 +385,7 @@ func New(host Host, options Options) *Extension {
 		host:               host,
 		options:            options,
 		autoEnableCodemode: true,
-		credentials:        options.Credentials,
 		listeners:          map[int]func(){},
-		tokensAtSignIn:     map[*Connection]string{},
 		toolOwners:         map[string]string{},
 		serverTools:        map[string]*toolSet{},
 		lanes:              map[string]*jsloop.Lane{},
@@ -476,15 +460,6 @@ func (e *Extension) registeredServers() (registered []*server, overriddenNames [
 		})
 	}
 	return registered, overriddenNames
-}
-
-func (e *Extension) getCredentials() *McpOAuthCredentialStore {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.credentials == nil {
-		e.credentials = NewMcpOAuthCredentialStore(e.options.AgentDir)
-	}
-	return e.credentials
 }
 
 func (e *Extension) getServerLog() *McpServerLog {
@@ -805,80 +780,8 @@ func (e *Extension) ensureDiscoveryActive(ctx EventContext) {
 // Connections
 // ---------------------------------------------------------------------------------------
 
-func (e *Extension) storedTokens(connection *Connection) string {
-	url := connection.OAuthURL()
-	if url == "" {
-		return "null"
-	}
-	e.mu.Lock()
-	credentials := e.credentials
-	e.mu.Unlock()
-	if credentials == nil {
-		return "null"
-	}
-	tokens := credentials.Tokens(connection.Name(), url)
-	if tokens == nil {
-		return "null"
-	}
-	data, _ := json.Marshal(tokens)
-	return string(data)
-}
-
 func (e *Extension) onConnectionChange(connection *Connection) {
-	state := connection.State()
-	e.mu.Lock()
-	_, tracked := e.tokensAtSignIn[connection]
-	e.mu.Unlock()
-	if state != StateNeedsAuth {
-		e.mu.Lock()
-		delete(e.tokensAtSignIn, connection)
-		e.mu.Unlock()
-	} else if !tracked {
-		tokens := e.storedTokens(connection)
-		e.mu.Lock()
-		e.tokensAtSignIn[connection] = tokens
-		e.mu.Unlock()
-	}
 	e.emitChange()
-}
-
-// reconnectSignedIn reconnects servers that need a sign-in when their
-// credentials were stored since.
-func (e *Extension) reconnectSignedIn(ctx EventContext) {
-	e.mu.Lock()
-	var signedIn []*Connection
-	for connection, tokens := range e.tokensAtSignIn {
-		if e.storedTokensLocked(connection) != tokens {
-			signedIn = append(signedIn, connection)
-		}
-	}
-	for _, connection := range signedIn {
-		delete(e.tokensAtSignIn, connection)
-	}
-	e.mu.Unlock()
-	if len(signedIn) == 0 {
-		return
-	}
-	var wg sync.WaitGroup
-	for _, connection := range signedIn {
-		wg.Go(func() { _ = connection.Reconnect(context.Background()) })
-	}
-	wg.Wait()
-	e.ensureDiscoveryActive(ctx)
-}
-
-// storedTokensLocked is storedTokens with e.mu held.
-func (e *Extension) storedTokensLocked(connection *Connection) string {
-	url := connection.OAuthURL()
-	if url == "" || e.credentials == nil {
-		return "null"
-	}
-	tokens := e.credentials.Tokens(connection.Name(), url)
-	if tokens == nil {
-		return "null"
-	}
-	data, _ := json.Marshal(tokens)
-	return string(data)
 }
 
 // attemptCurrentLocked reports whether work started for attempt still applies: its session did not end, the server
@@ -900,7 +803,6 @@ func (e *Extension) createConnection(s *server, isCurrent func() bool) (*Connect
 		Entry:           s.entry,
 		Cwd:             cwd,
 		CreateTransport: createTransport,
-		Credentials:     e.getCredentials(),
 		ProviderToken: func(ctx context.Context, provider string) string {
 			e.mu.Lock()
 			token := e.providerToken
@@ -919,11 +821,7 @@ func (e *Extension) createConnection(s *server, isCurrent func() bool) (*Connect
 		OnChange: func(connection *Connection) {
 			if isCurrent() {
 				e.onConnectionChange(connection)
-				return
 			}
-			e.mu.Lock()
-			delete(e.tokensAtSignIn, connection)
-			e.mu.Unlock()
 		},
 		ClientName:    e.options.ClientName,
 		ClientVersion: e.options.ClientVersion,
@@ -1199,79 +1097,6 @@ func (e *Extension) DescribeState(name string, withError bool) string {
 	return describeState(s, withError)
 }
 
-// SignInPrompt is [McpSignInPrompt].
-type SignInPrompt = McpSignInPrompt
-
-// SignIn signs in to a server through the browser flow and reconnects. It
-// returns a message describing a failure, or "" on success. Ending ctx (the
-// caller's cancellation) or the session stops the sign-in.
-func (e *Extension) SignIn(ctx context.Context, name string, prompt McpSignInPrompt) string {
-	s := e.findServer(name)
-	if s == nil {
-		return fmt.Sprintf(`No MCP server named "%s".`, name)
-	}
-	e.mu.Lock()
-	connection := s.connection.Load()
-	session := e.session
-	e.mu.Unlock()
-	if connection == nil || connection.OAuthURL() == "" {
-		return fmt.Sprintf(`MCP server "%s" does not use OAuth.`, name)
-	}
-	url := connection.OAuthURL()
-	store, err := e.getCredentials().ForServer(name, url)
-	if err != nil {
-		return "Sign-in failed: " + err.Error()
-	}
-	settings, err := connection.OAuthSettings()
-	if err != nil {
-		return "Sign-in failed: " + err.Error()
-	}
-	// The sign-in stops with the session as well as with ctx.
-	signal, cancel := context.WithCancel(ctx)
-	defer cancel()
-	defer context.AfterFunc(session, cancel)()
-	exit := e.background.enter()
-	err = SignInMcpServer(signal, SignInOptions{
-		ServerURL: url, Store: store, Settings: settings, Challenge: connection.Challenge(), Prompt: prompt, AppName: e.options.ClientName,
-	})
-	exit()
-	if err != nil {
-		if _, cancelled := errors.AsType[*oauth.McpSignInCancelledError](err); cancelled {
-			return "Sign-in cancelled."
-		}
-		return "Sign-in failed: " + err.Error()
-	}
-	// The challenge that asked for this sign-in (for example for more scope) is answered.
-	connection.ClearChallenge()
-	if err := connection.Reconnect(ctx); err != nil {
-		return "Signed in, but " + err.Error()
-	}
-	return ""
-}
-
-// SignOut removes a server's stored credentials and disconnects it. It
-// returns whether credentials were stored.
-func (e *Extension) SignOut(name string) (bool, error) {
-	s := e.findServer(name)
-	if s == nil {
-		return false, nil
-	}
-	e.mu.Lock()
-	connection := s.connection.Load()
-	e.mu.Unlock()
-	if connection == nil || connection.OAuthURL() == "" {
-		return false, nil
-	}
-	// upstream: packages/coding-agent/src/extensions/mcp/index.ts signOut awaits the credential removal before the
-	// connection signs out, so a removal that throws leaves the connection signed in.
-	removed, err := e.getCredentials().Remove(name, connection.OAuthURL())
-	if err != nil {
-		return false, err
-	}
-	connection.SignOut()
-	return removed, nil
-}
-
 // Reconnect connects a server again. It returns a message describing a
 // failure, or "" on success.
 func (e *Extension) Reconnect(ctx context.Context, name string) string {
@@ -1464,7 +1289,7 @@ func (e *Extension) FormatStatus() string {
 		exposure := exposureOf(s.entry)
 		connection := s.connection.Load()
 		if connection != nil && connection.State() == StateNeedsAuth {
-			lines = append(lines, fmt.Sprintf("%s: needs sign-in, run /mcp login %s (%s)", name, name, exposure))
+			lines = append(lines, fmt.Sprintf("%s: needs sign-in (%s)", name, exposure))
 			continue
 		}
 		tools := ""
@@ -1784,16 +1609,8 @@ func (e *Extension) ToolCall(ctx context.Context, toolName string, input json.Ra
 // resourceToolNames are the tools that reach the resources of every server.
 var resourceToolNames = map[string]bool{ListMcpResourcesTool: true, ListMcpResourceTemplatesTool: true, ReadMcpResourceTool: true}
 
-// TurnStart is the `turn_start` handler. It picks up sign-ins done outside the
-// session, such as `pi mcp login` run by the agent.
-func (e *Extension) TurnStart(ctx EventContext) {
-	e.mu.Lock()
-	waiting := len(e.tokensAtSignIn) > 0
-	e.mu.Unlock()
-	if waiting {
-		e.reconnectSignedIn(ctx)
-	}
-}
+// TurnStart is the `turn_start` handler.
+func (e *Extension) TurnStart(ctx EventContext) {}
 
 // McpServersChange is the `mcp_servers_change` handler. Servers registered or
 // unregistered during the session connect or disconnect right away.
@@ -1939,7 +1756,7 @@ type Terminal struct {
 	// ToolRendererResolver renders calls to MCP tools before their server connected (a resumed session).
 	ToolRendererResolver extension.ToolRendererResolver
 	// ShowManager runs manage in the manager view until it returns.
-	ShowManager func(ctx context.Context, ui extension.UIContext, events EventContext, copyToClipboard func(text string) error, manage func(McpUi) error) error
+	ShowManager func(ctx context.Context, ui extension.UIContext, events EventContext, manage func(McpUi) error) error
 }
 
 // renderers is the tool renderer factory of the terminal presentation, or nil when headless.

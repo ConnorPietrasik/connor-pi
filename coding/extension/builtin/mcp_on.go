@@ -27,11 +27,8 @@ func mcpEntries(options Options) []Extension {
 // RefuseMcpConfigFiles makes the MCP extension start no server from `mcp.json` and report message instead. An empty message accepts them.
 func (o *Options) RefuseMcpConfigFiles(message string) { o.Mcp.RefuseConfigFiles = message }
 
-// ConfigureMcp sets where the MCP extension reads `mcp.json` and keeps its credentials and log (the agent directory and the
-// per-project configuration directory name), how it opens an OAuth authorization URL, and, when given, how it copies one.
-func (o *Options) ConfigureMcp(agentDir, configDirName string, openURL func(url string), copyToClipboard ...func(text string) error) {
-	o.Mcp.AgentDir, o.Mcp.ConfigDirName, o.Mcp.OpenURL = agentDir, configDirName, openURL
-	if len(copyToClipboard) > 0 {
-		o.Mcp.CopyToClipboard = copyToClipboard[0]
-	}
+// ConfigureMcp sets where the MCP extension reads `mcp.json` and writes its log
+// (the agent directory and the per-project configuration directory name).
+func (o *Options) ConfigureMcp(agentDir, configDirName string) {
+	o.Mcp.AgentDir, o.Mcp.ConfigDirName = agentDir, configDirName
 }

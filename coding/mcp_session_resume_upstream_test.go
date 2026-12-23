@@ -48,7 +48,6 @@ func setupMCPResume(t *testing.T, sessionManager *icodingagent.Session, extensio
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	}}
 	// upstream: every reload creates a runtime and runs the factories against it (loader.ts loadExtensions).

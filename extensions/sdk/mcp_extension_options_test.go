@@ -137,56 +137,6 @@ func TestMcpTransportShimSend(t *testing.T) {
 	}
 }
 
-type mcpTestServerStore struct {
-	held bool
-}
-
-func (s *mcpTestServerStore) Load() (McpOAuthState, error) { return nil, nil }
-func (s *mcpTestServerStore) Save(McpOAuthState) error     { return nil }
-func (s *mcpTestServerStore) WithRefreshLock(fn func() error) error {
-	s.held = true
-	defer func() { s.held = false }()
-	return fn()
-}
-
-type mcpTestCredentials struct{ store *mcpTestServerStore }
-
-func (c mcpTestCredentials) ForServer(string, string) (McpOAuthServerStore, error) {
-	return c.store, nil
-}
-func (mcpTestCredentials) Tokens(string, string) (*McpOAuthTokens, error) { return nil, nil }
-func (mcpTestCredentials) Remove(string, string) (bool, error)            { return false, nil }
-
-// The refresh lock is held by the caller's store for as long as the host holds it: lock answers once inside, unlock returns the function's outcome.
-func TestMcpCredentialsShimRefreshLock(t *testing.T) {
-	t.Parallel()
-	store := &mcpTestServerStore{}
-	shim := &mcpCredentialsShim{store: mcpTestCredentials{store}}
-	made, err := shim.serve(mcpArgs(t, "forServer", "demo", "https://x.example"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	storeID := made.(map[string]any)["store"].(string)
-	locked, err := shim.serve(mcpArgs(t, "lock", storeID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !store.held {
-		t.Fatal("lock answered outside the store's withRefreshLock")
-	}
-	lockID := locked.(map[string]any)["lock"].(string)
-	_, err = shim.serve(mcpArgs(t, "unlock", storeID, lockID, "refresh failed", true))
-	if err == nil || err.Error() != "refresh failed" {
-		t.Fatalf("unlock = %v, want the host function's error", err)
-	}
-	if store.held {
-		t.Fatal("the store still holds the lock after unlock")
-	}
-	if _, err := shim.serve(mcpArgs(t, "unlock", storeID, lockID, "", false)); err == nil {
-		t.Fatal("a second unlock of the same lock succeeded")
-	}
-}
-
 // updateConfig's and loadConfig's errors are the callbacks' errors, and their arguments decode into Pi's shapes.
 func TestMcpFunctionOptionsDecodeArguments(t *testing.T) {
 	t.Parallel()

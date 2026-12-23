@@ -59,7 +59,7 @@ func TestOrderedMcpMapsKeepInsertionOrderThroughTheWire(t *testing.T) {
 func TestRegisterMcpServerBeforeRunQueuesInRegisterPayload(t *testing.T) {
 	ext := New("plugin")
 	for _, step := range []struct{ name, url string }{{"docs", "http://docs.invalid"}, {"wiki", "http://wiki.invalid"}, {"gone", "http://gone.invalid"}, {"docs", "http://docs2.invalid"}} {
-		if err := ext.RegisterMcpServer(step.name, McpServerConfig{URL: step.url, Exposure: McpExposureDeferred, Description: "Docs search", OAuth: &McpOAuthConfig{ClientName: "Claude Code"}, Auth: &McpAuthConfig{Provider: "radius"}}); err != nil {
+		if err := ext.RegisterMcpServer(step.name, McpServerConfig{URL: step.url, Exposure: McpExposureDeferred, Description: "Docs search", Auth: &McpAuthConfig{Provider: "radius"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -69,8 +69,8 @@ func TestRegisterMcpServerBeforeRunQueuesInRegisterPayload(t *testing.T) {
 	if len(reg.McpServers) != 2 {
 		t.Fatalf("mcp_servers = %+v", reg.McpServers)
 	}
-	// 0.99.2: description, oauth.clientName and auth.provider reach the host as the config carries them.
-	if first := reg.McpServers[0].Config; first.Description != "Docs search" || first.OAuth == nil || first.OAuth.ClientName != "Claude Code" || first.Auth == nil || first.Auth.Provider != "radius" {
+	// 0.99.2: description and auth.provider reach the host as the config carries them.
+	if first := reg.McpServers[0].Config; first.Description != "Docs search" || first.Auth == nil || first.Auth.Provider != "radius" {
 		t.Fatalf("config = %+v", first)
 	}
 	if reg.McpServers[0].Name != "docs" || reg.McpServers[0].Config.URL != "http://docs2.invalid" || reg.McpServers[0].Config.Exposure != McpExposureDeferred ||
@@ -166,7 +166,7 @@ func TestGetMcpServersReadsReplicatedState(t *testing.T) {
 		errs <- err
 		return nil
 	})
-	ready := &readyMsg{Cwd: "/tmp", Width: 80, State: json.RawMessage(`{"mcpServers":[{"name":"a","config":{"url":"http://a.invalid","oauth":{"clientId":"id","callbackPort":8080}},"extensionPath":"/ext/a.ts"}]}`)}
+	ready := &readyMsg{Cwd: "/tmp", Width: 80, State: json.RawMessage(`{"mcpServers":[{"name":"a","config":{"url":"http://a.invalid"},"extensionPath":"/ext/a.ts"}]}`)}
 	host, _, done := surfaceHost(t, ext, ready)
 	defer surfaceShutdown(t, host, done)
 	step := func() []RegisteredMcpServer {
@@ -181,8 +181,7 @@ func TestGetMcpServersReadsReplicatedState(t *testing.T) {
 		return recv(t, got)
 	}
 	first := step()
-	if len(first) != 1 || first[0].Name != "a" || first[0].Config.URL != "http://a.invalid" || first[0].ExtensionPath != "/ext/a.ts" ||
-		first[0].Config.OAuth == nil || first[0].Config.OAuth.ClientID != "id" || first[0].Config.OAuth.CallbackPort == nil || *first[0].Config.OAuth.CallbackPort != 8080 {
+	if len(first) != 1 || first[0].Name != "a" || first[0].Config.URL != "http://a.invalid" || first[0].ExtensionPath != "/ext/a.ts" {
 		t.Fatalf("initial state list = %+v", first)
 	}
 	sendState(t, host, `{"mcpServers":[{"name":"b","config":{"command":"b"},"extensionPath":"/ext/b.ts"},{"name":"c","config":{"command":"c"},"extensionPath":"/ext/c.ts"}]}`)

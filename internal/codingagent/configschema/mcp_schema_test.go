@@ -41,7 +41,7 @@ func TestMcpSchemaValidatesDocumentsAndOverrideFields(t *testing.T) {
 	schema := configschema.McpConfigSchema()
 	validDocs := []string{
 		`{}`,
-		`{"$schema":"https://pi.dev/schemas/mcp.schema.json","mcpServers":{"filesystem":{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","."]},"docs":{"url":"https://example.com/mcp","headers":{"Authorization":"Bearer ${DOCS_TOKEN}"},"oauth":{"clientId":"my-client","callbackPort":8765},"exposure":"deferred","toolExposure":{"search":"direct","delete_*":"hidden"}},"internal-tools":{"enabled":false}},"autoEnableCodemode":false}`,
+		`{"$schema":"https://pi.dev/schemas/mcp.schema.json","mcpServers":{"filesystem":{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","."]},"docs":{"url":"https://example.com/mcp","headers":{"Authorization":"Bearer ${DOCS_TOKEN}"},"exposure":"deferred","toolExposure":{"search":"direct","delete_*":"hidden"}},"internal-tools":{"enabled":false}},"autoEnableCodemode":false}`,
 		`{"mcpServers":{"s":{"type":"streamable-http","url":"https://example.com/mcp","auth":{"provider":"anthropic"}}}}`,
 	}
 	for _, doc := range validDocs {

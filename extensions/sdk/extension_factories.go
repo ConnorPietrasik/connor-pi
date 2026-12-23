@@ -53,12 +53,8 @@ type McpExtensionOptions struct {
 	LoadConfig func(ctx McpLoadConfigContext) (LoadedMcpConfig, error)
 	// CreateTransport defaults to stdio and streamable HTTP transports built from the server config.
 	CreateTransport McpTransportFactory
-	// Credentials defaults to `mcp-auth.json` in the agent directory.
-	Credentials McpOAuthCredentialStore
 	// LogPath is the file server log messages are appended to. Empty is `mcp.log` in the agent directory.
 	LogPath string
-	// OpenURL opens the OAuth authorization URL. Defaults to doing nothing; the Go host supplies no browser.
-	OpenURL func(url string)
 	// UpdateConfig saves `/mcp` changes to the server's config file: its project Override when set, else its Source. Defaults to editing that `mcp.json`. An error is the throw of Pi's updateConfig.
 	UpdateConfig func(entry McpServerEntry, patch McpServerConfigPatch) error
 	// StartupWaitMs is how long the first prompt waits for servers with `direct` tools that are still connecting at startup. Nil is Pi's default, 10000.
@@ -77,8 +73,8 @@ func CreateMcpExtension(options ...McpExtensionOptions) ExtensionFactory {
 		if given.StartupWaitMs != nil {
 			wire["startupWaitMs"] = *given.StartupWaitMs
 		}
-		if given.LoadConfig != nil || given.CreateTransport != nil || given.Credentials != nil || given.OpenURL != nil || given.UpdateConfig != nil {
-			reference.mcp = &mcpFunctionOptions{loadConfig: given.LoadConfig, createTransport: given.CreateTransport, credentials: given.Credentials, openURL: given.OpenURL, updateConfig: given.UpdateConfig}
+		if given.LoadConfig != nil || given.CreateTransport != nil || given.UpdateConfig != nil {
+			reference.mcp = &mcpFunctionOptions{loadConfig: given.LoadConfig, createTransport: given.CreateTransport, updateConfig: given.UpdateConfig}
 		}
 	}
 	return reference

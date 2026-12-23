@@ -39,18 +39,21 @@ func linksPackage(list []string, pkg string) bool {
 	return slices.ContainsFunc(list, func(listed string) bool { return listed == pkg || strings.HasPrefix(listed, pkg+"/") })
 }
 
-// docs/design/builtin-mcp.md: a pig_strip_mcp build of cmd/pig links neither the MCP client (`mcp`, `mcp/oauth`) nor the
-// extension (`coding/mcpext`).
+// docs/design/builtin-mcp.md: a pig_strip_mcp build of cmd/pig links neither the MCP client (`mcp`) nor the
+// extension (`coding/mcpext`). MCP OAuth (`mcp/oauth`) is cut from every build.
 func TestStripMcpBuildOmitsMcpClientAndExtension(t *testing.T) {
 	stock := goListDeps(t, "", pigModule+"/cmd/pig")
 	stripped := goListDeps(t, "pig_strip_mcp", pigModule+"/cmd/pig")
-	for _, pkg := range []string{pigModule + "/mcp", pigModule + "/mcp/oauth", pigModule + "/coding/mcpext"} {
+	for _, pkg := range []string{pigModule + "/mcp", pigModule + "/coding/mcpext"} {
 		if !slices.Contains(stock, pkg) {
 			t.Errorf("the stock cmd/pig does not link %s", pkg)
 		}
 		if linksPackage(stripped, pkg) {
 			t.Errorf("a pig_strip_mcp build of cmd/pig links %s", pkg)
 		}
+	}
+	if linksPackage(stock, pigModule+"/mcp/oauth") || linksPackage(stripped, pigModule+"/mcp/oauth") {
+		t.Errorf("a build of cmd/pig links mcp/oauth")
 	}
 }
 

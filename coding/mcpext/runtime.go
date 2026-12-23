@@ -14,25 +14,29 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Pi-in-Go/PiG/ai"
 	"github.com/Pi-in-Go/PiG/coding/extension"
 	"github.com/Pi-in-Go/PiG/internal/coding/pigversion"
 	"github.com/Pi-in-Go/PiG/internal/configvalue"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 	"github.com/Pi-in-Go/PiG/internal/nodeurl"
 	"github.com/Pi-in-Go/PiG/mcp"
-	"github.com/Pi-in-Go/PiG/mcp/oauth"
 )
 
 // Ports packages/coding-agent/src/extensions/mcp/runtime.ts.
 //
-// The part of the MCP integration that talks to servers: connections,
-// transports, and OAuth sign-in.
+// The part of the MCP integration that talks to servers: connections and
+// transports. HTTP servers authenticate with configured headers or an
+// `auth.provider` token; there is no OAuth sign-in.
 
 const (
 	// upstream: packages/coding-agent/src/extensions/mcp/runtime.ts:DEFAULT_TIMEOUT_SECONDS
 	defaultTimeoutSeconds = 60
 	stderrTailChars       = 2_000
 )
+
+// nodeFetch is the one client of the MCP transports that Pi sends through the global fetch.
+var nodeFetch func() mcp.McpFetch = sync.OnceValue(func() mcp.McpFetch { return ai.NewNodeFetch() })
 
 // connectRetryDelays are the delays between attempts to connect to an HTTP
 // server that failed with a transient error.
@@ -70,13 +74,11 @@ const (
 // TransportFactory creates the transport of a server.
 type TransportFactory func(entry McpServerEntry, cwd string, authProvider mcp.AuthProvider) (mcp.Transport, error)
 
-// signInRequiredMessage names the command that signs in: `/login <provider>` for a server with `auth.provider`, else `/mcp`.
+// signInRequiredMessage names the command that signs in: `/login <provider>`
+// for a server with `auth.provider`. Only such servers reach it: needsSignIn
+// fires only when a provider token was rejected.
 func signInRequiredMessage(entry McpServerEntry) string {
-	command := "/mcp"
-	if entry.Config.IsHTTP() && entry.Config.Auth != nil && entry.Config.Auth.Provider != "" {
-		command = "/login " + entry.Config.Auth.Provider
-	}
-	return fmt.Sprintf(`MCP server "%s" requires sign-in. Run %s to sign in.`, entry.Name, command)
+	return fmt.Sprintf(`MCP server "%s" requires sign-in. Run /login %s to sign in.`, entry.Name, entry.Config.Auth.Provider)
 }
 
 // isTransientError: network failures and overloaded or restarting servers,
@@ -88,20 +90,6 @@ func isTransientError(err error) bool {
 	var urlErr *url.Error
 	var netErr net.Error
 	return errors.As(err, &urlErr) || errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF)
-}
-
-// usesOAuth: HTTP servers authenticate with OAuth unless the config supplies
-// an `Authorization` header or `auth`.
-func usesOAuth(entry McpServerEntry) bool {
-	if !entry.Config.IsHTTP() || entry.Config.Auth != nil {
-		return false
-	}
-	for _, name := range entry.Config.Headers.Keys() {
-		if strings.EqualFold(name, "authorization") {
-			return false
-		}
-	}
-	return true
 }
 
 // expandHome: `~` and `~/…` (also `~\…` on Windows) name the home directory,
@@ -197,7 +185,6 @@ type ConnectionOptions struct {
 	Entry           McpServerEntry
 	Cwd             string
 	CreateTransport TransportFactory
-	Credentials     *McpOAuthCredentialStore
 	// ProviderToken is the current token of a pi provider, for servers with `auth.provider`. It returns "" when the
 	// provider has none.
 	ProviderToken func(ctx context.Context, provider string) string
@@ -242,7 +229,6 @@ type Connection struct {
 	tools        []mcp.Tool
 	hasResources bool
 	instructions string
-	challenge    *oauth.OAuthChallenge
 	client       *mcp.Client
 	opening      *openFlight
 	closed       bool
@@ -276,18 +262,7 @@ func NewConnection(options ConnectionOptions) (*Connection, error) {
 	if c.clientVersion == "" {
 		c.clientVersion = pigversion.Version
 	}
-	if url := c.OAuthURL(); url != "" {
-		store, err := options.Credentials.ForServer(c.Name(), url)
-		if err != nil {
-			return nil, err
-		}
-		provider := NewMcpAuthProvider(McpAuthProviderOptions{
-			ServerURL: url, Store: store, AppName: c.clientName,
-			Settings:    c.OAuthSettings,
-			OnChallenge: func(challenge oauth.OAuthChallenge) { c.setChallenge(&challenge) },
-		})
-		c.authProvider, c.settled = provider, provider.Settled
-	} else if entry := c.Entry.Config; entry.IsHTTP() && entry.Auth != nil {
+	if entry := c.Entry.Config; entry.IsHTTP() && entry.Auth != nil {
 		// Read on every request, so the provider's refreshes apply; MCP stores no copy.
 		c.authProvider = providerTokenAuth{provider: entry.Auth.Provider, token: options.ProviderToken}
 	}
@@ -334,23 +309,6 @@ func (c *Connection) Instructions() string {
 	return c.instructions
 }
 
-// Challenge is the last OAuth challenge from the server; sign-in uses its
-// resource metadata URL and scope.
-func (c *Connection) Challenge() *oauth.OAuthChallenge {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.challenge
-}
-
-func (c *Connection) setChallenge(challenge *oauth.OAuthChallenge) {
-	c.mu.Lock()
-	c.challenge = challenge
-	c.mu.Unlock()
-}
-
-// ClearChallenge drops the challenge that asked for a sign-in, once it is answered.
-func (c *Connection) ClearChallenge() { c.setChallenge(nil) }
-
 // Timeout is the per-request timeout.
 func (c *Connection) Timeout() time.Duration {
 	seconds := float64(defaultTimeoutSeconds)
@@ -371,43 +329,6 @@ func (a providerTokenAuth) Token(ctx context.Context) (string, error) {
 		return "", nil
 	}
 	return a.token(ctx, a.provider), nil
-}
-
-// OAuthURL is the server URL when the server authenticates with OAuth, or "".
-func (c *Connection) OAuthURL() string {
-	if usesOAuth(c.Entry) {
-		// pig divergence (D156): the URL is expanded like headers and env values (Pi #10654).
-		return extension.ExpandMcpURL(c.Entry.Config.URL)
-	}
-	return ""
-}
-
-// OAuthSettings resolves the server's OAuth settings. A client secret that
-// fails to resolve is an error.
-func (c *Connection) OAuthSettings() (oauth.McpOAuthSettings, error) {
-	oauthConfig := c.Entry.Config.OAuth
-	if !c.Entry.Config.IsHTTP() || oauthConfig == nil {
-		return oauth.McpOAuthSettings{}, nil
-	}
-	settings := oauth.McpOAuthSettings{
-		ClientID: oauthConfig.ClientID, CallbackPort: oauthConfig.CallbackPort, CallbackURL: oauthConfig.CallbackURL, Scope: oauthConfig.Scope, ClientName: oauthConfig.ClientName, ClientRegistration: oauthConfig.ClientRegistration,
-	}
-	if oauthConfig.AuthServerMetadataURL != "" {
-		// Config validation accepted the URL; this is its `new URL()`.
-		metadataURL, err := nodeurl.ParseURL(oauthConfig.AuthServerMetadataURL)
-		if err != nil {
-			return oauth.McpOAuthSettings{}, err
-		}
-		settings.AuthServerMetadataURL = &metadataURL
-	}
-	if oauthConfig.ClientSecret != "" {
-		secret, err := configvalue.ResolveOrError(oauthConfig.ClientSecret, fmt.Sprintf(`MCP server "%s" oauth.clientSecret`, c.Entry.Name), nil)
-		if err != nil {
-			return oauth.McpOAuthSettings{}, err
-		}
-		settings.ClientSecret = secret
-	}
-	return settings, nil
 }
 
 // GetClient returns the connected client, connecting first when needed.
@@ -561,20 +482,6 @@ func (c *Connection) Reconnect(ctx context.Context) error {
 	return err
 }
 
-// SignOut disconnects after the stored credentials were removed.
-func (c *Connection) SignOut() {
-	c.waitOpening()
-	c.mu.Lock()
-	client, closed := c.client, c.closed
-	c.mu.Unlock()
-	if client != nil {
-		c.dropClient(client)
-	}
-	if !closed {
-		c.markNeedsAuth()
-	}
-}
-
 func (c *Connection) waitOpening() {
 	c.mu.Lock()
 	flight := c.opening
@@ -584,12 +491,9 @@ func (c *Connection) waitOpening() {
 	}
 }
 
-// needsSignIn: OAuth servers that still reject the request after a refresh
-// need the user to sign in again.
+// needsSignIn: a provider-token server that still rejects the request after
+// the provider's refresh needs the user to sign in to the provider again.
 func (c *Connection) needsSignIn(err error) bool {
-	if _, ok := errors.AsType[*oauth.McpOAuthAuthorizationRequiredError](err); ok {
-		return true
-	}
 	var authErr *mcp.McpAuthRequiredError
 	return c.authProvider != nil && errors.As(err, &authErr)
 }

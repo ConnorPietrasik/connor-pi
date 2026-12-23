@@ -234,7 +234,6 @@ func setupSession(t *testing.T, exposure extension.McpExposure, listTools func()
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	})
 	h.ctx = eventContext(t.TempDir(), h.notes)
@@ -614,7 +613,6 @@ func TestAgentSessionMCPDoesNotActivateAnotherExtensionsToolNamedCodemode(t *tes
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	})
 	h.ctx = eventContext(t.TempDir(), h.notes)
@@ -676,7 +674,6 @@ func setupSlow(t *testing.T, config slowConfig, initializeDelay time.Duration) *
 			return client, nil
 		},
 		StartupWaitMs: config.startupWait,
-		Credentials:   mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:       t.TempDir() + "/mcp.log",
 	})
 	h.ctx = eventContext(t.TempDir(), h.notes)
@@ -899,7 +896,6 @@ func setupRegistered(t *testing.T, configured []mcpext.McpServerEntry) (*session
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials: mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:     t.TempDir() + "/mcp.log",
 	})
 	h.ctx = eventContext(t.TempDir(), h.notes)

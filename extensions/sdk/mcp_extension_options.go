@@ -5,14 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"sync"
-	"sync/atomic"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
 )
 
-// The function options of Pi's createMcpExtension (extensions/mcp/index.ts McpExtensionOptions): loadConfig, createTransport, credentials, openUrl and updateConfig. They stay in this process. The reference [CreateMcpExtension] returns names them to the host as session graph callbacks when [NewDefaultResourceLoader] builds the loader, and the host runs them with JSON arguments over the connection (the wire of the loader's override options; no request kind is added).
+// The function options of Pi's createMcpExtension (extensions/mcp/index.ts McpExtensionOptions): loadConfig, createTransport and updateConfig. They stay in this process. The reference [CreateMcpExtension] returns names them to the host as session graph callbacks when [NewDefaultResourceLoader] builds the loader, and the host runs them with JSON arguments over the connection (the wire of the loader's override options; no request kind is added).
 
 // McpServerEntry is Pi's McpServerEntry (extensions/mcp/config.ts): one configured server.
 type McpServerEntry struct {
@@ -190,52 +188,16 @@ func (p *McpAuthProvider) OnUnauthorized(unauthorized McpUnauthorizedContext) er
 	return err
 }
 
-// McpTransportFactory is Pi's McpTransportFactory: it creates the transport of a server. authProvider is nil for a server that uses no OAuth. The provider lives until the transport closes.
+// McpTransportFactory is Pi's McpTransportFactory: it creates the transport of a server. authProvider is nil for a server with no `auth.provider`. The provider lives until the transport closes.
 type McpTransportFactory func(entry McpServerEntry, cwd string, authProvider *McpAuthProvider) (McpTransport, error)
-
-// McpOAuthTokens is Pi's OAuthTokens.
-type McpOAuthTokens struct {
-	AccessToken  string   `json:"access_token"`
-	TokenType    string   `json:"token_type"`
-	ExpiresIn    *float64 `json:"expires_in,omitempty"`
-	Scope        string   `json:"scope,omitempty"`
-	RefreshToken string   `json:"refresh_token,omitempty"`
-	IDToken      string   `json:"id_token,omitempty"`
-}
-
-// McpOAuthState is Pi's McpOAuthState (client registration, tokens, pending PKCE verifier) as the JSON the host writes; a store keeps and returns it whole.
-type McpOAuthState = json.RawMessage
-
-// McpOAuthServerStore is Pi's McpOAuthStateStore plus the refresh lock of one server.
-type McpOAuthServerStore interface {
-	// Load returns the stored state, nil when there is none.
-	Load() (McpOAuthState, error)
-	// Save stores the state.
-	Save(state McpOAuthState) error
-	// WithRefreshLock runs fn while no other process refreshes the server's tokens.
-	WithRefreshLock(fn func() error) error
-}
-
-// McpOAuthCredentialStore is what the MCP extension asks of its `credentials` option (Pi's McpOAuthCredentialStore: per-server OAuth state in `mcp-auth.json` by default).
-type McpOAuthCredentialStore interface {
-	// ForServer returns the store of the server with the given name and URL.
-	ForServer(name, serverURL string) (McpOAuthServerStore, error)
-	// Tokens returns the stored tokens of the server, nil when there are none.
-	Tokens(name, serverURL string) (*McpOAuthTokens, error)
-	// Remove deletes the stored state of the server and returns whether credentials were stored for it.
-	Remove(name, serverURL string) (bool, error)
-}
 
 // mcpFunctionOptions are the function options of McpExtensionOptions.
 type mcpFunctionOptions struct {
 	loadConfig      func(McpLoadConfigContext) (LoadedMcpConfig, error)
 	createTransport McpTransportFactory
-	credentials     McpOAuthCredentialStore
-	openURL         func(url string)
 	updateConfig    func(entry McpServerEntry, patch McpServerConfigPatch) error
 }
 
-// register names each function to the host in wire, the option object of the reference.
 func (f *mcpFunctionOptions) register(c Context, wire map[string]any) {
 	if f == nil {
 		return
@@ -247,16 +209,6 @@ func (f *mcpFunctionOptions) register(c Context, wire map[string]any) {
 				return nil, err
 			}
 			return f.loadConfig(ctx)
-		})
-	}
-	if f.openURL != nil {
-		wire["openUrl"] = c.callbackID(func(args []json.RawMessage) (any, error) {
-			var url string
-			if err := decodeGraphArg(args, 0, &url); err != nil {
-				return nil, err
-			}
-			f.openURL(url)
-			return nil, nil
 		})
 	}
 	if f.updateConfig != nil {
@@ -300,9 +252,7 @@ func (f *mcpFunctionOptions) register(c Context, wire map[string]any) {
 			return map[string]any{"transport": newMcpTransportShim(c, transport).id, "setsProtocolVersion": setsVersion}, nil
 		})
 	}
-	if f.credentials != nil {
-		wire["credentials"] = c.callbackID((&mcpCredentialsShim{store: f.credentials}).serve)
-	}
+
 }
 
 func decodeGraphArg(args []json.RawMessage, i int, into any) error {
@@ -472,149 +422,4 @@ func (s *mcpTransportShim) send(args []json.RawMessage) error {
 	// A transport that never calls placed must not hold up the sends after this one.
 	placed()
 	return err
-}
-
-// mcpCredentialsShim serves the caller's credential store: the host's ops arrive as one callback.
-type mcpCredentialsShim struct {
-	store McpOAuthCredentialStore
-
-	mu     sync.Mutex
-	next   atomic.Uint64
-	stores map[string]McpOAuthServerStore
-	locks  map[string]*mcpRefreshLock
-}
-
-// mcpRefreshLock is a refresh lock the caller's store holds on behalf of the host: its function returns when the host unlocks.
-type mcpRefreshLock struct {
-	unlock chan error
-	done   chan error
-}
-
-func (c *mcpCredentialsShim) serve(args []json.RawMessage) (any, error) {
-	var op string
-	if err := decodeGraphArg(args, 0, &op); err != nil {
-		return nil, err
-	}
-	str := func(i int) (string, error) {
-		var value string
-		err := decodeGraphArg(args, i, &value)
-		return value, err
-	}
-	switch op {
-	case "forServer", "tokens", "remove":
-		name, err := str(1)
-		if err != nil {
-			return nil, err
-		}
-		serverURL, err := str(2)
-		if err != nil {
-			return nil, err
-		}
-		switch op {
-		case "tokens":
-			return c.store.Tokens(name, serverURL)
-		case "remove":
-			return c.store.Remove(name, serverURL)
-		}
-		store, err := c.store.ForServer(name, serverURL)
-		if err != nil {
-			return nil, err
-		}
-		if store == nil {
-			return nil, errors.New("forServer returned no store")
-		}
-		id := "s" + strconv.FormatUint(c.next.Add(1), 10)
-		c.mu.Lock()
-		if c.stores == nil {
-			c.stores = map[string]McpOAuthServerStore{}
-		}
-		c.stores[id] = store
-		c.mu.Unlock()
-		return map[string]any{"store": id}, nil
-	}
-	id, err := str(1)
-	if err != nil {
-		return nil, err
-	}
-	c.mu.Lock()
-	store := c.stores[id]
-	if op == "release" {
-		delete(c.stores, id)
-	}
-	c.mu.Unlock()
-	if op == "release" {
-		return nil, nil
-	}
-	if store == nil {
-		return nil, fmt.Errorf("unknown credential store %s", id)
-	}
-	switch op {
-	case "load":
-		return store.Load()
-	case "save":
-		if len(args) < 3 {
-			return nil, errors.New("save takes a state")
-		}
-		return nil, store.Save(args[2])
-	case "lock":
-		return c.lock(id, store)
-	case "unlock":
-		lockID, err := str(2)
-		if err != nil {
-			return nil, err
-		}
-		var failure string
-		var failed bool
-		if err := decodeGraphArg(args, 3, &failure); err != nil {
-			return nil, err
-		}
-		if err := decodeGraphArg(args, 4, &failed); err != nil {
-			return nil, err
-		}
-		c.mu.Lock()
-		held := c.locks[lockID]
-		delete(c.locks, lockID)
-		c.mu.Unlock()
-		if held == nil {
-			return nil, fmt.Errorf("unknown refresh lock %s", lockID)
-		}
-		if failed {
-			held.unlock <- errors.New(failure)
-		} else {
-			held.unlock <- nil
-		}
-		return nil, <-held.done
-	}
-	return nil, fmt.Errorf("a credential store has no operation %s", op)
-}
-
-// lock runs the store's withRefreshLock with a function that waits for the host's unlock, and answers when the function entered.
-func (c *mcpCredentialsShim) lock(storeID string, store McpOAuthServerStore) (any, error) {
-	held := &mcpRefreshLock{unlock: make(chan error, 1), done: make(chan error, 1)}
-	lockID := storeID + "." + strconv.FormatUint(c.next.Add(1), 10)
-	entered := make(chan struct{})
-	go func() {
-		held.done <- callbackError("the MCP credential store's WithRefreshLock", func() error {
-			return store.WithRefreshLock(func() error {
-				close(entered)
-				return <-held.unlock
-			})
-		})
-	}()
-	select {
-	case <-entered:
-	case err := <-held.done:
-		// The store's withRefreshLock returned without running the function: it could not lock.
-		if err == nil {
-			err = errors.New("withRefreshLock returned without running its function")
-		}
-		return nil, err
-	}
-	c.mu.Lock()
-	if c.locks == nil {
-		c.locks = map[string]*mcpRefreshLock{}
-	}
-	c.locks[lockID] = held
-	c.mu.Unlock()
-	return map[string]any{"lock": lockID}, nil
 }

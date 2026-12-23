@@ -29,23 +29,7 @@ const (
 	McpExposureHidden   McpExposure = "hidden"
 )
 
-// McpOAuthConfig is OAuth client settings for servers that do not support dynamic client registration.
-type McpOAuthConfig struct {
-	ClientID     string `json:"clientId,omitempty"`
-	ClientSecret string `json:"clientSecret,omitempty"`
-	CallbackPort *int   `json:"callbackPort,omitempty"`
-	CallbackURL  string `json:"callbackUrl,omitempty"`
-	Scope        string `json:"scope,omitempty"`
-	// ClientName is the `client_name` sent with dynamic client registration, for servers that only accept known
-	// clients. Default: the app name.
-	ClientName string `json:"clientName,omitempty"`
-	// AuthServerMetadataURL is an authorization server metadata document (RFC 8414 or OpenID Connect discovery) to use
-	// instead of discovery through the server, for servers that advertise a wrong authorization server or none. The
-	// document is trusted as configured. It must use https, except on loopback hosts.
-	AuthServerMetadataURL string `json:"authServerMetadataUrl,omitempty"`
-}
-
-// McpAuthConfig sends the token of a pi provider (`/login <provider>`) as the bearer token instead of using OAuth. It is only allowed in the global mcp.json and from extensions, and requires https except on loopback hosts.
+// McpAuthConfig sends the token of a pi provider (`/login <provider>`) as the bearer token. It is only allowed in the global mcp.json and from extensions, and requires https except on loopback hosts.
 type McpAuthConfig struct {
 	Provider string `json:"provider"`
 }
@@ -74,8 +58,7 @@ type McpServerConfig struct {
 	// HTTP servers.
 	URL     string          `json:"url,omitempty"`
 	Headers *OrderedStrings `json:"headers,omitempty"`
-	OAuth   *McpOAuthConfig `json:"oauth,omitempty"`
-	// Auth sends a provider's token instead of using OAuth.
+	// Auth sends a provider's token.
 	Auth *McpAuthConfig `json:"auth,omitempty"`
 }
 

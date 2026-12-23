@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Pi-in-Go/PiG/internal/mcpshared"
 )
 
 // Not upstream tests: guards for packages/coding-agent/src/core/mcp-servers.ts.
@@ -101,33 +100,13 @@ func TestValidateMcpServerConfigMessages(t *testing.T) {
 		{"x", `{"command":"x","cwd":1}`, `server "x": cwd must be a string`},
 		{"x", `{"url":"https://x.example","headers":{"A":1}}`, `server "x": headers must map names to strings`},
 		{"x", `{"url":"ftp://x.example"}`, `server "x": url must be an http or https URL`},
-		{"x", `{"url":"https://x.example","oauth":{"callbackPort":70000}}`, `server "x": oauth.callbackPort must be a port number`},
-		{"x", `{"url":"https://x.example","oauth":{"callbackPort":1.5}}`, `server "x": oauth.callbackPort must be a port number`},
-		{"x", `{"url":"https://x.example","oauth":"no"}`, `server "x": oauth must be an object`},
+		{"x", `{"url":"https://x.example","oauth":{"callbackPort":70000}}`, `server "x": oauth is not supported: authenticate HTTP servers with headers or auth.provider`},
+		{"x", `{"url":"https://x.example","oauth":"no"}`, `server "x": oauth is not supported: authenticate HTTP servers with headers or auth.provider`},
 		{"x", `{"command":"x","type":"http"}`, `server "x" needs either "command" (stdio) or "url" (streamable HTTP)`},
 	} {
 		_, message := ValidateMcpServerConfig(tc.name, json.RawMessage(tc.config))
 		if message != tc.want {
 			t.Errorf("%s %s: message = %q, want %q", tc.name, tc.config, message, tc.want)
-		}
-	}
-}
-
-func TestIsLoopbackRedirectURI(t *testing.T) {
-	for uri, want := range map[string]bool{
-		"http://localhost:8080/cb": true, "http://127.0.0.1/cb": true, "http://[::1]:9/cb": true,
-		"https://localhost/cb": false, "http://example.com/cb": false, "http://localhost/cb?x=1": false,
-		"http://localhost/cb#f": false, "not a url": false,
-		// An empty query or fragment is empty for `url.search` and `url.hash`; the host is case-insensitive.
-		"http://localhost:8080/cb?": true, "http://localhost:8080/cb#": true, "http://LocalHost/cb": true,
-		// `url.hostname` is the WHATWG host: an IPv4 address in any notation is a dotted quad, an IPv6 literal is
-		// compressed, and a domain keeps its trailing dot. Probe of Pi 0.99.2 isLoopbackRedirectUri: true, true, true,
-		// true, false.
-		"http://127.1:8080/cb": true, "http://0x7F.0.0.1/cb": true, "http://127.0.0.1./cb": true,
-		"http://[0:0::1]:8080/cb": true, "http://localhost./cb": false,
-	} {
-		if got := isLoopbackRedirectURI(uri); got != want {
-			t.Errorf("isLoopbackRedirectURI(%q) = %v, want %v", uri, got, want)
 		}
 	}
 }
@@ -150,23 +129,6 @@ func TestValidateMcpServerConfigAcceptsProviderAuthOnLoopbackHostsAsTheURLParser
 	}
 }
 
-// mcp-servers.ts validateOAuth rejects `clientName` when `!value.clientName.trim()`. String.prototype.trim removes
-// U+FEFF but not U+0085. Probe of Pi 0.99.2 validateMcpServerConfig: "\uFEFF" and " " are rejected, "\u0085" is
-// accepted.
-func TestValidateMcpServerConfigTrimsTheOAuthClientNameAsJavaScriptDoes(t *testing.T) {
-	for clientName, want := range map[string]string{
-		"\uFEFF": `server "s": oauth.clientName must be a non-empty string`,
-		" ":      `server "s": oauth.clientName must be a non-empty string`,
-		"\u0085": "",
-		"x":      "",
-	} {
-		config, _ := json.Marshal(map[string]any{"url": "https://a.example/", "oauth": map[string]any{"clientName": clientName}})
-		if _, message := ValidateMcpServerConfig("s", config); message != want {
-			t.Errorf("clientName %q: message = %q, want %q", clientName, message, want)
-		}
-	}
-}
-
 // mcp-servers.ts validateMcpServerConfig checks `description` before `timeout`.
 func TestValidateMcpServerConfigChecksTheDescriptionBeforeTheTimeout(t *testing.T) {
 	_, message := ValidateMcpServerConfig("s", json.RawMessage(`{"command":"x","timeout":0,"description":1}`))
@@ -175,32 +137,6 @@ func TestValidateMcpServerConfigChecksTheDescriptionBeforeTheTimeout(t *testing.
 	}
 }
 
-// mcp-servers.ts validateOAuth rejects `!value.clientName.trim()`: String.prototype.trim strips U+FEFF but not U+0085 or
-// U+180E, unlike Go's unicode.IsSpace set.
-func TestValidateMcpServerConfigRejectsClientNamesThatStringTrimEmpties(t *testing.T) {
-	for _, tc := range []struct {
-		clientName string
-		rejected   bool
-	}{
-		{`"\ufeff"`, true},
-		{`" \u3000\t"`, true},
-		{`"\u0085"`, false},
-		{`"\u180e"`, false},
-	} {
-		raw := json.RawMessage(`{"url":"https://a.example/mcp","oauth":{"clientName":` + tc.clientName + `}}`)
-		_, message := ValidateMcpServerConfig("s", raw)
-		want := ""
-		if tc.rejected {
-			want = `server "s": oauth.clientName must be a non-empty string`
-		}
-		if message != want {
-			t.Errorf("clientName %s: message = %q, want %q", tc.clientName, message, want)
-		}
-	}
-}
-
-// mcp-servers.ts validates `url` with `URL.canParse(value.url) && /^https?:$/.test(new URL(value.url).protocol)` and
-// compares the auth host as `new URL(value.url).hostname`. The WHATWG parser percent-decodes the host, so Node accepts
 // http://%6cocalhost/ as localhost (Node 24 probe, also for isLoopbackRedirectUri); Go's url.Parse rejects it.
 func TestValidateMcpServerConfigParsesTheURLAsTheWHATWGParserDoes(t *testing.T) {
 	const badURL = `server "s": url must be an http or https URL`
@@ -225,26 +161,6 @@ func TestValidateMcpServerConfigParsesTheURLAsTheWHATWGParserDoes(t *testing.T) 
 			t.Errorf("%s: message = %q, want %q", tc.config, message, tc.want)
 		}
 	}
-	for uri, want := range map[string]bool{
-		"http://%6cocalhost:8080/cb": true, "http://%6cocalhost/cb?x=1": false, "http:localhost/cb": true,
-		"https://%6cocalhost/cb": false, "http://exa%20mple.com/": false,
-	} {
-		if got := isLoopbackRedirectURI(uri); got != want {
-			t.Errorf("isLoopbackRedirectURI(%q) = %v, want %v", uri, got, want)
-		}
-	}
-	config := json.RawMessage(`{"url":"https://x.example","oauth":{"callbackUrl":"http://%6cocalhost:9000/cb","callbackPort":9001}}`)
-	if _, message := ValidateMcpServerConfig("s", config); message != `server "s": oauth.callbackUrl and oauth.callbackPort name different ports` {
-		t.Errorf("callbackUrl port message = %q", message)
-	}
-}
-
-// isLoopbackRedirectURI is Pi's isLoopbackRedirectUri of packages/mcp/src/config.ts (not exported since 76c040a2a), observed through the
-// `oauth.callbackUrl` check of the validation: whether a redirect URI can be served by the loopback callback server.
-func isLoopbackRedirectURI(uri string) bool {
-	quoted, _ := json.Marshal(uri)
-	result := mcpshared.ValidateMcpServerConfig("s", json.RawMessage(`{"url":"https://x.example","oauth":{"callbackUrl":`+string(quoted)+`}}`), mcpshared.McpServerConfigOptions{})
-	return !strings.Contains(result.Error, "oauth.callbackUrl must be an http URI")
 }
 
 // Pi's `headers` and `env` are objects whose keys keep their insertion order (packages/mcp/src/config.ts McpHttpServerConfig.headers,

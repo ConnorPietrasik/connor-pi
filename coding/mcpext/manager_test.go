@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -280,135 +279,6 @@ func TestMcpManagerStatusScreenIgnoresTheCancelKeyForOperationsThatCannotBeCance
 	h.view.HandleInput("\x1b")
 }
 
-// ui.ts:153-208: the sign-in screen shows the URL and takes a pasted redirect URL.
-func TestMcpManagerViewRedirectURL(t *testing.T) {
-	h := newManagerHarness(t)
-	answer := make(chan menuAnswer, 1)
-	go func() {
-		value, ok := h.view.RedirectURL(t.Context(), "Sign in to docs", "https://auth.example/authorize?x=1")
-		answer <- menuAnswer{value, ok}
-	}()
-	h.waitForText(t, "https://auth.example/authorize?x=1")
-	text := h.text(t)
-	for _, want := range []string{" Sign in to docs", " Approve access in your browser. If it did not open, visit:",
-		" If the browser runs on another machine, paste the URL it was redirected to:", " enter submit • escape/ctrl+c cancel"} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("view lacks %q:\n%s", want, text)
-		}
-	}
-	// A blank value is not submitted.
-	h.type_("  ")
-	h.view.HandleInput("\r")
-	select {
-	case got := <-answer:
-		t.Fatalf("a blank value answered %v", got)
-	case <-time.After(50 * time.Millisecond):
-	}
-	h.type_("http://127.0.0.1:1/cb?code=9 ")
-	h.view.HandleInput("\r")
-	if got := receive(t, answer, "the redirect URL"); got != (menuAnswer{"http://127.0.0.1:1/cb?code=9", true}) {
-		t.Fatalf("answered %v", got)
-	}
-}
-
-// ui.ts:201: `input.getValue().trim()` is String.prototype.trim, which removes U+FEFF: a value of only JavaScript
-// whitespace is not submitted, and a submitted value loses a BOM at its ends.
-func TestMcpManagerViewRedirectURLTrimsLikeJavaScript(t *testing.T) {
-	h := newManagerHarness(t)
-	answer := make(chan menuAnswer, 1)
-	go func() {
-		value, ok := h.view.RedirectURL(t.Context(), "Sign in to docs", "https://auth.example/authorize?x=1")
-		answer <- menuAnswer{value, ok}
-	}()
-	h.waitForText(t, "https://auth.example/authorize?x=1")
-	h.type_("\uFEFF\u3000")
-	h.view.HandleInput("\r")
-	select {
-	case got := <-answer:
-		t.Fatalf("a BOM answered %v", got)
-	case <-time.After(50 * time.Millisecond):
-	}
-	h.type_("http://127.0.0.1:1/cb?code=9\uFEFF")
-	h.view.HandleInput("\r")
-	if got := receive(t, answer, "the redirect URL"); got != (menuAnswer{"http://127.0.0.1:1/cb?code=9", true}) {
-		t.Fatalf("answered %q", got.value)
-	}
-}
-
-// ui.ts (0.99.2, #10186): the sign-in URL is a terminal hyperlink, so it stays clickable when it wraps across lines, and
-// a dim line names the click like /login does: Cmd+click on macOS, else Ctrl+click.
-func TestMcpManagerViewRedirectURLShowsTheURLAsAHyperlinkWithAClickHint(t *testing.T) {
-	h := newManagerHarness(t)
-	const authorizationURL = "https://auth.example/authorize?x=1"
-	go func() { _, _ = h.view.RedirectURL(t.Context(), "Sign in to docs", authorizationURL) }()
-	h.waitForText(t, authorizationURL)
-	hint := "Ctrl+click to open"
-	if runtime.GOOS == "darwin" {
-		hint = "Cmd+click to open"
-	}
-	var raw []string
-	for _, row := range h.view.Render(80) {
-		raw = append(raw, stripSGR(row))
-	}
-	text := strings.Join(raw, "\n")
-	for _, want := range []string{tui.Hyperlink(authorizationURL, authorizationURL), tui.Hyperlink(hint, authorizationURL)} {
-		if !strings.Contains(text, want) {
-			t.Errorf("view lacks the hyperlink %q:\n%q", want, text)
-		}
-	}
-	// A narrow terminal wraps the URL; the hyperlink must not break the frame's width.
-	for _, row := range h.view.Render(20) {
-		if w := widthx.VisibleWidth(row); w > 20 {
-			t.Errorf("row %q is %d columns wide", row, w)
-		}
-	}
-}
-
-// ui.ts:164-172,193-199: Esc cancels, and so does the abort signal (the browser reached the callback), also before the screen shows.
-func TestMcpManagerViewRedirectURLEnds(t *testing.T) {
-	h := newManagerHarness(t)
-	answer := make(chan menuAnswer, 1)
-	go func() {
-		value, ok := h.view.RedirectURL(t.Context(), "Sign in", "https://a")
-		answer <- menuAnswer{value, ok}
-	}()
-	h.waitForText(t, "https://a")
-	h.view.HandleInput("\x1b")
-	if got := receive(t, answer, "Esc"); got.ok {
-		t.Fatalf("Esc answered %v", got)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	go func() {
-		value, ok := h.view.RedirectURL(ctx, "Sign in", "https://b")
-		answer <- menuAnswer{value, ok}
-	}()
-	h.waitForText(t, "https://b")
-	cancel()
-	if got := receive(t, answer, "the abort"); got.ok {
-		t.Fatalf("the abort answered %v", got)
-	}
-	aborted, cancelNow := context.WithCancel(t.Context())
-	cancelNow()
-	if value, ok := h.view.RedirectURL(aborted, "Sign in", "https://c"); ok || value != "" {
-		t.Fatalf("an aborted context answered %q, %v", value, ok)
-	}
-}
-
-// ui.ts:88-97: focus goes to the input on the sign-in screen, and stays with the view when the content changes.
-func TestMcpManagerViewFocusReachesTheInput(t *testing.T) {
-	h := newManagerHarness(t)
-	h.view.SetFocused(true)
-	go func() { _, _ = h.view.RedirectURL(t.Context(), "Sign in", "https://a") }()
-	h.waitForText(t, "https://a")
-	if !strings.Contains(strings.Join(h.view.Render(80), "\n"), widthx.CursorMarker) {
-		t.Fatal("the focused input draws no cursor")
-	}
-	h.view.SetFocused(false)
-	if strings.Contains(strings.Join(h.view.Render(80), "\n"), widthx.CursorMarker) {
-		t.Fatal("the unfocused input draws a cursor")
-	}
-}
-
 // ui.ts:215-219: rows wider than the width are cut to it.
 func TestMcpManagerViewCutsRowsToTheWidth(t *testing.T) {
 	h := newManagerHarness(t)
@@ -549,7 +419,7 @@ func TestMcpManagerServerMenuAndDisable(t *testing.T) {
 	if server.Details != "http://unused.invalid\nconfig: test\nState: connected · 3 tools" {
 		t.Fatalf("details = %q", server.Details)
 	}
-	want := []string{"tools|Tools|3 offered", "reconnect|Reconnect|", "signout|Sign out|deletes the stored credentials",
+	want := []string{"tools|Tools|3 offered", "reconnect|Reconnect|",
 		"exposure|Exposure|deferred", "disable|Disable|saved to mcp.json"}
 	if got := itemsOf(server); !slices.Equal(got, want) || server.Selected != "tools" {
 		t.Fatalf("items = %q selected %q", got, server.Selected)
@@ -693,20 +563,6 @@ func TestMcpManagerSubscribesOnlyTheServerMenus(t *testing.T) {
 	}
 }
 
-// index.ts:665-666,687-701: a sign-out whose credential removal throws rejects runAction and so manage, which
-// showMcpManager reports; no further menu is shown.
-func TestMcpManagerSignOutFailureEndsTheManager(t *testing.T) {
-	h := newCommandHarnessWithCredentials(t, failingCredentials{}, "docs")
-	ui := &scriptedUI{answers: []string{"docs", "signout", "", ""}}
-	if err := h.ext.Manage(t.Context(), ui, h.ctx.EventContext); !errors.Is(err, errCredentials) {
-		t.Fatalf("Manage = %v, want %v", err, errCredentials)
-	}
-	if len(ui.menus) != 2 {
-		t.Fatalf("%d menus shown after the failure, want 2", len(ui.menus))
-	}
-}
-
-// index.ts serverMenu/runAction (1.0.1 #10277): in a trusted project, a global server offers "Disable in this project",
 // which saves an override to the project mcp.json; the server then shows as overridden and saves there.
 func TestMcpManagerDisablesAGlobalServerInThisProject(t *testing.T) {
 	root := t.TempDir()
@@ -727,7 +583,6 @@ func TestMcpManagerDisablesAGlobalServerInThisProject(t *testing.T) {
 			_ = server.Start()
 			return client, nil
 		},
-		Credentials:   mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, ""),
 		LogPath:       filepath.Join(root, "mcp.log"),
 		AgentDir:      agentDir,
 		ConfigDirName: ".pi",
@@ -742,7 +597,7 @@ func TestMcpManagerDisablesAGlobalServerInThisProject(t *testing.T) {
 	if err := ext.Manage(t.Context(), ui, events); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"tools|Tools|3 offered", "reconnect|Reconnect|", "signout|Sign out|deletes the stored credentials",
+	want := []string{"tools|Tools|3 offered", "reconnect|Reconnect|",
 		"exposure|Exposure|deferred", "disable|Disable|saved to the global mcp.json",
 		"disable-project|Disable in this project|saved to the project mcp.json"}
 	if got := itemsOf(ui.menus[1]); !slices.Equal(got, want) {
@@ -771,37 +626,6 @@ func TestMcpManagerDisablesAGlobalServerInThisProject(t *testing.T) {
 	}
 }
 
-// .upstream/v1.0.1/packages/coding-agent/test/auth-url-copy.test.ts ("MCP sign-in screen copies the authorization URL"):
-// `app.message.copy` copies the sign-in URL, which often cannot be selected or clicked as a whole when it wraps.
-func TestMcpManagerViewSignInScreenCopiesTheAuthorizationURL(t *testing.T) {
-	defs := tui.TUIKeybindingDefinitions()
-	defs["app.message.copy"] = tui.TUIKeybindingDef{DefaultKeys: []string{"ctrl+x"}}
-	prev := tui.GetTUIKeybindings()
-	tui.SetKeybindings(tui.NewKeybindingsManager(defs, nil))
-	t.Cleanup(func() { tui.SetKeybindings(prev) })
-	h := &managerHarness{renders: &renderCounter{}}
-	h.view = mcptui.NewMcpManagerView(h.renders, coloredTheme(t), tui.GetTUIKeybindings())
-	var mu sync.Mutex
-	var copied []string
-	h.view.SetCopyToClipboard(func(text string) error {
-		mu.Lock()
-		defer mu.Unlock()
-		copied = append(copied, text)
-		return nil
-	})
-	url := "https://auth.example.invalid/authorize?" + strings.Repeat("x", 300)
-	go func() { _, _ = h.view.RedirectURL(t.Context(), "Sign in to issues", url) }()
-	h.waitForText(t, "ctrl+x to copy")
-	h.view.HandleInput("\x18")
-	h.waitForText(t, "Copied URL to clipboard")
-	mu.Lock()
-	defer mu.Unlock()
-	if len(copied) != 1 || copied[0] != url {
-		t.Fatalf("copied %q", copied)
-	}
-}
-
-// D156: a server url that holds environment references connects to its expansion, so the server menu shows the address it connects to under the url
 // as written. A url with nothing to expand keeps the menu Pi shows.
 func TestMcpManagerServerMenuShowsTheExpandedURL(t *testing.T) {
 	t.Setenv("MCP_TEST_HOST", "mcp.example.test")

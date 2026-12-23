@@ -251,8 +251,6 @@ type mcpSessionOptions struct {
 	onlyMCP bool
 	// realTransport leaves the transport to the extension: stdio and streamable HTTP from the server config.
 	realTransport bool
-	credentials   *mcpext.McpOAuthCredentialStore
-	openURL       func(url string)
 	// allowedTools and excludedTools are `--tools` and `--exclude-tools`. A non-nil allowedTools also gives the Session the built-in tools, as the upstream suite harness always has them.
 	allowedTools, excludedTools map[string]struct{}
 	// sessionManager is the session to continue.
@@ -322,13 +320,8 @@ func newMCPSession(t *testing.T, exposure extension.McpExposure, listTools func(
 		},
 		CreateTransport: createTransport,
 		StartupWaitMs:   opts.startupWait,
-		Credentials:     opts.credentials,
-		OpenURL:         opts.openURL,
 		LogPath:         t.TempDir() + "/mcp.log",
 	}}
-	if options.Mcp.Credentials == nil {
-		options.Mcp.Credentials = mcpext.NewMcpOAuthCredentialStoreWithBackend(&mcpext.InMemoryAuthStorageBackend{}, "")
-	}
 	extensions := slices.Clone(opts.extensions)
 	runtime := extension.CreateExtensionRuntime()
 	if !opts.onlyMCP {

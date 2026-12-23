@@ -126,9 +126,6 @@ func contractFixtures() map[string]contractFixture {
 				{"SetTerminalError", []any{"aborted", ""}},
 			},
 		},
-		"AuthURL": {build: func(*testing.T) Component {
-			return NewAuthURL("https://example.test/auth", func(string) error { return nil }, noop)
-		}},
 		"BashExecutionComponent": {
 			build: func(t *testing.T) Component { return NewBashExecutionComponent("echo hi", contractTUI(t), false, 1) },
 			extras: []contractCall{
