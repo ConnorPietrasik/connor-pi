@@ -13,7 +13,7 @@ func TestProviderErrorDisplayPreservesDiagnosticsWithoutDuplicateStatus(t *testi
 	for _, raw := range []string{
 		`github-copilot: token refresh failed: credentials may have expired or the network is unavailable: HTTP 403: {"message":"API rate limit exceeded"}`,
 		`github-copilot: HTTP 401: {"message":"Bad credentials"}`,
-		`anthropic: HTTP 401: {"message":"invalid x-api-key"}`,
+		`example: HTTP 401: {"message":"invalid x-api-key"}`,
 		"openai: HTTP 400:\n{\n  bad request\n}",
 		"custom endpoint rejected request",
 	} {

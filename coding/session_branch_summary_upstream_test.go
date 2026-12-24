@@ -291,7 +291,7 @@ type upstreamBranchProvider struct {
 	options  []ai.StreamOptions
 }
 
-func (*upstreamBranchProvider) ID() string   { return "anthropic" }
+func (*upstreamBranchProvider) ID() string   { return "example" }
 func (*upstreamBranchProvider) Close() error { return nil }
 func (p *upstreamBranchProvider) Stream(_ context.Context, _ ai.TranscriptContext, opts ai.StreamOptions) (*ai.AssistantMessageEventStream, error) {
 	p.options = append(p.options, opts)
@@ -313,8 +313,8 @@ func TestBranchSummarizationUpstream(t *testing.T) {
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			tc.response.API = "anthropic-messages"
-			tc.response.Provider = "anthropic"
+			tc.response.API = "google-generative-ai"
+			tc.response.Provider = "example"
 			tc.response.Model = "test-model"
 			provider := &upstreamBranchProvider{response: tc.response}
 			model := fakeModelWithProvider(provider)

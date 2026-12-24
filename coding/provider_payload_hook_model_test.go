@@ -19,7 +19,7 @@ func TestModelRuntimeStreamPassesSelectedModelAPIToPayloadHook(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", http.StatusBadRequest) }))
 	defer server.Close()
 	token := "aaa." + base64.RawURLEncoding.EncodeToString([]byte(`{"https://api.openai.com/auth":{"chatgpt_account_id":"acc_test"}}`)) + ".bbb"
-	// The codex, Google, Anthropic and Mistral APIs are gone from this build, so the payload hook is
+	// The codex, Google, Example and Mistral APIs are gone from this build, so the payload hook is
 	// exercised on the two APIs it has.
 	for _, api := range []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses} {
 		t.Run(string(api), func(t *testing.T) {

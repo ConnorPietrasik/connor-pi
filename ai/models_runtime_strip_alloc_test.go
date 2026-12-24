@@ -17,8 +17,8 @@ func newStripLookupTestModels(t *testing.T) *Models {
 	t.Helper()
 	kept := catalogMergeTestModel("custom", "kept-chat", "Kept Chat")
 	kept.ProviderMeta.API = APIOpenAICompletions
-	stripped := catalogMergeTestModel("custom", "anthropic-chat", "Anthropic Chat")
-	stripped.ProviderMeta.API = APIAnthropicMessages
+	stripped := catalogMergeTestModel("custom", "example-chat", "Example Chat")
+	stripped.ProviderMeta.API = APIGoogleGenerativeAI
 	img := catalogMergeTestImage("custom", "kept-image", "Kept Image")
 
 	baseline := make([]AnyModel, 0, 24)
@@ -50,18 +50,18 @@ func newStripLookupTestModels(t *testing.T) *Models {
 func TestStrippedModelLookupAllocatesNothing(t *testing.T) {
 	models := newStripLookupTestModels(t)
 
-	// Confirm the anthropic model is visible before stripping .
-	if !pigstrip.Has(pigstrip.ListAPIs, string(APIAnthropicMessages)) {
-		if got := models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat"); got == nil {
+	// Confirm the example model is visible before stripping .
+	if !pigstrip.Has(pigstrip.ListAPIs, string(APIGoogleGenerativeAI)) {
+		if got := models.GetModelOfType(ModelTypeChat, "custom", "example-chat"); got == nil {
 			t.Fatal("unstripped GetModelOfType(chat, custom-chat) = nil, want model")
 		}
 	}
 
 	// Strip after the provider published its catalog; the generation-keyed cache must observe the new strip immediately.
-	t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(APIAnthropicMessages)))
+	t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, string(APIGoogleGenerativeAI)))
 
-	if got := models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat"); got != nil {
-		t.Fatalf("GetModelOfType(chat, custom-chat) = %v, want nil while %s is stripped", got, APIAnthropicMessages)
+	if got := models.GetModelOfType(ModelTypeChat, "custom", "example-chat"); got != nil {
+		t.Fatalf("GetModelOfType(chat, custom-chat) = %v, want nil while %s is stripped", got, APIGoogleGenerativeAI)
 	}
 	if got := models.GetModel("custom", "kept-chat"); got == nil {
 		t.Fatal("GetModel(custom, kept-chat) = nil, want kept model")
@@ -90,9 +90,9 @@ func TestStrippedModelLookupAllocatesNothing(t *testing.T) {
 	}
 
 	if allocs := testing.AllocsPerRun(100, func() {
-		stripLookupChatSink = models.GetModel("custom", "anthropic-chat")
+		stripLookupChatSink = models.GetModel("custom", "example-chat")
 		if stripLookupChatSink != nil {
-			t.Fatal("stripped anthropic-chat returned")
+			t.Fatal("stripped example-chat returned")
 		}
 	}); allocs != 0 {
 		t.Fatalf("GetModel(stripped miss) allocated %.1f allocs/run while stripped, want 0", allocs)
@@ -117,9 +117,9 @@ func TestStrippedModelLookupAllocatesNothing(t *testing.T) {
 	}
 
 	if allocs := testing.AllocsPerRun(100, func() {
-		stripLookupAnySink = models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat")
+		stripLookupAnySink = models.GetModelOfType(ModelTypeChat, "custom", "example-chat")
 		if stripLookupAnySink != nil {
-			t.Fatal("stripped typed anthropic-chat returned")
+			t.Fatal("stripped typed example-chat returned")
 		}
 	}); allocs != 0 {
 		t.Fatalf("GetModelOfType(stripped miss) allocated %.1f allocs/run while stripped, want 0", allocs)
@@ -186,9 +186,9 @@ func TestStrippedModelLookupConcurrentWithStrip(t *testing.T) {
 					return
 				default:
 					_ = models.GetModel("custom", "kept-chat")
-					_ = models.GetModel("custom", "anthropic-chat")
+					_ = models.GetModel("custom", "example-chat")
 					_ = models.GetModelOfType(ModelTypeChat, "custom", "kept-chat")
-					_ = models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat")
+					_ = models.GetModelOfType(ModelTypeChat, "custom", "example-chat")
 				}
 			}
 		})
@@ -198,10 +198,10 @@ func TestStrippedModelLookupConcurrentWithStrip(t *testing.T) {
 		readers.Wait()
 	})
 
-	alreadyStripped := pigstrip.Has(pigstrip.ListAPIs, string(APIAnthropicMessages))
+	alreadyStripped := pigstrip.Has(pigstrip.ListAPIs, string(APIGoogleGenerativeAI))
 	for range 50 {
-		lastUndo = pigstrip.Strip(pigstrip.ListAPIs, string(APIAnthropicMessages))
-		if got := models.GetModelOfType(ModelTypeChat, "custom", "anthropic-chat"); got != nil {
+		lastUndo = pigstrip.Strip(pigstrip.ListAPIs, string(APIGoogleGenerativeAI))
+		if got := models.GetModelOfType(ModelTypeChat, "custom", "example-chat"); got != nil {
 			t.Error("GetModelOfType returned a model of a stripped API after Strip returned")
 		}
 		lastUndo()

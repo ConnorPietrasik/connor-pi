@@ -50,7 +50,7 @@ func createSummaryModel(reasoning bool, maxTokens int, compat *ai.ModelCompat) *
 		ID:           "non-reasoning-model",
 		DisplayName:  "Non-reasoning Model",
 		Capabilities: ai.ModelCapabilities{ContextWindow: 200000, MaxOutputTokens: maxTokens},
-		ProviderMeta: ai.ProviderMetadata{ProviderID: "anthropic", API: "anthropic-messages", BaseURL: "https://api.anthropic.com", Compat: compat, Reasoning: reasoning},
+		ProviderMeta: ai.ProviderMetadata{ProviderID: "example", API: "google-generative-ai", BaseURL: "https://api.example.com", Compat: compat, Reasoning: reasoning},
 	}
 	if reasoning {
 		model.ID, model.DisplayName = "reasoning-model", "Reasoning Model"
@@ -208,17 +208,14 @@ func TestGenerateSummaryOmitsReasoning(t *testing.T) {
 	}
 }
 
-// Refusal fallback stays model metadata: ai.StreamOptions has no fallback
-// field, and the summary request carries the caller's model unchanged so the
-// Anthropic provider reads Compat.AllowedFallbackModels itself.
-func TestGenerateSummaryLeavesRefusalFallbackToModelMetadata(t *testing.T) {
-	fallbacks := []ai.AnthropicAllowedFallbackModel{{Provider: "anthropic", Model: "claude-opus-4-8", Cost: ai.ModelCost{Input: 5, Output: 25, CacheRead: 0.5, CacheWrite: 6.25}}}
+// The summary request carries the caller's model unchanged, compat included.
+func TestGenerateSummaryCarriesCallerCompat(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		compat *ai.ModelCompat
 	}{
-		{"allowed fallback targets", &ai.ModelCompat{AllowedFallbackModels: fallbacks}},
-		{"no fallback targets", nil},
+		{"compat set", &ai.ModelCompat{SupportsStrictMode: new(true)}},
+		{"no compat", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			recorder := &summaryRecorder{}

@@ -20,7 +20,7 @@ import (
 func TestProviderBridgeWithAnAPIStrippedAtRunTime(t *testing.T) {
 	const stripEnv = "PIG_TEST_BRIDGE_STRIPPED_API"
 	cases := map[string]struct{ provider, model string }{
-		"anthropic-messages": {"anthropic", "claude-sonnet-4-5"},
+		"google-generative-ai": {"example", "claude-sonnet-4-5"},
 	}
 	if api := os.Getenv(stripEnv); api != "" {
 		t.Cleanup(pigstrip.Strip(pigstrip.ListAPIs, api))

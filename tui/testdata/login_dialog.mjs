@@ -19,7 +19,7 @@ for (const test of JSON.parse(input)) {
   initTheme(test.theme);
   setKeybindings(new KeybindingsManager(test.bindings ?? {}));
   const events = [];
-  const dialog = new LoginDialogComponent({ requestRender() {} }, "anthropic", (ok, message) => events.push(`complete:${ok}:${message ?? ""}`));
+  const dialog = new LoginDialogComponent({ requestRender() {} }, "example", (ok, message) => events.push(`complete:${ok}:${message ?? ""}`));
   dialog.focused = true;
   const pending = test.manual ? dialog.showManualInput("Paste code") : dialog.showPrompt("Enter key", "sk-...");
   pending.then((value) => events.push("submit:" + value), (error) => events.push("reject:" + error.message));

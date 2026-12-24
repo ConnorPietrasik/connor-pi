@@ -52,7 +52,7 @@ func missingCacheMessage(stop ai.StopReason, errorMessage string) agent.AgentMes
 	message.Assistant.StopReason, message.Assistant.ErrorMessage = stop, errorMessage
 	message.Assistant.Provider, message.Assistant.ModelID = "p", "m"
 	message.Assistant.Usage = &ai.Usage{Input: 200000, Cost: ai.UsageCost{Input: 1}}
-	message.Assistant.Diagnostics = []ai.AssistantMessageDiagnostic{{Type: "anthropic_input_transformations", Details: map[string]any{"transformations": []any{map[string]any{"type": "thinking_dropped"}}}}}
+	message.Assistant.Diagnostics = []ai.AssistantMessageDiagnostic{{Type: "thinking_input_transformations", Details: map[string]any{"transformations": []any{map[string]any{"type": "thinking_dropped"}}}}}
 	return message
 }
 
@@ -82,7 +82,7 @@ func TestHandleEventMessageEndShowsTheNoticesOfAFinishedResponseOnly(t *testing.
 			p.handleAgentEvent(agent.MessageStartEvent{Message: assistantMsg("", ai.TextContent{Text: "reply"})})
 			p.handleAgentEvent(agent.MessageEndEvent{Message: missingCacheMessage(tc.stop, tc.message)})
 			got := p.chat()
-			dropped, miss := strings.Index(got, "Anthropic dropped 1 thinking block"), strings.Index(got, "Cache miss")
+			dropped, miss := strings.Index(got, "The provider dropped 1 thinking block"), strings.Index(got, "Cache miss")
 			if tc.notices && (dropped < 0 || miss <= dropped) {
 				t.Fatalf("chat = %q, want the thinking-drop notice and then the cache-miss notice", got)
 			}

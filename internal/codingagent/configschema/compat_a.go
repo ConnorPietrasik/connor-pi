@@ -48,8 +48,8 @@ func optionalPromptCacheKeyMode(opts ...Opt) Prop {
 
 func VercelGatewayRoutingSchema() *Schema {
 	return OpenObject([]Prop{
-		Optional("only", Array(String(), D(`List of provider slugs to exclusively use for this request, for example ["anthropic", "openai"].`))),
-		Optional("order", Array(String(), D(`List of provider slugs to try in order, for example ["anthropic", "openai"].`))),
+		Optional("only", Array(String(), D(`List of provider slugs to exclusively use for this request, for example ["example", "openai"].`))),
+		Optional("order", Array(String(), D(`List of provider slugs to try in order, for example ["example", "openai"].`))),
 	}, D("Vercel AI Gateway routing preferences. Controls which upstream providers the gateway routes requests to. See https://vercel.com/docs/ai-gateway/models-and-providers/provider-options."))
 }
 
@@ -65,7 +65,7 @@ func OpenAICompletionsCompatSchema() *Schema {
 		Optional("requiresToolResultName", Boolean(D("Whether tool results require the name field. Default: auto-detected from URL."))),
 		Optional("requiresAssistantAfterToolResult", Boolean(D("Whether a user message after tool results requires an assistant message in between. Default: auto-detected from URL."))),
 		Optional("requiresNonNullAssistantContent", Boolean(D("Whether replayed assistant messages with no text (e.g. tool-call-only messages) must send \"\" instead of null content. Default: false."))),
-		Optional("requiresToolsWithToolHistory", Boolean(D("Whether requests without tools must send \"tools\": [] when the conversation contains tool calls or tool results. Needed by some proxies in front of Anthropic, such as older LiteLLM versions. Default: false, the field is omitted."))),
+		Optional("requiresToolsWithToolHistory", Boolean(D("Whether requests without tools must send \"tools\": [] when the conversation contains tool calls or tool results. Needed by some proxies, such as older LiteLLM versions. Default: false, the field is omitted."))),
 		Optional("requiresThinkingAsText", Boolean(D("Whether thinking blocks must be converted to text blocks with <thinking> delimiters. Default: auto-detected from URL."))),
 		Optional("requiresReasoningContentOnAssistantMessages", Boolean(D("Whether all replayed assistant messages must include an empty reasoning_content field when reasoning is enabled. Default: auto-detected from URL."))),
 		Optional("thinkingFormat", Union(literals("openai", "deepseek", "ant-ling", "together", "baseten", "zai", "qwen", "chat-template", "qwen-chat-template", "string-thinking"),
@@ -80,11 +80,10 @@ func OpenAICompletionsCompatSchema() *Schema {
 		optionalCompatBoolean("supportsMidConvoSystemMessages", D("Whether the exact model accepts system or developer messages after the conversation has started. When false, later system messages are folded into the leading system message. The generated catalog enables this for verified models."), Default(false)),
 		Optional("supportsMidConvoToolAdditions", Boolean(D("Whether system messages can introduce additional tools mid-conversation. Requires supportsMidConvoSystemMessages. The generated catalog enables this for capable models."), Default(false))),
 		optionalCompatBoolean("supportsStrictMode", D("Whether the provider supports the strict field in tool definitions. Generated capable models enable it explicitly."), Default(false)),
-		Optional("cacheControlFormat", StringLiteral("anthropic", D("Cache control convention for prompt caching. Anthropic applies cache_control markers to the system prompt, last tool definition, and last user, assistant, or tool-result text content."))),
 		optionalCompatBoolean("sendSessionAffinityHeaders", D("Whether to send session-affinity data from options.sessionId.")),
 		optionalSessionAffinityFormat(D("Session-affinity header format. openai sends session_id, x-client-request-id, and x-session-affinity; openai-nosession sends x-client-request-id and x-session-affinity. Does not affect prompt_cache_key.")),
 		optionalPromptCacheKeyMode(D("Controls the prompt_cache_key request field. auto sends it to api.openai.com, or with long cache retention when supportsLongCacheRetention is true; enabled sends it whenever caching is active, for compatible proxies; disabled never sends it. Default: auto.")),
-		optionalCompatBoolean("supportsLongCacheRetention", D(`Whether the provider supports long prompt cache retention (prompt_cache_retention: "24h" or Anthropic-style cache_control.ttl: "1h", depending on format). Default: auto-detected from provider and URL.`)),
+		optionalCompatBoolean("supportsLongCacheRetention", D(`Whether the provider supports long prompt cache retention (prompt_cache_retention: "24h"). Default: auto-detected from provider and URL.`)),
 		Optional("vllmPriority", Number(D("vLLM scheduler priority sent as the top-level priority request field. Lower values are handled earlier and the server default is 0. Only meaningful with --scheduling-policy priority. Off by default and not set on the generated catalog."))),
 	}, D("Compatibility settings for OpenAI-compatible completions APIs. Use this to override URL-based auto-detection for custom providers."), Opt{"additionalProperties", true})
 }

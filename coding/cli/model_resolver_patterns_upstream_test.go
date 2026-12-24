@@ -9,7 +9,7 @@ import (
 
 func upstreamResolverModels() []codingagent.RuntimeModel {
 	return []codingagent.RuntimeModel{
-		{Provider: "anthropic", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5", Reasoning: true},
+		{Provider: "example", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5", Reasoning: true},
 		{Provider: "openai", ID: "gpt-4o", Name: "GPT-4o"},
 		{Provider: "openrouter", ID: "qwen/qwen3-coder:exacto", Name: "Qwen3 Coder Exacto", Reasoning: true},
 		{Provider: "openrouter", ID: "openai/gpt-4o:extended", Name: "GPT-4o Extended"},

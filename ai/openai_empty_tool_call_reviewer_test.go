@@ -61,7 +61,7 @@ func TestOpenAICompletionsReplayOmitsStoredToolCallsWithoutIDOrNameReviewed(t *t
 }
 
 // pig divergence (D120): the id given to a call streamed without one is unique, so equal calls in two turns of one
-// session do not share an id (a provider such as Anthropic rejects a transcript whose tool_use ids repeat).
+// session do not share an id (a provider such as Example rejects a transcript whose tool_use ids repeat).
 func TestOpenAICompletionsGeneratedToolCallIDsAreUnique(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")

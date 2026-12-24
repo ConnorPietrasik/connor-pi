@@ -18,7 +18,7 @@ func TestAuthGuidanceMessagesMatchPi(t *testing.T) {
 	cases := []struct{ name, got, want string }{
 		{"no models", FormatNoModelsAvailableMessage(), "No models available. " + wantHelp},
 		{"no model selected", FormatNoModelSelectedMessage(), "No model selected.\n\n" + wantHelp + "\n\nThen use /model to select a model."},
-		{"api key named provider", FormatNoAPIKeyFoundMessage("anthropic"), "No API key found for anthropic.\n\n" + wantHelp},
+		{"api key named provider", FormatNoAPIKeyFoundMessage("example"), "No API key found for example.\n\n" + wantHelp},
 		{"api key unknown provider", FormatNoAPIKeyFoundMessage("unknown"), "No API key found for the selected model.\n\n" + wantHelp},
 	}
 	for _, c := range cases {

@@ -22,7 +22,7 @@ for (const scenario of JSON.parse(input)) {
   const dir = mkdtempSync(join(tmpdir(), "model-registry-oracle-"));
   const savedEnv = { ...process.env };
   try {
-    for (const key of Object.keys(process.env)) if (/_API_KEY$|_TOKEN$|^AWS_|^GOOGLE_|^AZURE_|^PI_|^CLOUDFLARE|^ANTHROPIC|^OPENAI/.test(key)) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (/_API_KEY$|_TOKEN$|^AWS_|^GOOGLE_|^AZURE_|^PI_|^CLOUDFLARE|^EXAMPLE|^OPENAI/.test(key)) delete process.env[key];
     process.env.PI_OFFLINE = "1";
     for (const [key, value] of Object.entries(scenario.env)) process.env[key] = value;
     const authPath = join(dir, "auth.json");

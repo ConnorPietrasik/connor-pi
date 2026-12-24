@@ -96,7 +96,7 @@ func (f *sweepFill) message(path string, kind int) (extension.AgentMessage, erro
 		text = `{"role":"user","content":[{"type":"text","text":"` + f.escaped(path+"{user}.content[0].text") + `"}],"timestamp":1}`
 	case 2:
 		text = `{"role":"assistant","content":[{"type":"text","text":"` + f.escaped(path+"{assistant}.content.text") + `"},{"type":"thinking","thinking":"` + f.escaped(path+"{assistant}.content.thinking") +
-			`"},{"type":"toolCall","id":"c1","name":"t","arguments":{"p":"` + f.escaped(path+"{assistant}.content.toolCall.arguments") + `"}}],"api":"anthropic-messages","provider":"p","model":"m",` +
+			`"},{"type":"toolCall","id":"c1","name":"t","arguments":{"p":"` + f.escaped(path+"{assistant}.content.toolCall.arguments") + `"}}],"api":"google-generative-ai","provider":"p","model":"m",` +
 			`"usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1}`
 	case 3:
 		text = `{"role":"toolResult","toolCallId":"c1","toolName":"t","content":[{"type":"text","text":"` + f.escaped(path+"{toolResult}.content[0].text") + `"}],"isError":false,"timestamp":1}`

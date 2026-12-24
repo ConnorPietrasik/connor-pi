@@ -20,7 +20,7 @@ func TestModelInfoDecodeMatchesTheRustSDK(t *testing.T) {
 		return fmt.Sprintf("%s/%s/%s/%d/%d/%t/%g/%g/%g/%g", m.ID, m.Name, m.Provider, m.ContextWindow, m.MaxOutputTokens, m.Reasoning, m.InputCostPer1M, m.OutputCostPer1M, m.CacheReadCostPer1M, m.CacheWriteCostPer1M), nil
 	}
 	for raw, want := range map[string]string{
-		`{"provider":"anthropic","id":"m1","name":"M One","reasoning":true,"contextWindow":200000,"maxTokens":64000,"cost":{"input":3,"output":15,"cacheRead":0.3,"cacheWrite":3.75}}`: "m1/M One/anthropic/200000/64000/true/3/15/0.3/3.75",
+		`{"provider":"example","id":"m1","name":"M One","reasoning":true,"contextWindow":200000,"maxTokens":64000,"cost":{"input":3,"output":15,"cacheRead":0.3,"cacheWrite":3.75}}`: "m1/M One/example/200000/64000/true/3/15/0.3/3.75",
 		`{"id":"a","maxOutputTokens":10,"maxTokens":20,"inputCostPer1M":1,"cost":{"input":9,"output":8}}`:                                                                              "a///0/10/false/1/8/0/0",
 		`{"id":"a","maxOutputTokens":0,"maxTokens":20}`:                                     "a///0/20/false/0/0/0/0",
 		`{"modelId":"b","displayName":"B","provider":{"id":"p"}}`:                           "b/B/p/0/0/false/0/0/0/0",

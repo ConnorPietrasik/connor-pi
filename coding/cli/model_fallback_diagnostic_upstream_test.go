@@ -66,7 +66,7 @@ func fallbackShapes(t *testing.T) []fallbackShape {
 		// An OpenAI-compatible provider under a custom base URL and an API key, which models.json names as the default: Pi's own test.
 		{name: "api-key-custom-base-url", models: fakeProviderModels, settings: `{"defaultProvider":"fake","defaultModel":"zzz-model"}`, savedProvider: "gone", savedModel: "missing-model", using: "fake/zzz-model", network: true},
 		// A saved model of an OAuth provider the user is not logged in to: the model exists, its login does not.
-		{name: "oauth-provider-without-login", models: fakeProviderModels, settings: `{"defaultProvider":"fake","defaultModel":"zzz-model"}`, savedProvider: "anthropic", savedModel: "claude-sonnet-4-5", using: "fake/zzz-model", network: true},
+		{name: "oauth-provider-without-login", models: fakeProviderModels, settings: `{"defaultProvider":"fake","defaultModel":"zzz-model"}`, savedProvider: "example", savedModel: "claude-sonnet-4-5", using: "fake/zzz-model", network: true},
 		// No default model: the first model of the only available provider, in models.json order (not sorted).
 		{name: "no-default-model", models: fakeProviderModels, settings: `{}`, savedProvider: "gone", savedModel: "missing-model", using: "fake/zzz-model", network: true},
 	}

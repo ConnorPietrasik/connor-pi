@@ -7,10 +7,10 @@ import (
 
 func TestTagMapsIDsToBuildTags(t *testing.T) {
 	for id, want := range map[string]string{
-		"mcp":                "pig_strip_mcp",
-		"example.id":         "pig_strip_example_id",
-		"anthropic-messages": "pig_strip_anthropic_messages",
-		"node-extensions":    "pig_strip_node_extensions",
+		"mcp":                  "pig_strip_mcp",
+		"example.id":           "pig_strip_example_id",
+		"google-generative-ai": "pig_strip_google_generative_ai",
+		"node-extensions":      "pig_strip_node_extensions",
 	} {
 		if got := Tag(id); got != want {
 			t.Errorf("Tag(%q) = %q, want %q", id, got, want)

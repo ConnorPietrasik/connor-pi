@@ -46,7 +46,7 @@ func rendererExampleState(t *testing.T, tempDir, extensionPath string, tools []s
 		runner = inproc.NewRunner([]extension.Extension{*loaded}, tempDir)
 	}
 	session, err := coding.NewSession(services, coding.SessionOptions{
-		Model:                  services.ModelRuntime().GetModel("anthropic", "claude-sonnet-4-5"),
+		Model:                  services.ModelRuntime().GetModel("example", "claude-sonnet-4-5"),
 		ResourceLoader:         loader,
 		Runner:                 runner,
 		InitialActiveToolNames: tools,

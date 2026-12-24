@@ -23,7 +23,7 @@ func TestAuthStorageFileCreationUpstream(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "auth.json")
 			want := os.FileMode(0o600)
 			if existing {
-				if err := os.WriteFile(path, []byte(`{"anthropic":{"type":"api_key","key":"old"}}`), 0o600); err != nil {
+				if err := os.WriteFile(path, []byte(`{"example":{"type":"api_key","key":"old"}}`), 0o600); err != nil {
 					t.Fatal(err)
 				}
 				if err := os.Chmod(path, 0o660); err != nil {
@@ -36,7 +36,7 @@ func TestAuthStorageFileCreationUpstream(t *testing.T) {
 				t.Fatal(err)
 			}
 			if existing {
-				_, err := store.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+				_, err := store.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 					return &Credential{Type: CredentialAPIKey, Key: "new"}, nil
 				})
 				if err != nil {

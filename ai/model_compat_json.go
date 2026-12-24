@@ -15,19 +15,12 @@ import (
 // openAICompatMembers are the compat members OpenAICompat models.
 var openAICompatMembers = sync.OnceValue(func() map[string]struct{} { return orderedjson.JSONNames(reflect.TypeFor[OpenAICompat]()) })
 
-// MarshalJSON writes a lone UTF-16 surrogate as its escape, so a compat copied through its JSON form keeps what its reader kept. It preserves an explicit empty fallback list, which disables server-side fallback rather than inheriting catalog defaults, and
+// MarshalJSON writes a lone UTF-16 surrogate as its escape, so a compat copied through its JSON form keeps what its reader kept, and
 // writes the unmodeled members (Extra) after the modeled ones. chatTemplateKwargs and chatTemplateArgs are written in
 // the member order the compat records for them.
 func (compat OpenAICompat) MarshalJSON() ([]byte, error) {
 	type fields OpenAICompat
-	var fallbacks *[]AnthropicAllowedFallbackModel
-	if compat.AllowedFallbackModels != nil {
-		fallbacks = &compat.AllowedFallbackModels
-	}
-	data, err := jsstring.MarshalKeepingSurrogates(struct {
-		fields
-		AllowedFallbackModels *[]AnthropicAllowedFallbackModel `json:"allowedFallbackModels,omitempty"`
-	}{fields: fields(compat), AllowedFallbackModels: fallbacks})
+	data, err := jsstring.MarshalKeepingSurrogates(fields(compat))
 	if err != nil {
 		return nil, err
 	}

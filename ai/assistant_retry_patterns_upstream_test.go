@@ -80,7 +80,7 @@ func TestIsRetryableAssistantErrorGatewayProviderUnavailableAndPartialResponse(t
 }
 
 // Pi a00a5048d (packages/ai/test/retry.test.ts): temporary provider failures including
-// admission ceiling, Anthropic streaming api_error events, provider finish_reason: error,
+// admission ceiling, Example streaming api_error events, provider finish_reason: error,
 // empty/incomplete responses, and "repeat the request later".
 func TestIsRetryableAssistantErrorMoreTemporaryProviderFailures(t *testing.T) {
 	for _, errorMessage := range []string{

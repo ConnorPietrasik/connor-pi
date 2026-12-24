@@ -23,7 +23,7 @@ func inPlaceRows() map[string]struct {
 	}{
 		"settings.json (a setting change)": {
 			file: "settings.json",
-			seed: "{\n  \"theme\": \"dark\",\n  \"defaultProvider\": \"anthropic\"\n}\n",
+			seed: "{\n  \"theme\": \"dark\",\n  \"defaultProvider\": \"example\"\n}\n",
 			run: func(agentDir string) {
 				manager := NewSettingsManager(filepath.Join(agentDir, "project"), agentDir)
 				_ = manager.SetTheme("light")

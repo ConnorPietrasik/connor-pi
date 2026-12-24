@@ -31,7 +31,7 @@ func TestRuntimeCredentialsOverlay(t *testing.T) {
 	}
 	credentials := NewRuntimeCredentials(auth)
 	credentials.SetRuntimeAPIKey("openai", "runtime-key")
-	credentials.SetRuntimeAPIKey("anthropic", "runtime-only")
+	credentials.SetRuntimeAPIKey("example", "runtime-only")
 
 	read, err := credentials.Read(ctx, "openai")
 	if err != nil || read == nil || read.Type != CredentialAPIKey || read.Key != "runtime-key" {
@@ -45,7 +45,7 @@ func TestRuntimeCredentialsOverlay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []CredentialInfo{{ProviderID: "openai", Type: CredentialAPIKey}, {ProviderID: "anthropic", Type: CredentialAPIKey}}
+	want := []CredentialInfo{{ProviderID: "openai", Type: CredentialAPIKey}, {ProviderID: "example", Type: CredentialAPIKey}}
 	if !reflect.DeepEqual(infos, want) {
 		t.Fatalf("List = %+v, want %+v", infos, want)
 	}
@@ -67,16 +67,16 @@ func TestRuntimeCredentialsOverlay(t *testing.T) {
 		t.Fatalf("Read after removal = %+v; want the base credential", read)
 	}
 
-	if err := auth.Set("anthropic", Credential{Type: CredentialAPIKey, Key: "stored-anthropic"}); err != nil {
+	if err := auth.Set("example", Credential{Type: CredentialAPIKey, Key: "stored-example"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := credentials.Delete(ctx, "anthropic"); err != nil {
+	if err := credentials.Delete(ctx, "example"); err != nil {
 		t.Fatal(err)
 	}
-	if credentials.HasRuntimeAPIKey("anthropic") {
+	if credentials.HasRuntimeAPIKey("example") {
 		t.Fatal("Delete kept the runtime key")
 	}
-	if read, _ := credentials.Read(ctx, "anthropic"); read != nil {
+	if read, _ := credentials.Read(ctx, "example"); read != nil {
 		t.Fatalf("Read after Delete = %+v; want nothing", read)
 	}
 }

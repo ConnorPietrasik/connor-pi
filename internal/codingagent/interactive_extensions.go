@@ -1407,14 +1407,14 @@ func subprocessStreamOptions(request map[string]any, defaults ai.StreamOptions) 
 		if !ok {
 			return ai.StreamOptions{}, fmt.Errorf("model request.effort must be a string")
 		}
-		options.Effort = ai.AnthropicEffort(text)
+		options.Effort = ai.Effort(text)
 	}
 	if value, exists := request["thinkingDisplay"]; exists {
 		text, ok := value.(string)
 		if !ok {
 			return ai.StreamOptions{}, fmt.Errorf("model request.thinkingDisplay must be a string")
 		}
-		options.ThinkingDisplay = ai.AnthropicThinkingDisplay(text)
+		options.ThinkingDisplay = ai.ThinkingDisplay(text)
 	}
 	if value, exists := request["requestMetadata"]; exists {
 		metadata, order, err := subprocessRequestMetadata(value, "model request.requestMetadata")

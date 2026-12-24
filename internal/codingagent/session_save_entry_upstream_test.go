@@ -30,8 +30,8 @@ func TestSessionSavesCustomEntriesAndIncludesThemInTreeTraversal(t *testing.T) {
 	}
 	assistant := mkAssistantMsg("hi")
 	assistant.Assistant.Timestamp = 2
-	assistant.Assistant.API = "anthropic-messages"
-	assistant.Assistant.Provider = "anthropic"
+	assistant.Assistant.API = "google-generative-ai"
+	assistant.Assistant.Provider = "example"
 	assistant.Assistant.ModelID = "test"
 	assistant.Assistant.Usage = &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}
 	assistant.Assistant.StopReason = ai.StopReasonStop

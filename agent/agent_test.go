@@ -990,7 +990,7 @@ func TestNormalizeMessagesSynthesizesMissingToolResults(t *testing.T) {
 func TestAgent_ThinkingContentInContent(t *testing.T) {
 	// Verify that thinking + text + tool calls produce the correct Content
 	// array: [ThinkingContent, TextContent, ToolCall...].
-	// This is the regression test for the bug where Anthropic tool calls
+	// This is the regression test for the bug where Example tool calls
 	// at API indexes 2,3 (after thinking=0, text=1) were lost because
 	// the agent core expected 0-based sequential tool map keys.
 	content := []ai.AssistantContentBlock{

@@ -414,8 +414,8 @@ func assistantMessage(text string) map[string]any {
 	return map[string]any{
 		"role":     "assistant",
 		"content":  []any{map[string]any{"type": "text", "text": text}},
-		"api":      "anthropic-messages",
-		"provider": "anthropic",
+		"api":      "google-generative-ai",
+		"provider": "example",
 		"model":    "mock",
 		"usage": map[string]any{
 			"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 0,

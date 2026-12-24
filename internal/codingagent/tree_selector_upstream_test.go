@@ -49,7 +49,7 @@ func upstreamTreeSession(t *testing.T, leaf string, entries ...treeCaseEntry) *S
 				stop = "toolUse"
 			}
 			row["type"] = "message"
-			row["message"] = map[string]any{"role": "assistant", "content": content, "api": "anthropic-messages", "provider": "anthropic", "model": "claude-sonnet-4", "usage": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 0, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0}}, "stopReason": stop, "timestamp": 1}
+			row["message"] = map[string]any{"role": "assistant", "content": content, "api": "google-generative-ai", "provider": "example", "model": "claude-sonnet-4", "usage": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 0, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0}}, "stopReason": stop, "timestamp": 1}
 		}
 		maps.Copy(row, e.extra)
 		if err := session.AppendEntry(row); err != nil {
@@ -109,7 +109,7 @@ func TestTreeSelectorUpstream(t *testing.T) {
 	DefaultKeybindingsManager().syncToTUI()
 	// .upstream/v0.87.1/packages/coding-agent/test/tree-selector.test.ts:130
 	t.Run("focuses nearest visible ancestor when currentLeafId is a model_change with sibling branch", func(t *testing.T) {
-		selector := upstreamTree(t, "model-1", treeUser("user-1", "", "hello"), treeAssistant("asst-1", "user-1", "hi"), treeUser("user-2", "asst-1", "active branch"), treeCaseEntry{id: "model-1", parent: "user-2", kind: "model_change", extra: map[string]any{"provider": "anthropic", "modelId": "claude-sonnet-4"}}, treeUser("user-3", "asst-1", "sibling branch"))
+		selector := upstreamTree(t, "model-1", treeUser("user-1", "", "hello"), treeAssistant("asst-1", "user-1", "hi"), treeUser("user-2", "asst-1", "active branch"), treeCaseEntry{id: "model-1", parent: "user-2", kind: "model_change", extra: map[string]any{"provider": "example", "modelId": "claude-sonnet-4"}}, treeUser("user-3", "asst-1", "sibling branch"))
 		assertTreeSelection(t, selector, "user-2")
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/tree-selector.test.ts:159

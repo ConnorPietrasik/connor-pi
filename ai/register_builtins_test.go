@@ -7,7 +7,7 @@ func TestLookupBuiltInProvider(t *testing.T) {
 	for _, api := range []API{
 		APIOpenAICompletions,
 		APIOpenAIResponses,
-		APIAnthropicMessages,
+		APIGoogleGenerativeAI,
 		APIGoogleGenerativeAI,
 		// providers:
 		// Bedrock stub (returns error on Stream but constructs successfully):

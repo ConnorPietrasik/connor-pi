@@ -25,7 +25,7 @@ func TestAuthStorageCreatesTheTargetOfADanglingSymlinkedAuthFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := storage.Set("anthropic", Credential{Type: CredentialAPIKey, Key: "stored"}); err != nil {
+	if err := storage.Set("example", Credential{Type: CredentialAPIKey, Key: "stored"}); err != nil {
 		t.Fatalf("Set through a dangling symlink = %v", err)
 	}
 	data, err := os.ReadFile(target)

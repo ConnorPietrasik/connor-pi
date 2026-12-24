@@ -355,7 +355,7 @@ func TestModelSelector_CurrentMarkerPrefixColumn(t *testing.T) {
 // Upstream badges the settings default model, sorts it after the current
 // model, and lists it first for a "default" prefix search.
 func TestModelSelector_DefaultModelBadgeSortAndSearch(t *testing.T) {
-	all := mkItems("anthropic/claude", "openai/gpt", "zai/glm")
+	all := mkItems("example/claude", "openai/gpt", "zai/glm")
 	ms := NewStaticModelSelectorComponent("x", nil, all, "openai/gpt")
 	ms.SetDefaultModel("zai/glm")
 	var rows []string
@@ -364,7 +364,7 @@ func TestModelSelector_DefaultModelBadgeSortAndSearch(t *testing.T) {
 			rows = append(rows, p)
 		}
 	}
-	want := []string{"→ ✓ gpt [openai]", "    glm [zai] · default", "    claude [anthropic]"}
+	want := []string{"→ ✓ gpt [openai]", "    glm [zai] · default", "    claude [example]"}
 	if strings.Join(rows, "|") != strings.Join(want, "|") {
 		t.Fatalf("rows = %q, want %q", rows, want)
 	}
@@ -425,7 +425,7 @@ func TestModelSelectorComponentChildrenFollowUpstream(t *testing.T) {
 // model-selector.ts:getSearchInput returns the live search input: text typed into the selector reaches it, a value set on it filters the list, and focus reaches it.
 // Pi: packages/coding-agent/src/modes/interactive/components/model-selector.ts:418 (ModelSelectorComponent.getSearchInput).
 func TestModelSelectorGetSearchInputIsTheLiveInput(t *testing.T) {
-	all := mkItems("openai/gpt-4o", "anthropic/claude-3", "openrouter/llama-3")
+	all := mkItems("openai/gpt-4o", "openai/claude-3", "openrouter/llama-3")
 	ms := NewStaticModelSelectorComponent("Select model", nil, all, "")
 	input := ms.GetSearchInput()
 	if input == nil || input.GetValue() != "" {

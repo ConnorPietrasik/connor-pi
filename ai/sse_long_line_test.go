@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// Pi's SSE readers (the SDKs' and anthropic-messages.ts iterateSseMessages) buffer a line of any length; they have no cap.
+// Pi's SSE readers (the SDKs' and example-messages.ts iterateSseMessages) buffer a line of any length; they have no cap.
 // A single `data:` line larger than 32 MiB (a base64 image chunk) used to end the stream with bufio.ErrTooLong (comb-audit row 4).
 func TestSSEDecoderAcceptsALineLargerThan32MiB(t *testing.T) {
 	payload := strings.Repeat("a", 33<<20)

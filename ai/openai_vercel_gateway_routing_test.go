@@ -35,8 +35,8 @@ func TestVercelGatewayRoutingBuildsProviderOptionsForEveryBaseURL(t *testing.T) 
 		routing *VercelGatewayRouting
 		want    string
 	}{
-		{"only", &VercelGatewayRouting{Only: []string{"bedrock", "anthropic"}}, `{"gateway":{"only":["bedrock","anthropic"]}}`},
-		{"order", &VercelGatewayRouting{Order: []string{"anthropic", "openai"}}, `{"gateway":{"order":["anthropic","openai"]}}`},
+		{"only", &VercelGatewayRouting{Only: []string{"bedrock", "example"}}, `{"gateway":{"only":["bedrock","example"]}}`},
+		{"order", &VercelGatewayRouting{Order: []string{"example", "openai"}}, `{"gateway":{"order":["example","openai"]}}`},
 		{"both", &VercelGatewayRouting{Only: []string{"a"}, Order: []string{"b"}}, `{"gateway":{"only":["a"],"order":["b"]}}`},
 		{"empty only", &VercelGatewayRouting{Only: []string{}}, `{"gateway":{"only":[]}}`},
 		{"no lists", &VercelGatewayRouting{}, ``},

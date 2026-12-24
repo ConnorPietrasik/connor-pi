@@ -133,7 +133,7 @@ func (g *payloadGen) message(pending *[]string) string {
 		}
 		provider, api, model := g.provider, g.api, g.model
 		if g.rng.Intn(3) == 0 {
-			provider, api, model = g.pick("other", "anthropic"), g.pick("anthropic-messages", "openai-responses", "openai-completions"), "other-model"
+			provider, api, model = g.pick("other", "example"), g.pick("google-generative-ai", "openai-responses", "openai-completions"), "other-model"
 		}
 		return fmt.Sprintf(`{"role":"assistant","content":[%s],"api":"%s","provider":"%s","model":"%s","usage":{"input":1,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":3,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"%s","timestamp":%d}`, strings.Join(blocks, ","), api, provider, model, g.pick("stop", "toolUse", "stop", "error", "aborted", "length"), stamp)
 	default:
@@ -415,8 +415,8 @@ func responsesReplay(payload map[string]any) (reasoning, withCall bool) {
 	return reasoning, withCall
 }
 
-// anthropicReplay: an assistant message holds a thinking or redacted_thinking block, and holds one beside a tool_use block.
-func anthropicReplay(payload map[string]any) (reasoning, withCall bool) {
+// exampleReplay: an assistant message holds a thinking or redacted_thinking block, and holds one beside a tool_use block.
+func exampleReplay(payload map[string]any) (reasoning, withCall bool) {
 	for _, message := range payloadObjects(payload["messages"]) {
 		if message["role"] != "assistant" {
 			continue

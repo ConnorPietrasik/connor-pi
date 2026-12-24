@@ -26,7 +26,7 @@ func TestRuntimeQueuesVirtualModelsUntilBound(t *testing.T) {
 	runtime := extension.CreateExtensionRuntime()
 	for _, entry := range []struct{ path, provider, id string }{
 		{"/ext/a.ts", "router", "auto"},
-		{"/ext/b.ts", "anthropic", "smart"},
+		{"/ext/b.ts", "example", "smart"},
 		{"/ext/a.ts", "router", "auto"}, // The queue keeps repeated registrations; the registry replaces at bind.
 		{"/ext/a.ts", "router", "cheap"},
 	} {
@@ -34,12 +34,12 @@ func TestRuntimeQueuesVirtualModelsUntilBound(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := []string{"/ext/a.ts:router/auto", "/ext/b.ts:anthropic/smart", "/ext/a.ts:router/auto", "/ext/a.ts:router/cheap"}
+	want := []string{"/ext/a.ts:router/auto", "/ext/b.ts:example/smart", "/ext/a.ts:router/auto", "/ext/a.ts:router/cheap"}
 	if got := virtualModelIDs(runtime.PendingVirtualModelRegistrations()); !reflect.DeepEqual(got, want) {
 		t.Fatalf("pending = %v, want %v", got, want)
 	}
 	runtime.UnregisterVirtualModel("router", "auto")
-	want = []string{"/ext/b.ts:anthropic/smart", "/ext/a.ts:router/cheap"}
+	want = []string{"/ext/b.ts:example/smart", "/ext/a.ts:router/cheap"}
 	if got := virtualModelIDs(runtime.PendingVirtualModelRegistrations()); !reflect.DeepEqual(got, want) {
 		t.Fatalf("pending after unregister = %v, want %v", got, want)
 	}

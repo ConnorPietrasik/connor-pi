@@ -169,13 +169,13 @@ func TestModelSelectorSearchRanksContiguousMatchesAboveScatteredOnes(t *testing.
 	t.Run("ranks models containing the query above scattered matches", func(t *testing.T) {
 		got := rank([]ModelSearchItem{
 			{Provider: "openrouter", ID: "openai/gpt-oss-120b", Name: "OpenAI: gpt-oss-120b"},
-			{Provider: "openrouter", ID: "anthropic/claude-sonnet-4.5", Name: "Anthropic: Claude Sonnet 4.5"},
-			{Provider: "openrouter", ID: "anthropic/claude-opus-4.1", Name: "Anthropic: Claude Opus 4.1"},
-			{Provider: "anthropic", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
-			{Provider: "anthropic", ID: "claude-opus-4-1", Name: "Claude Opus 4.1"},
+			{Provider: "openrouter", ID: "example/claude-sonnet-4.5", Name: "Example: Claude Sonnet 4.5"},
+			{Provider: "openrouter", ID: "example/claude-opus-4.1", Name: "Example: Claude Opus 4.1"},
+			{Provider: "example", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
+			{Provider: "example", ID: "claude-opus-4-1", Name: "Claude Opus 4.1"},
 		}, "opus")
 		first := slices.Sorted(slices.Values(got[:2]))
-		if want := []string{"anthropic/claude-opus-4.1", "claude-opus-4-1"}; !slices.Equal(first, want) {
+		if want := []string{"claude-opus-4-1", "example/claude-opus-4.1"}; !slices.Equal(first, want) {
 			t.Fatalf("first two = %v, want %v", first, want)
 		}
 	})
@@ -196,7 +196,7 @@ func TestGetDistinctModelName(t *testing.T) {
 	hidden := []ModelSearchItem{
 		{ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
 		{ID: "openai/gpt-oss-120b", Name: "OpenAI: gpt-oss-120b"},
-		{ID: "eu.anthropic.claude-sonnet-4-5-20250929-v1:0", Name: "Claude Sonnet 4.5 (EU)"},
+		{ID: "eu.example.claude-sonnet-4-5-20250929-v1:0", Name: "Claude Sonnet 4.5 (EU)"},
 		{ID: "gpt-5", Name: ""},
 		{ID: "gpt-5"},
 	}

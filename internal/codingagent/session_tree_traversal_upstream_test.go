@@ -438,7 +438,7 @@ func TestCreateBranchedSessionUpstream(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.AppendModelChange("anthropic", "claude-sonnet-4-5"); err != nil {
+		if _, err := s.AppendModelChange("example", "claude-sonnet-4-5"); err != nil {
 			t.Fatal(err)
 		}
 		modelChangeID := s.GetLeafID()

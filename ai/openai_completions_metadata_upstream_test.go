@@ -43,8 +43,8 @@ func TestOpenAICompletionsRawStopReasonUpstream(t *testing.T) {
 func TestOpenAICompletionsResponseModelUpstream(t *testing.T) {
 	for _, tc := range []struct{ name, chunks, want string }{
 		// .upstream/v0.87.1/packages/ai/test/openai-completions-response-model.test.ts:61
-		{"surfaces routed chunk.model on responseModel without changing model", `{"id":"chatcmpl-1","model":"anthropic/claude-opus-4.8","choices":[{"index":0,"delta":{"content":"hi"}}]}
-{"id":"chatcmpl-1","model":"anthropic/claude-opus-4.8","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}}}`, "anthropic/claude-opus-4.8"},
+		{"surfaces routed chunk.model on responseModel without changing model", `{"id":"chatcmpl-1","model":"example/claude-opus-4.8","choices":[{"index":0,"delta":{"content":"hi"}}]}
+{"id":"chatcmpl-1","model":"example/claude-opus-4.8","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}}}`, "example/claude-opus-4.8"},
 		// .upstream/v0.87.1/packages/ai/test/openai-completions-response-model.test.ts:89
 		{"leaves responseModel undefined when chunks echo the requested id", `{"id":"chatcmpl-2","model":"openrouter/auto","choices":[{"index":0,"delta":{"content":"hi"}}]}
 {"id":"chatcmpl-2","model":"openrouter/auto","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}}}`, ""},

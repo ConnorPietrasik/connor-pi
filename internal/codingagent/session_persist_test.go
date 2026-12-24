@@ -52,7 +52,7 @@ func TestSessionPersistCreatesTheFileOnTheFirstConversationEntry(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := sess.AppendModelChange("anthropic", "claude-sonnet-4-5"); err != nil {
+		if _, err := sess.AppendModelChange("example", "claude-sonnet-4-5"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := sess.AppendThinkingLevelChange("off"); err != nil {
@@ -67,7 +67,7 @@ func TestSessionPersistCreatesTheFileOnTheFirstConversationEntry(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := sess.AppendModelChange("anthropic", "claude-sonnet-4-5"); err != nil {
+		if _, err := sess.AppendModelChange("example", "claude-sonnet-4-5"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := sess.AppendMessage(persistUser("first question")); err != nil {

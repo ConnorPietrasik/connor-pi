@@ -24,7 +24,7 @@ func realisticLog(n int) []json.RawMessage {
 			"type": "message",
 			"message": map[string]any{
 				"role":     "assistant",
-				"provider": "anthropic",
+				"provider": "example",
 				"model":    "claude",
 				"content":  []map[string]any{{"type": "text", "text": string(body)}},
 			},

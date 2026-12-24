@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Provider-specific options of upstream (AnthropicOptions.thinkingDisplay, BedrockOptions.thinkingDisplay and .bearerToken,
+// Provider-specific options of upstream (ExampleOptions.thinkingDisplay, BedrockOptions.thinkingDisplay and .bearerToken,
 // GoogleVertexOptions.project and .location, OpenAIResponsesOptions.serviceTier, OpenAICodexResponsesOptions.serviceTier and
 // .textVerbosity) are fields of StreamOptions. Each test captures the request the provider builds.
 

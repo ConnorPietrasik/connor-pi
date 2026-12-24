@@ -84,7 +84,7 @@
       ]
     }
   },
-  "anthropic-messages": {
+  "google-generative-ai": {
     "pre-headers": {
       "phase": "pre-headers",
       "types": [],

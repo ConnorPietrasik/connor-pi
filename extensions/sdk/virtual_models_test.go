@@ -90,13 +90,13 @@ func TestVirtualModelRouteRunsInTheExtension(t *testing.T) {
 		case ModelRouteReasonRetry:
 			return ModelRoute{}, context.DeadlineExceeded
 		case ModelRouteReasonDirect:
-			return ModelRoute{Model: map[string]any{"provider": "anthropic", "id": "haiku"}, ThinkingLevel: "off"}, nil
+			return ModelRoute{Model: map[string]any{"provider": "example", "id": "haiku"}, ThinkingLevel: "off"}, nil
 		}
-		return ModelRoute{Model: map[string]any{"provider": "anthropic", "id": "opus"}, ThinkingLevel: "high", State: map[string]any{"turns": 2}}, nil
+		return ModelRoute{Model: map[string]any{"provider": "example", "id": "opus"}, ThinkingLevel: "high", State: map[string]any{"turns": 2}}, nil
 	}})
 	host, _, done := surfaceHost(t, ext, nil)
 	defer surfaceShutdown(t, host, done)
-	request := `{"model":{"provider":"router","id":"auto","name":"Auto"},"thinkingLevel":"medium","reason":"user","previous":{"model":{"provider":"anthropic","id":"sonnet"},"thinkingLevel":"low"},"state":{"turns":1},"messages":[{"role":"system","content":"s"},{"role":"user","content":"hello"}]}`
+	request := `{"model":{"provider":"router","id":"auto","name":"Auto"},"thinkingLevel":"medium","reason":"user","previous":{"model":{"provider":"example","id":"sonnet"},"thinkingLevel":"low"},"state":{"turns":1},"messages":[{"role":"system","content":"s"},{"role":"user","content":"hello"}]}`
 	_, resp := runSurfaceRequest(t, host, "route-1", &requestMsg{Method: "virtual_model_route", Args: routeRequestArgs("auto", request)}, nil)
 	if resp.Error != nil {
 		t.Fatalf("route failed: %+v", resp.Error)
@@ -107,7 +107,7 @@ func TestVirtualModelRouteRunsInTheExtension(t *testing.T) {
 		got.Failed != nil || string(got.State) != `{"turns":1}` || len(got.Messages) != 2 || got.Messages[1]["content"] != "hello" {
 		t.Fatalf("route request = %+v", got)
 	}
-	if want := `{"model":{"id":"opus","provider":"anthropic"},"thinkingLevel":"high","state":{"turns":2}}`; string(resp.Result) != want {
+	if want := `{"model":{"id":"opus","provider":"example"},"thinkingLevel":"high","state":{"turns":2}}`; string(resp.Result) != want {
 		t.Fatalf("route result = %s, want %s", resp.Result, want)
 	}
 	if routerCtx := recv(t, ctxSeen); routerCtx.ext != ext {
@@ -116,7 +116,7 @@ func TestVirtualModelRouteRunsInTheExtension(t *testing.T) {
 
 	// virtual-models.ts:75-85: an absent state keeps the current state, so it is not on the wire; `direct` requests have none.
 	_, resp = runSurfaceRequest(t, host, "route-2", &requestMsg{Method: "virtual_model_route", Args: routeRequestArgs("auto", `{"model":{"provider":"router","id":"auto"},"thinkingLevel":"off","reason":"direct","messages":[]}`)}, nil)
-	if resp.Error != nil || string(resp.Result) != `{"model":{"id":"haiku","provider":"anthropic"},"thinkingLevel":"off"}` {
+	if resp.Error != nil || string(resp.Result) != `{"model":{"id":"haiku","provider":"example"},"thinkingLevel":"off"}` {
 		t.Fatalf("direct result = %s, error = %+v", resp.Result, resp.Error)
 	}
 	if got := recv(t, seen); got.State != nil || got.Previous != nil {
@@ -124,7 +124,7 @@ func TestVirtualModelRouteRunsInTheExtension(t *testing.T) {
 	}
 
 	// virtual-models.ts:66-69: a retry carries the failed request's model, level and message.
-	failed := `{"model":{"provider":"router","id":"auto"},"thinkingLevel":"high","reason":"retry","failed":{"model":{"provider":"anthropic","id":"opus"},"thinkingLevel":"high","message":{"role":"assistant","stopReason":"error","errorMessage":"overloaded"}},"messages":[]}`
+	failed := `{"model":{"provider":"router","id":"auto"},"thinkingLevel":"high","reason":"retry","failed":{"model":{"provider":"example","id":"opus"},"thinkingLevel":"high","message":{"role":"assistant","stopReason":"error","errorMessage":"overloaded"}},"messages":[]}`
 	_, resp = runSurfaceRequest(t, host, "route-3", &requestMsg{Method: "virtual_model_route", Args: routeRequestArgs("auto", failed)}, nil)
 	if resp.Error == nil || !strings.Contains(resp.Error.Message, "deadline exceeded") {
 		t.Fatalf("a route error must fail the request: %+v", resp)

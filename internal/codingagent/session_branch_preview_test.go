@@ -82,12 +82,12 @@ func branchPreviewSource(t *testing.T) (*Session, []string) {
 		call := fmt.Sprintf("call_%d", i)
 		add(s.AppendMessage(user(fmt.Sprintf("question %d \u2028 with \"escapes\" \u00e9", i))))
 		if i == 1 {
-			add(s.AppendModelChange("anthropic", "claude"))
+			add(s.AppendModelChange("example", "claude"))
 			add(s.AppendThinkingLevelChange("high"))
 		}
-		add(s.AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.ToolCall{ID: call, Name: "read", Arguments: ai.JsonObject{"path": "a.go", "n": 3}}}, StopReason: ai.StopReasonToolUse, API: "anthropic-messages", Provider: "anthropic", ModelID: "claude", Usage: &ai.Usage{Input: 10, Output: 5, TotalTokens: 15}, Timestamp: now}}))
+		add(s.AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.ToolCall{ID: call, Name: "read", Arguments: ai.JsonObject{"path": "a.go", "n": 3}}}, StopReason: ai.StopReasonToolUse, API: "google-generative-ai", Provider: "example", ModelID: "claude", Usage: &ai.Usage{Input: 10, Output: 5, TotalTokens: 15}, Timestamp: now}}))
 		add(s.AppendMessage(agent.AgentMessage{ToolResult: &agent.ToolResultMessage{Role: "toolResult", ToolCallID: call, ToolName: "read", Content: []ai.ToolResultMessageContent{ai.TextContent{Text: "package main\n"}}, Details: map[string]any{"lines": 1}, Timestamp: now}}))
-		add(s.AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: fmt.Sprintf("answer %d", i)}}, StopReason: ai.StopReasonStop, API: "anthropic-messages", Provider: "anthropic", ModelID: "claude", Usage: &ai.Usage{Input: 10, Output: 5, TotalTokens: 15}, Timestamp: now}}))
+		add(s.AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: fmt.Sprintf("answer %d", i)}}, StopReason: ai.StopReasonStop, API: "google-generative-ai", Provider: "example", ModelID: "claude", Usage: &ai.Usage{Input: 10, Output: 5, TotalTokens: 15}, Timestamp: now}}))
 		if i == 2 {
 			add(s.AppendCustomEntry("note", map[string]any{"k": []int{1, 2}}))
 			add(s.AppendCustomMessageEntry("ctx", "custom body", true, map[string]any{"d": 1}))

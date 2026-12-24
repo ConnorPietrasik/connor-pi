@@ -14,7 +14,7 @@ func transformHistory(turns int) []Message {
 			ToolCall{ID: fmt.Sprintf("b%d", turn), Name: "read", Arguments: JsonObject{}},
 			ToolCall{ID: fmt.Sprintf("c%d", turn), Name: "read", Arguments: JsonObject{}},
 		}
-		messages = append(messages, AssistantMessage{API: APIAnthropicMessages, Provider: "anthropic", Model: "m", Content: calls, StopReason: StopReasonToolUse})
+		messages = append(messages, AssistantMessage{API: APIGoogleGenerativeAI, Provider: "example", Model: "m", Content: calls, StopReason: StopReasonToolUse})
 		for _, id := range []string{"a", "b", "c"} {
 			messages = append(messages, ToolResultMessage{ToolCallID: fmt.Sprintf("%s%d", id, turn), ToolName: "read", Content: []ToolResultMessageContent{TextContent{Text: "result"}}})
 		}
@@ -25,7 +25,7 @@ func transformHistory(turns int) []Message {
 // TransformMessages keeps a message that needs no change as the interface value it arrived as; boxing the copy of every user, system and tool result message would allocate the whole history again on every request. A model without image input changes only content that holds an image, so a text-only history stays unchanged for it too. The bound is the measured cost with headroom: a history of 100 turns (500 messages) allocates the transformed slice and the tool-flow bookkeeping, and no copy of a message that needs no change.
 func TestTransformMessagesDoesNotReboxUnchangedMessages(t *testing.T) {
 	for _, input := range [][]string{{"text", "image"}, {"text"}} {
-		model := &Model{ID: "m", Input: input, ProviderMeta: ProviderMetadata{ProviderID: "anthropic", API: APIAnthropicMessages}}
+		model := &Model{ID: "m", Input: input, ProviderMeta: ProviderMetadata{ProviderID: "example", API: APIGoogleGenerativeAI}}
 		messages := transformHistory(100)
 		allocs := testing.AllocsPerRun(20, func() { _ = TransformMessages(messages, model, nil) })
 		if limit := 20.0; allocs > limit {

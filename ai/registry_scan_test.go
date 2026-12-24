@@ -11,8 +11,8 @@ func TestScanModelExactAnswersAsTheIndex(t *testing.T) {
 		t.Skip("the built-in catalog is empty in this fork")
 	}
 	byFQ := indexGeneratedModelsByFQ(GeneratedModels)
-	specs := []string{"", "/", "anthropic", "anthropic/", "/claude-sonnet-4-5", "anthropic//claude-sonnet-4-5", "Anthropic/claude-sonnet-4-5",
-		"anthropic/claude-sonnet-4-5 ", "nope/x", "openrouter/openai/gpt-4o", "openai/gpt-4o:high"}
+	specs := []string{"", "/", "example", "example/", "/claude-sonnet-4-5", "example//claude-sonnet-4-5", "Example/claude-sonnet-4-5",
+		"example/claude-sonnet-4-5 ", "nope/x", "openrouter/openai/gpt-4o", "openai/gpt-4o:high"}
 	for i := range GeneratedModels {
 		m := &GeneratedModels[i]
 		key := m.Provider + "/" + m.ID

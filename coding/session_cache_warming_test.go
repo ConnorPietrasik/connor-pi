@@ -28,7 +28,7 @@ func (p *warmingProvider) Stream(_ context.Context, _ ai.TranscriptContext, opti
 	p.options = append(p.options, options)
 	p.mu.Unlock()
 	message := &ai.AssistantMessage{
-		API: ai.APIAnthropicMessages, Provider: "capture-provider", Model: "capture-model",
+		API: ai.APIGoogleGenerativeAI, Provider: "capture-provider", Model: "capture-model",
 		Content:    []ai.AssistantContentBlock{ai.TextContent{Text: "ok"}},
 		Usage:      ai.Usage{CacheRead: 100_000, TotalTokens: 100_000},
 		StopReason: ai.StopReasonStop,
@@ -52,7 +52,7 @@ func warmingModel(provider ai.Provider) *ai.Model {
 			CacheReadCostPer1M: 0.25, CacheWriteCostPer1M: 12.5,
 		},
 		PromptCache:  ai.ModelPromptCache{"short": 300},
-		ProviderMeta: ai.ProviderMetadata{ProviderID: "capture-provider", API: ai.APIAnthropicMessages, BaseURL: "https://capture.invalid/v1", Headers: map[string]string{"x-model": "model"}},
+		ProviderMeta: ai.ProviderMetadata{ProviderID: "capture-provider", API: ai.APIGoogleGenerativeAI, BaseURL: "https://capture.invalid/v1", Headers: map[string]string{"x-model": "model"}},
 	}
 }
 
@@ -153,7 +153,7 @@ func TestResumedSessionWaitsForTheNextRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	usage := ai.Usage{CacheRead: 100_000, TotalTokens: 100_000}
-	if _, err := inner.AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Provider: "capture-provider", ModelID: "capture-model", Usage: &usage, API: ai.APIAnthropicMessages, Content: []ai.AssistantContentBlock{ai.TextContent{Text: "ok"}}, StopReason: ai.StopReasonStop, Timestamp: time.Now().Add(-59 * time.Second).UnixMilli()}}); err != nil {
+	if _, err := inner.AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Provider: "capture-provider", ModelID: "capture-model", Usage: &usage, API: ai.APIGoogleGenerativeAI, Content: []ai.AssistantContentBlock{ai.TextContent{Text: "ok"}}, StopReason: ai.StopReasonStop, Timestamp: time.Now().Add(-59 * time.Second).UnixMilli()}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := inner.AppendUsage("cache_warm", "capture-provider", "capture-model", usage, ""); err != nil {

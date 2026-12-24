@@ -25,8 +25,8 @@ type reasoningDropDiagnostic struct {
 }
 
 var reasoningDropDiagnostics = map[string]*reasoningDropDiagnostic{
-	"anthropic_input_transformations": {
-		provider:    "Anthropic",
+	"thinking_input_transformations": {
+		provider:    "The provider",
 		droppedType: "thinking_dropped",
 		noun:        [2]string{"thinking block", "thinking blocks"},
 	},

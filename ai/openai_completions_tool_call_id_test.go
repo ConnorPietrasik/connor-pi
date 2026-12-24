@@ -57,7 +57,7 @@ func TestCompletionsNormalizesOnlyTheToolCallIDsOfOtherModels(t *testing.T) {
 // mutation-checked: a normalizer built for a fixed provider id fails one of the two rows.
 func TestCompletionsTruncatesAForeignPlainToolCallIDOnlyOnTheOpenAIProvider(t *testing.T) {
 	plain := strings.Repeat("d", 60)
-	foreign := AssistantMessage{Provider: "anthropic", API: APIAnthropicMessages, Model: "claude-x", StopReason: StopReasonToolUse,
+	foreign := AssistantMessage{Provider: "example", API: APIGoogleGenerativeAI, Model: "claude-x", StopReason: StopReasonToolUse,
 		Content: []AssistantContentBlock{ToolCall{ID: plain, Name: "read", Arguments: JsonObject{}}}}
 	transcript := NormalizeContext(Context{Messages: []Message{
 		UserMessage{Content: UserText("go")}, foreign,

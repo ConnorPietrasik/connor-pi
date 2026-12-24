@@ -12,7 +12,6 @@ package ai
 // absent: they stay offered.
 func StrippableAPIs() []API {
 	return []API{
-		APIAnthropicMessages,
 		APIGoogleGenerativeAI,
 		APIGoogleInteractions,
 		APIPiMessages,

@@ -19,7 +19,7 @@ for await (const chunk of process.stdin) input += chunk;
 const results = [];
 for (const scenario of JSON.parse(input)) {
   const cwd = scenario.dir;
-  const modelRuntime = await ModelRuntime.create({ credentials: AuthStorage.inMemory({ anthropic: { type: "api_key", key: "k1" } }), modelsStore: new InMemoryModelsStore() });
+  const modelRuntime = await ModelRuntime.create({ credentials: AuthStorage.inMemory({ example: { type: "api_key", key: "k1" } }), modelsStore: new InMemoryModelsStore() });
   const settingsManager = SettingsManager.create(cwd, cwd);
   if (scenario.settingsTheme) settingsManager.setTheme(scenario.settingsTheme);
   const sessionFile = join(cwd, "pi-session.jsonl");
@@ -27,7 +27,7 @@ for (const scenario of JSON.parse(input)) {
   let out;
   try {
     const sessionManager = SessionManager.open(sessionFile, undefined, cwd);
-    const model = modelRuntime.getModel("anthropic", "claude-sonnet-4-5");
+    const model = modelRuntime.getModel("example", "claude-sonnet-4-5");
     const { session } = scenario.viaServices
       ? await createAgentSessionFromServices({ services: await createAgentSessionServices({ cwd, agentDir: cwd, modelRuntime, settingsManager }), sessionManager, model, noTools: "all" })
       : await createAgentSession({ cwd, agentDir: cwd, modelRuntime, model, noTools: "all", settingsManager, sessionManager });

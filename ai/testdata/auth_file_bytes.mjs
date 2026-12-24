@@ -22,7 +22,7 @@ for (const script of JSON.parse(input)) {
       // The object literals that build a credential in pi-ai auth/oauth/*.ts.
       const base = { refresh: op.refresh, access: op.access, expires: op.expires };
       const literals = {
-        anthropic: () => ({ type: "oauth", refresh: base.refresh, access: base.access, expires: base.expires }),
+        example: () => ({ type: "oauth", refresh: base.refresh, access: base.access, expires: base.expires }),
         copilot: () => ({ type: "oauth", refresh: base.refresh, access: base.access, expires: base.expires, enterpriseUrl: op.extra, availableModelIds: [op.extra, "m"] }),
         kimi: () => ({ type: "oauth", access: base.access, refresh: base.refresh, expires: base.expires }),
         codex: () => ({ type: "oauth", access: base.access, refresh: base.refresh, expires: base.expires, accountId: op.extra }),

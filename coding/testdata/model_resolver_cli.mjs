@@ -14,7 +14,7 @@ process.env.PI_OFFLINE = "1";
 const ref = (m) => (m ? `${m.provider}/${m.id}` : null);
 const { probes } = JSON.parse(input);
 const results = [];
-for (const authed of [["anthropic", "openai"], ["openai"], []]) {
+for (const authed of [["example", "openai"], ["openai"], []]) {
   const credentials = Object.fromEntries(authed.map((p) => [p, { type: "api_key", key: "k-" + p }]));
   const runtime = await ModelRuntime.create({ credentials: AuthStorage.inMemory(credentials), modelsStore: new InMemoryModelsStore(), modelsPath: null, allowModelNetwork: false });
   const out = [];

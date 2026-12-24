@@ -46,13 +46,13 @@ func readKey(t *testing.T, ctx context.Context, store *AuthStorage, provider str
 // auth.json and 84 models-store.json stats per print run). Pi makes those reads in one macrotask; one operation's reads now share one stat.
 func TestFileReadSnapshotStatsOncePerOperation(t *testing.T) {
 	freshSharedModelsReadState(t)
-	authPath := seedAuthFile(t, `{"anthropic":{"type":"api_key","key":"a"},"openai":{"type":"api_key","key":"o"}}`)
+	authPath := seedAuthFile(t, `{"example":{"type":"api_key","key":"e"},"openai":{"type":"api_key","key":"o"}}`)
 	store, err := NewAuthStorage(authPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	models := NewFileModelsStore(filepath.Join(t.TempDir(), "models-store.json"))
-	if err := models.Write(t.Context(), "anthropic", ModelsStoreEntry{Models: mustStoredModels([]json.RawMessage{upstreamStoredModel("anthropic", "m")})}); err != nil {
+	if err := models.Write(t.Context(), "example", ModelsStoreEntry{Models: mustStoredModels([]json.RawMessage{upstreamStoredModel("example", "m")})}); err != nil {
 		t.Fatal(err)
 	}
 	stats := countRevisionStats(t)
@@ -64,7 +64,7 @@ func TestFileReadSnapshotStatsOncePerOperation(t *testing.T) {
 		var failures atomic.Int32
 		for i := range readers {
 			wg.Go(func() {
-				provider := []string{"anthropic", "openai"}[i%2]
+				provider := []string{"example", "openai"}[i%2]
 				credential, err := store.Read(ctx, provider)
 				if err != nil || credential == nil || credential.Key != provider[:1] {
 					failures.Add(1)
@@ -72,7 +72,7 @@ func TestFileReadSnapshotStatsOncePerOperation(t *testing.T) {
 				if _, err := store.List(ctx); err != nil {
 					failures.Add(1)
 				}
-				if _, err := models.Read(ctx, "anthropic"); err != nil {
+				if _, err := models.Read(ctx, "example"); err != nil {
 					failures.Add(1)
 				}
 			})
@@ -99,7 +99,7 @@ func TestFileReadSnapshotStatsOncePerOperation(t *testing.T) {
 // lands before all of them or after all of them. The view therefore ends with the operation, and only this process's writes and reloads end it
 // sooner: a write to auth.json by another process during the operation reaches the next operation, as one landing just after this one would.
 func TestFileReadSnapshotFreshness(t *testing.T) {
-	authPath := seedAuthFile(t, `{"anthropic":{"type":"api_key","key":"old"}}`)
+	authPath := seedAuthFile(t, `{"example":{"type":"api_key","key":"old"}}`)
 	store, err := NewAuthStorage(authPath)
 	if err != nil {
 		t.Fatal(err)
@@ -112,53 +112,53 @@ func TestFileReadSnapshotFreshness(t *testing.T) {
 	}
 	t.Run("another process writes between operations", func(t *testing.T) {
 		first := WithFileReadSnapshot(t.Context())
-		if got := readKey(t, first, store, "anthropic"); got != "old" {
+		if got := readKey(t, first, store, "example"); got != "old" {
 			t.Fatalf("first operation read %q", got)
 		}
-		rewrite(`{"anthropic":{"type":"api_key","key":"between"}}`)
-		if got := readKey(t, WithFileReadSnapshot(t.Context()), store, "anthropic"); got != "between" {
+		rewrite(`{"example":{"type":"api_key","key":"between"}}`)
+		if got := readKey(t, WithFileReadSnapshot(t.Context()), store, "example"); got != "between" {
 			t.Fatalf("next operation read %q, want the rewrite", got)
 		}
 	})
 	t.Run("another process writes during an operation", func(t *testing.T) {
 		ctx := WithFileReadSnapshot(t.Context())
-		before := readKey(t, ctx, store, "anthropic")
-		rewrite(`{"anthropic":{"type":"api_key","key":"during-and-longer"}}`)
-		if got := readKey(t, ctx, store, "anthropic"); got != before {
+		before := readKey(t, ctx, store, "example")
+		rewrite(`{"example":{"type":"api_key","key":"during-and-longer"}}`)
+		if got := readKey(t, ctx, store, "example"); got != before {
 			t.Fatalf("the operation read %q after %q: its reads must see one version", got, before)
 		}
-		if got := readKey(t, t.Context(), store, "anthropic"); got != "during-and-longer" {
+		if got := readKey(t, t.Context(), store, "example"); got != "during-and-longer" {
 			t.Fatalf("a read outside the operation read %q", got)
 		}
 	})
 	t.Run("this process writes during an operation", func(t *testing.T) {
 		ctx := WithFileReadSnapshot(t.Context())
-		readKey(t, ctx, store, "anthropic")
-		if _, err := store.Modify(ctx, "anthropic", func(*Credential) (*Credential, error) {
+		readKey(t, ctx, store, "example")
+		if _, err := store.Modify(ctx, "example", func(*Credential) (*Credential, error) {
 			return &Credential{Type: CredentialAPIKey, Key: "modified"}, nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if got := readKey(t, ctx, store, "anthropic"); got != "modified" {
+		if got := readKey(t, ctx, store, "example"); got != "modified" {
 			t.Fatalf("the operation read %q after its own Modify", got)
 		}
-		if err := store.Delete(ctx, "anthropic"); err != nil {
+		if err := store.Delete(ctx, "example"); err != nil {
 			t.Fatal(err)
 		}
-		if got := readKey(t, ctx, store, "anthropic"); got != "" {
+		if got := readKey(t, ctx, store, "example"); got != "" {
 			t.Fatalf("the operation read %q after its own Delete", got)
 		}
 	})
 	t.Run("a reload by another reader during an operation", func(t *testing.T) {
-		rewrite(`{"anthropic":{"type":"api_key","key":"v1"}}`)
+		rewrite(`{"example":{"type":"api_key","key":"v1"}}`)
 		ctx := WithFileReadSnapshot(t.Context())
-		readKey(t, ctx, store, "anthropic")
-		rewrite(`{"anthropic":{"type":"api_key","key":"v2-reloaded"}}`)
-		if got := readKey(t, t.Context(), store, "anthropic"); got != "v2-reloaded" {
+		readKey(t, ctx, store, "example")
+		rewrite(`{"example":{"type":"api_key","key":"v2-reloaded"}}`)
+		if got := readKey(t, t.Context(), store, "example"); got != "v2-reloaded" {
 			t.Fatalf("a read outside the operation read %q", got)
 		}
 		// The process has published the newer version; the operation never reads older than what the process already returned.
-		if got := readKey(t, ctx, store, "anthropic"); got != "v2-reloaded" {
+		if got := readKey(t, ctx, store, "example"); got != "v2-reloaded" {
 			t.Fatalf("the operation read %q after the process published the rewrite", got)
 		}
 	})
@@ -167,7 +167,7 @@ func TestFileReadSnapshotFreshness(t *testing.T) {
 // A "!command" key runs its command on read, and the command can rewrite auth.json between the operation's reads, as it can in Pi. Such a view is
 // not reused: every read stats.
 func TestFileReadSnapshotStatsEveryReadAfterACommandKey(t *testing.T) {
-	authPath := seedAuthFile(t, `{"anthropic":{"type":"api_key","key":"!echo k"},"openai":{"type":"api_key","key":"o"}}`)
+	authPath := seedAuthFile(t, `{"example":{"type":"api_key","key":"!echo k"},"openai":{"type":"api_key","key":"o"}}`)
 	store, err := NewAuthStorage(authPath)
 	if err != nil {
 		t.Fatal(err)

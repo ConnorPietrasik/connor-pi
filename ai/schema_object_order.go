@@ -355,7 +355,7 @@ func isSchemaContainer(value any) bool {
 }
 
 // UnmarshalJSON keeps schema key order as well as its validated data values. JSON.parse keeps a lone UTF-16 surrogate in a name, a description
-// and a schema's keys and text, and Pi sends a tool as it was parsed (anthropic-messages.ts:1925-1936 convertTools sanitizes nothing);
+// and a schema's keys and text, and Pi sends a tool as it was parsed (convertTools sanitizes nothing);
 // encoding/json reads one as U+FFFD, so a declaration that holds the escape of a surrogate is read by the decoder that keeps the unit.
 func (tool *ToolSchema) UnmarshalJSON(data []byte) error {
 	type wire ToolSchema

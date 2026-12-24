@@ -1102,7 +1102,7 @@ func prepareResponsesTranscript(model *Model, transcript TranscriptContext, supp
 // omitEmptyResponsesCallIDs omits, with the tool results that name it, a tool call whose {call_id}|{item_id} id still has an empty
 // call_id part after ID normalization. pig divergence (D129): Pi replays it as `call_id: ""`, which the API rejects on every later
 // request (pi-mono #10299). Only the Responses replay splits the id this way: other targets normalize the whole id ("|fc_1" becomes
-// "_fc_1" for Chat Completions and Anthropic) or send it as is (Gemini), and replay it as Pi does.
+// "_fc_1" for Chat Completions) or send it as is (Gemini), and replay it as Pi does.
 func omitEmptyResponsesCallIDs(messages []Message) []Message {
 	emptyCallPart := func(id string) bool { return strings.HasPrefix(id, "|") }
 	found := slices.ContainsFunc(messages, func(message Message) bool {

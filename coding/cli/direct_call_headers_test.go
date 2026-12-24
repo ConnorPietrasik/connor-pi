@@ -30,7 +30,7 @@ func newHeaderSetServer(t *testing.T, api string) *headerSetServer {
 		recorder.requests = append(recorder.requests, r.Header.Clone())
 		recorder.mu.Unlock()
 		w.Header().Set("Content-Type", "text/event-stream")
-		if api == "anthropic-messages" {
+		if api == "google-generative-ai" {
 			_, _ = fmt.Fprint(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"x\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"+
 				"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
 			return

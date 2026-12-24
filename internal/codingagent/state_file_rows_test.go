@@ -30,7 +30,7 @@ var stateFileRows = map[string]struct {
 	},
 	"apiKeys migration of settings.json": {
 		file: "settings.json",
-		seed: "{\"theme\":\"dark\",\"defaultProvider\":\"anthropic\",\"apiKeys\":{\"anthropic\":\"sk-test\"},\"defaultModel\":\"claude-sonnet-4-5\"}",
+		seed: "{\"theme\":\"dark\",\"defaultProvider\":\"example\",\"apiKeys\":{\"example\":\"sk-test\"},\"defaultModel\":\"claude-sonnet-4-5\"}",
 		run:  func(agentDir string) { _, _ = migrateAuthToAuthJSON(agentDir) },
 	},
 }

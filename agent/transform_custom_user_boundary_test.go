@@ -8,7 +8,7 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// wireToolFlowError checks the tool-flow rule Anthropic Messages (and the other
+// wireToolFlowError checks the tool-flow rule Example Messages (and the other
 // providers) enforce on the converted wire: a tool result block must directly
 // follow the assistant message that holds its tool call, every tool call is
 // answered exactly once, and nothing else sits between the call and its
@@ -73,7 +73,7 @@ func boundaryUserPrompt(text string) AgentMessage {
 // lands between a tool call and its remaining results interrupts the tool flow
 // and the missing result is synthesized before it. Pig normalizes before the
 // conversion; treating those messages as non-interrupting left the synthetic
-// result after the user message, an orphan tool_result Anthropic rejects with
+// result after the user message, an orphan tool_result Example rejects with
 // "unexpected tool_use_id in tool_result blocks".
 func TestConvertToLLMCustomUserMessageInterruptsToolFlow(t *testing.T) {
 	customs := map[string]map[string]any{
@@ -152,7 +152,7 @@ func TestConvertToLLMHoldsSystemMessageUntilToolFlowCloses(t *testing.T) {
 }
 
 // TestCompletionsRequestAfterBranchSummaryHasNoOrphanToolResult asserts the
-// invariant the Anthropic version asserted, on the wire this fork serves: after a
+// invariant the Example version asserted, on the wire this fork serves: after a
 // branch-summary boundary the request carries no tool result whose call is not
 // among the calls of an earlier assistant message.
 func TestCompletionsRequestAfterBranchSummaryHasNoOrphanToolResult(t *testing.T) {

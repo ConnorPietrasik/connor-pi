@@ -90,7 +90,7 @@ func toolsMember(t *testing.T, body []byte, member string) string {
 var providerToolsWire = []struct {
 	api, provider, model, member, want string
 }{
-	{"anthropic-messages", "anthropic", "claude-sonnet-4-6", "tools",
+	{"google-generative-ai", "example", "claude-sonnet-4-6", "tools",
 		`[{"name":"enum_probe","description":"probe","eager_input_streaming":true,"input_schema":{"type":"object","properties":{"zeta":{"type":"string","description":"z"},"mode":{"type":"string","enum":["fast","slow"],"description":"how","default":"fast"},"alpha":{"type":"number"}},"required":["zeta","mode"],"additionalProperties":false},"cache_control":{"type":"ephemeral"}}]`},
 	{"openai-responses", "openai", "gpt-5", "tools",
 		`[{"type":"function","name":"enum_probe","description":"probe","parameters":{"type":"object","properties":{"zeta":{"type":"string","description":"z"},"mode":{"type":"string","enum":["fast","slow"],"description":"how","default":"fast"},"alpha":{"type":"number"}},"required":["zeta","mode"],"additionalProperties":false},"strict":false}]`},

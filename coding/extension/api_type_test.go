@@ -43,7 +43,7 @@ func TestKnownAPIsCoverUpstreamUnion(t *testing.T) {
 	upstreamKnownAPIs := []ai.API{
 		ai.APIOpenAICompletions,
 		ai.APIOpenAIResponses,
-		ai.APIAnthropicMessages,
+		ai.APIGoogleGenerativeAI,
 		ai.APIGoogleGenerativeAI,
 		ai.APIPiMessages,
 	}

@@ -532,14 +532,14 @@ func TestModelRegistryEnvDiscoveryUsesCurrentProviderTable(t *testing.T) {
 	t.Setenv("COPILOT_GITHUB_TOKEN", "")
 	t.Setenv("GH_TOKEN", "generic-github-token")
 	t.Setenv("GITHUB_TOKEN", "generic-github-token")
-	t.Setenv("ANTHROPIC_AUTH_TOKEN", "bearer-only")
-	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
-	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("EXAMPLE_AUTH_TOKEN", "bearer-only")
+	t.Setenv("EXAMPLE_OAUTH_TOKEN", "")
+	t.Setenv("EXAMPLE_API_KEY", "")
 	t.Setenv("QWEN_TOKEN_PLAN_API_KEY", "qwen-key")
 	t.Setenv("QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY", "qwen-key")
 	t.Setenv("META_API_KEY", "meta-key")
 	r := NewModelRegistry(t.TempDir())
-	for _, provider := range []string{"github-copilot", "anthropic"} {
+	for _, provider := range []string{"github-copilot", "example"} {
 		if got := resolveAPIKeyFromEnv(provider); got != "" {
 			t.Fatalf("%s resolved a non-API-key token: %q", provider, got)
 		}

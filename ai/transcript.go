@@ -533,7 +533,7 @@ func GetDeclaredTools[M RoleMessage](messages TranscriptMessages[M]) []ToolSchem
 // different definitions. A transport that can only reference previously
 // declared tools by name cannot replay such a history.
 //
-// Deprecated: No built-in transport needs this anymore: Anthropic expresses
+// Deprecated: No built-in transport needs this anymore: a provider expresses
 // redefinitions with inline tool_definition blocks. Pi keeps it for API
 // compatibility.
 func HasToolRedefinitions[M RoleMessage](messages TranscriptMessages[M]) bool {

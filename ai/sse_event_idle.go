@@ -274,7 +274,7 @@ func hasSSEField(line []byte, field string) bool {
 	return len(line) >= len(field) && string(line[:len(field)]) == field
 }
 
-// reasoningEventMarkers are the JSON members that mark a streamed event as reasoning or thinking: Anthropic's thinking blocks and deltas, OpenAI's reasoning
+// reasoningEventMarkers are the JSON members that mark a streamed event as reasoning or thinking: thinking blocks and deltas, OpenAI's reasoning
 // items, OpenRouter, DeepSeek and Mistral reasoning text, and Gemini thought parts. Each is a key with the starts of its value that mark reasoning. A
 // reasoning text or detail member counts only when it is not empty: Pi takes the first non-empty reasoning string and each reasoning detail
 // (openai-completions.ts:611-619, 670-680), and an endpoint may send "reasoning_content":"" or "reasoning_details":[] with every text delta.

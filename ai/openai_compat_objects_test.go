@@ -33,14 +33,7 @@ func compatJSON(t *testing.T, compat *OpenAICompat) string {
 func legacyCompatJSON(t *testing.T, compat OpenAICompat) string {
 	t.Helper()
 	type fields OpenAICompat
-	var fallbacks *[]AnthropicAllowedFallbackModel
-	if compat.AllowedFallbackModels != nil {
-		fallbacks = &compat.AllowedFallbackModels
-	}
-	data, err := json.Marshal(struct {
-		fields
-		AllowedFallbackModels *[]AnthropicAllowedFallbackModel `json:"allowedFallbackModels,omitempty"`
-	}{fields: fields(compat), AllowedFallbackModels: fallbacks})
+	data, err := json.Marshal(fields(compat))
 	if err != nil {
 		t.Fatal(err)
 	}

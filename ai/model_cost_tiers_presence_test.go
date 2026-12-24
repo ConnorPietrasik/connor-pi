@@ -50,27 +50,3 @@ func TestComposedModelRecordKeepsTiersPresence(t *testing.T) {
 		}
 	}
 }
-
-// generate-models.ts:852-856 copies a fallback model's cost into allowedFallbackModels as it is, and no built-in cost names
-// tiers: [], so a built-in fallback cost without tiers has none (a nil Tiers), as Pi's catalog object has none.
-func TestBuiltinFallbackCostsWithoutTiersHaveNone(t *testing.T) {
-	if len(GeneratedModels) == 0 {
-		t.Skip("the built-in catalog is empty in this fork")
-	}
-	checked := 0
-	for i := range GeneratedModels {
-		generated := &GeneratedModels[i]
-		if generated.Compat == nil {
-			continue
-		}
-		for _, fallback := range generated.Compat.AllowedFallbackModels {
-			checked++
-			if len(fallback.Cost.Tiers) == 0 && fallback.Cost.Tiers != nil {
-				t.Errorf("%s/%s: fallback %s/%s cost has an empty Tiers, want none", generated.Provider, generated.ID, fallback.Provider, fallback.Model)
-			}
-		}
-	}
-	if checked == 0 {
-		t.Fatal("no built-in model has allowedFallbackModels")
-	}
-}

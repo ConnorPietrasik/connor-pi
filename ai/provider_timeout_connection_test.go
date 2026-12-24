@@ -20,9 +20,9 @@ import (
 // What becomes of the connection of a provider request that is given up.
 //
 // Pi (v1.5.2) hands StreamOptions.timeoutMs, which the coding agent takes from retry.provider.timeoutMs or else from the HTTP idle timeout
-// (sdk.ts buildRequestOptions), to the OpenAI and Anthropic SDKs as `timeout`, with maxRetries 0 (openai-completions.ts, openai-responses.ts,
-// anthropic-messages.ts). The SDK owns the timer, one per fetch attempt (fetchWithTimeout in client.js of openai@7.19.0 and of
-// @anthropic-ai/sdk@0.129.0): when it fires, the SDK aborts that fetch's AbortController, which destroys the request's connection, and
+// (sdk.ts buildRequestOptions), to the OpenAI and Example SDKs as `timeout`, with maxRetries 0 (openai-completions.ts, openai-responses.ts,
+// example-messages.ts). The SDK owns the timer, one per fetch attempt (fetchWithTimeout in client.js of openai@7.19.0 and of
+// @example-ai/sdk@0.129.0): when it fires, the SDK aborts that fetch's AbortController, which destroys the request's connection, and
 // rejects with APIConnectionTimeoutError "Request timed out."; when the response headers arrive first, the timer is cleared, and from then on
 // only the dispatcher's bodyTimeout (http-dispatcher.ts configureHttpDispatcher) and the caller's signal end the body. PiG arms the same timer
 // in providerRequestTransport and cancels the round trip's context with it.

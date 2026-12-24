@@ -44,7 +44,7 @@ func randomStoreSessionWith(t *testing.T, seed uint64, steps int, after func(*Se
 		}
 		ids = append(ids, id)
 	}
-	apis := []ai.API{"openai-completions", "anthropic-messages", "virtual-api"}
+	apis := []ai.API{"openai-completions", "google-generative-ai", "virtual-api"}
 	calls := 0
 	text := func(n int) string { return strings.Repeat(fmt.Sprintf("w%d ", rng.IntN(1000)), n) }
 	assistant := func() agent.AgentMessage {
@@ -220,7 +220,7 @@ func TestSessionIndexReadsMatchResidentEntries(t *testing.T) {
 				if got, want := GetLatestCompactionEntry(context), GetLatestCompactionEntry(full); !reflect.DeepEqual(got, want) {
 					t.Fatalf("seed %d leaf %s: latest compaction differs", seed, id)
 				}
-				for _, api := range []string{"openai-completions", "anthropic-messages", "virtual-api"} {
+				for _, api := range []string{"openai-completions", "google-generative-ai", "virtual-api"} {
 					if got, want := newestAssistantWithoutAPI(context, api), newestAssistantWithoutAPI(full, api); got != want {
 						t.Fatalf("seed %d leaf %s: newest assistant outside %s is %q, want %q", seed, id, api, got, want)
 					}

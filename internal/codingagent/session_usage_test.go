@@ -15,7 +15,7 @@ import (
 // once without adding messages".
 func TestCacheWarmingUsageCountsOnceWithoutAddingMessages(t *testing.T) {
 	session := NewSession("usage", t.TempDir())
-	entry, err := session.AppendUsage("cache_warm", "anthropic", "claude-opus-4-6", ai.Usage{
+	entry, err := session.AppendUsage("cache_warm", "example", "claude-opus-4-6", ai.Usage{
 		Input: 2, Output: 1, CacheRead: 97, TotalTokens: 100,
 		Cost: ai.UsageCost{Input: 0.001, Output: 0.002, CacheRead: 0.007, Total: 0.01},
 	}, "extension override")
@@ -40,7 +40,7 @@ func TestCacheWarmingUsageCountsOnceWithoutAddingMessages(t *testing.T) {
 	if messages := session.BuildContext(nil); len(messages) != 0 {
 		t.Fatalf("usage entered context: %+v", messages)
 	}
-	wantBreakdown := []SessionUsageBreakdown{{Key: "anthropic/claude-opus-4-6", Cost: 0.01, Tokens: 100}}
+	wantBreakdown := []SessionUsageBreakdown{{Key: "example/claude-opus-4-6", Cost: 0.01, Tokens: 100}}
 	if !reflect.DeepEqual(stats.UsageBreakdown, wantBreakdown) {
 		t.Fatalf("breakdown = %+v, want %+v", stats.UsageBreakdown, wantBreakdown)
 	}

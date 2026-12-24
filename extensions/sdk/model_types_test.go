@@ -11,7 +11,7 @@ import (
 
 // What an extension reaches through ctx.modelRegistry for the typed model operations of Pi 0.99.1 (.upstream/v0.99.1/packages/coding-agent/src/core/model-registry.ts:71-79,135-177) and through the image and classifier implementations of a provider (core/extensions/types.ts:1896-1898).
 
-const typedRegistryState = `{"models":[{"id":"gpt","provider":"openai","api":"openai-completions"},{"id":"opus","provider":"anthropic","api":"anthropic-messages"}],` +
+const typedRegistryState = `{"models":[{"id":"gpt","provider":"openai","api":"openai-completions"},{"id":"opus","provider":"example","api":"google-generative-ai"}],` +
 	`"typedModels":[{"type":"image","id":"flux","provider":"openrouter","api":"openrouter-images","output":["image"]},` +
 	`{"type":"classifier","id":"jev-latest","provider":"typesafe","api":"typesafe-system-one","contextWindow":64000},` +
 	`{"type":"classifier","id":"~typesafe/jev-latest","provider":"openrouter","api":"typesafe-system-one","contextWindow":64000}],` +
@@ -104,7 +104,7 @@ func TestModelRegistryTypedReadsUseTheHostState(t *testing.T) {
 	if want := []string{"typesafe/jev-latest", "openrouter/~typesafe/jev-latest"}; !reflect.DeepEqual(modelIDs(r.classifiers), want) {
 		t.Fatalf("classifiers = %v, want %v", modelIDs(r.classifiers), want)
 	}
-	if want := []string{"openai/gpt", "anthropic/opus"}; !reflect.DeepEqual(modelIDs(r.chat), want) {
+	if want := []string{"openai/gpt", "example/opus"}; !reflect.DeepEqual(modelIDs(r.chat), want) {
 		t.Fatalf("chat = %v, want %v", modelIDs(r.chat), want)
 	}
 	if want := []string{"openrouter/flux"}; !reflect.DeepEqual(modelIDs(r.images), want) {

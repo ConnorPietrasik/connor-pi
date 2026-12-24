@@ -22,7 +22,7 @@ func TestTransformMessagesNormalizesOnlyForeignToolCallIDsOnTheBlockPass(t *test
 		AssistantMessage{Provider: "p", API: APIOpenAICompletions, Model: "m", StopReason: StopReasonToolUse,
 			Content: []AssistantContentBlock{ThinkingContent{Thinking: ""}, call(sameID)}},
 		result(sameID),
-		AssistantMessage{Provider: "q", API: APIAnthropicMessages, Model: "other", StopReason: StopReasonToolUse,
+		AssistantMessage{Provider: "q", API: APIGoogleGenerativeAI, Model: "other", StopReason: StopReasonToolUse,
 			Content: []AssistantContentBlock{call(foreignID)}},
 		result(foreignID),
 	}

@@ -2,7 +2,6 @@ package ai
 
 // Ports packages/ai/src/api/openai-completions.ts
 // Ports packages/ai/src/api/openai-responses.ts
-// Ports packages/ai/src/api/anthropic-messages.ts
 
 import (
 	"context"

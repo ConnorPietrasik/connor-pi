@@ -32,7 +32,7 @@ Options:
   --no-session                   Don't save session (ephemeral)
   --name, -n <name>              Set session display name
   --models <patterns>            Comma-separated model patterns for Ctrl+P cycling
-                                 Supports globs (anthropic/*, *sonnet*) and fuzzy matching
+                                 Supports globs (example/*, *sonnet*) and fuzzy matching
   --no-tools, -nt                Disable all tools by default (built-in and extension)
   --no-builtin-tools, -nbt       Disable built-in tools by default but keep extension/custom tools enabled
   --tools, -t <tools>            Comma-separated allowlist of tool names or patterns (*) to enable
@@ -125,9 +125,9 @@ Examples:
   pig --exclude-tools ask_question
 
 Environment Variables:
-  ANTHROPIC_AUTH_TOKEN             - Anthropic bearer auth token
-  ANTHROPIC_API_KEY                - Anthropic Claude API key
-  ANTHROPIC_OAUTH_TOKEN            - Anthropic OAuth token (alternative to API key)
+  EXAMPLE_AUTH_TOKEN             - Example bearer auth token
+  EXAMPLE_API_KEY                - Example Claude API key
+  EXAMPLE_OAUTH_TOKEN            - Example OAuth token (alternative to API key)
   ANT_LING_API_KEY                 - Ant Ling API key
   OPENAI_API_KEY                   - OpenAI GPT API key
   DEEPSEEK_API_KEY                 - DeepSeek API key

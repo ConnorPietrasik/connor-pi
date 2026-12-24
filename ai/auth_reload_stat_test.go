@@ -34,7 +34,7 @@ func assertUnlocked(t *testing.T, mu *sync.Mutex, what string) {
 
 // Every credential read stats auth.json (Pi auth-storage.ts readLatestData). The stat is a syscall; under the read-state mutex it serialised every concurrent reader of the availability pass behind each other's stats.
 func TestAuthStorageReadStatsOutsideTheReadLock(t *testing.T) {
-	path := seedAuthFile(t, `{"anthropic":{"type":"api_key","key":"k"}}`)
+	path := seedAuthFile(t, `{"example":{"type":"api_key","key":"k"}}`)
 	store, err := NewAuthStorage(path)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestAuthStorageReadStatsOutsideTheReadLock(t *testing.T) {
 	ctx := context.Background()
 	stats := watchRevisionStats(t, path, func() { assertUnlocked(t, &store.read.mu, "auth.json") })
 	for range 3 {
-		credential, err := store.Read(ctx, "anthropic")
+		credential, err := store.Read(ctx, "example")
 		if err != nil || credential == nil || credential.Key != "k" {
 			t.Fatalf("Read = %+v, %v", credential, err)
 		}
@@ -59,13 +59,13 @@ func TestAuthStorageReadStatsOutsideTheReadLock(t *testing.T) {
 func BenchmarkAuthStorageReadHit(b *testing.B) {
 	storage := newBenchAuthStorage(b)
 	ctx := context.Background()
-	if _, err := storage.Read(ctx, "anthropic"); err != nil {
+	if _, err := storage.Read(ctx, "example"); err != nil {
 		b.Fatal(err)
 	}
 	b.ReportAllocs()
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
-			if _, err := storage.Read(ctx, "anthropic"); err != nil {
+			if _, err := storage.Read(ctx, "example"); err != nil {
 				b.Error(err)
 				return
 			}

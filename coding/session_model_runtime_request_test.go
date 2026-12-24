@@ -42,7 +42,7 @@ func TestSessionMainRequestUsesItsModelRuntime(t *testing.T) {
 
 // A concrete caller provider remains the callback owner even when its model carries metadata. Provider identity is not evidence that the registry built the backend.
 func TestModelRuntimePreservesCallerProviderWithMetadata(t *testing.T) {
-	for _, api := range []ai.API{ai.APIAnthropicMessages, ai.APIOpenAICompletions, ai.APIOpenAIResponses} {
+	for _, api := range []ai.API{ai.APIGoogleGenerativeAI, ai.APIOpenAICompletions, ai.APIOpenAIResponses} {
 		t.Run(string(api), func(t *testing.T) {
 			services := newTestServices(t)
 			provider := &warmingProvider{}

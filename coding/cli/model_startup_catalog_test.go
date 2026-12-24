@@ -73,7 +73,7 @@ func streamOnce(t *testing.T, model *ai.Model, requests <-chan providerRequest) 
 }
 
 // assertStoredKeySent checks that the stored opencode-go key authenticated
-// the request, as a bearer token or an Anthropic x-api-key header.
+// the request, as a bearer token or an Example x-api-key header.
 func assertStoredKeySent(t *testing.T, got providerRequest) {
 	t.Helper()
 	if got.authorization != "Bearer "+opencodeGoTestKey && got.apiKey != opencodeGoTestKey {

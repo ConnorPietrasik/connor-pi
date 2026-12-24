@@ -11,12 +11,12 @@ import (
 // auth-storage.ts:177-181: after the callback returns, withLockAsync rejects an aborted signal before it looks at `next`, so a Modify whose callback was
 // cancelled and reports no change fails with the cancellation cause instead of returning the unchanged credential; nothing is written.
 func TestAuthStorageModifyCancelledDuringTheCallbackRejectsAnUnchangedResult(t *testing.T) {
-	const stored = `{"anthropic":{"type":"api_key","key":"stored"}}`
+	const stored = `{"example":{"type":"api_key","key":"stored"}}`
 	storage, path := authPortFile(t, stored)
 	cause := errors.New("request cancelled")
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
-	got, err := storage.Modify(ctx, "anthropic", func(*Credential) (*Credential, error) {
+	got, err := storage.Modify(ctx, "example", func(*Credential) (*Credential, error) {
 		cancel(cause)
 		return nil, nil
 	})

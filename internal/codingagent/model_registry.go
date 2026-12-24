@@ -49,7 +49,7 @@ type ModelEntry struct {
 	APIKey           string
 	BaseURL          string
 	DisplayName      string
-	API              string            // "openai-completions" | "anthropic-messages" | etc.
+	API              string            // "openai-completions" | "google-generative-ai" | etc.
 	Headers          map[string]string // resolved request headers from provider/model configuration
 	ModelHeaders     map[string]string // intrinsic public Model.headers from the generated catalog
 	AuthHeader       bool              // put API key in Authorization header (for custom providers)
@@ -1548,10 +1548,6 @@ func (r *ModelRegistry) GetProviderAuthStatus(providerID string) ai.AuthStatus {
 	if fallback.Source == ai.AuthSourceEnvironment {
 		fallback.Configured = r.HasAnyKey(providerID)
 	}
-	if fallback.Source == "" && providerID == "anthropic" {
-		// The store's env discovery lists API-key variables only; federation is the resolver's last source.
-		return envAuthStatus(providerID)
-	}
 	return fallback
 }
 
@@ -1958,7 +1954,7 @@ func (r *ModelRegistry) HasAnyKey(providerID string) bool {
 
 // hasEnvAuth reports whether the environment configures request auth for providerID: the provider's built-in API-key auth
 // with no stored credential (models.ts:651-674 checkProviderAuth), or an env API key for a provider without built-in auth.
-// The resolvers count ANTHROPIC_AUTH_TOKEN and anthropic workload identity federation although they resolve no API key.
+// The resolvers count auth-token and workload identity federation variables although they resolve no API key.
 func hasEnvAuth(providerID string) bool {
 	auth, err := ai.BuiltinProviderAuth(providerID)
 	if err != nil {
@@ -1969,7 +1965,7 @@ func hasEnvAuth(providerID string) bool {
 }
 
 // envAuthStatus is the registry's ambient-credential status for providerID, with the label the provider's auth resolver reports as its source: the first environment variable that holds a credential, or the federation source.
-// upstream: packages/ai/src/providers/anthropic.ts:47-69, packages/coding-agent/src/core/model-runtime.ts:638-648 (getProviderAuthStatus)
+// upstream: packages/coding-agent/src/core/model-runtime.ts:638-648 (getProviderAuthStatus)
 func envAuthStatus(providerID string) ai.AuthStatus {
 	if keys := ai.FindEnvKeys(providerID, nil); len(keys) > 0 {
 		return ai.AuthStatus{Configured: true, Source: ai.AuthSourceEnvironment, Label: keys[0]}

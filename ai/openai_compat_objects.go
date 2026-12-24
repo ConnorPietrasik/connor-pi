@@ -174,9 +174,6 @@ func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
 	if ovr.ThinkingFormat != "" {
 		merged.ThinkingFormat = ovr.ThinkingFormat
 	}
-	if ovr.CacheControlFormat != "" {
-		merged.CacheControlFormat = ovr.CacheControlFormat
-	}
 	if ovr.SendSessionAffinityHeaders != nil {
 		merged.SendSessionAffinityHeaders = ovr.SendSessionAffinityHeaders
 	}
@@ -196,9 +193,6 @@ func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
 	}
 	if ovr.SupportsEagerToolInputStreaming != nil {
 		merged.SupportsEagerToolInputStreaming = ovr.SupportsEagerToolInputStreaming
-	}
-	if ovr.SupportsCacheControlOnTools != nil {
-		merged.SupportsCacheControlOnTools = ovr.SupportsCacheControlOnTools
 	}
 	if ovr.ForceAdaptiveThinking != nil {
 		merged.ForceAdaptiveThinking = ovr.ForceAdaptiveThinking
@@ -249,21 +243,12 @@ func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
 	if ovr.SupportsMidConvoToolChanges != nil {
 		merged.SupportsMidConvoToolChanges = ovr.SupportsMidConvoToolChanges
 	}
-	if ovr.SupportsMessageThreads != nil {
-		merged.SupportsMessageThreads = ovr.SupportsMessageThreads
-	}
 	if base.Extra != nil || ovr.Extra != nil {
 		merged.Extra = maps.Clone(base.Extra)
 		if merged.Extra == nil {
 			merged.Extra = make(map[string]json.RawMessage, len(ovr.Extra))
 		}
 		maps.Copy(merged.Extra, ovr.Extra)
-	}
-	if ovr.AllowedFallbackModels != nil {
-		merged.AllowedFallbackModels = slices.Clone(ovr.AllowedFallbackModels)
-		for i := range merged.AllowedFallbackModels {
-			merged.AllowedFallbackModels[i].Cost.Tiers = slices.Clone(merged.AllowedFallbackModels[i].Cost.Tiers)
-		}
 	}
 	return &merged
 }

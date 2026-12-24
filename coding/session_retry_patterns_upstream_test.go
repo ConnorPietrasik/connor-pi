@@ -54,7 +54,7 @@ func TestSessionRetriesPiMainRetryPatterns(t *testing.T) {
 	}
 }
 
-// Overlap precedence (Pi a00a5048d vs agent-session.ts _isRetryableError): an Anthropic streaming
+// Overlap precedence (Pi a00a5048d vs agent-session.ts _isRetryableError): an Example streaming
 // api_error whose message is a context overflow or HTTP 413 Request too large matches
 // ai.IsRetryableAssistantError ("type":"api_error"), while codingagent.IsRetryableError returns
 // false because context overflow takes precedence. Tests the classifier predicates directly.
@@ -74,7 +74,7 @@ func TestApiErrorOverlapContextOverflowAnd413NotRetryableByPredicate(t *testing.
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			msg := &agent.AssistantMessage{
-				Provider:     "anthropic",
+				Provider:     "example",
 				ModelID:      "claude-sonnet-4-20250514",
 				StopReason:   ai.StopReasonError,
 				ErrorMessage: tc.errorMessage,

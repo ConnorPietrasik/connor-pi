@@ -561,7 +561,7 @@
         },
         "requiresToolsWithToolHistory": {
           "type": "boolean",
-          "description": "Whether requests without tools must send \"tools\": [] when the conversation contains tool calls or tool results. Needed by some proxies in front of Anthropic, such as older LiteLLM versions. Default: false, the field is omitted."
+          "description": "Whether requests without tools must send \"tools\": [] when the conversation contains tool calls or tool results. Needed by some proxies, such as older LiteLLM versions. Default: false, the field is omitted."
         },
         "requiresThinkingAsText": {
           "type": "boolean",
@@ -722,14 +722,14 @@
               "items": {
                 "type": "string"
               },
-              "description": "List of provider slugs to exclusively use for this request, for example [\"anthropic\", \"openai\"]."
+              "description": "List of provider slugs to exclusively use for this request, for example [\"example\", \"openai\"]."
             },
             "order": {
               "type": "array",
               "items": {
                 "type": "string"
               },
-              "description": "List of provider slugs to try in order, for example [\"anthropic\", \"openai\"]."
+              "description": "List of provider slugs to try in order, for example [\"example\", \"openai\"]."
             }
           },
           "description": "Vercel AI Gateway routing preferences. Controls which upstream providers the gateway routes requests to. See https://vercel.com/docs/ai-gateway/models-and-providers/provider-options."
@@ -779,11 +779,6 @@
         "supportsStrictMode": {
           "type": "boolean",
           "description": "Whether the provider supports strict tool schemas. Defaults are API-specific."
-        },
-        "cacheControlFormat": {
-          "type": "string",
-          "const": "anthropic",
-          "description": "Cache control convention for prompt caching. Anthropic applies cache_control markers to the system prompt, last tool definition, and last user, assistant, or tool-result text content."
         },
         "sendSessionAffinityHeaders": {
           "type": "boolean",

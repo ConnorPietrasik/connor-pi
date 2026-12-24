@@ -13,8 +13,8 @@ func testModels() []ModelItem {
 	return []ModelItem{
 		{FullID: "openai/gpt-4o", Name: "GPT-4o", Provider: "openai"},
 		{FullID: "openai/gpt-4o-mini", Name: "GPT-4o Mini", Provider: "openai"},
-		{FullID: "anthropic/claude-sonnet", Name: "Claude Sonnet", Provider: "anthropic"},
-		{FullID: "anthropic/claude-haiku", Name: "Claude Haiku", Provider: "anthropic"},
+		{FullID: "example/claude-sonnet", Name: "Claude Sonnet", Provider: "example"},
+		{FullID: "example/claude-haiku", Name: "Claude Haiku", Provider: "example"},
 		{FullID: "google/gemini-pro", Name: "Gemini Pro", Provider: "google"},
 	}
 }
@@ -70,7 +70,7 @@ func TestScopedModels_ToggleSingle(t *testing.T) {
 		t.Fatal("after toggle, enabledIDs should not be nil")
 	}
 	// 0.87.1: the first toggle from nil disables only the toggled model.
-	if strings.Join(ids, ",") != "openai/gpt-4o-mini,anthropic/claude-sonnet,anthropic/claude-haiku,google/gemini-pro" {
+	if strings.Join(ids, ",") != "openai/gpt-4o-mini,example/claude-sonnet,example/claude-haiku,google/gemini-pro" {
 		t.Errorf("expected every model except openai/gpt-4o, got %v", ids)
 	}
 
@@ -99,22 +99,22 @@ func TestScopedModels_ToggleProvider(t *testing.T) {
 		AllModels: testModels(),
 		EnabledModelIDs: []string{
 			"openai/gpt-4o", "openai/gpt-4o-mini",
-			"anthropic/claude-sonnet", "anthropic/claude-haiku",
+			"example/claude-sonnet", "example/claude-haiku",
 			"google/gemini-pro",
 		},
 	})
 
-	// Move cursor to an anthropic model (index 2).
+	// Move cursor to an example model (index 2).
 	sl.HandleInput("\x1b[B") // down
-	sl.HandleInput("\x1b[B") // down: now on anthropic/claude-sonnet
+	sl.HandleInput("\x1b[B") // down: now on example/claude-sonnet
 
-	// Press Ctrl+P to toggle provider: all anthropic models should be cleared.
+	// Press Ctrl+P to toggle provider: all example models should be cleared.
 	sl.HandleInput("\x10")
 
 	ids := sl.EnabledIDs()
 	for _, id := range ids {
-		if strings.HasPrefix(id, "anthropic/") {
-			t.Errorf("anthropic model %s should be disabled after provider toggle", id)
+		if strings.HasPrefix(id, "example/") {
+			t.Errorf("example model %s should be disabled after provider toggle", id)
 		}
 	}
 	if len(ids) != 3 { // openai/2 + google/1
@@ -168,12 +168,19 @@ func TestScopedModels_ClearAll(t *testing.T) {
 }
 
 func TestScopedModels_FilteredClearAndEnableTargetOnlyMatches(t *testing.T) {
-	sl := NewScopedModelsList(ScopedModelsConfig{AllModels: testModels()})
+	models := []ModelItem{
+		{FullID: "openai/gpt-4o", Name: "GPT-4o", Provider: "openai"},
+		{FullID: "openai/gpt-4o-mini", Name: "GPT-4o Mini", Provider: "openai"},
+		{FullID: "openai/claude-sonnet", Name: "Claude Sonnet", Provider: "openai"},
+		{FullID: "openai/claude-haiku", Name: "Claude Haiku", Provider: "openai"},
+		{FullID: "google/gemini-pro", Name: "Gemini Pro", Provider: "google"},
+	}
+	sl := NewScopedModelsList(ScopedModelsConfig{AllModels: models})
 	for _, ch := range "openai/" {
 		sl.HandleInput(string(ch))
 	}
 	// Pi 0.87.1 fuzzyFilter splits "openai/" to the token "openai", an ordered
-	// subsequence of both openai and both anthropic search texts. Ctrl+X clears
+	// subsequence of all four search texts. Ctrl+X clears
 	// exactly those four matches, so only google/gemini-pro stays enabled.
 	sl.HandleInput("\x18")
 	if got, want := sl.EnabledIDs(), []string{"google/gemini-pro"}; !slices.Equal(got, want) {
@@ -225,7 +232,7 @@ func TestScopedModels_ReorderUpDown(t *testing.T) {
 	sl := NewScopedModelsList(ScopedModelsConfig{
 		AllModels: testModels(),
 		EnabledModelIDs: []string{
-			"openai/gpt-4o", "openai/gpt-4o-mini", "anthropic/claude-sonnet",
+			"openai/gpt-4o", "openai/gpt-4o-mini", "example/claude-sonnet",
 		},
 	})
 
@@ -285,7 +292,7 @@ func TestScopedModels_Render(t *testing.T) {
 	sl := NewScopedModelsList(ScopedModelsConfig{
 		AllModels: testModels(),
 		EnabledModelIDs: []string{
-			"openai/gpt-4o", "anthropic/claude-sonnet",
+			"openai/gpt-4o", "example/claude-sonnet",
 		},
 	})
 
@@ -315,7 +322,7 @@ func TestScopedModels_Render(t *testing.T) {
 	// 0.87.1 marks enabled models with a "✓ " prefix column; disabled rows
 	// keep the column blank.
 	plain := stripANSI(joined)
-	if !strings.Contains(plain, "→ ✓ gpt-4o [openai]") || !strings.Contains(plain, "  ✓ claude-sonnet [anthropic]") {
+	if !strings.Contains(plain, "→ ✓ gpt-4o [openai]") || !strings.Contains(plain, "  ✓ claude-sonnet [example]") {
 		t.Errorf("missing ✓ prefix for enabled models:\n%s", plain)
 	}
 	if !strings.Contains(plain, "    gpt-4o-mini [openai]") || strings.Contains(plain, "✗") {

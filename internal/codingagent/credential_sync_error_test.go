@@ -9,8 +9,8 @@ import (
 // `cause` comes from the options (Unwrap, as D103 maps it).
 func TestCredentialSynchronizationErrorCarriesNameAndCause(t *testing.T) {
 	cause := errors.New("disk full")
-	e := NewCredentialSynchronizationError("anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil, cause)
-	want := "Credential setRuntimeApiKey committed for anthropic, but local synchronization failed"
+	e := NewCredentialSynchronizationError("example", CredentialSynchronizationSetRuntimeAPIKey, nil, cause)
+	want := "Credential setRuntimeApiKey committed for example, but local synchronization failed"
 	if e.Error() != want || e.Name() != "CredentialSynchronizationError" || !errors.Is(e, cause) {
 		t.Fatalf("error=%q name=%q unwrap=%v", e.Error(), e.Name(), errors.Unwrap(e))
 	}

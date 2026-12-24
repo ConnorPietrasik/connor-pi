@@ -31,13 +31,13 @@ func TestModelsAvailabilityScopesCredentialReadsUpstream(t *testing.T) {
 	store := &readRecordingStore{CredentialStore: NewInMemoryAuthStorage(nil)}
 	models := CreateModels(CreateModelsOptions{Credentials: store})
 	t.Cleanup(models.Close)
-	models.SetProvider(modelsRuntimeProvider(modelsRuntimeProviderInput{id: "anthropic"}))
+	models.SetProvider(modelsRuntimeProvider(modelsRuntimeProviderInput{id: "example"}))
 	models.SetProvider(modelsRuntimeProvider(modelsRuntimeProviderInput{id: "other"}))
 
 	store.mu.Lock()
 	store.reads = nil
 	store.mu.Unlock()
-	if _, err := models.GetAvailable(t.Context(), "anthropic"); err != nil {
+	if _, err := models.GetAvailable(t.Context(), "example"); err != nil {
 		t.Fatal(err)
 	}
 	store.mu.Lock()
@@ -48,14 +48,14 @@ func TestModelsAvailabilityScopesCredentialReadsUpstream(t *testing.T) {
 		t.Fatal("no credential read observed")
 	}
 	for _, id := range reads {
-		if id != "anthropic" {
-			t.Fatalf("availability read %q, want only anthropic: %v", id, reads)
+		if id != "example" {
+			t.Fatalf("availability read %q, want only example: %v", id, reads)
 		}
 	}
 
-	_, err := models.GetAvailable(t.Context(), "anthropic")
+	_, err := models.GetAvailable(t.Context(), "example")
 	var modelsErr *ModelsError
-	if !errors.As(err, &modelsErr) || modelsErr.Code != ModelsErrorAuth || !strings.Contains(err.Error(), "Credential store read failed for anthropic") {
+	if !errors.As(err, &modelsErr) || modelsErr.Code != ModelsErrorAuth || !strings.Contains(err.Error(), "Credential store read failed for example") {
 		t.Fatalf("GetAvailable error = %v", err)
 	}
 

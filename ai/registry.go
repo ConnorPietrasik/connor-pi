@@ -91,7 +91,7 @@ func groupGeneratedModels(generated []GeneratedModel, distinct int, key func(*Ge
 //
 // When only a bare model id is given and multiple providers ship a
 // model with the same id (rare; "claude-3-5-sonnet" appears under
-// both anthropic and copilot for example), the first match in
+// both a provider and copilot for example), the first match in
 // alphabetical-provider order wins. Callers wanting deterministic
 // resolution should pass the full "<provider>/<model-id>" form.
 func LookupModel(spec string) (*GeneratedModel, bool) {

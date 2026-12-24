@@ -12,7 +12,7 @@ import (
 )
 
 // Ports of upstream test/rpc.test.ts against a real `pig --mode rpc`
-// subprocess. Upstream drives anthropic/claude-sonnet-4-5 with an API key;
+// subprocess. Upstream drives example/claude-sonnet-4-5 with an API key;
 // these drive PiG's hermetic test-faux provider, whose "reply with exactly:"
 // prompt returns the requested text. A tiny keepRecentTokens lets a single
 // exchange compact, as upstream's live model output does.

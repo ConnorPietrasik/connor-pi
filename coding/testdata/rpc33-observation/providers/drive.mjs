@@ -13,7 +13,7 @@ const fixture = api === 'test-faux';
 const testFauxExtension = new URL('../../../../test/parity/testdata/test-faux-provider.ts', import.meta.url).pathname;
 const srv = fixture ? null : spawn(nodeBin, [new URL('./server.mjs', import.meta.url).pathname, api], {stdio:['ignore','pipe','inherit']});
 const port = fixture ? 0 : await new Promise(r => createInterface({input: srv.stdout}).once('line', l => r(l.trim())));
-const baseUrl = api === 'google-generative-ai' ? `http://127.0.0.1:${port}/v1beta` : api === 'anthropic-messages' || api === 'pi-messages' ? `http://127.0.0.1:${port}` : `http://127.0.0.1:${port}/v1`;
+const baseUrl = api === 'google-generative-ai' ? `http://127.0.0.1:${port}/v1beta` : api === 'google-generative-ai' || api === 'pi-messages' ? `http://127.0.0.1:${port}` : `http://127.0.0.1:${port}/v1`;
 const isPig = !bin.endsWith('.js');
 const sortKeys = v => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])])) : v;
 const canonical = message => sortKeys( JSON.parse(JSON.stringify(message, (key, value) => key === 'timestamp' && typeof value === 'number' ? 0 : typeof value === 'string' && key === 'id' ? value.replace(/^(\w+)_\d{13}_\d+$/, '$1_<ms>_<n>') : value)));

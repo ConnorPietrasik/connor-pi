@@ -360,7 +360,7 @@ func TestResponsesConvertMessages_ReasoningReplay(t *testing.T) {
 func TestResponsesConvertMessages_CrossProviderThinkingSkipped(t *testing.T) {
 	provider := &openAIResponsesProvider{cfg: OpenAIResponsesConfig{ProviderID: "openai", Model: "gpt-5"}}
 	model := &Model{ID: "gpt-5", ProviderMeta: ProviderMetadata{API: APIOpenAIResponses, ProviderID: "openai"}}
-	transformed := TransformMessages([]Message{AssistantMessage{Provider: "anthropic", Model: "claude", Content: []AssistantContentBlock{
+	transformed := TransformMessages([]Message{AssistantMessage{Provider: "example", Model: "claude", Content: []AssistantContentBlock{
 		ThinkingContent{Thinking: "reasoning", ThinkingSignature: "opaque"}, TextContent{Text: "answer"},
 	}}}, model, responsesToolCallNormalizer())
 	items, err := provider.convertMessages(transformed, nil)

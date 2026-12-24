@@ -81,7 +81,7 @@ func writeRemoteModel(t *testing.T, dir string, window int, generation float64) 
 func TestExtensionSetModelObjectAuthGate(t *testing.T) {
 	t.Setenv("OLLAMA_HOST", "http://127.0.0.1:9")
 	services, _ := modelObjectRefreshServices(t)
-	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("EXAMPLE_API_KEY", "")
 	runtime := services.ModelRuntime()
 	session, err := NewSession(services, SessionOptions{Model: runtime.GetModel("bystander", "m"), NoSession: true, SkipBuiltinTools: true})
 	if err != nil {
@@ -102,7 +102,7 @@ func TestExtensionSetModelObjectAuthGate(t *testing.T) {
 		want           bool
 	}{
 		{"provider-with-configured-auth", "acme", true},
-		{"built-in-provider-without-credentials", "anthropic", false},
+		{"built-in-provider-without-credentials", "example", false},
 		{"unknown-provider", "nonesuch", false},
 		// No provider is configured by its name: Pi's setModel action answers false for any provider outside the configured set (agent-session.ts:3584), and its prompt check refuses the same provider (agent-session.ts:2247-2259, `No API key found for ollama.`, auth-guidance.ts:22-25), with OLLAMA_HOST set as here.
 		{"provider-named-ollama-without-credentials", "ollama", false},

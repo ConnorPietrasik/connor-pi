@@ -77,10 +77,10 @@ var retryableProviderErrorPattern = buildProviderErrorPattern([]string{
 	// Wrapper/provider text for transient upstream failures: "Provider returned error" (#2264) and gateway wording such as
 	// "The upstream provider returned an error" (#10842, utils/retry.ts).
 	"provider.?returned.?(?:an.?)?error",
-	// Anthropic's internal error, which it sends as HTTP 500 before streaming and as an event
+	// A provider's internal error, which it sends as HTTP 500 before streaming and as an event
 	// without a status once the stream has started, e.g. {"type":"error","error":{"type":
 	// "api_error","message":"Unable to complete this request right now. Please try again."}} (Pi a00a5048d).
-	// Gateways that copy Anthropic's format use it for their own upstream failures as well.
+	// Gateways that copy that format use it for their own upstream failures as well.
 	// \s is the JavaScript class (Go's is ASCII-only).
 	// upstream: packages/ai/src/utils/retry.ts:RETRYABLE_PROVIDER_ERROR_PATTERN
 	`"type"` + jsSpaceClass + `*:` + jsSpaceClass + `*"api_error"`,
@@ -145,7 +145,7 @@ var retryableProviderErrorPattern = buildProviderErrorPattern([]string{
 	"stopped before completing the response",
 	// Codex CLI mid-stream disconnect, relayed by proxies that wrap the Codex CLI, e.g. "stream disconnected before completion: stream closed before response.completed" (#11057, Pi 29057ece).
 	"stream disconnected before completion",
-	// Magpie gateway relaying a dropped upstream Anthropic stream, for example "Claude Code's stream from Anthropic was cut short after the reply had begun" (#11879, Pi 566344046).
+	// Magpie gateway relaying a dropped upstream stream, for example a stream cut short after the reply had begun (#11879, Pi 566344046).
 	"cut short after the reply had begun",
 	// Gateway mid-stream failures relayed as SSE `event: error` frames without a
 	// status code, e.g. "The provider ended the response before it was complete." (#12227, Pi 25190b72c).

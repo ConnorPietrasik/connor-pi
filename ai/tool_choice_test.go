@@ -15,7 +15,7 @@ func TestToolChoiceTypedAndStringAreEquivalent(t *testing.T) {
 	if _, ok := toolChoiceName(map[string]any{"type": "tool"}); ok {
 		t.Fatal("an object tool choice is not a name")
 	}
-	// Anthropic request building: the typed value becomes {"type": "none"}, as the string does.
+	// Example request building: the typed value becomes {"type": "none"}, as the string does.
 	for _, choice := range []any{ToolChoiceNone, "none"} {
 		if name, ok := toolChoiceName(choice); ok {
 			if got := map[string]any{"type": name}; got["type"] != "none" {

@@ -225,7 +225,7 @@ func (m AgentMessage) wire(clone bool) (any, error) {
 			Usage      ai.Usage      `json:"usage"`
 			StopReason ai.StopReason `json:"stopReason"`
 			Timestamp  int64         `json:"timestamp"`
-			// anthropic-messages.ts:651 assigns providerThinkingLevel after buildParams (Pi dc939913), after the initial output literal and
+			// The messages API assigns providerThinkingLevel after buildParams (Pi dc939913), after the initial output literal and
 			// before the members the stream creates.
 			ProviderThinkingLevel string `json:"providerThinkingLevel,omitempty"`
 			// The members below are created on the output a provider built with the members above, in stream order, and the event encoder
@@ -999,7 +999,7 @@ func unmarshalAgentContent(data []byte) ([]ai.ContentBlock, error) {
 			block = value
 		case "tool_use":
 			// Persisted PiG sessions before the closed transcript contract used
-			// Anthropic's provider spelling. Decode it at the persistence boundary.
+			// A provider's legacy spelling. Decode it at the persistence boundary.
 			var value struct {
 				ID               string        `json:"id"`
 				Name             string        `json:"name"`

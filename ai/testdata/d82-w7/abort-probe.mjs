@@ -21,14 +21,14 @@ const firstRecords = {
 		{ event: 'response.content_part.added', data: { type: 'response.content_part.added', output_index: 0, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } } },
 		{ event: 'response.output_text.delta', data: { type: 'response.output_text.delta', output_index: 0, content_index: 0, delta: 'a' } },
 	]),
-	'anthropic-messages': () => sse([
+	'google-generative-ai': () => sse([
 		{ event: 'message_start', data: { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'strict', content: [], stop_reason: null, usage: { input_tokens: 10, output_tokens: 1 } } } },
 		{ event: 'content_block_start', data: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } } },
 		{ event: 'content_block_delta', data: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'a' } } },
 	]),
 	'google-generative-ai': () => sse([{ data: { candidates: [{ content: { role: 'model', parts: [{ text: 'a' }] } }], modelVersion: 'strict', responseId: 'g1' } }]),
 };
-const baseUrlFor = (port) => api === 'google-generative-ai' ? `http://127.0.0.1:${port}/v1beta` : api === 'anthropic-messages' ? `http://127.0.0.1:${port}` : `http://127.0.0.1:${port}/v1`;
+const baseUrlFor = (port) => api === 'google-generative-ai' ? `http://127.0.0.1:${port}/v1beta` : api === 'google-generative-ai' ? `http://127.0.0.1:${port}` : `http://127.0.0.1:${port}/v1`;
 
 async function run(phase) {
 	let requested;

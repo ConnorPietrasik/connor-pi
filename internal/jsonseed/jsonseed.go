@@ -94,7 +94,7 @@ func Typical() []byte {
 	long := strings.Repeat("for i := range parts {\\n\\tparts[i] = total / n\\n}\\n", 40)
 	return []byte(`{"path":"internal/budget/split.go","oldText":"` + long + `","newText":"` + long + `","edits":[{"line":11,"op":"replace"},{"line":14,"op":"insert"}],"dryRun":false,` +
 		`"headers":{"Authorization":"Bearer x","X-Org":"o","X-Trace":"t"},"colors":{"accent":"#8abeb7","border":"#5f87ff","muted":"#808080","text":"","dim":"#666666"},` +
-		`"providers":{"anthropic":{"baseUrl":"https://a"},"openai":{"baseUrl":"https://o"}},"properties":{"b":{"type":"string"},"a":{"type":"number"}},"name":"x"}`)
+		`"providers":{"example":{"baseUrl":"https://a"},"openai":{"baseUrl":"https://o"}},"properties":{"b":{"type":"string"},"a":{"type":"number"}},"name":"x"}`)
 }
 
 // Bench runs old (the encoding/json v1 reader) and new (its jsontext replacement) on doc as the sub-benchmarks "v1" and "jsontext".

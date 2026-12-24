@@ -214,7 +214,7 @@ func randomAssistantBlocks(random *rand.Rand) []ai.AssistantContentBlock {
 }
 
 func randomAssistant(random *rand.Rand) *agent.AssistantMessage {
-	message := &agent.AssistantMessage{Role: "assistant", Content: randomAssistantBlocks(random), API: ai.APIAnthropicMessages, Provider: randomText(random), ModelID: randomText(random),
+	message := &agent.AssistantMessage{Role: "assistant", Content: randomAssistantBlocks(random), API: ai.APIGoogleGenerativeAI, Provider: randomText(random), ModelID: randomText(random),
 		Timestamp: random.Int64N(1 << 60), Usage: randomUsage(random), StopReason: []ai.StopReason{"", ai.StopReasonStop, ai.StopReasonToolUse, ai.StopReasonError}[random.IntN(4)]}
 	if random.IntN(3) == 0 {
 		message.ErrorMessage, message.ErrorBeforeTimestamp = randomText(random), random.IntN(2) == 0
@@ -498,7 +498,7 @@ func (u legacyUsage) MarshalJSON() ([]byte, error) { return u.usage.MarshalJSON(
 func TestRPCObjectAppendStringifyMatchesMarshalJSON(t *testing.T) {
 	number := 3
 	members := []any{
-		nil, "", "a<b>&\u2028\xff", ai.EventTextDelta, ai.StopReasonToolUse, ai.API("anthropic-messages"), ai.ModelThinkingLevel("high"),
+		nil, "", "a<b>&\u2028\xff", ai.EventTextDelta, ai.StopReasonToolUse, ai.API("google-generative-ai"), ai.ModelThinkingLevel("high"),
 		0, -7, int64(1) << 60, true, false, math.Copysign(0, -1), 1e21, 1.5, float32(0.1), uint8(200), &number, (*int)(nil),
 		json.RawMessage(`{ "a" : [1, 2.0] }`), []string{"a", "b\n"}, []string(nil), map[string]any{"z": 1, "a": nil},
 		[]any(nil), []any{}, []any{nil, "x", 1, []any{2, rpcObject{{"k", "v"}}}}, rpcObject{}, rpcObject{{"a\xff", rpcObject{{"b", []any(nil)}}}},

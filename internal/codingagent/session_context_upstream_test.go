@@ -37,8 +37,8 @@ func contextFixtureMessage(t *testing.T, id, parent, role, text string) SessionE
 	message := map[string]any{"role": role, "content": text, "timestamp": 1}
 	if role == "assistant" {
 		message["content"] = []any{map[string]any{"type": "text", "text": text}}
-		message["api"] = "anthropic-messages"
-		message["provider"] = "anthropic"
+		message["api"] = "google-generative-ai"
+		message["provider"] = "example"
 		message["model"] = "claude-test"
 		message["usage"] = &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}
 		message["stopReason"] = "stop"
@@ -125,14 +125,14 @@ func TestBuildSessionContextUpstream(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/session-manager/build-context.test.ts:108
 	t.Run("tracks model from assistant message", func(t *testing.T) {
 		ctx := BuildSessionContext([]SessionEntry{msg("1", "", "user", "hello"), msg("2", "1", "assistant", "hi")}, LastLeaf(), nil)
-		if !reflect.DeepEqual(ctx.Model, &SessionContextModel{Provider: "anthropic", ModelID: "claude-test"}) {
+		if !reflect.DeepEqual(ctx.Model, &SessionContextModel{Provider: "example", ModelID: "claude-test"}) {
 			t.Fatal(ctx.Model)
 		}
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/session-manager/build-context.test.ts:114
 	t.Run("tracks model from model change entry", func(t *testing.T) {
 		ctx := BuildSessionContext([]SessionEntry{msg("1", "", "user", "hello"), contextFixtureEntry(t, "2", "1", "model_change", map[string]any{"provider": "openai", "modelId": "gpt-4"}), msg("3", "2", "assistant", "hi")}, LastLeaf(), nil)
-		if !reflect.DeepEqual(ctx.Model, &SessionContextModel{Provider: "anthropic", ModelID: "claude-test"}) {
+		if !reflect.DeepEqual(ctx.Model, &SessionContextModel{Provider: "example", ModelID: "claude-test"}) {
 			t.Fatal(ctx.Model)
 		}
 	})

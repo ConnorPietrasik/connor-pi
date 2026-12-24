@@ -27,8 +27,8 @@ func incompleteUTF8Tail(data []byte) int {
 	return 0
 }
 
-// anthropicParseJSON is parseJsonWithRepair (packages/ai/src/utils/json-parse.ts:85-95): it returns the text that parses, repaired when the original does not, or V8's JSON.parse message for the text that was last tried. valid reports that encoding/json also accepts the returned text (json.Valid); JSON.parse accepts text it rejects, such as nesting deeper than its limit.
-func anthropicParseJSON(data string) (text string, valid bool, err error) {
+// jsParseJSON is parseJsonWithRepair (packages/ai/src/utils/json-parse.ts:85-95): it returns the text that parses, repaired when the original does not, or V8's JSON.parse message for the text that was last tried. valid reports that encoding/json also accepts the returned text (json.Valid); JSON.parse accepts text it rejects, such as nesting deeper than its limit.
+func jsParseJSON(data string) (text string, valid bool, err error) {
 	if jsonwire.Valid(data) {
 		return data, true, nil
 	}
@@ -61,14 +61,14 @@ func webTextBytes(body []byte) []byte {
 	return []byte(fetchBodyText(body))
 }
 
-func anthropicSkipSpace(data string, i int) int {
+func jsSkipSpace(data string, i int) int {
 	for i < len(data) && (data[i] == ' ' || data[i] == '\t' || data[i] == '\n' || data[i] == '\r') {
 		i++
 	}
 	return i
 }
 
-func anthropicStringEnd(data string, start int) (int, bool) {
+func jsStringEnd(data string, start int) (int, bool) {
 	escaped := false
 	for i := start + 1; i < len(data); i++ {
 		switch data[i] {
@@ -82,12 +82,12 @@ func anthropicStringEnd(data string, start int) (int, bool) {
 	return len(data), escaped
 }
 
-func anthropicValueEnd(data string, start int) int {
+func jsValueEnd(data string, start int) int {
 	depth := 0
 	for i := start; i < len(data); i++ {
 		switch c := data[i]; c {
 		case '"':
-			i, _ = anthropicStringEnd(data, i)
+			i, _ = jsStringEnd(data, i)
 			if depth == 0 {
 				return i
 			}
@@ -179,7 +179,7 @@ func (decoder *webTextDecoder) decodeAppend(text, data []byte, stream bool) []by
 	return text
 }
 
-// numberOrFalsy and anthropicRecord are shared the same way: openai_responses_jsread.go
+// numberOrFalsy and jsRecord are shared the same way: openai_responses_jsread.go
 // and openai_chunk_jsread.go read a record's members through them.
 
 func numberOrFalsy(object map[string]any, key string) bool {
@@ -197,7 +197,7 @@ func numberOrFalsy(object map[string]any, key string) bool {
 	return true
 }
 
-func anthropicRecord(text string) map[string]any {
+func jsRecord(text string) map[string]any {
 	decoder := json.NewDecoder(bytes.NewReader([]byte(text)))
 	decoder.UseNumber()
 	var record map[string]any

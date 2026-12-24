@@ -26,7 +26,7 @@ func TestCompareProvidersOrdersPreferredPartnersFirstThenTheRestByName(t *testin
 	providers := []providerRef{
 		{ID: "zai", Name: "Z.AI"},
 		{ID: "openrouter", Name: "OpenRouter"},
-		{ID: "anthropic", Name: "Anthropic"},
+		{ID: "example", Name: "Example"},
 		{ID: "radius", Name: "Radius"},
 		{ID: "google", Name: "Google"},
 	}
@@ -35,7 +35,7 @@ func TestCompareProvidersOrdersPreferredPartnersFirstThenTheRestByName(t *testin
 	for _, provider := range providers {
 		got = append(got, provider.ID)
 	}
-	if want := []string{"radius", "openrouter", "anthropic", "google", "zai"}; !slices.Equal(got, want) {
+	if want := []string{"radius", "openrouter", "example", "google", "zai"}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 }
@@ -46,7 +46,7 @@ func TestCompareProvidersOrdersEveryProviderByNameWithoutAPartner(t *testing.T) 
 	providers := []providerRef{
 		{ID: "zai", Name: "Z.AI"},
 		{ID: "openrouter", Name: "OpenRouter"},
-		{ID: "anthropic", Name: "Anthropic"},
+		{ID: "example", Name: "Example"},
 		{ID: "radius", Name: "Radius"},
 		{ID: "google", Name: "Google"},
 	}
@@ -55,7 +55,7 @@ func TestCompareProvidersOrdersEveryProviderByNameWithoutAPartner(t *testing.T) 
 	for _, provider := range providers {
 		got = append(got, provider.ID)
 	}
-	if want := []string{"anthropic", "google", "openrouter", "radius", "zai"}; !slices.Equal(got, want) {
+	if want := []string{"example", "google", "openrouter", "radius", "zai"}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 }

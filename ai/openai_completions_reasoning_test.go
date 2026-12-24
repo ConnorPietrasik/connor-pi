@@ -51,7 +51,7 @@ func TestOpenAICompletionsThinkingSignature(t *testing.T) {
 	t.Run("decodes invalid signatures as nil", func(t *testing.T) {
 		invalids := []string{
 			"",
-			"anthropic-signature",
+			"example-signature",
 			"[]",
 			"[not json",
 			`[{"type":"unknown"}]`,

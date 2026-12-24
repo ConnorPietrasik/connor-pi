@@ -13,9 +13,9 @@ func TestPortWave11ConfigValueMigration(t *testing.T) {
 		agentDir := configMigrationAgentDir(t)
 		authPath := filepath.Join(agentDir, "auth.json")
 		writeConfigMigrationFile(t, authPath, `{
-  "anthropic": {
+  "example": {
     "type": "api_key",
-    "key": "ANTHROPIC_API_KEY"
+    "key": "EXAMPLE_API_KEY"
   },
   "openai": {
     "type": "api_key",
@@ -41,7 +41,7 @@ func TestPortWave11ConfigValueMigration(t *testing.T) {
 		for _, assertion := range []struct {
 			provider, field, want string
 		}{
-			{"anthropic", "key", "ANTHROPIC_API_KEY"},
+			{"example", "key", "EXAMPLE_API_KEY"},
 			{"openai", "key", "$OPENAI_API_KEY"},
 			{"opencode", "key", "public"},
 			{"github", "access", "ACCESS_TOKEN"},

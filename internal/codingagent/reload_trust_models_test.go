@@ -159,11 +159,11 @@ func TestInitNoticesFollowUpstreamOrder(t *testing.T) {
 	}
 	m.opts.ModelRegistry = NewModelRegistry(agentDir)
 	m.opts.StartupDiagnostics = []AgentSessionRuntimeDiagnostic{{Type: "warning", Message: "DIAGNOSTIC"}}
-	m.opts.MigratedProviders = []string{"anthropic", "openai"}
+	m.opts.MigratedProviders = []string{"example", "openai"}
 	m.opts.ModelFallbackMessage = "FALLBACK"
 	m.showInitNotices()
 	text := reloadChatText(m)
-	order := []string{"DIAGNOSTIC", "Migrated credentials to auth.json: anthropic, openai", "FALLBACK"}
+	order := []string{"DIAGNOSTIC", "Migrated credentials to auth.json: example, openai", "FALLBACK"}
 	last := -1
 	for _, want := range order {
 		at := strings.Index(text, want)

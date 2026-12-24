@@ -824,12 +824,6 @@ OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 ```
 
-## Model Context Protocol TypeScript SDK v1.29.0 (OAuth client)
-
-Source: <https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.29.0/src/client/auth.ts>
-
-`mcp/oauth` translates, through upstream's `packages/mcp/src/oauth`, the SDK's OAuth client subset (discovery, PKCE authorization code flow, dynamic client registration, token refresh) into Go. It retains the notice Copyright (c) 2024 Anthropic, PBC, under the MIT license reproduced in `LICENSES/MIT.txt`.
-
 ## Masterminds/semver v3.5.0 (semantic versioning, PiG fork)
 
 Source: <https://github.com/Masterminds/semver/tree/v3.5.0>

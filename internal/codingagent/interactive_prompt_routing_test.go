@@ -317,7 +317,7 @@ func TestTurnErrorMentioning401IsShownAndStartsNoLogin(t *testing.T) {
 	m.statusContainer = tui.NewContainer()
 	m.slashRegistry = NewSlashRegistry()
 	m.agent = mustNewAgent(agent.AgentOptions{Model: model, PreparePrompt: func(context.Context, []agent.AgentMessage) ([]agent.AgentMessage, error) {
-		return nil, errors.New("upstream 401 from anthropic")
+		return nil, errors.New("upstream 401 from example")
 	}})
 	ctx, cancel := context.WithCancel(context.Background())
 	m.runCtx = ctx
@@ -337,7 +337,7 @@ func TestTurnErrorMentioning401IsShownAndStartsNoLogin(t *testing.T) {
 		if strings.Contains(chat, "Authentication expired") {
 			t.Fatalf("a 401 in the error text started a login:\n%s", chat)
 		}
-		if strings.Contains(chat, "Error: upstream 401 from anthropic") {
+		if strings.Contains(chat, "Error: upstream 401 from example") {
 			return
 		}
 		if !m.turnActive.Load() && time.Now().After(deadline) {

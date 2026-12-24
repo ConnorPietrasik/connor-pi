@@ -11,13 +11,13 @@ func settingsWithEveryKind(t testing.TB) Settings {
 	t.Helper()
 	var s Settings
 	if err := json.Unmarshal([]byte(`{
-		"defaultProvider":"anthropic","defaultModel":"m","transport":"sse","steeringMode":"all","codeBlockIndent":"  ",
+		"defaultProvider":"example","defaultModel":"m","transport":"sse","steeringMode":"all","codeBlockIndent":"  ",
 		"packages":["npm:a",{"source":"npm:b","extensions":["x"]}],"extensions":["e1","e2"],"skills":["s"],"prompts":["p"],"themes":["t"],
 		"enabledModels":["a/b","c/d"],"defaultTools":["read","+bash"],"modelThinkingLevels":{"a/b":"high"},
 		"compaction":{"enabled":true,"reserveTokens":1000},"branchSummary":{"reserveTokens":2000},"retry":{"enabled":true,"maxRetries":5,"provider":{"maxRetryDelayMs":5}},
 		"showImages":true,"imageAutoResize":false,"editorPaddingX":2,"outputPad":1,"autocompleteMaxVisible":7,"clearOnShrink":true,
 		"enableSkillCommands":false,"thinkingBudgets":{"low":10},"npmCommand":["pnpm"],"markdown":{"mermaid":"off","codeBlockIndent":"  "},
-		"warnings":{"anthropicExtraUsage":false},"terminal":{"showTerminalProgress":true}
+		"warnings":{"exampleExtraUsage":false},"terminal":{"showTerminalProgress":true}
 	}`), &s); err != nil {
 		t.Fatal(err)
 	}

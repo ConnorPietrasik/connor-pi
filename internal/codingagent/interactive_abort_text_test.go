@@ -228,7 +228,7 @@ func (f *abortTextFixture) extensionSaw() []string {
 // on the message object itself. The Session calls that listener after the extension handlers and before it persists the message
 // (agent-session.ts:1208-1230), so the session file holds the mode's text, an extension's message_end handler saw the provider's, its turn_end and
 // agent_end handlers see the mode's, and so does a provider that reads the transcript of the next request. The text names the automatic retries
-// the turn was aborted after. Observed on Pi 1.5.2 for an openai-completions, an anthropic-messages and an extension provider.
+// the turn was aborted after. Observed on Pi 1.5.2 for an openai-completions, an example-messages and an extension provider.
 func TestInteractiveAbortRewritesTheMessageTheSessionPersists(t *testing.T) {
 	for _, tc := range []struct {
 		name, provider string
@@ -236,7 +236,7 @@ func TestInteractiveAbortRewritesTheMessageTheSessionPersists(t *testing.T) {
 		want           string
 	}{
 		{"openai shape", "Request was aborted", 0, "Operation aborted"},
-		{"anthropic shape", "This operation was aborted", 0, "Operation aborted"},
+		{"example shape", "This operation was aborted", 0, "Operation aborted"},
 		{"extension provider's own text", "the author saw the abort", 0, "Operation aborted"},
 		{"first automatic retry", "Request was aborted", 1, "Aborted after 1 retry attempt"},
 		{"second automatic retry", "Request was aborted", 2, "Aborted after 2 retry attempts"},

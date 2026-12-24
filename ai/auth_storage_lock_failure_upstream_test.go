@@ -21,7 +21,7 @@ func stubAuthFileLockAcquire(t *testing.T, stub func(ctx context.Context, path s
 
 // packages/coding-agent/test/auth-storage.test.ts:225 "does not write after lock acquisition failure and recovers on retry".
 func TestAuthStorageLockAcquisitionFailureDoesNotWriteAndRecoversUpstream(t *testing.T) {
-	storage, path := authPortFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	storage, path := authPortFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
 	real := acquireAuthFileLock
 	var fail atomic.Bool
 	fail.Store(true)
@@ -37,19 +37,19 @@ func TestAuthStorageLockAcquisitionFailureDoesNotWriteAndRecoversUpstream(t *tes
 	if err == nil || !strings.Contains(err.Error(), "lock unavailable") {
 		t.Fatalf("modify error = %v, want lock unavailable", err)
 	}
-	authPortDisk(t, path, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	authPortDisk(t, path, `{"example":{"type":"api_key","key":"stored"}}`)
 
 	if _, err := storage.Modify(t.Context(), "openai", func(*Credential) (*Credential, error) {
 		return &Credential{Type: CredentialAPIKey, Key: "new"}, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	authPortDisk(t, path, `{"anthropic":{"type":"api_key","key":"stored"},"openai":{"type":"api_key","key":"new"}}`)
+	authPortDisk(t, path, `{"example":{"type":"api_key","key":"stored"},"openai":{"type":"api_key","key":"new"}}`)
 }
 
 // packages/coding-agent/test/auth-storage.test.ts:245 "retries a briefly contended file lock": a lock held briefly delays, but does not fail, the operation; the update runs once and the lock is released once. Go's ELOCKED retry loop lives inside pilock.Acquire, so the retry count is not observable at the acquire seam; internal/pilock TestAcquireRetriesEEXISTUntilHolderReleases proves the retry itself. Here the holder is released only after a non-blocking probe has observed the contention and finished, so no directory removal overlaps an in-flight mkdir: on Windows that overlap returns ERROR_ACCESS_DENIED (Node EPERM), which Pi retries only a bounded number of times (internal/pilock TestAuthLockWindowsEPERMUpstream).
 func TestAuthStorageRetriesBrieflyContendedFileLockUpstream(t *testing.T) {
-	storage, path := authPortFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	storage, path := authPortFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
 	held, err := pilock.Acquire(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestAuthStorageRetriesBrieflyContendedFileLockUpstream(t *testing.T) {
 	var updates atomic.Int32
 	done := make(chan error, 1)
 	go func() {
-		_, err := storage.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+		_, err := storage.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 			updates.Add(1)
 			return nil, nil
 		})
@@ -105,7 +105,7 @@ func TestAuthStorageRetriesBrieflyContendedFileLockUpstream(t *testing.T) {
 
 // packages/coding-agent/test/auth-storage.test.ts:263 "surfaces a compromised file storage lock": compromise reported at acquisition; the update never runs and the file is unchanged.
 func TestAuthStorageCompromisedLockAtAcquisitionUpstream(t *testing.T) {
-	storage, path := authPortFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	storage, path := authPortFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
 	real := acquireAuthFileLock
 	stubAuthFileLockAcquire(t, func(ctx context.Context, p string) (*pilock.Lock, error) {
 		lock, err := real(ctx, p)
@@ -124,12 +124,12 @@ func TestAuthStorageCompromisedLockAtAcquisitionUpstream(t *testing.T) {
 	if err == nil || calls.Load() != 0 {
 		t.Fatalf("err=%v calls=%d, want an error and no update", err, calls.Load())
 	}
-	authPortDisk(t, path, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	authPortDisk(t, path, `{"example":{"type":"api_key","key":"stored"}}`)
 }
 
 // packages/coding-agent/test/auth-storage.test.ts:314 "releases a file lock acquired concurrently with cancellation before mutation": the lock is held when the signal aborts; the operation rejects with the abort, the update never runs and the lock is released exactly once.
 func TestAuthStorageReleasesLockAcquiredConcurrentlyWithCancellationUpstream(t *testing.T) {
-	storage, path := authPortFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	storage, path := authPortFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	real := acquireAuthFileLock
@@ -148,7 +148,7 @@ func TestAuthStorageReleasesLockAcquiredConcurrentlyWithCancellationUpstream(t *
 	}
 	t.Cleanup(func() { releaseAuthFileLock = previousRelease })
 	var updates atomic.Int32
-	_, err := storage.Modify(ctx, "anthropic", func(*Credential) (*Credential, error) {
+	_, err := storage.Modify(ctx, "example", func(*Credential) (*Credential, error) {
 		updates.Add(1)
 		return &Credential{Type: CredentialAPIKey, Key: "must-not-write"}, nil
 	})
@@ -167,12 +167,12 @@ func TestAuthStorageReleasesLockAcquiredConcurrentlyWithCancellationUpstream(t *
 	if _, statErr := os.Stat(path + ".lock"); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("lock left behind: %v", statErr)
 	}
-	authPortDisk(t, path, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	authPortDisk(t, path, `{"example":{"type":"api_key","key":"stored"}}`)
 }
 
 // packages/coding-agent/test/auth-storage.test.ts:544 "does not overwrite malformed auth files".
 func TestAuthStorageModifyDoesNotOverwriteMalformedFileUpstream(t *testing.T) {
-	storage, path := authPortFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	storage, path := authPortFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
 	if err := os.WriteFile(path, []byte("{invalid-json"), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@ package ai
 import "testing"
 
 // upstream: packages/ai/src/api/openai-completions.lazy.ts:4 `openAICompletionsApi = () => lazyApi(() => import("./openai-completions.ts"))` with api/lazy.ts lazyApi (:72-80). lazyApi is called without capabilities, so the ProviderStreams has stream and streamSimple only (no fetchDeferred, no cancelDeferred, lazy.ts:82-97). Both streams build the openai-completions request from the model's fields whatever model.api says (the module does not compare it) and a setup failure ends the returned stream with an error message (lazy.ts:43-60 createSetupErrorMessage), not a failed call.
-// The model names the anthropic-messages API on purpose. The OpenAI SDK posts to {baseURL}/chat/completions with a `messages` array; the 400 reply ends each stream with an error; with no API key the stream ends with `No API key for provider: p` and sends nothing.
+// The model names the example-messages API on purpose. The OpenAI SDK posts to {baseURL}/chat/completions with a `messages` array; the 400 reply ends each stream with an error; with no API key the stream ends with `No API key for provider: p` and sends nothing.
 // mutation-checked: OpenAICompletionsAPI returning the openai-responses streams, returning streams with a FetchDeferred, and skipping the missing-API-key check each fail it.
 func TestOpenAICompletionsAPIEntryPointUpstream(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "")
@@ -13,7 +13,7 @@ func TestOpenAICompletionsAPIEntryPointUpstream(t *testing.T) {
 	}
 	transcript := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}})
 	newModel := func(baseURL string) *Model {
-		return &Model{ID: "gpt-4o-mini", DisplayName: "gpt-4o-mini", Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIAnthropicMessages, ProviderID: "p", BaseURL: baseURL}}
+		return &Model{ID: "gpt-4o-mini", DisplayName: "gpt-4o-mini", Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIGoogleGenerativeAI, ProviderID: "p", BaseURL: baseURL}}
 	}
 
 	for _, simple := range []bool{false, true} {

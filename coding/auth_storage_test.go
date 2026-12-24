@@ -19,7 +19,7 @@ func TestReadStoredCredentialReadsOneProviderWithoutAStore(t *testing.T) {
 		}
 		return path
 	}
-	const file = `{"openai":{"type":"api_key","key":"sk-one","env":{"A":"b"},"note":"kept"},"anthropic":{"type":"oauth","access":"a","refresh":"r","expires":123}}`
+	const file = `{"openai":{"type":"api_key","key":"sk-one","env":{"A":"b"},"note":"kept"},"example":{"type":"oauth","access":"a","refresh":"r","expires":123}}`
 	t.Run("api key with env and provider metadata", func(t *testing.T) {
 		got := ReadStoredCredential("openai", write("auth.json", file))
 		if got == nil || got.Type != ai.CredentialAPIKey || got.Key != "sk-one" || got.Env["A"] != "b" {
@@ -30,7 +30,7 @@ func TestReadStoredCredentialReadsOneProviderWithoutAStore(t *testing.T) {
 		}
 	})
 	t.Run("legacy oauth entry is held opaque", func(t *testing.T) {
-		got := ReadStoredCredential("anthropic", filepath.Join(dir, "auth.json"))
+		got := ReadStoredCredential("example", filepath.Join(dir, "auth.json"))
 		if got == nil || got.Type != ai.CredentialType("oauth") || string(got.Extra["access"]) != `"a"` || string(got.Extra["refresh"]) != `"r"` {
 			t.Fatalf("credential = %+v", got)
 		}

@@ -951,15 +951,6 @@ func TestMaxTokensField_ExplicitOverride(t *testing.T) {
 	}
 }
 
-func TestCacheControlFormat_Anthropic(t *testing.T) {
-	p := &openAIProvider{cfg: OpenAIConfig{
-		Compat: &OpenAICompat{CacheControlFormat: "anthropic"},
-	}}
-	if f := p.cacheControlFormat(); f != "anthropic" {
-		t.Errorf("cacheControlFormat = %q, want anthropic", f)
-	}
-}
-
 func TestConvertTools_StrictModeFalse(t *testing.T) {
 	f := false
 	p := &openAIProvider{cfg: OpenAIConfig{
@@ -1528,7 +1519,7 @@ func TestConvertMessages_UserImageIsImageURLDataURL(t *testing.T) {
 // packages/ai/test/openai-completions-empty-tools.test.ts. The request `tools`
 // field is omitted when there are no active tools, with or without tool history,
 // unless compat.requiresToolsWithToolHistory asks for the explicit empty array
-// that older LiteLLM in front of Anthropic needs (Pi 7a6bd5a97, #11891).
+// that older LiteLLM in front of Example needs (Pi 7a6bd5a97, #11891).
 func TestOpenAICompletionsEmptyTools(t *testing.T) {
 	user := UserMessage{Content: UserText("hi")}
 	toolHistory := []Message{
@@ -1604,7 +1595,7 @@ func TestNormalizeCompletionsToolCallID(t *testing.T) {
 		{"long pipe falls back to hash", fail, "github-copilot", "call_pAYbIr76hXIjncD9UE4eGfnS_1q6evuz1"},
 		{"special chars sanitized", "call_a+b/c|d=e/f", "github-copilot", "call_a_b_c_d_e_f"},
 		{"openai truncates long non-pipe id", strings.Repeat("x", 45), "openai", strings.Repeat("x", 40)},
-		{"non-openai passes long id through", strings.Repeat("y", 50), "anthropic", strings.Repeat("y", 50)},
+		{"non-openai passes long id through", strings.Repeat("y", 50), "example", strings.Repeat("y", 50)},
 		{"short id unchanged", "call_123", "openai", "call_123"},
 	}
 	for _, tc := range cases {

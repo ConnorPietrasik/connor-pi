@@ -2454,7 +2454,7 @@ func (c Context) Model() string {
 }
 
 // ModelProvider returns the active model's provider ID (e.g. "github-copilot",
-// "anthropic"). Returns "" if unknown. Use with Model() to build a
+// "example"). Returns "" if unknown. Use with Model() to build a
 // provider-qualified model string: provider + "/" + model.
 func (c Context) ModelProvider() string {
 	c.assertActive()

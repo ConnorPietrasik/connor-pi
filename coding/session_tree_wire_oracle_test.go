@@ -15,9 +15,9 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// anthropicWireServer answers every request with a short Anthropic text reply and
+// exampleWireServer answers every request with a short Example text reply and
 // records each request body.
-func anthropicWireServer(t *testing.T) (*httptest.Server, func() [][]byte) {
+func exampleWireServer(t *testing.T) (*httptest.Server, func() [][]byte) {
 	t.Helper()
 	var mu sync.Mutex
 	var bodies [][]byte
@@ -47,13 +47,13 @@ func anthropicWireServer(t *testing.T) (*httptest.Server, func() [][]byte) {
 	}
 }
 
-// anthropicToolFlowError returns "" when an Anthropic Messages request
+// exampleToolFlowError returns "" when an Example Messages request
 // satisfies the rule the API enforces ("unexpected tool_use_id in tool_result
 // blocks ... must have a corresponding tool_use block in the previous
 // message"): the tool_result blocks of a message answer exactly the tool_use
 // blocks of the message before it, and every tool_use is answered in the next
 // message.
-func anthropicToolFlowError(body []byte) string {
+func exampleToolFlowError(body []byte) string {
 	var request struct {
 		Messages []struct {
 			Role    string          `json:"role"`

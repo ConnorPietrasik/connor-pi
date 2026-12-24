@@ -91,7 +91,7 @@ func TestFooterNodeCarriesThePiFooterData(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("PI_EXPERIMENTAL", "")
 	t.Setenv("PIG_EXPERIMENTAL", "")
-	provider := ai.NewFauxProvider(ai.FauxConfig{ProviderID: "anthropic"})
+	provider := ai.NewFauxProvider(ai.FauxConfig{ProviderID: "example"})
 	reasoning := &ai.Model{ID: "claude", Provider: provider, Capabilities: ai.ModelCapabilities{ContextWindow: 200_000, MaxThinking: ai.ThinkingLevelHigh}}
 	plain := &ai.Model{ID: "gpt-4o", Provider: provider, Capabilities: ai.ModelCapabilities{ContextWindow: 128_000}}
 	rate := 60.0
@@ -115,7 +115,7 @@ func TestFooterNodeCarriesThePiFooterData(t *testing.T) {
 		ContextUsage:       frontend.ContextUsage{Tokens: 50_000, Percent: 25, ContextWindow: 200_000},
 		AutoCompact:        true,
 		Model:              "claude",
-		Provider:           "anthropic",
+		Provider:           "example",
 		ThinkingLevel:      "off",
 		ExtensionStatuses:  []string{"one", "two words"},
 	}
@@ -123,7 +123,7 @@ func TestFooterNodeCarriesThePiFooterData(t *testing.T) {
 		t.Fatalf("footer = %#v\nwant %#v", got, want)
 	}
 	lines := renderFooter(data, 120)
-	if line := stripANSI(strings.Join(lines, "\n")); !strings.Contains(line, "(anthropic) claude • thinking off") || !strings.Contains(line, "25.0%/200k (auto)") || !strings.Contains(line, "one two words") {
+	if line := stripANSI(strings.Join(lines, "\n")); !strings.Contains(line, "(example) claude • thinking off") || !strings.Contains(line, "25.0%/200k (auto)") || !strings.Contains(line, "one two words") {
 		t.Fatalf("drawn footer = %q", line)
 	}
 
@@ -248,7 +248,7 @@ func TestFrontendDockReportsTheWorkingIndicator(t *testing.T) {
 // with lines until the extension clears it.
 func TestFrontendDockReportsTheFooterUntilAnExtensionReplacesIt(t *testing.T) {
 	m, _, session := newFrontendEditorProbe(t)
-	provider := ai.NewFauxProvider(ai.FauxConfig{ProviderID: "anthropic"})
+	provider := ai.NewFauxProvider(ai.FauxConfig{ProviderID: "example"})
 	m.statusLine.SetModel(&ai.Model{ID: "claude", Provider: provider, Capabilities: ai.ModelCapabilities{ContextWindow: 200_000, MaxThinking: ai.ThinkingLevelHigh}})
 	m.statusLine.SetThinkingLevel("medium")
 	m.tuiInst.Render()

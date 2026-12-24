@@ -107,8 +107,8 @@ type userAgentProviderCase struct {
 }
 
 // userAgentProviderCases covers every upstream getPiUserAgent() call site
-// under packages/ai/src/api/ except anthropic-messages.ts (covered in
-// anthropic_oauth_test.go): openai-completions.ts, openai-responses.ts (whose
+// under packages/ai/src/api/ except example-messages.ts (covered in
+// example_oauth_test.go): openai-completions.ts, openai-responses.ts (whose
 // azure-openai-responses.ts and openai-codex-responses.ts wrappers delegate
 // to the same Go request builder), google-generative-ai.ts (whose
 // google-vertex.ts wrapper delegates to the same Go request builder), and
@@ -143,7 +143,7 @@ func userAgentProviderCases(t *testing.T) []userAgentProviderCase {
 	}
 }
 
-// TestProviderDefaultUserAgent proves every non-Anthropic HTTP provider
+// TestProviderDefaultUserAgent proves every non-Example HTTP provider
 // stamps FormatUserAgent(nil) as its default User-Agent, mirroring upstream's
 // `{ "User-Agent": getPiUserAgent(), ...model.headers }` seed.
 func TestProviderDefaultUserAgent(t *testing.T) {

@@ -28,14 +28,14 @@ func resultText(t *testing.T, result agent.AgentToolResult) string {
 // packages/coding-agent/test/agent-session-dynamic-tools.test.ts:30 "exposes session state before custom bash spawn hooks and supports opting out": the spawn hook receives the session variables in its env, and a tool created without session exposure never sees them.
 func TestBashSpawnHookSeesSessionEnvironmentAndSupportsOptingOut(t *testing.T) {
 	t.Setenv("PI_MODEL", "inherited-model")
-	ctx := agent.WithToolEnvironment(t.Context(), agent.ToolEnvironment{SessionID: "bash-env-test", SessionFile: "/sessions/bash-env-test.jsonl", Provider: "anthropic", Model: "claude-sonnet-4-5", ThinkingLevel: "high"})
+	ctx := agent.WithToolEnvironment(t.Context(), agent.ToolEnvironment{SessionID: "bash-env-test", SessionFile: "/sessions/bash-env-test.jsonl", Provider: "example", Model: "claude-sonnet-4-5", ThinkingLevel: "high"})
 	params := json.RawMessage(`{"command":"printf ok"}`)
 	for _, tc := range []struct {
 		name       string
 		hideEnv    bool
 		wantValues map[string]string
 	}{
-		{"exposed", false, map[string]string{"PI_SESSION_ID": "bash-env-test", "PI_SESSION_FILE": "/sessions/bash-env-test.jsonl", "PI_PROVIDER": "anthropic", "PI_MODEL": "claude-sonnet-4-5", "PI_REASONING_LEVEL": "high"}},
+		{"exposed", false, map[string]string{"PI_SESSION_ID": "bash-env-test", "PI_SESSION_FILE": "/sessions/bash-env-test.jsonl", "PI_PROVIDER": "example", "PI_MODEL": "claude-sonnet-4-5", "PI_REASONING_LEVEL": "high"}},
 		{"opted out", true, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

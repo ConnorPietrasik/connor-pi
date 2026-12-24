@@ -145,7 +145,7 @@ func TestFrontendProgramStatusChild(t *testing.T) {
 	}, []string{"\r"}); err != nil {
 		t.Fatal(err)
 	}
-	m.programStatusReporter().SetBlocked("auth", &BlockedStatus{Kind: tui.ProgramStatusKindAuth, Message: "Log in to Anthropic"})
+	m.programStatusReporter().SetBlocked("auth", &BlockedStatus{Kind: tui.ProgramStatusKindAuth, Message: "Log in to Example"})
 	m.programStatusReporter().SetBlocked("auth", nil)
 	// A job-control stop and continuation, which leaves raw mode and enters
 	// it again.
@@ -184,7 +184,7 @@ func TestFrontendProgramStatusChild(t *testing.T) {
 			done,
 			report(tui.ProgramStatus{State: tui.ProgramStateBlocked, Kind: tui.ProgramStatusKindQuestion, Message: "Pick one"}),
 			done,
-			report(tui.ProgramStatus{State: tui.ProgramStateBlocked, Kind: tui.ProgramStatusKindAuth, Message: "Log in to Anthropic"}),
+			report(tui.ProgramStatus{State: tui.ProgramStateBlocked, Kind: tui.ProgramStatusKindAuth, Message: "Log in to Example"}),
 			done,
 			clear, "suspend",
 			"resume", done,

@@ -101,9 +101,9 @@ func TestBuiltinChatModelsFollowTheStrippedAPIsWithoutMixing(t *testing.T) {
 // bundled models are the whole snapshot. Run under -race.
 func TestProviderModelDataIsOneRefreshWhileRegistrationsCommit(t *testing.T) {
 	registry := NewModelRegistry(t.TempDir())
-	stock := len(builtinChatCatalog("anthropic"))
+	stock := len(builtinChatCatalog("example"))
 	register := func(i int) {
-		if err := registry.RegisterExtensionProvider("anthropic", extension.ProviderConfig{BaseURL: "https://refresh-" + strconv.Itoa(i) + ".test"}); err != nil {
+		if err := registry.RegisterExtensionProvider("example", extension.ProviderConfig{BaseURL: "https://refresh-" + strconv.Itoa(i) + ".test"}); err != nil {
 			t.Error(err)
 		}
 	}
@@ -123,7 +123,7 @@ func TestProviderModelDataIsOneRefreshWhileRegistrationsCommit(t *testing.T) {
 	for range 4 {
 		readers.Go(func() {
 			for range 60 {
-				models := registry.GetProviderModelData("anthropic")
+				models := registry.GetProviderModelData("example")
 				if len(models) != stock {
 					t.Errorf("a reader got %d models, want %d", len(models), stock)
 					return

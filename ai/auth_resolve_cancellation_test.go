@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The resolve functions of Pi's API-key auth providers (providers/{amazon-bedrock,anthropic,cloudflare-auth,google-vertex}.ts) await ctx.env and check the
+// The resolve functions of Pi's API-key auth providers (providers/{amazon-bedrock,example,cloudflare-auth,google-vertex}.ts) await ctx.env and check the
 // signal around every lookup (`signal.throwIfAborted(); await ctx.env(name); signal.throwIfAborted()`), so a cancellation that arrives while any one lookup
 // runs rejects the resolution with the cancellation, whether or not the lookup found a value. The lookups are enumerated from an uncancelled run, then each
 // one in turn cancels the context from inside Env. qwen-token-plan is the provider whose resolver reads the most environment variables, so cancelling inside

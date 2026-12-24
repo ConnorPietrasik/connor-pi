@@ -26,8 +26,8 @@ func upstreamSessionAssistant(t *testing.T, s *Session, text string) string {
 	t.Helper()
 	m := mkAssistantMsg(text)
 	m.Assistant.Timestamp = 2
-	m.Assistant.API = "anthropic-messages"
-	m.Assistant.Provider = "anthropic"
+	m.Assistant.API = "google-generative-ai"
+	m.Assistant.Provider = "example"
 	m.Assistant.ModelID = "test"
 	m.Assistant.Usage = &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}
 	m.Assistant.StopReason = ai.StopReasonStop
@@ -167,7 +167,7 @@ func TestSessionLabelsUpstream(t *testing.T) {
 		s := NewSession("test", "/project")
 		a := upstreamSessionUser(t, s, "hello")
 		upstreamLabel(t, s, a, "checkpoint")
-		if _, err := s.AppendModelChange("anthropic", "claude-test"); err != nil {
+		if _, err := s.AppendModelChange("example", "claude-test"); err != nil {
 			t.Fatal(err)
 		}
 		model := *s.GetLeafID()

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// The upstream suite uses live Anthropic. This fixture preserves its model,
+// The upstream suite uses live Example. This fixture preserves its model,
 // prompts, RPC process and persistence path, replacing only the remote server.
 // Small replies use keepRecentTokens=1 so manual compaction has a compactable prefix.
 type upstreamRPC struct {
@@ -91,7 +91,7 @@ func newUpstreamRPC(t *testing.T, blocked bool, args ...string) *upstreamRPC {
 				}
 			}
 		}
-		// An openai-completions stream: this fork builds no provider for the anthropic-messages API the
+		// An openai-completions stream: this fork builds no provider for the example-messages API the
 		// fixture used to speak, and openai-completions is what a local server speaks.
 		w.Header().Set("Content-Type", "text/event-stream")
 		encoded, _ := json.Marshal(text)

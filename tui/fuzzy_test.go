@@ -55,7 +55,7 @@ func TestFuzzyFilter_StableOrderOnTies(t *testing.T) {
 }
 
 func TestFuzzyFilter_TokensMustAllMatch(t *testing.T) {
-	items := []string{"gpt-4o openai", "gpt-4o github-copilot", "claude anthropic"}
+	items := []string{"gpt-4o openai", "gpt-4o github-copilot", "claude example"}
 	got := FuzzyFilter(items, "gpt openai", func(s string) string { return s })
 	want := []string{"gpt-4o openai"}
 	if !reflect.DeepEqual(got, want) {

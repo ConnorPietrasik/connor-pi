@@ -32,7 +32,7 @@ func TestGetSettingsReturnsACopyOfTheReplicatedSettings(t *testing.T) {
 		}
 		return nil
 	})
-	ready := &readyMsg{Cwd: "/tmp", Width: 80, State: json.RawMessage(`{"settings":{"defaultProvider":"anthropic","fullscreenWheelScrollLines":5,"nested":{"list":[1,2]}}}`)}
+	ready := &readyMsg{Cwd: "/tmp", Width: 80, State: json.RawMessage(`{"settings":{"defaultProvider":"example","fullscreenWheelScrollLines":5,"nested":{"list":[1,2]}}}`)}
 	host, _, done := surfaceHost(t, ext, ready)
 	defer surfaceShutdown(t, host, done)
 	step := func() read {
@@ -43,7 +43,7 @@ func TestGetSettingsReturnsACopyOfTheReplicatedSettings(t *testing.T) {
 		}
 		return recv(t, got)
 	}
-	want := Settings{"defaultProvider": "anthropic", "fullscreenWheelScrollLines": float64(5), "nested": map[string]any{"list": []any{float64(1), float64(2)}}}
+	want := Settings{"defaultProvider": "example", "fullscreenWheelScrollLines": float64(5), "nested": map[string]any{"list": []any{float64(1), float64(2)}}}
 	first := step()
 	if first.err != nil || !reflect.DeepEqual(first.settings, want) {
 		t.Fatalf("settings = %#v, err = %v, want %#v", first.settings, first.err, want)

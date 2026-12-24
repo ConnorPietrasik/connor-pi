@@ -33,12 +33,12 @@ type cacheWarmingModels struct {
 }
 
 func newCacheWarmingModels(t *testing.T) cacheWarmingModels {
-	adaptive := cacheWarmingTestModel(t, "anthropic/claude-opus-4-6", ai.ModelPromptCache{"short": 300, "long": 3600})
+	adaptive := cacheWarmingTestModel(t, "example/claude-opus-4-6", ai.ModelPromptCache{"short": 300, "long": 3600})
 	unknown := *adaptive
 	unknown.PromptCache = nil
 	return cacheWarmingModels{
 		adaptive: adaptive,
-		budget:   cacheWarmingTestModel(t, "anthropic/claude-haiku-4-5", ai.ModelPromptCache{"short": 300, "long": 3600}),
+		budget:   cacheWarmingTestModel(t, "example/claude-haiku-4-5", ai.ModelPromptCache{"short": 300, "long": 3600}),
 		openai:   cacheWarmingTestModel(t, "openai/gpt-5", ai.ModelPromptCache{"short": 300, "long": 86_400}),
 		unknown:  &unknown,
 	}
@@ -182,7 +182,7 @@ func TestCacheWarmingFormatsStatusAndUsageEntries(t *testing.T) {
 	}
 	usage := warmUsage
 	usage.Cost = ai.UsageCost{Input: 0.00004, Output: 0.00005, CacheRead: 0.02940725, Total: 0.02949725}
-	entry, err := NewSession("format", "/tmp").AppendUsage("cache_warm", "anthropic", "claude-opus-4-6", usage, "extension override")
+	entry, err := NewSession("format", "/tmp").AppendUsage("cache_warm", "example", "claude-opus-4-6", usage, "extension override")
 	if err != nil {
 		t.Fatal(err)
 	}

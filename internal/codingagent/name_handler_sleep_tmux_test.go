@@ -74,7 +74,7 @@ func TestTypingEchoesWhileASessionNameHandlerSleeps(t *testing.T) {
 	created, err := tmux("new-session", "-d", "-P", "-F", "#{pane_pid}", "-s", "pig", "-x", "120", "-y", "40", "-c", filepath.Join(work, "cwd"),
 		"-e", "HOME="+home, "-e", "USERPROFILE="+home, "-e", "PIG_HOME="+home, "-e", "PI_HOME="+home,
 		"-e", "PIG_CODING_AGENT_DIR="+agentDir, "-e", "PI_CODING_AGENT_DIR="+agentDir,
-		"-e", "PI_OFFLINE=1", "-e", "TERM=xterm-256color", "-e", "ANTHROPIC_API_KEY=test-key",
+		"-e", "PI_OFFLINE=1", "-e", "TERM=xterm-256color", "-e", "EXAMPLE_API_KEY=test-key",
 		pig, "--offline", "-e", extension)
 	if err != nil {
 		t.Fatalf("tmux new-session: %v: %s", err, created)

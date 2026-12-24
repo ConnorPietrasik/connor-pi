@@ -278,11 +278,11 @@ func TestSSEIdleTrackerRecognizesReasoningEvents(t *testing.T) {
 		stream string
 		want   bool
 	}{
-		"anthropic thinking block":             {"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\"}}\n\n", true},
-		"anthropic thinking delta":             {"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"hm\"}}\n\n", true},
-		"anthropic signature delta":            {"data: {\"delta\":{\"type\":\"signature_delta\",\"signature\":\"x\"}}\n\n", true},
-		"anthropic redacted thinking":          {"data: {\"content_block\":{\"type\":\"redacted_thinking\",\"data\":\"x\"}}\n\n", true},
-		"anthropic text block":                 {"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n", false},
+		"example thinking block":             {"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\"}}\n\n", true},
+		"example thinking delta":             {"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"hm\"}}\n\n", true},
+		"example signature delta":            {"data: {\"delta\":{\"type\":\"signature_delta\",\"signature\":\"x\"}}\n\n", true},
+		"example redacted thinking":          {"data: {\"content_block\":{\"type\":\"redacted_thinking\",\"data\":\"x\"}}\n\n", true},
+		"example text block":                 {"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n", false},
 		"responses reasoning item":             {"data: {\"type\":\"response.output_item.added\",\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[]}}\n\n", true},
 		"responses reasoning event":            {"event: response.reasoning_summary_text.delta\ndata: {\"delta\":\"x\"}\n\n", true},
 		"responses created echo":               {"data: {\"type\":\"response.created\",\"response\":{\"reasoning\":{\"effort\":null,\"summary\":null}}}\n\n", false},

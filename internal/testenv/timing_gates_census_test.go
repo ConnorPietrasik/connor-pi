@@ -50,7 +50,7 @@ func TestTimingGatesAreListed(t *testing.T) {
 		if !strings.Contains(string(src), "time.Since(") || strings.Contains(string(src), "TimingGate") {
 			return nil
 		}
-		for _, line := range strings.Split(string(src), "\n") {
+		for line := range strings.SplitSeq(string(src), "\n") {
 			if m := ratioGate.FindStringSubmatch(line); m != nil && m[3] != "time" {
 				offenders = append(offenders, filepath.ToSlash(path)+": "+strings.TrimSpace(line))
 			}

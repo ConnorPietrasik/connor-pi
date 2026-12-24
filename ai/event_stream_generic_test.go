@@ -111,7 +111,7 @@ func TestEventStreamDeliversToWaitingConsumersInRegistrationOrder(t *testing.T) 
 }
 
 // "drains buffered events after end and resolves the explicit result".
-// Pi: packages/ai/src/api/anthropic-messages.ts:421 (push)
+// Pi: packages/ai/src/api/example-messages.ts:421 (push)
 // Pi: packages/ai/src/api/bedrock-converse-stream.ts:955 (result)
 // Pi packages/ai/test/event-stream.test.ts:61 "drains buffered events after end and resolves the explicit result".
 func TestEventStreamDrainsBufferedEventsAfterEndWithResult(t *testing.T) {
@@ -128,7 +128,7 @@ func TestEventStreamDrainsBufferedEventsAfterEndWithResult(t *testing.T) {
 }
 
 // "wakes all waiting consumers when ended without a result"; Result then stays unresolved (upstream end() without an argument).
-// Pi: packages/ai/src/api/anthropic-messages.ts:886 (end)
+// Pi: packages/ai/src/api/example-messages.ts:886 (end)
 // Pi packages/ai/test/event-stream.test.ts:79 "wakes all waiting consumers when ended without a result"; Result then stays unresolved (upstream end() without an argument).
 func TestEventStreamEndWithoutResultWakesWaitersAndLeavesResultPending(t *testing.T) {
 	stream := newIntStream(func(int) bool { return false })

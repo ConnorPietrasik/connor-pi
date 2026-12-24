@@ -1,7 +1,7 @@
 package ai
 
 // The provider-construction helpers the wire tests share. They came out of the
-// provider matrix test, whose Anthropic cases went away with that provider; the
+// provider matrix test, whose Example cases went away with that provider; the
 // remaining APIs keep their rows.
 
 import (

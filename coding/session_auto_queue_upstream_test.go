@@ -42,7 +42,7 @@ func autoQueueSession(t *testing.T, smallKeep bool) *Session {
 	return s
 }
 func queueAssistant(s *Session, text string, input, output int, reason ai.StopReason, timestamp int64) *agent.AssistantMessage {
-	return &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: "anthropic-messages", Provider: s.Model().Provider.ID(), ModelID: s.Model().ID, Usage: &ai.Usage{Input: input, Output: output, TotalTokens: input + output}, StopReason: reason, Timestamp: timestamp}
+	return &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: "google-generative-ai", Provider: s.Model().Provider.ID(), ModelID: s.Model().ID, Usage: &ai.Usage{Input: input, Output: output, TotalTokens: input + output}, StopReason: reason, Timestamp: timestamp}
 }
 func queueUser(text string, timestamp int64) agent.AgentMessage {
 	return agent.AgentMessage{User: &agent.UserMessage{Role: "user", Content: ai.UserContentBlocks{ai.TextContent{Text: text}}, Timestamp: timestamp}}

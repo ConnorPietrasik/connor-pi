@@ -269,7 +269,7 @@ func TestExtension_RegisterAndReady(t *testing.T) {
 		Ready: &readyMsg{
 			Cwd:   "/tmp/test",
 			Width: 120,
-			State: json.RawMessage(`{"model":{"id":"claude-4-sonnet","provider":"anthropic"},"session":{"sessionName":"test-session"}}`),
+			State: json.RawMessage(`{"model":{"id":"claude-4-sonnet","provider":"example"},"session":{"sessionName":"test-session"}}`),
 		},
 	})
 

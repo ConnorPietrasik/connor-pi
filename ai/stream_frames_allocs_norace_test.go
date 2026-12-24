@@ -17,8 +17,8 @@ var streamFrameAllocCeilings = map[string]float64{
 	"openai-completions-toolcall": 19,
 	"openai-responses-text":       10,
 	"openai-codex-responses-text": 30,
-	"anthropic-text":              10,
-	"anthropic-toolcall":          20,
+	"example-text":              10,
+	"example-toolcall":          20,
 	"google-text":                 27,
 }
 

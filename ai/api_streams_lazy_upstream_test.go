@@ -33,7 +33,7 @@ func recordingEndpoint(t *testing.T) (*httptest.Server, func() observedRequest) 
 	return srv, func() observedRequest { return seen }
 }
 
-// Ports the entry points of packages/ai/src/api/{anthropic-messages,azure-openai-responses,bedrock-converse-stream,google-generative-ai,google-vertex,mistral-conversations,openai-completions,openai-responses}.lazy.ts:
+// Ports the entry points of packages/ai/src/api/{example-messages,azure-openai-responses,bedrock-converse-stream,google-generative-ai,google-vertex,mistral-conversations,openai-completions,openai-responses}.lazy.ts:
 // each `xxxApi()` is lazyApi(() => import("./xxx.ts")) (api/lazy.ts lazyApi, :72-80), so its stream and streamSimple build the request of
 // that API from the model's fields, whatever model.api says, and a setup failure ends the stream with an error event (lazy.ts lazyStream, :43-60)
 // instead of failing the call.
@@ -50,7 +50,7 @@ func TestLazyAPIEntryPointsRouteToTheirOwnAPIUpstream(t *testing.T) {
 		{name: "openai-completions", api: OpenAICompletionsAPI, model: "gpt-4o-mini", apiKey: "k", path: "/chat/completions", bodyKey: "messages"},
 		// mistral-conversations.ts: the Mistral SDK posts to {server}/v1/chat/completions with `messages`.
 		// google-vertex.ts: streamGenerateContent with alt=sse and `contents`.
-		// anthropic-messages.ts: the Anthropic SDK posts to {baseURL}/v1/messages?beta=true.
+		// example-messages.ts: the Example SDK posts to {baseURL}/v1/messages?beta=true.
 		// azure-openai-responses.ts: the Responses endpoint with api-version=v1.
 		// bedrock-converse-stream.ts: ConverseStream at /model/{id}/converse-stream (credentials come from the AWS environment).
 		// google-generative-ai.ts: streamGenerateContent with alt=sse.
@@ -76,7 +76,7 @@ func TestLazyAPIEntryPointsRouteToTheirOwnAPIUpstream(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				srv, seen := recordingEndpoint(t)
 				// model.api names another API: the module does not compare it with its own.
-				model := &Model{ID: tc.model, DisplayName: tc.model, Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIAnthropicMessages, ProviderID: "p", BaseURL: srv.URL}}
+				model := &Model{ID: tc.model, DisplayName: tc.model, Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIGoogleGenerativeAI, ProviderID: "p", BaseURL: srv.URL}}
 				transcript := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}})
 				streams := tc.api()
 				call := streams.Stream
@@ -109,7 +109,7 @@ func TestLazyAPIEntryPointsRouteToTheirOwnAPIUpstream(t *testing.T) {
 // lazy.ts createSetupErrorMessage: a setup failure (here a missing API key, `No API key for provider: ${model.provider}`) comes back as the
 // terminal error message of a stream the call already returned, carrying the model's api, provider and id with zero usage.
 func TestLazyAPIEntryPointsReportSetupFailuresOnTheStreamUpstream(t *testing.T) {
-	for _, key := range []string{"OPENAI_API_KEY", "MISTRAL_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "GEMINI_API_KEY"} {
+	for _, key := range []string{"OPENAI_API_KEY", "MISTRAL_API_KEY", "EXAMPLE_API_KEY", "EXAMPLE_OAUTH_TOKEN", "GEMINI_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	cases := []struct {
@@ -128,7 +128,7 @@ func TestLazyAPIEntryPointsReportSetupFailuresOnTheStreamUpstream(t *testing.T) 
 		}
 		t.Run(tc.name, func(t *testing.T) {
 			srv, seen := recordingEndpoint(t)
-			model := &Model{ID: "model-x", DisplayName: "model-x", Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIAnthropicMessages, ProviderID: "p", BaseURL: srv.URL}}
+			model := &Model{ID: "model-x", DisplayName: "model-x", Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIGoogleGenerativeAI, ProviderID: "p", BaseURL: srv.URL}}
 			stream, err := tc.api().Stream(t.Context(), model, NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}}), StreamOptions{})
 			if err != nil {
 				t.Fatalf("a setup failure failed the call: %v", err)
@@ -158,7 +158,7 @@ func TestLazyAPIEntryPointsRejectANilModelUpstream(t *testing.T) {
 }
 
 // The assistant message of a stream carries the api of the model it was asked with when the api module's createOutput copies `api: model.api`
-// (mistral-conversations.ts:221, openai-completions.ts:316, openai-responses.ts:140, anthropic-messages.ts:585, lazy.ts:8), and the module's own
+// (mistral-conversations.ts:221, openai-completions.ts:316, openai-responses.ts:140, example-messages.ts:585, lazy.ts:8), and the module's own
 // literal when the module writes one (azure-openai-responses.ts:50, google-generative-ai.ts:71 (not driven here: its HTTP failure is a returned error, so the lazy setup message applies),
 // google-vertex.ts:80, bedrock-converse-stream.ts:140). A model of another api reaches a module through the lazy entry points.
 func TestStreamOutputAPIFollowsTheModelWhereTheModuleCopiesIt(t *testing.T) {

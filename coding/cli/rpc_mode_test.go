@@ -239,7 +239,7 @@ func TestRPCNewCommandsParse(t *testing.T) {
 
 // TestRPCSetModelFields verifies set_model field extraction.
 func TestRPCSetModelFields(t *testing.T) {
-	input := []byte(`{"type":"set_model","provider":"anthropic","modelId":"claude-3"}`)
+	input := []byte(`{"type":"set_model","provider":"example","modelId":"claude-3"}`)
 	env, err := parseRPCCommand(input)
 	if err != nil {
 		t.Fatal(err)
@@ -248,8 +248,8 @@ func TestRPCSetModelFields(t *testing.T) {
 	if err := json.Unmarshal(env.Raw, &cmd); err != nil {
 		t.Fatal(err)
 	}
-	if cmd.Provider != "anthropic" {
-		t.Errorf("provider = %q, want anthropic", cmd.Provider)
+	if cmd.Provider != "example" {
+		t.Errorf("provider = %q, want example", cmd.Provider)
 	}
 	if cmd.ModelID != "claude-3" {
 		t.Errorf("modelId = %q, want claude-3", cmd.ModelID)
@@ -818,7 +818,7 @@ func TestRPCSessionStateExpanded(t *testing.T) {
 	state := RPCSessionState{
 		SessionID:             "sess-x",
 		SessionName:           "my-session",
-		Model:                 &RPCModel{ID: "claude-3-5-sonnet", Provider: "anthropic"},
+		Model:                 &RPCModel{ID: "claude-3-5-sonnet", Provider: "example"},
 		ThinkingLevel:         "low",
 		IsStreaming:           false,
 		IsCompacting:          true,

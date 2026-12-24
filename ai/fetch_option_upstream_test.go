@@ -77,7 +77,7 @@ func TestFetchOptionUpstream(t *testing.T) {
 		googleSDKs bool
 	}{
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:63
-		{"passes fetch through streamSimple to the Anthropic SDK", []API{APIAnthropicMessages}, false},
+		{"passes fetch through streamSimple to the Example SDK", []API{APIGoogleGenerativeAI}, false},
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:73
 		// .upstream/v0.87.1/packages/ai/test/fetch-option.test.ts:103
 		// packages/ai/test/fetch-option.test.ts:124 (Pi f72f799a4: the Google adapters take a custom fetch; maxRetries 0 there, a 401 here is not retried)

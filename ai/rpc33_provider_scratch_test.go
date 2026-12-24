@@ -540,7 +540,7 @@ func TestProviderScratchThroughStream(t *testing.T) {
 
 func TestSharedBuilderDoesNotInventProviderScratch(t *testing.T) {
 	t.Parallel()
-	builder := newAssistantStreamBuilder(t.Context(), APIAnthropicMessages, "scratch-provider", "scratch-model")
+	builder := newAssistantStreamBuilder(t.Context(), APIGoogleGenerativeAI, "scratch-provider", "scratch-model")
 	builder.toolCallDelta(streamToolCallDelta{index: 0, id: "call", name: "read", argumentsDelta: `{"path":"x`})
 	assertScratchJSON(t, builder.partial.Content, `[{"type":"toolCall","id":"call","name":"read","arguments":{"path":"x"}}]`)
 	builder.done(StopReasonToolUse, nil, "")

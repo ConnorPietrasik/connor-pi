@@ -2166,7 +2166,7 @@ func TestIsRetryableError(t *testing.T) {
 		},
 		{
 			name: "overloaded error",
-			msg:  agent.AssistantMessage{StopReason: "error", ErrorMessage: "overloaded_error from Anthropic"},
+			msg:  agent.AssistantMessage{StopReason: "error", ErrorMessage: "overloaded_error from Example"},
 			want: true,
 		},
 		{

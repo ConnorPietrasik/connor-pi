@@ -22,7 +22,7 @@ func resolveCliModelOverOwnedModels(options ResolveCliModelOptions) ResolveCliMo
 // and ambiguous IDs, thinking suffixes, custom-model fallbacks, unknown names, case differences) resolves to a model deeply equal to the one
 // resolution over GetModels' built models returns, including the model its catalog backend streams.
 func TestResolveCliModelBuildingOnlyTheSelectedModelEqualsResolutionOverBuiltModels(t *testing.T) {
-	runtime := resolverRuntimeFixture(t, "anthropic", "openai")
+	runtime := resolverRuntimeFixture(t, "example", "openai")
 	cases := []ResolveCliModelOptions{
 		{CliModel: "openai/gpt-4o"},
 		{CliModel: "OpenAI/GPT-4o"},
@@ -31,12 +31,12 @@ func TestResolveCliModelBuildingOnlyTheSelectedModelEqualsResolutionOverBuiltMod
 		{CliModel: "gpt-4o"},
 		{CliModel: "sonnet"},
 		{CliModel: "sonnet:high"},
-		{CliModel: "anthropic/sonnet:low"},
+		{CliModel: "example/sonnet:low"},
 		{CliModel: "openai/gpt-4o:xhigh"},
 		{CliModel: "openai/not-a-model"},
 		{CliModel: "openai/not-a-model:high"},
 		{CliProvider: "openai", CliModel: "custom-id", CliThinking: "medium"},
-		{CliProvider: "anthropic", CliModel: "custom-id", CliThinking: "off"},
+		{CliProvider: "example", CliModel: "custom-id", CliThinking: "off"},
 		{CliProvider: "nope", CliModel: "gpt-4o"},
 		{CliModel: "nope/gpt-4o"},
 		{CliModel: "definitely-missing"},
@@ -56,12 +56,12 @@ func TestResolveCliModelBuildingOnlyTheSelectedModelEqualsResolutionOverBuiltMod
 	route := func(context.Context, ModelRouteRequest) (ModelRoute, error) {
 		return ModelRoute{}, errors.New("unrouted")
 	}
-	for _, definition := range []VirtualModelDefinition{{Provider: "anthropic", ID: "virtual-fast", Name: "Virtual Fast", Route: route}, {Provider: "router", ID: "auto", Name: "Auto", Route: route}} {
+	for _, definition := range []VirtualModelDefinition{{Provider: "example", ID: "virtual-fast", Name: "Virtual Fast", Route: route}, {Provider: "router", ID: "auto", Name: "Auto", Route: route}} {
 		if err := extended.RegisterVirtualModel(definition); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, ref := range []string{"custom-gateway/gw-small", "openai/proxy-only", "anthropic/virtual-fast", "router/auto"} {
+	for _, ref := range []string{"custom-gateway/gw-small", "openai/proxy-only", "example/virtual-fast", "router/auto"} {
 		if got := ResolveCliModel(ResolveCliModelOptions{CliModel: ref, ModelRuntime: extended}).Model; got == nil || got.ProviderMeta.ProviderID+"/"+got.ID != ref {
 			t.Fatalf("ResolveCliModel(%q) = %+v, want that model", ref, got)
 		}
@@ -71,7 +71,7 @@ func TestResolveCliModelBuildingOnlyTheSelectedModelEqualsResolutionOverBuiltMod
 		ResolveCliModelOptions{CliModel: "gw-large:high"},
 		ResolveCliModelOptions{CliModel: "openai/proxy-only"},
 		ResolveCliModelOptions{CliProvider: "custom-gateway", CliModel: "gw-unknown"},
-		ResolveCliModelOptions{CliModel: "anthropic/virtual-fast"},
+		ResolveCliModelOptions{CliModel: "example/virtual-fast"},
 		ResolveCliModelOptions{CliModel: "virtual"},
 		ResolveCliModelOptions{CliModel: "router/auto"},
 		ResolveCliModelOptions{CliModel: "auto"},

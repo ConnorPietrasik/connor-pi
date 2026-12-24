@@ -79,7 +79,7 @@ func TestExtensionSettingsJSONKeepsPiMemberOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(agentDir, "settings.json"), `{"theme":"dark","queueMode":"all","defaultProvider":"anthropic","compaction":{"reserveTokens":100,"enabled":false},"zzz":1,"aaa":{"y":1,"b":2}}`)
+	write(filepath.Join(agentDir, "settings.json"), `{"theme":"dark","queueMode":"all","defaultProvider":"example","compaction":{"reserveTokens":100,"enabled":false},"zzz":1,"aaa":{"y":1,"b":2}}`)
 	write(filepath.Join(ProjectConfigDir(cwd), "settings.json"), `{"aaa":{"c":3},"compaction":{"keepRecentTokens":5},"lastChangelogVersion":"1.0.0"}`)
 	sm := NewSettingsManager(cwd, agentDir)
 	keys := func(raw []byte, path ...string) []string {

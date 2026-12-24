@@ -22,8 +22,8 @@ func loginTestRuntime(t *testing.T, modelsJSON string) (*ModelRuntime, ai.Creden
 		}
 		modelsPath = new(&path)
 	}
-	t.Setenv("ANTHROPIC_API_KEY", "")
-	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
+	t.Setenv("EXAMPLE_API_KEY", "")
+	t.Setenv("EXAMPLE_OAUTH_TOKEN", "")
 	t.Setenv("LOGIN_TEST_API_KEY", "")
 	t.Setenv("PIG_CODING_AGENT_DIR", t.TempDir())
 	runtime, err := CreateModelRuntime(t.Context(), CreateModelRuntimeOptions{Credentials: credentials, ModelsPath: modelsPath})

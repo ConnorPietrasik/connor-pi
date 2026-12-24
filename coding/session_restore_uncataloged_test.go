@@ -76,7 +76,7 @@ func TestResumedSessionDoesNotBuildABlankModelForAnUncatalogedSavedModel(t *test
 		name, provider string
 		api            ai.API
 	}{
-		{"OAuth provider", "github-copilot", ai.APIAnthropicMessages},
+		{"OAuth provider", "github-copilot", ai.APIGoogleGenerativeAI},
 		{"API-key provider", "openai", ai.APIOpenAIResponses},
 		{"models.json custom base URL provider", "custom-proxy", ai.APIOpenAICompletions},
 	} {
@@ -136,7 +136,7 @@ func TestCreateAgentSessionReportsAnUncatalogedSavedModelForEveryProviderShape(t
 		name, provider string
 		api            ai.API
 	}{
-		{"OAuth provider", "github-copilot", ai.APIAnthropicMessages},
+		{"OAuth provider", "github-copilot", ai.APIGoogleGenerativeAI},
 		{"API-key provider", "openai", ai.APIOpenAIResponses},
 		{"models.json custom base URL provider", "custom-proxy", ai.APIOpenAICompletions},
 	} {

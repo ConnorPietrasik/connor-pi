@@ -136,7 +136,7 @@ func listingPersistedSession(t *testing.T, dir, cwd, label string) string {
 		t.Fatal(err)
 	}
 	message := mkAssistantMsg("reply to " + label)
-	message.Assistant.API, message.Assistant.Provider, message.Assistant.ModelID = "anthropic-messages", "anthropic", "test"
+	message.Assistant.API, message.Assistant.Provider, message.Assistant.ModelID = "google-generative-ai", "example", "test"
 	message.Assistant.Usage = &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}
 	message.Assistant.StopReason = ai.StopReasonStop
 	if _, err := s.AppendMessage(message); err != nil {

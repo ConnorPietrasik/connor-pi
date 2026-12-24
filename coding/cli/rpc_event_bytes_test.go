@@ -49,8 +49,8 @@ func TestRPCGetMessagesKeepsPiMemberOrder(t *testing.T) {
 	}
 }
 
-// One usage object goes to the session line and to RPC, so both write its members in one order. A provider's Anthropic usage gets
-// cacheWrite1h and reasoning after cost (anthropic-messages.ts:684, :851), while combineUsage builds them before totalTokens (usage-totals.ts:31-50);
+// One usage object goes to the session line and to RPC, so both write its members in one order. A provider's Example usage gets
+// cacheWrite1h and reasoning after cost (example-messages.ts:684, :851), while combineUsage builds them before totalTokens (usage-totals.ts:31-50);
 // the split-turn compaction result (compaction.ts:1033) and a tool result with nested calls (nested-tool-calls.ts:88) carry the combined one.
 func TestRPCUsageWritesTheMemberOrderOfItsValue(t *testing.T) {
 	const providerOrder = `{"input":1,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":3,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0},"cacheWrite1h":5,"reasoning":4}`

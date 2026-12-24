@@ -15,7 +15,7 @@ package agent
 //     thinking, drop empty thinking, and convert other cross-model thinking to
 //     plain text so a foreign reasoning signature never reaches a converter.
 //  4. (future) Normalize tool call IDs for providers that require short
-//     ^[a-zA-Z0-9_-]+ IDs (e.g. Anthropic). OpenAI accepts arbitrary IDs.
+//     ^[a-zA-Z0-9_-]+ IDs (e.g. a strict provider). OpenAI accepts arbitrary IDs.
 //  5. (future) Downgrade image blocks for non-vision models.
 //
 // pig routes several models through one provider (GitHub Copilot), so the

@@ -6,7 +6,7 @@ import (
 )
 
 // An empty signature is distinct from an omitted signature in upstream's ThinkingContent data contract.
-// upstream: packages/ai/src/types.ts:370-373; packages/ai/src/api/anthropic-messages.ts:645.
+// upstream: packages/ai/src/types.ts:370-373; packages/ai/src/api/example-messages.ts:645.
 func TestXiaomiThinkingSignatureJSONRoundTripUpstream(t *testing.T) {
 	for _, encoded := range []string{
 		`{"type":"thinking","thinking":"internal reasoning"}`,

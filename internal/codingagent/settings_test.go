@@ -1188,7 +1188,7 @@ func TestSettingsManager_Setters(t *testing.T) {
 		}
 	}
 
-	check("DefaultProvider", sm.SetDefaultProvider("anthropic"))
+	check("DefaultProvider", sm.SetDefaultProvider("example"))
 	check("DefaultModel", sm.SetDefaultModel("claude-4"))
 	check("Theme", sm.SetTheme("light"))
 	check("Transport", sm.SetTransport("websocket"))
@@ -1219,8 +1219,8 @@ func TestSettingsManager_Setters(t *testing.T) {
 
 	// Reload from disk and verify persistence.
 	sm2 := NewSettingsManager(cwd, dir)
-	if sm2.GetDefaultProvider() != "anthropic" {
-		t.Errorf("DefaultProvider = %q, want 'anthropic'", sm2.GetDefaultProvider())
+	if sm2.GetDefaultProvider() != "example" {
+		t.Errorf("DefaultProvider = %q, want 'example'", sm2.GetDefaultProvider())
 	}
 	if sm2.GetDefaultModel() != "claude-4" {
 		t.Errorf("DefaultModel = %q, want 'claude-4'", sm2.GetDefaultModel())

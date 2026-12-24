@@ -148,8 +148,8 @@ func TestProgramStatusReporterReportsTheMostRecentDialog(t *testing.T) {
 	h := newProgramStatusHarness(t, "")
 	h.send(agent.AgentStartEvent{})
 	h.reporter.SetBlocked("extension-selector", &BlockedStatus{Kind: tui.ProgramStatusKindPermission, Message: "Allow bash?"})
-	h.reporter.SetBlocked("login", &BlockedStatus{Kind: tui.ProgramStatusKindAuth, Message: "Log in to Anthropic"})
-	h.last(tui.ProgramStatus{State: tui.ProgramStateBlocked, Kind: tui.ProgramStatusKindAuth, Message: "Log in to Anthropic"})
+	h.reporter.SetBlocked("login", &BlockedStatus{Kind: tui.ProgramStatusKindAuth, Message: "Log in to Example"})
+	h.last(tui.ProgramStatus{State: tui.ProgramStateBlocked, Kind: tui.ProgramStatusKindAuth, Message: "Log in to Example"})
 
 	h.reporter.SetBlocked("login", nil)
 	h.send(assistantEnd(ai.StopReasonStop, ""), settledRun)

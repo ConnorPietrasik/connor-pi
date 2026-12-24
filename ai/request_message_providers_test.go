@@ -32,7 +32,7 @@ func messageCacheHistory(random *rand.Rand, shape streamFrameShape, turns int) [
 	var messages []Message
 	for turn := range turns {
 		id := fmt.Sprintf("call_%d_%d", turn, random.IntN(1000))
-		if shape.api == APIAnthropicMessages {
+		if shape.api == APIGoogleGenerativeAI {
 			id = "toolu_" + id
 		}
 		switch random.IntN(9) {
@@ -80,7 +80,7 @@ func TestProvidersSendTheSameBodyWithTheMessageCache(t *testing.T) {
 	defer func() { requestStrings = saved }()
 	tools := []ToolSchema{{Name: "write", Description: "writes <a> file", Parameters: map[string]any{"type": "object", "properties": map[string]any{"path": map[string]any{"type": "string"}}}}}
 	for _, shape := range streamFrameShapes {
-		if shape.name != "anthropic-text" && shape.name != "openai-completions-text" {
+		if shape.name != "example-text" && shape.name != "openai-completions-text" {
 			continue
 		}
 		for _, hooked := range []bool{false, true} {
@@ -99,7 +99,7 @@ func TestProvidersSendTheSameBodyWithTheMessageCache(t *testing.T) {
 					if hooked {
 						options.OnPayload = func(payload any, _ *Model) (any, error) { return payload, nil }
 					}
-					// A history with empty user text is a request Anthropic rejects (non-empty-content); the body is the thing compared, so the request is sent on purpose.
+					// A history with empty user text is a request Example rejects (non-empty-content); the body is the thing compared, so the request is sent on purpose.
 					stream, err := provider.Stream(invalidRequest(t), NormalizeContext(Context{SystemPrompt: "system <&>", Tools: tools, Messages: messages, Frozen: true}), options)
 					if err != nil {
 						t.Fatal(err)
@@ -162,7 +162,7 @@ func TestProvidersEncodeAMessageOfAResentHistoryOnce(t *testing.T) {
 	saved := requestStrings
 	defer func() { requestStrings = saved }()
 	for _, shape := range streamFrameShapes {
-		if shape.name != "anthropic-text" && shape.name != "openai-completions-text" {
+		if shape.name != "example-text" && shape.name != "openai-completions-text" {
 			continue
 		}
 		t.Run(shape.name, func(t *testing.T) {
@@ -175,7 +175,7 @@ func TestProvidersEncodeAMessageOfAResentHistoryOnce(t *testing.T) {
 			var messages []Message
 			for turn := range 30 {
 				id := fmt.Sprintf("call_%d", turn)
-				if shape.api == APIAnthropicMessages {
+				if shape.api == APIGoogleGenerativeAI {
 					id = "toolu_" + id
 				}
 				messages = append(messages,

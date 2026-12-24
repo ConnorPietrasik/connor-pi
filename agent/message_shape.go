@@ -32,7 +32,7 @@ type shapeMember struct {
 var (
 	userShape = []shapeMember{{"role", shapeString, false}, {"content", shapeUserContent, false}, {"timestamp", shapeInteger, false}}
 	// assistantShape and assistantErrorShape follow the two structs AgentMessage.MarshalJSON writes an assistant with: providerThinkingLevel
-	// after timestamp (anthropic-messages.ts:651), and the late members in Pi's creation order (responseId before responseModel, rawStopReason before errorMessage).
+	// after timestamp (the messages API:651), and the late members in Pi's creation order (responseId before responseModel, rawStopReason before errorMessage).
 	assistantShape = []shapeMember{
 		{"role", shapeString, false}, {"content", shapeAssistantContent, false}, {"api", shapeString, false},
 		{"provider", shapeString, false}, {"model", shapeString, false},

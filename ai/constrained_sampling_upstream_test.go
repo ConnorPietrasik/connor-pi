@@ -107,7 +107,7 @@ func TestConstrainedSamplingUnsupportedSchemasUpstream(t *testing.T) {
 }
 
 // .upstream/main packages/ai/test/constrained-sampling.test.ts (Pi 406e719a6bff, #12049) "keeps strict mode for enum-only schemas": OpenAI and
-// Anthropic strict mode accept an enum without a type, so a node with only an enum stays strict.
+// Example strict mode accept an enum without a type, so a node with only an enum stays strict.
 func TestConstrainedSamplingKeepsStrictForEnumOnlySchemasUpstream(t *testing.T) {
 	parameters := map[string]any{"type": "object", "required": []any{"level"}, "properties": map[string]any{"level": map[string]any{"enum": []any{"low", "high"}}}}
 	tool := sampleGrammarTool(&ConstrainedSamplingConfig{Type: "json_schema", Strict: "prefer"})

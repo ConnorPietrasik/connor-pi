@@ -81,7 +81,7 @@ func TestOverflowRequestTooLargeIdentifierBoundaries(t *testing.T) {
 	for _, msg := range []string{
 		"request_too_large",
 		`400 {"error":{"type":"request_too_large","message":"Request exceeds the maximum size"}}`,
-		"Anthropic error: REQUEST_TOO_LARGE",
+		"Example error: REQUEST_TOO_LARGE",
 		`413: {"code":"plugin_request_too_large","message":"request too large"}`,
 	} {
 		if !IsContextOverflow(AssistantMessage{Provider: "test", StopReason: StopReasonError, ErrorMessage: msg}, 0) {

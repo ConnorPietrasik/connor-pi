@@ -141,20 +141,20 @@ func TestInjectedCredentialStoreDoesNotOpenAuthPath(t *testing.T) {
 }
 
 func BenchmarkInjectedCredentialAvailability(b *testing.B) {
-	store := ai.NewInMemoryAuthStorage(map[string]ai.Credential{"anthropic": {Type: ai.CredentialAPIKey, Key: "benchmark-key"}})
+	store := ai.NewInMemoryAuthStorage(map[string]ai.Credential{"example": {Type: ai.CredentialAPIKey, Key: "benchmark-key"}})
 	runtime, err := CreateModelRuntime(b.Context(), CreateModelRuntimeOptions{Credentials: store, ModelsPath: new((*string)(nil))})
 	if err != nil {
 		b.Fatal(err)
 	}
 	b.Cleanup(runtime.Close)
-	available, err := runtime.GetAvailable(b.Context(), "anthropic")
+	available, err := runtime.GetAvailable(b.Context(), "example")
 	if err != nil || len(available) == 0 {
 		b.Fatalf("scoped availability: models=%d, err=%v", len(available), err)
 	}
 	entries := len(available)
 	b.Run("per-1000-entries", func(b *testing.B) {
 		benchalloc.Per1000Entries(b, entries, func() {
-			models, err := runtime.GetAvailable(b.Context(), "anthropic")
+			models, err := runtime.GetAvailable(b.Context(), "example")
 			if err != nil || len(models) != entries {
 				b.Fatalf("scoped availability: models=%d, err=%v", len(models), err)
 			}

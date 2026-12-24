@@ -15,7 +15,7 @@ func TestOpenAIMessageEncodesAsItsMarshalJSON(t *testing.T) {
 		{Role: "system", Content: "You are <helpful> & \u2028 fast"},
 		{Role: "user", Content: []oaiContentPart{{Type: "text", Text: new("hi \xed\xa0\xbd lone")}, {Type: "image_url", ImageURL: &struct {
 			URL string `json:"url"`
-		}{URL: "data:image/png;base64,AAAA"}}, {Type: "text", Text: new("cached"), CacheControl: &oaiCacheControl{Type: "ephemeral", TTL: "1h"}}}},
+		}{URL: "data:image/png;base64,AAAA"}}, {Type: "text", Text: new("cached")}}},
 		{Role: "assistant", Content: nil, ToolCalls: []oaiRequestToolCall{{ID: "call_1", Type: "function", Function: &oaiRequestToolCallFunction{Name: "read", Arguments: `{"path":"a<b>.go"}`}}}, ReasoningDetails: []json.RawMessage{json.RawMessage(`{ "type" : "reasoning.text", "text":"x" }`)}, ReasoningContent: &reasoning},
 		{Role: "tool", Content: "file \x00 body\n", ToolCallID: "call_1", ToolName: "read"},
 		{Role: "assistant", Content: "", Reasoning: "think", ReasoningText: "text"},

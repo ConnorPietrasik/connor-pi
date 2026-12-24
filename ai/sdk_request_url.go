@@ -22,7 +22,7 @@ func (e *fetchCredentialsError) Error() string {
 // errSDKConnection is the Stainless SDKs' APIConnectionError message, which they report for any fetch rejection, including the TypeError fetch throws for a URL with a username or password.
 var errSDKConnection = errors.New("Connection error.")
 
-// newSDKFetchRequest is newFetchRequest for the Stainless SDKs (openai, @anthropic-ai/sdk), whose client reports a fetch rejection as its connection error.
+// newSDKFetchRequest is newFetchRequest for the Stainless SDKs, whose client reports a fetch rejection as its connection error.
 func newSDKFetchRequest(ctx context.Context, method, href string, body io.Reader, customFetch bool) (*http.Request, error) {
 	request, err := newFetchRequest(ctx, method, href, body, customFetch)
 	if err != nil {
@@ -36,7 +36,7 @@ type sdkQueryParam struct {
 	name, value string
 }
 
-// sdkBuildURL is `client.buildURL(path)` of `@anthropic-ai/sdk` (0.129.0, client.mjs:386-400) for a client built with baseURL:
+// sdkBuildURL is `client.buildURL(path)` (0.129.0, client.mjs:386-400) for a client built with baseURL:
 // `new URL(baseURL + path)` with one slash dropped where both meet, then, when the URL carries a query, the pairs of
 // `Object.fromEntries(url.searchParams)` written back through qs. The error is the constructor's TypeError message.
 func sdkBuildURL(baseURL, path string) (string, error) {

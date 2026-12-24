@@ -16,7 +16,7 @@ func providerEventModel(selected *Model, api API, providerID, id string) *Model 
 }
 
 // outputAPI is the api of the assistant message a stream builds: the selected model's api, as every api module's createOutput and the lazy
-// setup error copy `api: model.api` (mistral-conversations.ts:221, openai-completions.ts:316, anthropic-messages.ts:585, lazy.ts:8). The
+// setup error copy `api: model.api` (mistral-conversations.ts:221, openai-completions.ts:316, lazy.ts:8). The
 // module's own api applies when no model was selected or the model names none.
 func outputAPI(selected *Model, module API) API {
 	if selected != nil && selected.ProviderMeta.API != "" {

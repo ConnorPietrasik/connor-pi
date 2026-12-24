@@ -34,7 +34,7 @@ func TestSerializeConversationUpstream(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/compaction-serialization.test.ts:47
 	t.Run("should not truncate assistant or user messages", func(t *testing.T) {
 		long := strings.Repeat("y", 5000)
-		got := SerializeConversation([]ai.Message{ai.UserMessage{Content: ai.UserText(long)}, ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: long}}, API: "anthropic", Provider: "anthropic", Model: "test", StopReason: ai.StopReasonStop}})
+		got := SerializeConversation([]ai.Message{ai.UserMessage{Content: ai.UserText(long)}, ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: long}}, API: "example", Provider: "example", Model: "test", StopReason: ai.StopReasonStop}})
 		if strings.Contains(got, "truncated") || !strings.Contains(got, long) {
 			t.Fatalf("conversation was truncated: %q", got)
 		}
@@ -50,7 +50,7 @@ func TestSerializeConversationUpstream(t *testing.T) {
 		}
 		got := SerializeConversation([]ai.Message{ai.AssistantMessage{
 			Content: []ai.AssistantContentBlock{ai.ThinkingContent{Thinking: "private reasoning", ThinkingSignature: "sig"}, ai.TextContent{Text: "visible reply"}, call},
-			API:     "anthropic", Provider: "anthropic", Model: "test", StopReason: ai.StopReasonToolUse,
+			API:     "example", Provider: "example", Model: "test", StopReason: ai.StopReasonToolUse,
 		}})
 		if want := "[Assistant]: visible reply\n\n[Assistant tool calls]: read(path=\"a.ts\")"; got != want {
 			t.Fatalf("SerializeConversation = %q, want %q", got, want)

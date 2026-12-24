@@ -113,7 +113,7 @@ func matchQuery(query, text []uint16) FuzzyMatch {
 	score := greedy.score
 
 	// The greedy alignment can scatter the query over an earlier, unrelated part of the text, e.g. "opus" in
-	// "openrouter openrouter/anthropic/claude-opus" takes o, p, u from "openrouter". Also score every contiguous
+	// "openrouter openrouter/example/claude-opus" takes o, p, u from "openrouter". Also score every contiguous
 	// occurrence and keep the best alignment.
 	for start := indexUnits(text, query, 0); start >= 0; start = indexUnits(text, query, start+1) {
 		run := newAlignmentScore()

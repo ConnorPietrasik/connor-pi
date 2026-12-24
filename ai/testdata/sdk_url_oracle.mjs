@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import path from "node:path";
 const sdk = path.join(import.meta.dirname, "sdk", "node_modules");
 const { GoogleGenAI } = await import(pathToFileURL(path.join(sdk, "@google", "genai", "dist", "node", "index.mjs")).href);
-const { default: Anthropic } = await import(pathToFileURL(path.join(sdk, "@anthropic-ai", "sdk", "index.mjs")).href);
+const { default: Example } = await import(pathToFileURL(path.join(sdk, "@example-ai", "sdk", "index.mjs")).href);
 const { default: OpenAI } = await import(pathToFileURL(path.join(sdk, "openai", "index.mjs")).href);
 let input = "";
 process.stdin.setEncoding("utf8");
@@ -39,8 +39,8 @@ const run = async ({ api, baseURL }) => {
 				await client.chat.completions.create({ model: "m", messages: [], modalities: ["image", "text"] });
 				break;
 			}
-			case "anthropic-messages": {
-				const client = new Anthropic({ apiKey: "k", baseURL, dangerouslyAllowBrowser: true, maxRetries: 0, fetch });
+			case "google-generative-ai": {
+				const client = new Example({ apiKey: "k", baseURL, dangerouslyAllowBrowser: true, maxRetries: 0, fetch });
 				const s = await client.beta.messages.create({ model: "m", max_tokens: 1, messages: [], stream: true });
 				for await (const _ of s) {}
 				break;

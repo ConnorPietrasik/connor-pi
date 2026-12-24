@@ -11,8 +11,8 @@ import (
 // Upstream asserts exact thinkingSignature === JSON.stringify(details) and replay payload equality.
 
 const rfReasoningDetail = `{"type":"reasoning.encrypted","id":"call_1","data":"encrypted-signature"}`
-const rfSignedText = `{"type":"reasoning.text","text":"I should call the read tool.","signature":"sha256:signed-text","id":"reasoning-text-1","format":"anthropic-claude-v1","index":0}`
-const rfSummary = `{"type":"reasoning.summary","summary":"Decided to inspect the requested file.","id":"reasoning-summary-1","format":"anthropic-claude-v1","index":1}`
+const rfSignedText = `{"type":"reasoning.text","text":"I should call the read tool.","signature":"sha256:signed-text","id":"reasoning-text-1","format":"example-claude-v1","index":0}`
+const rfSummary = `{"type":"reasoning.summary","summary":"Decided to inspect the requested file.","id":"reasoning-summary-1","format":"example-claude-v1","index":1}`
 const rfToolCallChunk = `data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"read","arguments":"{\"path\":\"README.md\"}"}}]},"finish_reason":null}]}` + "\n\n"
 
 func rfChunk(delta string, finish string) string {

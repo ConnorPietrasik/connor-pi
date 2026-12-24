@@ -75,7 +75,7 @@ func TestAuthLegacyMigration(t *testing.T) {
 	}
 
 	// The next write stores every entry in the current format.
-	if err := store.Set("anthropic", Credential{Type: CredentialAPIKey, Key: "sk-new"}); err != nil {
+	if err := store.Set("example", Credential{Type: CredentialAPIKey, Key: "sk-new"}); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 	raw, err := os.ReadFile(path)
@@ -199,7 +199,7 @@ func TestAuthGetProviderEnv(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if err := store.Set("anthropic", Credential{Type: CredentialAPIKey, Key: "sk-y"}); err != nil {
+	if err := store.Set("example", Credential{Type: CredentialAPIKey, Key: "sk-y"}); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
@@ -217,7 +217,7 @@ func TestAuthGetProviderEnv(t *testing.T) {
 		t.Error("GetProviderEnv must return a copy, not the stored map")
 	}
 	// cred without env → nil
-	if got, _ := store.GetProviderEnv("anthropic"); got != nil {
+	if got, _ := store.GetProviderEnv("example"); got != nil {
 		t.Errorf("provider without env should return nil, got %v", got)
 	}
 	// missing provider → nil

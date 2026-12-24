@@ -43,7 +43,7 @@ func accountEveryRecordAgain(s *Session, prices ModelPriceSource) sessionAccount
 // two unpriced ones, with compactions and cache-warming usage entries between them.
 func cacheMissSessionLines(rng *rand.Rand, n int) []string {
 	lines := []string{`{"type":"session","version":3,"id":"reprice","timestamp":"2026-01-01T00:00:00.000Z","cwd":"/tmp"}`}
-	models := [][2]string{{"anthropic", "claude-sonnet-4-5"}, {"custom", "model-a"}, {"custom", "model-b"}}
+	models := [][2]string{{"example", "claude-sonnet-4-5"}, {"custom", "model-a"}, {"custom", "model-b"}}
 	parent := "null"
 	prompt := 2_000
 	for i := range n {
@@ -71,7 +71,7 @@ func cacheMissSessionLines(rng *rand.Rand, n int) []string {
 			}
 			write = max(write, 0)
 			costIn, costRead, costWrite := float64(input)*rng.Float64()*1e-5, float64(read)*rng.Float64()*1e-6, float64(write)*rng.Float64()*1e-5
-			line = fmt.Sprintf(`{"type":"message","id":%q,"parentId":%s,"timestamp":%q,"message":{"role":"assistant","content":[],"api":"anthropic-messages","provider":%q,"model":%q,"usage":{"input":%d,"output":7,"cacheRead":%d,"cacheWrite":%d,"totalTokens":%d,"cost":{"input":%v,"output":0,"cacheRead":%v,"cacheWrite":%v,"total":0}},"stopReason":"stop","timestamp":%d}}`,
+			line = fmt.Sprintf(`{"type":"message","id":%q,"parentId":%s,"timestamp":%q,"message":{"role":"assistant","content":[],"api":"google-generative-ai","provider":%q,"model":%q,"usage":{"input":%d,"output":7,"cacheRead":%d,"cacheWrite":%d,"totalTokens":%d,"cost":{"input":%v,"output":0,"cacheRead":%v,"cacheWrite":%v,"total":0}},"stopReason":"stop","timestamp":%d}}`,
 				id, parent, stamp, m[0], m[1], input, read, write, input+read+write+7, costIn, costRead, costWrite, 1767225600000+int64(i)*1000)
 		}
 		lines = append(lines, line)
@@ -101,7 +101,7 @@ func TestRepricingCacheMissesMatchesAccountingEveryRecordAgain(t *testing.T) {
 		"nil":  nil,
 		"zero": func(string, string) float64 { return 0 },
 		"registry": func(provider, model string) float64 {
-			return map[string]float64{"anthropic/claude-sonnet-4-5": 0.31, "custom/model-a": 0.3, "custom/model-b": 0.5}[provider+"/"+model]
+			return map[string]float64{"example/claude-sonnet-4-5": 0.31, "custom/model-a": 0.3, "custom/model-b": 0.5}[provider+"/"+model]
 		},
 	}
 	for seed := range uint64(24) {

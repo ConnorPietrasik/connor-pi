@@ -99,7 +99,7 @@ func TestSettingsManagerGettersReadTheirKeysAndDefaultWhenAbsent(t *testing.T) {
 	  "images":{"autoResize":false,"blockImages":true},
 	  "modelThinkingLevels":{"a/b":"low","c/d":"high"},"doubleEscapeAction":"fork","treeFilterMode":"user-only",
 	  "thinkingBudgets":{"low":1234},"editorPaddingX":2,"autocompleteMaxVisible":9,"showHardwareCursor":true,
-	  "markdown":{"codeBlockIndent":"    "},"warnings":{"anthropicExtraUsage":false},"websocketConnectTimeoutMs":1500,
+	  "markdown":{"codeBlockIndent":"    "},"warnings":{"exampleExtraUsage":false},"websocketConnectTimeoutMs":1500,
 	  "compaction":{"reserveTokens":1111,"keepRecentTokens":2222},"branchSummary":{"reserveTokens":333,"skipPrompt":true},
 	  "retry":{"provider":{"timeoutMs":5,"maxRetries":2,"maxRetryDelayMs":7}}}`, false)
 	expectSetting(t, "LastChangelogVersion", set.GetLastChangelogVersion(), "1.2.3")

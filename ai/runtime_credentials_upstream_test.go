@@ -14,23 +14,23 @@ import (
 
 // .upstream/v0.87.1/packages/coding-agent/test/runtime-credentials.test.ts:7
 func TestRuntimeCredentialsOverridesMaskStoredWithoutPersistingUpstream(t *testing.T) {
-	storage := NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialAPIKey, Key: "stored-key"}})
+	storage := NewInMemoryAuthStorage(map[string]Credential{"example": {Type: CredentialAPIKey, Key: "stored-key"}})
 	credentials := NewRuntimeCredentials(storage)
-	credentials.SetRuntimeAPIKey("anthropic", "runtime-key")
+	credentials.SetRuntimeAPIKey("example", "runtime-key")
 	assertRuntimeCredential(t, credentials, "runtime-key")
 	assertRuntimeCredential(t, storage, "stored-key")
-	credentials.RemoveRuntimeAPIKey("anthropic")
+	credentials.RemoveRuntimeAPIKey("example")
 	assertRuntimeCredential(t, credentials, "stored-key")
 }
 
 // .upstream/v0.87.1/packages/coding-agent/test/runtime-credentials.test.ts:19
 func TestRuntimeCredentialsEnumerationMergesWithoutKeysUpstream(t *testing.T) {
-	storage := NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access"`), "refresh": json.RawMessage(`"refresh"`), "expires": json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))}}})
+	storage := NewInMemoryAuthStorage(map[string]Credential{"example": {Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access"`), "refresh": json.RawMessage(`"refresh"`), "expires": json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))}}})
 	credentials := NewRuntimeCredentials(storage)
-	credentials.SetRuntimeAPIKey("anthropic", "runtime-key")
+	credentials.SetRuntimeAPIKey("example", "runtime-key")
 	credentials.SetRuntimeAPIKey("openai", "other-runtime-key")
 	got, err := credentials.List(t.Context())
-	want := []CredentialInfo{{ProviderID: "anthropic", Type: CredentialAPIKey}, {ProviderID: "openai", Type: CredentialAPIKey}}
+	want := []CredentialInfo{{ProviderID: "example", Type: CredentialAPIKey}, {ProviderID: "openai", Type: CredentialAPIKey}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("list = %#v, %v", got, err)
 	}
@@ -65,16 +65,16 @@ func TestRuntimeCredentialsForwardsOperationSignalsUpstream(t *testing.T) {
 	credentials := NewRuntimeCredentials(storage)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	if _, err := credentials.Read(ctx, "anthropic"); err != nil {
+	if _, err := credentials.Read(ctx, "example"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := credentials.List(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := credentials.Modify(ctx, "anthropic", func(*Credential) (*Credential, error) { return nil, nil }); err != nil {
+	if _, err := credentials.Modify(ctx, "example", func(*Credential) (*Credential, error) { return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if err := credentials.Delete(ctx, "anthropic"); err != nil {
+	if err := credentials.Delete(ctx, "example"); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(storage.received, []context.Context{ctx, ctx, ctx, ctx}) {
@@ -85,10 +85,10 @@ func TestRuntimeCredentialsForwardsOperationSignalsUpstream(t *testing.T) {
 // .upstream/v0.87.1/packages/coding-agent/test/runtime-credentials.test.ts:70
 func TestRuntimeCredentialsKeepsOverrideWhenDeletionCancelledUpstream(t *testing.T) {
 	aborted := errors.New("cancelled")
-	storage := &runtimeCredentialStoreProbe{InMemoryAuthStorage: NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialAPIKey, Key: "stored-key"}}), deleteError: aborted}
+	storage := &runtimeCredentialStoreProbe{InMemoryAuthStorage: NewInMemoryAuthStorage(map[string]Credential{"example": {Type: CredentialAPIKey, Key: "stored-key"}}), deleteError: aborted}
 	credentials := NewRuntimeCredentials(storage)
-	credentials.SetRuntimeAPIKey("anthropic", "runtime-key")
-	if err := credentials.Delete(t.Context(), "anthropic"); err != aborted {
+	credentials.SetRuntimeAPIKey("example", "runtime-key")
+	if err := credentials.Delete(t.Context(), "example"); err != aborted {
 		t.Fatalf("delete = %v want original cancellation", err)
 	}
 	if len(storage.received) != 1 {
@@ -99,13 +99,13 @@ func TestRuntimeCredentialsKeepsOverrideWhenDeletionCancelledUpstream(t *testing
 
 // .upstream/v0.87.1/packages/coding-agent/test/runtime-credentials.test.ts:83
 func TestRuntimeCredentialsDeleteClearsOverrideAndStoredUpstream(t *testing.T) {
-	storage := NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialAPIKey, Key: "stored-key"}})
+	storage := NewInMemoryAuthStorage(map[string]Credential{"example": {Type: CredentialAPIKey, Key: "stored-key"}})
 	credentials := NewRuntimeCredentials(storage)
-	credentials.SetRuntimeAPIKey("anthropic", "runtime-key")
-	if err := credentials.Delete(t.Context(), "anthropic"); err != nil {
+	credentials.SetRuntimeAPIKey("example", "runtime-key")
+	if err := credentials.Delete(t.Context(), "example"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := credentials.Read(t.Context(), "anthropic")
+	got, err := credentials.Read(t.Context(), "example")
 	if got != nil || err != nil {
 		t.Fatalf("read = %#v, %v", got, err)
 	}
@@ -117,7 +117,7 @@ func TestRuntimeCredentialsDeleteClearsOverrideAndStoredUpstream(t *testing.T) {
 
 func assertRuntimeCredential(t *testing.T, store CredentialStore, key string) {
 	t.Helper()
-	got, err := store.Read(t.Context(), "anthropic")
+	got, err := store.Read(t.Context(), "example")
 	if err != nil || !reflect.DeepEqual(got, &Credential{Type: CredentialAPIKey, Key: key}) {
 		t.Fatalf("credential = %#v, %v", got, err)
 	}

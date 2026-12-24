@@ -1,6 +1,6 @@
 // Run Pi's private case-insensitive helpers (String.prototype.toLowerCase) over probes from stdin, cut from the sources:
-//   anthropic-messages.ts toClaudeCodeName/fromClaudeCodeName, opencode-headers.ts hasHeader, and the isDeepSeek expression of openai-completions.ts detectCompat.
-// usage: node lower_sites.mjs <anthropic-messages.ts> <opencode-headers.ts> <openai-completions.ts>
+//   example-messages.ts toClaudeCodeName/fromClaudeCodeName, opencode-headers.ts hasHeader, and the isDeepSeek expression of openai-completions.ts detectCompat.
+// usage: node lower_sites.mjs <example-messages.ts> <opencode-headers.ts> <openai-completions.ts>
 // {op: "toCC"|"fromCC"|"hasHeader"|"deepseek", name, names, provider}. Results: string or boolean.
 import { readFileSync } from "node:fs";
 import module from "node:module";
@@ -10,12 +10,12 @@ function must(source, pattern) {
 	if (!m) throw new Error(`${pattern} not found`);
 	return m[0];
 }
-const anthropic = read(process.argv[2]);
+const example = read(process.argv[2]);
 const ccSource = [
-	must(anthropic, /^const claudeCodeTools = \[[\s\S]*?\n\];\n/m),
-	must(anthropic, /^const ccToolLookup = .*\n/m),
-	must(anthropic, /^const toClaudeCodeName = .*\n/m),
-	must(anthropic, /^const fromClaudeCodeName = [\s\S]*?\n};\n/m),
+	must(example, /^const claudeCodeTools = \[[\s\S]*?\n\];\n/m),
+	must(example, /^const ccToolLookup = .*\n/m),
+	must(example, /^const toClaudeCodeName = .*\n/m),
+	must(example, /^const fromClaudeCodeName = [\s\S]*?\n};\n/m),
 ].join("\n");
 const opencodeSource = must(read(process.argv[3]), /^function hasHeader[\s\S]*?\n}\n/m);
 const completions = read(process.argv[4]);

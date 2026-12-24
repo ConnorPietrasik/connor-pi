@@ -35,25 +35,25 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 	// Pi :27.
 	t.Run("reads and resolves stored API-key credentials", func(t *testing.T) {
 		t.Setenv("TEST_AUTH_STORAGE_KEY", "environment-key")
-		store, _ := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"$TEST_AUTH_STORAGE_KEY"}}`)
-		authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "environment-key"})
+		store, _ := authReloadFile(t, `{"example":{"type":"api_key","key":"$TEST_AUTH_STORAGE_KEY"}}`)
+		authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: "environment-key"})
 	})
 	// Pi :40.
 	t.Run("resolves command-backed API-key credentials", func(t *testing.T) {
-		store, _ := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"!printf 'command-key'"}}`)
-		authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "command-key"})
+		store, _ := authReloadFile(t, `{"example":{"type":"api_key","key":"!printf 'command-key'"}}`)
+		authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: "command-key"})
 	})
 	// Pi :46.
 	t.Run("returns a legacy oauth entry unchanged", func(t *testing.T) {
 		credential := Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"access-token"`), "refresh": json.RawMessage(`"refresh-token"`), "expires": json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))}}
-		store := NewInMemoryAuthStorage(map[string]Credential{"anthropic": credential})
-		authReloadRead(t, store, "anthropic", &credential)
+		store := NewInMemoryAuthStorage(map[string]Credential{"example": credential})
+		authReloadRead(t, store, "example", &credential)
 	})
 	// Pi :57. An ambient value makes the scoped override independently distinguishing.
 	t.Run("credential-scoped env takes precedence and remains inspectable", func(t *testing.T) {
 		t.Setenv("SCOPED_KEY", "ambient")
-		store, _ := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"$SCOPED_KEY","env":{"SCOPED_KEY":"scoped-value","REGION":"test-region"}}}`)
-		authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "scoped-value", Env: map[string]string{"SCOPED_KEY": "scoped-value", "REGION": "test-region"}})
+		store, _ := authReloadFile(t, `{"example":{"type":"api_key","key":"$SCOPED_KEY","env":{"SCOPED_KEY":"scoped-value","REGION":"test-region"}}}`)
+		authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: "scoped-value", Env: map[string]string{"SCOPED_KEY": "scoped-value", "REGION": "test-region"}})
 	})
 	// Pi :142,148 use the same win32 exclusion for POSIX modes.
 	for _, existing := range []bool{false, true} {
@@ -68,7 +68,7 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "auth.json")
 			want := os.FileMode(0o600)
 			if existing {
-				authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"old"}}`)
+				authReloadWrite(t, path, `{"example":{"type":"api_key","key":"old"}}`)
 				if err := os.Chmod(path, 0o660); err != nil {
 					t.Fatal(err)
 				}
@@ -79,7 +79,7 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 				t.Fatal(err)
 			}
 			if existing {
-				if err := firstHalfAuthSet(t.Context(), store, "anthropic", "new"); err != nil {
+				if err := firstHalfAuthSet(t.Context(), store, "example", "new"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -94,22 +94,22 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 	}
 	// Pi :158.
 	t.Run("modify persists a credential while preserving unrelated external edits", func(t *testing.T) {
-		store, path := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"old"}}`)
-		authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"old"},"openai":{"type":"api_key","key":"external"}}`)
-		if err := firstHalfAuthSet(t.Context(), store, "anthropic", "new"); err != nil {
+		store, path := authReloadFile(t, `{"example":{"type":"api_key","key":"old"}}`)
+		authReloadWrite(t, path, `{"example":{"type":"api_key","key":"old"},"openai":{"type":"api_key","key":"external"}}`)
+		if err := firstHalfAuthSet(t.Context(), store, "example", "new"); err != nil {
 			t.Fatal(err)
 		}
-		firstHalfAuthDisk(t, path, `{"anthropic":{"type":"api_key","key":"new"},"openai":{"type":"api_key","key":"external"}}`)
+		firstHalfAuthDisk(t, path, `{"example":{"type":"api_key","key":"new"},"openai":{"type":"api_key","key":"external"}}`)
 	})
 	// Pi :174.
 	t.Run("modify with undefined leaves the current credential unchanged", func(t *testing.T) {
-		store, _ := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
-		got, err := store.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) { return nil, nil })
+		store, _ := authReloadFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
+		got, err := store.Modify(t.Context(), "example", func(*Credential) (*Credential, error) { return nil, nil })
 		want := &Credential{Type: CredentialAPIKey, Key: "stored"}
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("modify=%#v,%v want=%#v", got, err, want)
 		}
-		authReloadRead(t, store, "anthropic", want)
+		authReloadRead(t, store, "example", want)
 	})
 	// Pi :181.
 	t.Run("serializes concurrent modifications", func(t *testing.T) {
@@ -122,7 +122,7 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 		for _, item := range []struct {
 			store CredentialStore
 			id    string
-		}{{first, "anthropic"}, {second, "openai"}} {
+		}{{first, "example"}, {second, "openai"}} {
 			workers.Go(func() {
 				if err := firstHalfAuthSet(t.Context(), item.store, item.id, item.id+"-key"); err != nil {
 					t.Error(err)
@@ -130,13 +130,13 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 			})
 		}
 		workers.Wait()
-		firstHalfAuthDisk(t, path, `{"anthropic":{"type":"api_key","key":"anthropic-key"},"openai":{"type":"api_key","key":"openai-key"}}`)
+		firstHalfAuthDisk(t, path, `{"example":{"type":"api_key","key":"example-key"},"openai":{"type":"api_key","key":"openai-key"}}`)
 	})
 	// Pi :195.
 	t.Run("delete removes one credential while preserving others", func(t *testing.T) {
-		store, path := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"anthropic-key"},"openai":{"type":"api_key","key":"openai-key"}}`)
-		authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"anthropic-key"},"openai":{"type":"api_key","key":"openai-key"},"google":{"type":"api_key","key":"external-key"}}`)
-		if err := store.Delete(t.Context(), "anthropic"); err != nil {
+		store, path := authReloadFile(t, `{"example":{"type":"api_key","key":"example-key"},"openai":{"type":"api_key","key":"openai-key"}}`)
+		authReloadWrite(t, path, `{"example":{"type":"api_key","key":"example-key"},"openai":{"type":"api_key","key":"openai-key"},"google":{"type":"api_key","key":"external-key"}}`)
+		if err := store.Delete(t.Context(), "example"); err != nil {
 			t.Fatal(err)
 		}
 		got, err := store.List(t.Context())
@@ -144,19 +144,19 @@ func TestAuthStorageFirstHalfUpstream(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("list=%v,%v want=%v", got, err, want)
 		}
-		authReloadRead(t, store, "anthropic", nil)
+		authReloadRead(t, store, "example", nil)
 		authReloadRead(t, store, "openai", &Credential{Type: CredentialAPIKey, Key: "openai-key"})
 		authReloadRead(t, store, "google", &Credential{Type: CredentialAPIKey, Key: "external-key"})
 	})
 	// Pi :216.
 	t.Run("in-memory storage implements the same credential-store behavior", func(t *testing.T) {
-		store := NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialAPIKey, Key: "initial"}})
-		authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "initial"})
-		if err := firstHalfAuthSet(t.Context(), store, "anthropic", "updated"); err != nil {
+		store := NewInMemoryAuthStorage(map[string]Credential{"example": {Type: CredentialAPIKey, Key: "initial"}})
+		authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: "initial"})
+		if err := firstHalfAuthSet(t.Context(), store, "example", "updated"); err != nil {
 			t.Fatal(err)
 		}
-		authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "updated"})
-		if err := store.Delete(t.Context(), "anthropic"); err != nil {
+		authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: "updated"})
+		if err := store.Delete(t.Context(), "example"); err != nil {
 			t.Fatal(err)
 		}
 		got, err := store.List(t.Context())
@@ -174,18 +174,18 @@ func TestAuthStorageCommandBackedKeyRunsAgainAfterSaveUpstream(t *testing.T) {
 		t.Fatal(err)
 	}
 	cred := Credential{Type: CredentialAPIKey, Key: "!printenv " + name}
-	store, _ := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"!printenv `+name+`"}}`)
-	authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: ""})
+	store, _ := authReloadFile(t, `{"example":{"type":"api_key","key":"!printenv `+name+`"}}`)
+	authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: ""})
 	t.Setenv(name, "command-key")
 	// Still cached from the earlier failed run.
-	authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: ""})
+	authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: ""})
 	// Saving the same command-backed key clears its cache entry.
-	if _, err := store.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+	if _, err := store.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 		return &cred, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "command-key"})
+	authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: "command-key"})
 }
 
 // Regression test for L3: InMemoryAuthStorage.Modify must NOT clear the command cache on a no-op (fn returns nil).
@@ -196,21 +196,21 @@ func TestInMemoryAuthStorageModifyNoOpPreservesCommandCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	cred := Credential{Type: CredentialAPIKey, Key: "!printenv " + name}
-	store := NewInMemoryAuthStorage(map[string]Credential{"anthropic": cred})
-	authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: ""})
+	store := NewInMemoryAuthStorage(map[string]Credential{"example": cred})
+	authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: ""})
 	t.Setenv(name, "now-set")
 	// No-op Modify (returns nil) does not write and must preserve the cached failure.
-	if _, err := store.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+	if _, err := store.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 		return nil, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: ""})
+	authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: ""})
 	// Writing the credential clears the cache entry so the next Read re-runs the command.
-	if _, err := store.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+	if _, err := store.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 		return &cred, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	authReloadRead(t, store, "anthropic", &Credential{Type: CredentialAPIKey, Key: "now-set"})
+	authReloadRead(t, store, "example", &Credential{Type: CredentialAPIKey, Key: "now-set"})
 }

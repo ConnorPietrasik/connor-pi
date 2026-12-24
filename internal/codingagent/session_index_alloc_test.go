@@ -9,7 +9,7 @@ import (
 
 // decodeJSONString is what a failed json.Unmarshal into a string leaves: "" for anything that is not null or a string.
 func TestDecodeJSONStringMatchesTheDecoder(t *testing.T) {
-	for _, raw := range []string{``, `null`, `"anthropic-messages"`, `""`, `"a\nb"`, `"\u00e9"`, "\"\xff\"", `1`, `true`, `{}`, `[]`, ` "x"`} {
+	for _, raw := range []string{``, `null`, `"google-generative-ai"`, `""`, `"a\nb"`, `"\u00e9"`, "\"\xff\"", `1`, `true`, `{}`, `[]`, ` "x"`} {
 		var want string
 		wantOK := json.Unmarshal([]byte(raw), &want) == nil
 		got, gotOK := decodeJSONString([]byte(raw))

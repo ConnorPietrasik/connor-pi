@@ -13,7 +13,7 @@ import (
 
 // lazy.ts:83 (Pi f3a64af07, #8635): lazyStream reports a setup rejection, including assertChatModel's, with reason "aborted" under an aborted signal (model-runtime.ts passes options?.signal).
 func TestModelRuntimeNonChatRejectionIsAbortedUnderCancellation(t *testing.T) {
-	for _, provider := range []string{"openrouter", "anthropic"} {
+	for _, provider := range []string{"openrouter", "example"} {
 		t.Run(provider, func(t *testing.T) {
 			services, _ := nativeCompatServices(t, "", nil)
 			runtime := services.ModelRuntime()

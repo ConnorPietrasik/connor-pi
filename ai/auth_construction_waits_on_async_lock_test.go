@@ -12,7 +12,7 @@ import (
 // D651 part C. Pi's constructor reloads through the synchronous lock (auth-storage.ts:81-95 acquireLockSyncWithRetry: ten attempts 20 ms apart) and swallows the failure (constructor reload, auth-storage.ts), so a process that opens a credential store while an async refresh holds a fresh lock waits out the nine delays (180 ms) and then carries on with an empty store. Pi's refresher renews its lock only every 15 s, so after 10 s its first attempt takes the lock at once; pig's 5 s renewal keeps the lock fresh. The elapsed time has only a lower bound: the loop's own sleeps are the wait.
 func TestAuthStorageConstructionWaitsOnAFreshAsyncLockThenCarriesOn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "auth.json")
-	const stored = `{"anthropic":{"type":"api_key","key":"stored"}}`
+	const stored = `{"example":{"type":"api_key","key":"stored"}}`
 	if err := os.WriteFile(path, []byte(stored), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// Pi builds every request body with JSON.stringify (the OpenAI, Anthropic, Google and Mistral SDKs call it), which writes <, > and & literally. Go's json
+// Pi builds every request body with JSON.stringify (the OpenAI, Example, Google and Mistral SDKs call it), which writes <, > and & literally. Go's json
 // encoder writes \u003c, \u003e and \u0026 unless SetEscapeHTML(false) is set, so a message carrying markup (the compaction summary's <summary> tags, a
 // quoted file with generics) reached the provider with different bytes than Pi sends: equal as JSON, different on the wire.
 func TestProviderRequestBodiesWriteMarkupLiterally(t *testing.T) {

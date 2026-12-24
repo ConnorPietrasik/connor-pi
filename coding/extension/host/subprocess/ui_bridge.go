@@ -4862,7 +4862,7 @@ func orderSamplingParams(request map[string]any, raw json.RawMessage) {
 }
 
 // keepToolChoiceText replaces a toolChoice object with the JSON text the extension sent. Pi hands the caller's object to the provider, which
-// writes its members in the caller's order (anthropic-messages.ts:1587-1593), and a Go map has no order. A name or null stays as decoded.
+// writes its members in the caller's order (the messages API:1587-1593), and a Go map has no order. A name or null stays as decoded.
 func keepToolChoiceText(request map[string]any, raw json.RawMessage) {
 	if request != nil && orderedjson.IsObject(raw) {
 		request["toolChoice"] = raw

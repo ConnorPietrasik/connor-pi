@@ -122,7 +122,7 @@ func TestAssistantStreamBuilderDeliveredPartialAdvancesAfterResult(t *testing.T)
 // A producer outside the executor cannot be ordered against its consumer, so every nonterminal partial is its emission-time snapshot. Pi has no such producer; this keeps the observation deterministic (D82).
 func TestAssistantStreamBuilderUnmanagedProducerPublishesEmissionSnapshots(t *testing.T) {
 	for run := range 50 {
-		builder := newAssistantStreamBuilder(t.Context(), APIAnthropicMessages, "test", "model")
+		builder := newAssistantStreamBuilder(t.Context(), APIGoogleGenerativeAI, "test", "model")
 		produced := make(chan struct{})
 		go func() {
 			defer close(produced)

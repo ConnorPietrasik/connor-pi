@@ -16,7 +16,7 @@ func TestSetModelWithAStringBecomesSetModelNamed(t *testing.T) {
 	result, _ := planSource(t, `func pick() string { return "openai/gpt-5" }
 
 func handler(ctx sdk.Context, args string) error {
-	if _, err := ctx.SetModel("anthropic/claude-haiku-4-5"); err != nil {
+	if _, err := ctx.SetModel("example/claude-haiku-4-5"); err != nil {
 		return err
 	}
 	name := "openai/" + args
@@ -33,7 +33,7 @@ func handler(ctx sdk.Context, args string) error {
 	want := `func pick() string { return "openai/gpt-5" }
 
 func handler(ctx sdk.Context, args string) error {
-	if _, err := ctx.SetModelNamed("anthropic/claude-haiku-4-5"); err != nil {
+	if _, err := ctx.SetModelNamed("example/claude-haiku-4-5"); err != nil {
 		return err
 	}
 	name := "openai/" + args

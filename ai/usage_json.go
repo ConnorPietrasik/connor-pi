@@ -13,7 +13,7 @@ import (
 )
 
 // MarshalJSON emits the upstream Usage wire shape. A provider creates cacheWrite1h and reasoning on a usage object that already holds
-// totalTokens and cost (anthropic-messages.ts:684, :846-851, bedrock-converse-stream.ts:715), so JSON.stringify writes them last; usage
+// totalTokens and cost (the messages API:684, :846-851, bedrock-converse-stream.ts:715), so JSON.stringify writes them last; usage
 // built as one literal (usage-totals.ts combineUsage) holds them before totalTokens.
 func (usage Usage) MarshalJSON() ([]byte, error) {
 	var encoded []byte

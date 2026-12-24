@@ -363,10 +363,10 @@ func TestVirtualModelDeclarationRoutesThroughTheExtension(t *testing.T) {
 	host := newWireHost(t)
 	// The route names the physical model by provider and id; coding.ModelRuntime.ResolveModel resolves it (model-runtime.ts:1000-1009).
 	isPhysical := func(model *ai.Model) bool {
-		return model != nil && model.ProviderMeta.ProviderID == "anthropic" && model.ID == "physical"
+		return model != nil && model.ProviderMeta.ProviderID == "example" && model.ID == "physical"
 	}
 	w := newWireExt(t)
-	route := `{"model":{"provider":"anthropic","id":"physical"},"thinkingLevel":"high","state":{"n":2}}`
+	route := `{"model":{"provider":"example","id":"physical"},"thinkingLevel":"high","state":{"n":2}}`
 	w.respond = func(env *Envelope) *ResponsePayload {
 		if env.Request.Method != RequestVirtualModelRoute {
 			return nil
@@ -413,13 +413,13 @@ func TestVirtualModelDeclarationRoutesThroughTheExtension(t *testing.T) {
 		t.Fatalf("args = %+v", args)
 	}
 
-	// model-runtime.ts:1000-1009: the route goes back as the router returned it; the model runtime, not the router call, rejects a model that is not physical (`... routed to anthropic/missing, which is not a physical model.`), so the route names the model it was given.
-	route = `{"model":{"provider":"anthropic","id":"missing"},"thinkingLevel":"off"}`
+	// model-runtime.ts:1000-1009: the route goes back as the router returned it; the model runtime, not the router call, rejects a model that is not physical (`... routed to example/missing, which is not a physical model.`), so the route names the model it was given.
+	route = `{"model":{"provider":"example","id":"missing"},"thinkingLevel":"off"}`
 	unknown, err := def.Route(t.Context(), extension.ModelRouteRequest{Model: &ai.Model{ID: "auto"}, Reason: extension.ModelRouteReasonDirect})
-	if err != nil || unknown.Model == nil || unknown.Model.ProviderMeta.ProviderID != "anthropic" || unknown.Model.ID != "missing" {
+	if err != nil || unknown.Model == nil || unknown.Model.ProviderMeta.ProviderID != "example" || unknown.Model.ID != "missing" {
 		t.Fatalf("unknown physical model route = %+v, %v", unknown, err)
 	}
-	route = `{"model":{"provider":"anthropic","id":"physical"},"thinkingLevel":"off"}`
+	route = `{"model":{"provider":"example","id":"physical"},"thinkingLevel":"off"}`
 	got, err = def.Route(t.Context(), extension.ModelRouteRequest{Model: &ai.Model{ID: "auto"}, Reason: extension.ModelRouteReasonDirect})
 	if err != nil || got.State != nil {
 		t.Fatalf("route without state = %+v, %v", got, err)

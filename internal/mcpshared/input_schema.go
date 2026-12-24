@@ -21,7 +21,7 @@ func IsSchemaDataKeyword(key string) bool {
 	return false
 }
 
-// propertyNamePattern matches property names every provider accepts: Anthropic rejects a whole request with a tool schema that has another.
+// propertyNamePattern matches property names every provider accepts: Some providers reject a whole request with a tool schema that has another.
 var propertyNamePattern = lazyregexp.New(`^[a-zA-Z0-9_.-]{1,64}$`)
 
 // IsMcpInputSchemaDeclarable reports whether every property name in the input schema, at any depth, is one LLM tool APIs accept.

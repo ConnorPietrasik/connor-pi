@@ -32,8 +32,8 @@ func validatedRecordCorpus() []string {
 	return corpus
 }
 
-// anthropicParseJSONByValidate is anthropicParseJSON before it reported encoding/json's acceptance: jsonparse.Validate of the text, then of its repair.
-func anthropicParseJSONByValidate(data string) (string, error) {
+// jsParseJSONByValidate is jsParseJSON before it reported encoding/json's acceptance: jsonparse.Validate of the text, then of its repair.
+func jsParseJSONByValidate(data string) (string, error) {
 	err := jsonparse.Validate([]byte(data))
 	if err == nil {
 		return data, nil
@@ -48,17 +48,17 @@ func anthropicParseJSONByValidate(data string) (string, error) {
 	return repaired, nil
 }
 
-// anthropicParseJSON returns the text and error parseJsonWithRepair's port returned, and valid is json.Valid of that text: true only for text encoding/json accepts, which JSON.parse's acceptance does not imply (nesting past encoding/json's limit).
-func TestAnthropicParseJSONReportsEncodingJSONValidity(t *testing.T) {
+// jsParseJSON returns the text and error parseJsonWithRepair's port returned, and valid is json.Valid of that text: true only for text encoding/json accepts, which JSON.parse's acceptance does not imply (nesting past encoding/json's limit).
+func TestJSParseJSONReportsEncodingJSONValidity(t *testing.T) {
 	invalidAccepted := 0
 	for _, data := range validatedRecordCorpus() {
-		text, valid, err := anthropicParseJSON(data)
-		wantText, wantErr := anthropicParseJSONByValidate(data)
+		text, valid, err := jsParseJSON(data)
+		wantText, wantErr := jsParseJSONByValidate(data)
 		if text != wantText || (err == nil) != (wantErr == nil) || (err != nil && err.Error() != wantErr.Error()) {
-			t.Fatalf("anthropicParseJSON(%.80q) = %.80q, %v; want %.80q, %v", data, text, err, wantText, wantErr)
+			t.Fatalf("jsParseJSON(%.80q) = %.80q, %v; want %.80q, %v", data, text, err, wantText, wantErr)
 		}
 		if valid != (err == nil && json.Valid([]byte(text))) {
-			t.Fatalf("anthropicParseJSON(%.80q) valid = %v, json.Valid of %.80q = %v", data, valid, text, json.Valid([]byte(text)))
+			t.Fatalf("jsParseJSON(%.80q) valid = %v, json.Valid of %.80q = %v", data, valid, text, json.Valid([]byte(text)))
 		}
 		if err == nil && !valid {
 			invalidAccepted++

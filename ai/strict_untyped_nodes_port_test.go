@@ -71,7 +71,7 @@ func requestOfTool(t *testing.T, api strictWireAPI, tool ToolSchema) (map[string
 		w.WriteHeader(http.StatusBadRequest)
 	}))
 	defer server.Close()
-	model := &Model{ID: api.model, DisplayName: api.model, Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIAnthropicMessages, ProviderID: "p", BaseURL: server.URL, Compat: api.compat}}
+	model := &Model{ID: api.model, DisplayName: api.model, Input: []string{"text"}, ProviderMeta: ProviderMetadata{API: APIGoogleGenerativeAI, ProviderID: "p", BaseURL: server.URL, Compat: api.compat}}
 	transcript := NormalizeContext(Context{Messages: []Message{UserMessage{Content: UserText("hi")}}, Tools: []ToolSchema{tool}})
 	stream, err := api.api().Stream(t.Context(), model, transcript, StreamOptions{APIKey: api.apiKey, Transport: TransportSSE})
 	if err != nil {

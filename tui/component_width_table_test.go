@@ -79,10 +79,10 @@ func widthTableComponents() []widthTableComponent {
 		{"UserMessageSelectorEmpty", func() Component { return newUserMessageSelectorForTest(nil) }},
 		{"ModelSelectorComponent", func() Component {
 			items := []ModelSelectorItem{
-				{Provider: "anthropic", ID: "claude-model-with-a-very-long-identifier", Name: "Claude model with a very long display name"},
+				{Provider: "example", ID: "claude-model-with-a-very-long-identifier", Name: "Claude model with a very long display name"},
 				{Provider: "openai", ID: "gpt", Name: "GPT"},
 			}
-			m := NewStaticModelSelectorComponent("Select a model for this session", items, items, "anthropic/claude-model-with-a-very-long-identifier")
+			m := NewStaticModelSelectorComponent("Select a model for this session", items, items, "example/claude-model-with-a-very-long-identifier")
 			m.SetStatus(widthTableLong)
 			return m
 		}},
@@ -98,7 +98,7 @@ func widthTableComponents() []widthTableComponent {
 		{"ScopedModelsList", func() Component {
 			s := NewScopedModelsList(ScopedModelsConfig{
 				AllModels: []ModelItem{
-					{FullID: "anthropic/claude-model-with-a-very-long-identifier", Name: "Claude long", Provider: "anthropic"},
+					{FullID: "example/claude-model-with-a-very-long-identifier", Name: "Claude long", Provider: "example"},
 					{FullID: "openai/gpt", Name: "GPT", Provider: "openai"},
 				},
 				EnabledModelIDs: []string{"openai/gpt", "missing/model"},

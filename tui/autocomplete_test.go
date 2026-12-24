@@ -350,7 +350,7 @@ func TestFuzzyFilter_SortsBestFirst(t *testing.T) {
 }
 
 func TestFuzzyFilter_TokensAndedAcrossWords(t *testing.T) {
-	items := []string{"gpt-4o openai", "gpt-4o github-copilot", "claude anthropic"}
+	items := []string{"gpt-4o openai", "gpt-4o github-copilot", "claude example"}
 	got := FuzzyFilter(items, "gpt openai", func(s string) string { return s })
 	if len(got) != 1 {
 		t.Fatalf("expected 1 match for `gpt openai`, got %v", got)

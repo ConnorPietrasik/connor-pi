@@ -85,7 +85,7 @@ func wireContext(members string, messages ...string) json.RawMessage {
 func wirePoisoned(api, provider, model string) json.RawMessage {
 	const id = "toolu_01|fc_1/x+y=="
 	return wireContext(wireSystem+","+wireTools, wireUserGo,
-		wireAssistant("anthropic-messages", "anthropic", "claude-other", "toolUse", `{"type":"thinking","thinking":"plan","thinkingSignature":"EqQB"},{"type":"text","text":"I will read."},`+wireCall(id)),
+		wireAssistant("google-generative-ai", "example", "claude-other", "toolUse", `{"type":"thinking","thinking":"plan","thinkingSignature":"EqQB"},{"type":"text","text":"I will read."},`+wireCall(id)),
 		wireResult(id, wireText+","+wireImage, false),
 		wireAssistant(api, provider, model, "error", ``),
 		wireAssistant(api, provider, model, "aborted", `{"type":"text","text":"partial"},`+wireCall("call_9")),

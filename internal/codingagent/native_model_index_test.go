@@ -40,7 +40,7 @@ func testIndexModel(id string, api ai.API) *ai.Model {
 // The index answers every lookup as the scan does while models are replaced in place (changing their api) and appended, with duplicate
 // ids in the base list and with ids and apis no model has.
 func TestNativeModelIndexMatchesScanThroughReplacementsAndAppends(t *testing.T) {
-	apis := []ai.API{ai.APIOpenAICompletions, ai.APIAnthropicMessages, ai.APIOpenAIResponses, "custom-api"}
+	apis := []ai.API{ai.APIOpenAICompletions, ai.APIGoogleGenerativeAI, ai.APIOpenAIResponses, "custom-api"}
 	for seed := range int64(200) {
 		rng := rand.New(rand.NewSource(seed))
 		var base []*ai.Model

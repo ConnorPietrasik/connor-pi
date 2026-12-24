@@ -30,7 +30,7 @@ func (p *wireCapturingProviderLane) Stream(_ context.Context, transcript ai.Tran
 func (*wireCapturingProviderLane) Close() error { return nil }
 
 // transcriptToolFlowErrorLane returns "" when the transcript satisfies the rule
-// every provider enforces (Anthropic Messages: "unexpected tool_use_id in
+// every provider enforces (Example Messages: "unexpected tool_use_id in
 // tool_result blocks ... must have a corresponding tool_use block in the
 // previous message"): the tool results directly after an assistant message
 // answer each of its tool calls exactly once, and no tool result appears

@@ -480,7 +480,7 @@ func (f registryPortOperations) Exec(ctx context.Context, command, cwd string, o
 
 type registryPortProvider struct{ fakeProvider }
 
-func (registryPortProvider) ID() string { return "anthropic" }
+func (registryPortProvider) ID() string { return "example" }
 
 func TestAgentSessionDynamicToolsPort(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/agent-session-dynamic-tools.test.ts:29
@@ -519,7 +519,7 @@ func TestAgentSessionDynamicToolsPort(t *testing.T) {
 				}
 			}
 		}
-		for key, want := range map[string]string{"PI_SESSION_ID": session.ID(), "PI_SESSION_FILE": session.Path(), "PI_PROVIDER": "anthropic", "PI_MODEL": model.ID, "PI_REASONING_LEVEL": string(session.ThinkingLevel())} {
+		for key, want := range map[string]string{"PI_SESSION_ID": session.ID(), "PI_SESSION_FILE": session.Path(), "PI_PROVIDER": "example", "PI_MODEL": model.ID, "PI_REASONING_LEVEL": string(session.ThinkingLevel())} {
 			if !slices.Contains(exposed, key+"="+want) {
 				t.Fatalf("missing %s=%s from exposed session metadata", key, want)
 			}

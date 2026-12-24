@@ -15,7 +15,7 @@ func cacheStatsAssistant(input, read, write int, cost ai.UsageCost, model string
 	if model == "" {
 		model = "test-model"
 	}
-	return &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{}, API: ai.APIAnthropicMessages, Provider: "test", ModelID: model, Usage: &ai.Usage{Input: input, Output: 10, CacheRead: read, CacheWrite: write, Cost: cost}, StopReason: ai.StopReasonStop, Timestamp: timestamp}
+	return &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{}, API: ai.APIGoogleGenerativeAI, Provider: "test", ModelID: model, Usage: &ai.Usage{Input: input, Output: 10, CacheRead: read, CacheWrite: write, Cost: cost}, StopReason: ai.StopReasonStop, Timestamp: timestamp}
 }
 func cacheStatsSession(t *testing.T, entries ...any) *Session {
 	t.Helper()

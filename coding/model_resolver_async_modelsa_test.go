@@ -10,7 +10,7 @@ import (
 
 // model-resolver.ts:409-422 awaits modelRuntime.getAvailable(undefined, {signal}): the facade passes the caller's context through, and its rejection is the facade's rejection.
 func TestResolveModelScopeCancelledContextRejectsAsyncModelsA(t *testing.T) {
-	runtime := resolverRuntimeFixture(t, "anthropic")
+	runtime := resolverRuntimeFixture(t, "example")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	result, err := ResolveModelScopeWithDiagnostics(ctx, []string{"sonnet"}, runtime)

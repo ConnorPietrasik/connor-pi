@@ -99,9 +99,6 @@ type OpenAICompat struct {
 	// - "zai": zai-specific thinking format
 	// - "qwen": QwenThinkingType with content_type: "thinking"
 	ThinkingFormat string `json:"thinkingFormat,omitempty"`
-	// CacheControlFormat selects cache markers on the first instruction's last text part, last tool definition, and last user/assistant/tool text part.
-	// Values: "" (none), "anthropic".
-	CacheControlFormat         string                            `json:"cacheControlFormat,omitempty"`
 	SendSessionAffinityHeaders *bool                             `json:"sendSessionAffinityHeaders,omitempty"`
 	SupportsStrictMode         *bool                             `json:"supportsStrictMode,omitempty"`
 	ChatTemplateKwargs         map[string]ChatTemplateKwargValue `json:"chatTemplateKwargs,omitempty"`
@@ -111,18 +108,15 @@ type OpenAICompat struct {
 	SupportsLongCacheRetention      *bool                 `json:"supportsLongCacheRetention,omitempty"`
 	SendSessionIdHeader             *bool                 `json:"sendSessionIdHeader,omitempty"`
 	SupportsEagerToolInputStreaming *bool                 `json:"supportsEagerToolInputStreaming,omitempty"`
-	SupportsCacheControlOnTools     *bool                 `json:"supportsCacheControlOnTools,omitempty"`
 	// ForceAdaptiveThinking forces adaptive thinking (type: "adaptive"
-	// + output_config.effort) regardless of model ID. Built-in models
-	// set this in generated metadata. Custom Anthropic-compatible
-	// providers can set it for any model requiring adaptive format.
+	// + output_config.effort) regardless of model ID. Custom providers
+	// can set it for any model requiring adaptive format.
 	ForceAdaptiveThinking *bool `json:"forceAdaptiveThinking,omitempty"`
 	// AllowEmptySignature preserves thinking blocks with empty signatures
-	// instead of converting them to text. For Anthropic-compatible
-	// providers that return empty thinking signatures.
+	// instead of converting them to text. For providers that return empty thinking signatures.
 	AllowEmptySignature *bool `json:"allowEmptySignature,omitempty"`
 	// SupportsTemperature indicates whether the model accepts temperature.
-	// Claude Opus 4.7+ rejects non-default temperature values.
+	// Some models reject non-default temperature values.
 	SupportsTemperature *bool `json:"supportsTemperature,omitempty"`
 	ZaiToolStream       *bool `json:"zaiToolStream,omitempty"`
 	// DeferredToolsMode selects provider-specific deferred-tool
@@ -142,8 +136,7 @@ type OpenAICompat struct {
 	SupportsToolSearch      *bool `json:"supportsToolSearch,omitempty"`
 	SupportsMaxOutputTokens *bool `json:"supportsMaxOutputTokens,omitempty"`
 	// SupportsToolReferences indicates the provider supports deferred tools
-	// loaded by tool_reference blocks in tool results (Anthropic Messages).
-	// Default: true for first-party Anthropic except Haiku / pre-Claude-4.5.
+	// loaded by tool_reference blocks in tool results.
 	// ChatTemplateArgs are provider-specific vLLM/Baseten chat-template values.
 	ChatTemplateArgs            map[string]any `json:"chatTemplateArgs,omitempty"`
 	SupportsThinkingTokenBudget *bool          `json:"supportsThinkingTokenBudget,omitempty"`
@@ -154,9 +147,6 @@ type OpenAICompat struct {
 	SupportsMidConvoSystemMessages *bool                    `json:"supportsMidConvoSystemMessages,omitempty"`
 	SupportsMidConvoToolAdditions  *bool                    `json:"supportsMidConvoToolAdditions,omitempty"`
 	SupportsMidConvoToolChanges    *bool                    `json:"supportsMidConvoToolChanges,omitempty"`
-	// SupportsMessageThreads reports whether the endpoint supports Anthropic message threads. Unset, it is true for a baseUrl on api.anthropic.com and false otherwise.
-	SupportsMessageThreads *bool                           `json:"supportsMessageThreads,omitempty"`
-	AllowedFallbackModels  []AnthropicAllowedFallbackModel `json:"allowedFallbackModels,omitempty"`
 	// Extra holds the members PiG does not model, as written. Pi's compat schemas allow additional properties and a compat object keeps
 	// them (model-config.ts getProvider, provider-composer.ts mergeCompat), so a custom API can read its own compat settings.
 	Extra map[string]json.RawMessage `json:"-"`
@@ -265,11 +255,6 @@ func (p *openAIProvider) maxTokensField() string {
 	return p.compat().MaxTokensField
 }
 
-// cacheControlFormat returns the cache control format ("anthropic" or "").
-func (p *openAIProvider) cacheControlFormat() string {
-	return p.compat().CacheControlFormat
-}
-
 // toolAnchors says which of a conversation's system messages carry their own tool changes in place: those from index from on. The zero
 // value anchors none. It is a value, not a function, so a request build allocates no closure for it.
 type toolAnchors struct {
@@ -373,13 +358,6 @@ func (message oaiMessage) wire() any {
 	return wire(message)
 }
 
-// oaiCacheControl mirrors Anthropic's cache_control annotation.
-type oaiCacheControl struct {
-	Type string `json:"type"` // "ephemeral"
-	TTL  string `json:"ttl,omitempty"`
-}
-
-// oaiContentPart writes cache_control last: addCacheControlToMessage creates it after the text part's members (openai-completions.ts:1165-1186).
 type oaiContentPart struct {
 	Type string `json:"type"`
 	// Text is a pointer so a text part whose sanitized text is empty keeps its "text":"" member, as Pi writes it; an image part has none.
@@ -387,7 +365,6 @@ type oaiContentPart struct {
 	ImageURL *struct {
 		URL string `json:"url"`
 	} `json:"image_url,omitempty"`
-	CacheControl *oaiCacheControl `json:"cache_control,omitempty"`
 }
 
 // oaiRequestToolCall is a tool call in a request assistant message. Unlike the
@@ -432,12 +409,10 @@ type oaiToolCall struct {
 	Index *int `json:"index"`
 }
 
-// oaiTool writes cache_control last: applyAnthropicCacheControl assigns it to the tool convertTools built (openai-completions.ts:1125-1135).
 type oaiTool struct {
-	Type         string           `json:"type"` // "function" | "custom"
-	Function     *oaiToolFunction `json:"function,omitempty"`
-	Custom       *oaiCustomTool   `json:"custom,omitempty"`
-	CacheControl *oaiCacheControl `json:"cache_control,omitempty"`
+	Type     string           `json:"type"` // "function" | "custom"
+	Function *oaiToolFunction `json:"function,omitempty"`
+	Custom   *oaiCustomTool   `json:"custom,omitempty"`
 }
 
 type oaiToolFunction struct {
@@ -520,7 +495,7 @@ type oaiRequest struct {
 	Temperature         *float64 `json:"temperature,omitempty"`
 	// Tools is a pointer so the request can express the three states upstream
 	// separates (openai-completions.ts:855-863): a populated array, an explicit
-	// empty array required by Anthropic-via-proxy backends once the conversation
+	// empty array required by some proxy backends once the conversation
 	// carries tool history, and the omitted field. A plain slice with omitempty
 	// cannot represent the empty-but-present case.
 	Tools      *[]oaiTool `json:"tools,omitempty"`
@@ -1282,7 +1257,7 @@ func normalizeCompletionsToolCallID(id, providerID string) string {
 
 // hasToolHistory reports whether the transcript, before the provider's message transformation drops error and aborted turns, already references
 // tools via a tool result or an assistant tool call. Mirrors upstream openai-completions.ts
-// hasToolHistory: some OpenAI-compatible proxies (Anthropic via LiteLLM) require
+// hasToolHistory: some OpenAI-compatible proxies require
 // the tools param to be present, even empty, once the history references tools.
 func hasToolHistory(transcript TranscriptContext) bool {
 	for i := range transcript.Len() {
@@ -1303,7 +1278,7 @@ func hasToolHistory(transcript TranscriptContext) bool {
 // resolveRequestTools returns the value for the request `tools` field, mirroring
 // upstream openai-completions.ts:729-737: the converted tools when any are
 // present, an explicit empty array when the conversation has tool history so
-// Anthropic-via-proxy backends accept the request, otherwise nil so the field is
+// proxy backends accept the request, otherwise nil so the field is
 // omitted (some compatible backends reject `tools: []` outright).
 func (p *openAIProvider) resolveRequestTools(transcript TranscriptContext, tools []ToolSchema) (*[]oaiTool, error) {
 	if len(tools) > 0 {
@@ -1739,10 +1714,6 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 			IncludeUsage bool `json:"include_usage"`
 		}{IncludeUsage: true}
 	}
-	if cc := p.getCompatCacheControl(opts); cc != nil {
-		applyAnthropicCacheControl(req.Messages, req.Tools, cc)
-	}
-
 	payload := any(req)
 	// Last so model and request sampling parameters override named request fields (openai-completions.ts:1004-1007).
 	if keys, samplingParams := resolveSamplingParamsInOrder(p.samplingModel(opts.IsReasoning), completionsSamplingLevel(opts), opts.SamplingParams, opts.SamplingParamsOrder); samplingParams != nil {

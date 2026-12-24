@@ -48,10 +48,10 @@ func TestBuildSessionProjectionFollowsTheLeafBranch(t *testing.T) {
 		thinking string
 		model    *SessionContextModel
 	}{
-		{"default leaf is the last entry", LastLeaf(), []string{"1", "2", "5", "t2", "m1", "6"}, []string{"hello", "hi", "right question", "right answer"}, "low", &SessionContextModel{Provider: "anthropic", ModelID: "claude-test"}},
-		{"explicit leaf selects its branch", str("4"), []string{"1", "2", "3", "t1", "4"}, []string{"hello", "hi", "left question", "left answer"}, "high", &SessionContextModel{Provider: "anthropic", ModelID: "claude-test"}},
+		{"default leaf is the last entry", LastLeaf(), []string{"1", "2", "5", "t2", "m1", "6"}, []string{"hello", "hi", "right question", "right answer"}, "low", &SessionContextModel{Provider: "example", ModelID: "claude-test"}},
+		{"explicit leaf selects its branch", str("4"), []string{"1", "2", "3", "t1", "4"}, []string{"hello", "hi", "left question", "left answer"}, "high", &SessionContextModel{Provider: "example", ModelID: "claude-test"}},
 		{"model change is the branch model", str("m1"), []string{"1", "2", "5", "t2", "m1"}, []string{"hello", "hi", "right question"}, "low", &SessionContextModel{Provider: "openai", ModelID: "gpt-4"}},
-		{"unknown leaf falls back to the last entry", str("missing"), []string{"1", "2", "5", "t2", "m1", "6"}, []string{"hello", "hi", "right question", "right answer"}, "low", &SessionContextModel{Provider: "anthropic", ModelID: "claude-test"}},
+		{"unknown leaf falls back to the last entry", str("missing"), []string{"1", "2", "5", "t2", "m1", "6"}, []string{"hello", "hi", "right question", "right answer"}, "low", &SessionContextModel{Provider: "example", ModelID: "claude-test"}},
 		{"nil leaf is an empty branch", nil, []string{}, []string{}, "off", nil},
 	} {
 		t.Run(row.name, func(t *testing.T) {

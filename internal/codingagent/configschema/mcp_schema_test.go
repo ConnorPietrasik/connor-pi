@@ -42,7 +42,7 @@ func TestMcpSchemaValidatesDocumentsAndOverrideFields(t *testing.T) {
 	validDocs := []string{
 		`{}`,
 		`{"$schema":"https://pi.dev/schemas/mcp.schema.json","mcpServers":{"filesystem":{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","."]},"docs":{"url":"https://example.com/mcp","headers":{"Authorization":"Bearer ${DOCS_TOKEN}"},"exposure":"deferred","toolExposure":{"search":"direct","delete_*":"hidden"}},"internal-tools":{"enabled":false}},"autoEnableCodemode":false}`,
-		`{"mcpServers":{"s":{"type":"streamable-http","url":"https://example.com/mcp","auth":{"provider":"anthropic"}}}}`,
+		`{"mcpServers":{"s":{"type":"streamable-http","url":"https://example.com/mcp","auth":{"provider":"example"}}}}`,
 	}
 	for _, doc := range validDocs {
 		if errs, err := schema.Errors([]byte(doc)); err != nil || len(errs) != 0 {

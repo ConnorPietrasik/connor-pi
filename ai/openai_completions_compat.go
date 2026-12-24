@@ -28,7 +28,6 @@ func defaultOpenAICompletionsCompat() OpenAICompat {
 		SupportsOpenAIGrammarTools:     new(false),
 		SupportsMidConvoSystemMessages: new(false),
 		SupportsMidConvoToolAdditions:  new(false),
-		CacheControlFormat:             "",
 		SendSessionAffinityHeaders:     new(false),
 		SessionAffinityFormat:          SessionAffinityOpenAI,
 		SupportsLongCacheRetention:     new(true),

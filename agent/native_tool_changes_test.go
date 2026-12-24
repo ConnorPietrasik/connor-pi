@@ -58,9 +58,9 @@ func nativeToolChangeNames(value any, path ...string) []string {
 	return names
 }
 
-// nativeToolChangeTool describes the tool of an Anthropic tool_addition or
+// nativeToolChangeTool describes the tool of an Example tool_addition or
 // tool_removal block as "<type>:<name>": a tool_reference names the tool, and
-// a tool_definition carries it by value (Pi 1.0.1 anthropic-messages.ts:1351).
+// a tool_definition carries it by value (Pi 1.0.1 example-messages.ts:1351).
 func nativeToolChangeTool(block map[string]any) string {
 	tool, _ := block["tool"].(map[string]any)
 	kind, _ := tool["type"].(string)
@@ -77,7 +77,7 @@ func nativeToolChangeTool(block map[string]any) string {
 // request carries it in the provider's native form instead of a folded prompt.
 func TestAgentToolLoadoutChangesUseNativeProviderToolChanges(t *testing.T) {
 	t.Setenv("PI_CACHE_RETENTION", "short")
-	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
+	t.Setenv("EXAMPLE_AUTH_TOKEN", "")
 	for _, tc := range []struct {
 		name     string
 		reply    string
@@ -173,16 +173,16 @@ func nativeToolChangePoisonedHistory() []AgentMessage {
 		{System: &ai.SystemMessage{Content: ai.SystemText(""), ToolsAdded: []ai.ToolSchema{{Name: "read", Parameters: map[string]any{"type": "object"}}}, Timestamp: 1}},
 		{ToolResult: &ToolResultMessage{Role: RoleToolResult, ToolCallID: "call_a|fc_a", ToolName: "bash", Content: []ai.ToolResultMessageContent{ai.TextContent{Text: "ok"}}}},
 		{Assistant: &AssistantMessage{
-			Role: "assistant", API: ai.APIAnthropicMessages, Provider: "anthropic", ModelID: "custom", StopReason: ai.StopReasonError, ErrorMessage: "overloaded",
+			Role: "assistant", API: ai.APIGoogleGenerativeAI, Provider: "example", ModelID: "custom", StopReason: ai.StopReasonError, ErrorMessage: "overloaded",
 			Content: []ai.AssistantContentBlock{ai.ToolCall{ID: "toolu_err", Name: "bash", Arguments: ai.JsonObject{}}},
 		}},
 		{Assistant: &AssistantMessage{
-			Role: "assistant", API: ai.APIAnthropicMessages, Provider: "anthropic", ModelID: "custom", StopReason: ai.StopReasonAborted,
+			Role: "assistant", API: ai.APIGoogleGenerativeAI, Provider: "example", ModelID: "custom", StopReason: ai.StopReasonAborted,
 			Content: []ai.AssistantContentBlock{ai.TextContent{Text: "partial answer"}},
 		}},
 		{User: &UserMessage{Role: RoleUser, Content: ai.UserContentBlocks{ai.TextContent{Text: "continue"}}}},
 		{Assistant: &AssistantMessage{
-			Role: "assistant", API: ai.APIAnthropicMessages, Provider: "anthropic", ModelID: "custom", StopReason: ai.StopReasonToolUse,
+			Role: "assistant", API: ai.APIGoogleGenerativeAI, Provider: "example", ModelID: "custom", StopReason: ai.StopReasonToolUse,
 			Content: []ai.AssistantContentBlock{ai.TextContent{Text: ""}, ai.ToolCall{ID: "toolu_1", Name: "read", Arguments: ai.JsonObject{"path": "a"}}},
 		}},
 		{User: &UserMessage{Role: RoleUser, Content: ai.UserContentBlocks{ai.TextContent{Text: "next"}}}},
@@ -191,7 +191,7 @@ func nativeToolChangePoisonedHistory() []AgentMessage {
 
 func TestNativeToolChangesPoisonedPersistedHistoryRequests(t *testing.T) {
 	t.Setenv("PI_CACHE_RETENTION", "short")
-	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
+	t.Setenv("EXAMPLE_AUTH_TOKEN", "")
 	for _, tc := range []struct {
 		name     string
 		api      ai.API

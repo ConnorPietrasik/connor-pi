@@ -49,7 +49,7 @@ func calculateUsageCost(rates ModelCost, usage *Usage) UsageCost {
 		}
 	}
 
-	// Anthropic charges 2x base input for 1h cache writes.
+	// Some providers charge 2x base input for 1h cache writes.
 	longWrite := 0
 	if usage.CacheWrite1h != nil {
 		longWrite = *usage.CacheWrite1h

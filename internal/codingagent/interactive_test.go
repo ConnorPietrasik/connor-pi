@@ -134,10 +134,10 @@ func TestPersistScopedModelIDsUpdatesSettings(t *testing.T) {
 	})
 	m.statusLine = NewFooterComponent(m.opts.Model, "", nil)
 
-	m.persistScopedModelIDs([]string{"openai/gpt-4o", "anthropic/claude-sonnet"})
+	m.persistScopedModelIDs([]string{"openai/gpt-4o", "example/claude-sonnet"})
 
 	got := m.opts.SettingsManager.GetEnabledModels()
-	want := []string{"openai/gpt-4o", "anthropic/claude-sonnet"}
+	want := []string{"openai/gpt-4o", "example/claude-sonnet"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("enabled models = %v, want %v", got, want)
 	}

@@ -29,10 +29,10 @@ func TestSessionEnvironmentMirrorsUpstream(t *testing.T) {
 	t.Setenv("PI_MODEL", "parent-model")
 	t.Setenv("PI_SESSION_FILE", "/parent/session.jsonl")
 	t.Setenv("KEEP_ME", "1")
-	ctx := agent.WithToolEnvironment(context.Background(), agent.ToolEnvironment{SessionID: "s1", Provider: "anthropic", Model: "claude-x", ThinkingLevel: "high"})
+	ctx := agent.WithToolEnvironment(context.Background(), agent.ToolEnvironment{SessionID: "s1", Provider: "example", Model: "claude-x", ThinkingLevel: "high"})
 
 	env := sessionEnvironment(ctx, true, "")
-	for name, want := range map[string]string{"PI_SESSION_ID": "s1", "PI_PROVIDER": "anthropic", "PI_MODEL": "claude-x", "PI_REASONING_LEVEL": "high", "KEEP_ME": "1"} {
+	for name, want := range map[string]string{"PI_SESSION_ID": "s1", "PI_PROVIDER": "example", "PI_MODEL": "claude-x", "PI_REASONING_LEVEL": "high", "KEEP_ME": "1"} {
 		if got, _ := lookup(env, name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}

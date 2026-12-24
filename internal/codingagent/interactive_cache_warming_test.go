@@ -49,7 +49,7 @@ func cacheWarmingTestMode(t *testing.T, session *Session, notices bool) *Interac
 // on, adds a dim transcript line.
 func TestEntryAppendedRendersCacheWarmingUsage(t *testing.T) {
 	session := NewSession("warm", t.TempDir())
-	entry, err := session.AppendUsage("cache_warm", "anthropic", "claude-opus-4-6", ai.Usage{
+	entry, err := session.AppendUsage("cache_warm", "example", "claude-opus-4-6", ai.Usage{
 		CacheRead: 100_000, Output: 1, Cost: ai.UsageCost{Total: 0.050025},
 	}, "")
 	if err != nil {
@@ -115,10 +115,10 @@ func TestConsecutiveCacheWarmsShareOneLine(t *testing.T) {
 // they happened, as upstream renderSessionEntries does.
 func TestRebuildRendersPersistedCacheWarmingUsage(t *testing.T) {
 	session := NewSession("warm-rebuild", t.TempDir())
-	if _, err := session.AppendUsage("cache_warm", "anthropic", "claude-opus-4-6", ai.Usage{Cost: ai.UsageCost{Total: 0.01}}, "extension override"); err != nil {
+	if _, err := session.AppendUsage("cache_warm", "example", "claude-opus-4-6", ai.Usage{Cost: ai.UsageCost{Total: 0.01}}, "extension override"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := session.AppendUsage("custom_operation", "anthropic", "claude-opus-4-6", ai.Usage{Cost: ai.UsageCost{Total: 0.02}}, ""); err != nil {
+	if _, err := session.AppendUsage("custom_operation", "example", "claude-opus-4-6", ai.Usage{Cost: ai.UsageCost{Total: 0.02}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	mode := cacheWarmingTestMode(t, session, true)

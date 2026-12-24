@@ -416,7 +416,7 @@ func TestSessionFileCreationUpstream(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.AppendModelChange("anthropic", "claude-sonnet-4-5"); err != nil {
+		if _, err := s.AppendModelChange("example", "claude-sonnet-4-5"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.AppendThinkingLevelChange("off"); err != nil {
@@ -434,7 +434,7 @@ func TestSessionFileCreationUpstream(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.AppendModelChange("anthropic", "claude-sonnet-4-5"); err != nil {
+		if _, err := s.AppendModelChange("example", "claude-sonnet-4-5"); err != nil {
 			t.Fatal(err)
 		}
 		upstreamSessionUser(t, s, "first question")
@@ -524,7 +524,7 @@ func TestSessionFileCreationUpstream(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		modelChangeID, err := s.AppendModelChange("anthropic", "claude-sonnet-4-5")
+		modelChangeID, err := s.AppendModelChange("example", "claude-sonnet-4-5")
 		if err != nil {
 			t.Fatal(err)
 		}

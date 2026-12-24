@@ -117,7 +117,7 @@ func (s *stringSplice) encode(payload any, marshal func(any) ([]byte, error)) ([
 // spliceEncoding is the options encode writes a payload under: the marshalers of the splice they were made for, which read what the request has put in it
 // (its cache, nonce and list of encodings) when they run, and the type cache the encoder fills as it meets each type of the payload. A splice kept for the next request
 // keeps them, so that request does not make them again, and a payload of another type, or one that takes the message cache where the last did not (or the reverse),
-// makes them again. The encoder makes a closure and a cache entry for each type it meets under options it has not seen: about 37 allocations of an anthropic request
+// makes them again. The encoder makes a closure and a cache entry for each type it meets under options it has not seen: about 37 allocations of a request
 // and 39 of a completions request, and the entries are nodes of a hash trie with a seed of its own, so how many nodes a request allocated varied from request to request.
 // pig additive (D112): Pi's JSON.stringify keeps nothing between calls.
 type spliceEncoding struct {

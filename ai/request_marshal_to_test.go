@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The request encoder writes Anthropic content blocks and tools, Responses tools and the Responses body through MarshalJSONTo when the
+// The request encoder writes Example content blocks and tools, Responses tools and the Responses body through MarshalJSONTo when the
 // json/v2 experiment is on; each must write what its MarshalJSON writes, under encoding/json's own options and inside an enclosing
 // value, and the request body (marshalRequestBody) must be JSON.stringify of that.
 func TestRequestTypesEncodeAsTheirMarshalJSON(t *testing.T) {

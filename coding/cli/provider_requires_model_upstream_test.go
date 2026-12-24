@@ -19,7 +19,7 @@ func TestCLIProviderRequiresModelUpstream(t *testing.T) {
 		args   []string
 		stderr string
 	}{
-		{"built-in provider without a message", []string{"--provider", "anthropic", "-p"}, "Error: --provider requires --model (for example: --provider anthropic --model <pattern>)\n" + noModelsWarningCut},
+		{"built-in provider without a message", []string{"--provider", "example", "-p"}, "Error: --provider requires --model (for example: --provider example --model <pattern>)\n" + noModelsWarningCut},
 		{"built-in provider with a message", []string{"--provider", "openai", "-p", "hi"}, "Error: --provider requires --model (for example: --provider openai --model <pattern>)\n" + noModelsWarningCut},
 		{"unknown provider", []string{"--provider", "my-proxy", "-p", "hi"}, "Error: --provider requires --model (for example: --provider my-proxy --model <pattern>)\n" + noModelsWarningCut},
 	} {

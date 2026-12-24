@@ -54,7 +54,7 @@ func borrowCanaryModels(t *testing.T) []*GeneratedModel {
 	for i := range GeneratedModels {
 		model := &GeneratedModels[i]
 		switch model.API {
-		case APIAnthropicMessages, APIOpenAICompletions, APIOpenAIResponses, APIGoogleGenerativeAI, APIPiMessages:
+		case APIGoogleGenerativeAI, APIOpenAICompletions, APIOpenAIResponses, APIPiMessages:
 		default:
 			continue
 		}

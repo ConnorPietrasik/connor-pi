@@ -19,11 +19,11 @@ func TestResponseIDUpstream(t *testing.T) {
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:67
 		{"OpenAI Responses Provider/should expose responseId", "openai", "gpt-5-mini", APIOpenAIResponses},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:75
-		{"Anthropic Provider/should expose responseId", "anthropic", "claude-sonnet-4-5", APIAnthropicMessages},
+		{"Example Provider/should expose responseId", "example", "claude-sonnet-4-5", APIGoogleGenerativeAI},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:99
 		{"GitHub Copilot Provider/OpenAI path should expose responseId", "github-copilot", "gpt-5.3-codex", APIOpenAIResponses},
 		// .upstream/v0.87.1/packages/ai/test/responseid.test.ts:104
-		{"GitHub Copilot Provider/Anthropic path should expose responseId", "github-copilot", "claude-sonnet-4.6", APIAnthropicMessages},
+		{"GitHub Copilot Provider/Example path should expose responseId", "github-copilot", "claude-sonnet-4.6", APIGoogleGenerativeAI},
 	} {
 		if !BuiltAPI(tc.api) {
 			// A build with this API's pig_strip tag has no provider for the row.

@@ -255,7 +255,7 @@ func TestProvidersSendTheSameBodyForEveryLargeStringOfARequest(t *testing.T) {
 	models := map[string][3]string{
 		"openai-completions": {string(APIOpenAICompletions), "openai", "gpt-bench"},
 		"openai-responses":   {string(APIOpenAIResponses), "openai", "gpt-bench"},
-		"anthropic":          {string(APIAnthropicMessages), "anthropic", "claude-bench"},
+		"example":          {string(APIGoogleGenerativeAI), "example", "claude-bench"},
 		"google":             {string(APIGoogleGenerativeAI), "google", "gemini-2.5-flash"},
 	}
 	tools := []ToolSchema{{Name: "write", Description: large(), Parameters: map[string]any{"type": "object", "properties": map[string]any{"path": map[string]any{"type": "string", "description": large()}}}}}

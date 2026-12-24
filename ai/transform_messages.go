@@ -24,7 +24,7 @@ type SplitErrorToolResult struct {
 }
 
 // SplitErrorToolResultImages splits the images out of an error tool result, for APIs that reject images in error
-// results (Anthropic, and Claude on Bedrock). Send Content as the tool result and the caption and images after all tool
+// results (some providers). Send Content as the tool result and the caption and images after all tool
 // results of the turn, in the same user message. It returns nil for a result that needs no split (Pi #10794,
 // transform-messages.ts splitErrorToolResultImages).
 func SplitErrorToolResultImages(message ToolResultMessage) *SplitErrorToolResult {

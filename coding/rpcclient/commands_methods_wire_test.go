@@ -41,7 +41,7 @@ func TestRpcClientCommandMethodsSendTheirUpstreamCommandBodies(t *testing.T) {
 		{"newSession", func(c *RpcClient) { _, _ = c.NewSession(nil) }, `{"type":"new_session","id":"req_1"}`},
 		{"newSession with parent", func(c *RpcClient) { _, _ = c.NewSession(str("/p.jsonl")) }, `{"type":"new_session","parentSession":"/p.jsonl","id":"req_1"}`},
 		{"getState", func(c *RpcClient) { _, _ = c.GetState() }, `{"type":"get_state","id":"req_1"}`},
-		{"setModel", func(c *RpcClient) { _, _ = c.SetModel("anthropic", "claude") }, `{"type":"set_model","provider":"anthropic","modelId":"claude","id":"req_1"}`},
+		{"setModel", func(c *RpcClient) { _, _ = c.SetModel("example", "claude") }, `{"type":"set_model","provider":"example","modelId":"claude","id":"req_1"}`},
 		{"cycleModel", func(c *RpcClient) { _, _ = c.CycleModel() }, `{"type":"cycle_model","id":"req_1"}`},
 		{"getAvailableModels", func(c *RpcClient) { _, _ = c.GetAvailableModels() }, `{"type":"get_available_models","id":"req_1"}`},
 		{"setThinkingLevel", func(c *RpcClient) { _ = c.SetThinkingLevel("high") }, `{"type":"set_thinking_level","level":"high","id":"req_1"}`},

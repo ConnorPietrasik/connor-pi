@@ -26,7 +26,7 @@ try {
   for (const scenario of JSON.parse(input)) {
     const cwd = join(dir, String(n++));
     mkdirSync(cwd);
-    const modelRuntime = await ModelRuntime.create({ credentials: AuthStorage.inMemory({ anthropic: { type: "api_key", key: "k1" }, openai: { type: "api_key", key: "k2" } }), modelsStore: new InMemoryModelsStore(), modelsPath: null, allowModelNetwork: false });
+    const modelRuntime = await ModelRuntime.create({ credentials: AuthStorage.inMemory({ example: { type: "api_key", key: "k1" }, openai: { type: "api_key", key: "k2" } }), modelsStore: new InMemoryModelsStore(), modelsPath: null, allowModelNetwork: false });
     const find = (r) => { const [p, ...rest] = r.split("/"); return modelRuntime.getModel(p, rest.join("/")); };
     const settingsManager = SettingsManager.create(cwd, cwd);
     if (scenario.enabled) settingsManager.setEnabledModels(scenario.enabled);

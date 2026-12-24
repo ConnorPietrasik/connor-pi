@@ -12,26 +12,26 @@ import (
 
 func diagnosticAssistant() agent.AgentMessage {
 	message := assistantMsg("", ai.TextContent{Text: "survived"}).Assistant
-	message.API, message.Provider, message.ModelID = "anthropic-messages", "anthropic", "claude-fable-5-1"
+	message.API, message.Provider, message.ModelID = "google-generative-ai", "example", "claude-fable-5-1"
 	message.Timestamp = 1
 	message.Usage = &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}
 	var transformations []any
 	for _, index := range []int{2, 5, 8} {
 		transformations = append(transformations, map[string]any{"type": "thinking_dropped", "path": fmt.Sprintf("messages.%d.content.0", index), "reason": "prefix_binding_mismatch"})
 	}
-	message.Diagnostics = []ai.AssistantMessageDiagnostic{{Type: "anthropic_input_transformations", Timestamp: 1, Details: map[string]any{"transformations": transformations}}}
+	message.Diagnostics = []ai.AssistantMessageDiagnostic{{Type: "thinking_input_transformations", Timestamp: 1, Details: map[string]any{"transformations": transformations}}}
 	return agent.AgentMessage{Assistant: message}
 }
 
 func TestAssistantDiagnosticsUpstreamCases(t *testing.T) {
 	// .upstream/v0.87.1/packages/coding-agent/test/interactive-mode-assistant-diagnostics.test.ts:63
-	t.Run("shows Anthropic thinking drops when cache miss notices are enabled", func(t *testing.T) {
+	t.Run("shows Example thinking drops when cache miss notices are enabled", func(t *testing.T) {
 		for _, enabled := range []bool{true, false} {
 			m := &InteractiveMode{chatContainer: tui.NewContainer()}
 			m.opts.Settings.Notices = &NoticeSettings{ReasoningDrops: enabled, reasoningDropsSet: true}
 			m.maybeShowThinkingDropNotice(diagnosticAssistant().Assistant)
 			if enabled {
-				if got := stripANSITest(strings.Join(m.chatContainer.Render(120), "\n")); !strings.Contains(got, "Anthropic dropped 3 thinking blocks: prefix_binding_mismatch (details in session)") {
+				if got := stripANSITest(strings.Join(m.chatContainer.Render(120), "\n")); !strings.Contains(got, "The provider dropped 3 thinking blocks: prefix_binding_mismatch (details in session)") {
 					t.Fatalf("notice = %q", got)
 				}
 			} else if m.chatContainer.ChildCount() != 0 {
@@ -40,7 +40,7 @@ func TestAssistantDiagnosticsUpstreamCases(t *testing.T) {
 		}
 	})
 	// .upstream/v0.87.1/packages/coding-agent/test/interactive-mode-assistant-diagnostics.test.ts:83
-	t.Run("does not repeat unchanged Anthropic thinking drops", func(t *testing.T) {
+	t.Run("does not repeat unchanged Example thinking drops", func(t *testing.T) {
 		m := resumeThinkingMode(t, false, diagnosticAssistant())
 		m.opts.Settings.Notices = &NoticeSettings{ReasoningDrops: true, reasoningDropsSet: true}
 		m.renderSessionEntries()
@@ -77,7 +77,7 @@ func TestCountDroppedThinkingBlocksIgnoresOtherDiagnosticShapes(t *testing.T) {
 
 func BenchmarkThinkingDropNoticeUnchanged(b *testing.B) {
 	message := diagnosticAssistant().Assistant
-	m := &InteractiveMode{opts: InteractiveModeOptions{Settings: Settings{Notices: &NoticeSettings{ReasoningDrops: true, reasoningDropsSet: true}}}, previousDroppedReasoning: droppedReasoningState{diagnostic: reasoningDropDiagnostics["anthropic_input_transformations"], count: 3}}
+	m := &InteractiveMode{opts: InteractiveModeOptions{Settings: Settings{Notices: &NoticeSettings{ReasoningDrops: true, reasoningDropsSet: true}}}, previousDroppedReasoning: droppedReasoningState{diagnostic: reasoningDropDiagnostics["thinking_input_transformations"], count: 3}}
 	b.ReportAllocs()
 	for b.Loop() {
 		m.maybeShowThinkingDropNotice(message)

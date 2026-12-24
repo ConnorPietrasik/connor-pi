@@ -7,7 +7,7 @@ import (
 )
 
 // An extension's toolChoice object is the caller's own object: Pi hands it to the provider, which writes its members in the order the
-// extension built them (anthropic-messages.ts:1587-1593). The bridge hands on the JSON text the extension sent; a name stays a string.
+// extension built them (example-messages.ts:1587-1593). The bridge hands on the JSON text the extension sent; a name stays a string.
 func TestModelStreamRequestKeepsToolChoiceText(t *testing.T) {
 	for _, sent := range []string{`{"type":"tool","name":"read"}`, `{"name":"read","type":"tool"}`} {
 		request, err := decodeModelStreamRequest(json.RawMessage(`{"messages":[],"toolChoice":` + sent + `}`))

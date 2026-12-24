@@ -9,7 +9,7 @@ import (
 	"sync"
 )
 
-// strictToolLimitErrorMessages are the messages Claude rejects a request with, on the Anthropic API, when its strict
+// strictToolLimitErrorMessages are the messages a strict-tools provider rejects a request with when its strict
 // tools exceed its limits. Observed limits: 20 strict tools, and 16 optional or union-typed parameters across all strict tools.
 // Mirrors upstream STRICT_TOOL_LIMIT_ERROR_MESSAGES.
 var strictToolLimitErrorMessages = []string{
@@ -28,17 +28,17 @@ func isStrictToolLimitErrorMessage(message string) bool {
 // upstream: packages/ai/src/api/strict-tool-limits.ts:MAX_SESSIONS_OVER_STRICT_TOOL_LIMITS
 const maxSessionsOverStrictToolLimits = 10_000
 
-// strictToolLimitSessions is upstream sessionsOverStrictToolLimits: the sessions whose strict tools Claude rejected for exceeding its
+// strictToolLimitSessions is upstream sessionsOverStrictToolLimits: the sessions whose strict tools a provider rejected for exceeding its
 // limits, oldest first like a JavaScript Set. Their later requests send "prefer" tools non-strict right away: the tool set rarely changes
 // between turns, so trying strict again would only repeat the rejection, and switching back to strict later would rewrite the tool
-// definitions and miss the prompt cache. The Anthropic provider runs Claude's limits.
+// definitions and miss the prompt cache. The provider runs the limits.
 var strictToolLimitSessions = struct {
 	mu    sync.Mutex
 	set   map[string]*list.Element
 	order *list.List
 }{set: map[string]*list.Element{}, order: list.New()}
 
-// markStrictToolLimitsExceeded records that a session's strict tools exceeded Claude's limits; it does nothing without a session. It keeps
+// markStrictToolLimitsExceeded records that a session's strict tools exceeded the provider's limits; it does nothing without a session. It keeps
 // at most maxSessionsOverStrictToolLimits sessions. Entries are normally freed by CleanupSessionResources when a session ends; the cap bounds
 // memory for library users that never call it, and a dropped session just pays one more rejection.
 func markStrictToolLimitsExceeded(sessionID string) {
@@ -58,7 +58,7 @@ func markStrictToolLimitsExceeded(sessionID string) {
 	}
 }
 
-// hasExceededStrictToolLimits reports whether an earlier request of this session had its strict tools rejected for exceeding Claude's limits.
+// hasExceededStrictToolLimits reports whether an earlier request of this session had its strict tools rejected for exceeding the provider's limits.
 func hasExceededStrictToolLimits(sessionID string) bool {
 	if sessionID == "" {
 		return false

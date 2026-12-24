@@ -17,7 +17,7 @@ import (
 // Matches packages/coding-agent/test/utilities.ts:135 assistantMsg, including usage.
 func appendUpstreamTreeAssistant(t *testing.T, sess *Session, text string) string {
 	t.Helper()
-	id, err := sess.inner.Load().AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: "anthropic-messages", Provider: "anthropic", ModelID: "test", Usage: &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}, StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}})
+	id, err := sess.inner.Load().AppendMessage(agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: "google-generative-ai", Provider: "example", ModelID: "test", Usage: &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}, StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}})
 	if err != nil {
 		t.Fatal(err)
 	}

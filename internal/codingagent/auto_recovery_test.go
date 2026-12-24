@@ -16,7 +16,7 @@ func TestIsContextOverflow(t *testing.T) {
 	}{
 		{"nil message", nil, 128000, false},
 		{"normal stop", &agent.AssistantMessage{StopReason: "stop"}, 128000, false},
-		{"anthropic overflow", &agent.AssistantMessage{
+		{"example overflow", &agent.AssistantMessage{
 			StopReason: "error", ErrorMessage: "prompt is too long: 213462 tokens > 200000 maximum",
 		}, 200000, true},
 		{"openai overflow", &agent.AssistantMessage{
@@ -144,7 +144,7 @@ func TestIsRetryableError(t *testing.T) {
 			StopReason: "error", ErrorMessage: "websocket closed unexpectedly",
 		}, 128000, true},
 		{"stream ended before message_stop", &agent.AssistantMessage{
-			StopReason: "error", ErrorMessage: "Anthropic stream ended before message_stop",
+			StopReason: "error", ErrorMessage: "Example stream ended before message_stop",
 		}, 128000, true},
 		{"cloudflare 524", &agent.AssistantMessage{
 			StopReason: "error", ErrorMessage: "HTTP 524: origin timeout",

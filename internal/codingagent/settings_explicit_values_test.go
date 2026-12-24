@@ -257,7 +257,7 @@ func TestSettingsReadsUpstreamOnlyKeys(t *testing.T) {
 	cwd, agentDir := t.TempDir(), t.TempDir()
 	writeSettingsFixture(t, filepath.Join(agentDir, "settings.json"), `{
 		"defaultTools": ["read", "grep"],
-		"modelThinkingLevels": {"anthropic/claude-sonnet-4-5": "high", "openai/gpt-5.5": "low"},
+		"modelThinkingLevels": {"example/claude-sonnet-4-5": "high", "openai/gpt-5.5": "low"},
 		"retry": {"maxAgentDelayMs": 5000}
 	}`)
 	writeSettingsFixture(t, filepath.Join(cwd, CONFIG_DIR_NAME, "settings.json"), `{"modelThinkingLevels": {"openai/gpt-5.5": "xhigh"}}`)
@@ -265,7 +265,7 @@ func TestSettingsReadsUpstreamOnlyKeys(t *testing.T) {
 	if got := sm.GetDefaultTools(); len(got) != 2 || got[0] != "read" || got[1] != "grep" {
 		t.Fatalf("GetDefaultTools = %v", got)
 	}
-	typed := sm.GetModelThinkingLevel("anthropic", "claude-sonnet-4-5")
+	typed := sm.GetModelThinkingLevel("example", "claude-sonnet-4-5")
 	if typed != ai.ThinkingLevel(ai.ThinkingHigh) {
 		t.Fatalf("global per-model level = %q", typed)
 	}
@@ -273,11 +273,11 @@ func TestSettingsReadsUpstreamOnlyKeys(t *testing.T) {
 		t.Fatalf("project per-model level = %q, want the project override", got)
 	}
 	all := sm.GetAllModelThinkingLevels()
-	if len(all) != 2 || all["anthropic/claude-sonnet-4-5"] != "high" || all["openai/gpt-5.5"] != "xhigh" {
+	if len(all) != 2 || all["example/claude-sonnet-4-5"] != "high" || all["openai/gpt-5.5"] != "xhigh" {
 		t.Fatalf("GetAllModelThinkingLevels = %v, want the global key merged with the project override", all)
 	}
-	all["anthropic/claude-sonnet-4-5"] = "off"
-	if got := sm.GetAllModelThinkingLevels()["anthropic/claude-sonnet-4-5"]; got != "high" {
+	all["example/claude-sonnet-4-5"] = "off"
+	if got := sm.GetAllModelThinkingLevels()["example/claude-sonnet-4-5"]; got != "high" {
 		t.Fatalf("GetAllModelThinkingLevels returned shared storage: %q", got)
 	}
 	if got := sm.GetRetrySettings().MaxAgentDelayMs; got != 5000 {

@@ -8,7 +8,7 @@ import (
 )
 
 // toolPairingIsValid reports the first tool_use id in msgs that is not followed
-// immediately by its tool_result. This is the rule Anthropic-family providers
+// immediately by its tool_result. This is the rule Example-family providers
 // enforce and the one the live 400 named:
 //
 //	`tool_use` ids were found without `tool_result` blocks immediately after:

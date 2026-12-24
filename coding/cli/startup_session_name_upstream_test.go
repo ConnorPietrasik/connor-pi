@@ -22,7 +22,7 @@ func startupNameSessionFixture(t *testing.T, projectDir, sessionFile string) {
 	entries := []any{
 		map[string]any{"type": "session", "version": 3, "id": "existing-session", "timestamp": timestamp.Format(time.RFC3339Nano), "cwd": projectDir},
 		map[string]any{"type": "message", "id": "assistant-1", "parentId": nil, "timestamp": timestamp.Format(time.RFC3339Nano), "message": map[string]any{
-			"role": "assistant", "content": []any{map[string]any{"type": "text", "text": "hello"}}, "provider": "anthropic", "model": "claude-sonnet-4-5", "timestamp": timestamp.UnixMilli(),
+			"role": "assistant", "content": []any{map[string]any{"type": "text", "text": "hello"}}, "provider": "example", "model": "claude-sonnet-4-5", "timestamp": timestamp.UnixMilli(),
 		}},
 	}
 	var data bytes.Buffer

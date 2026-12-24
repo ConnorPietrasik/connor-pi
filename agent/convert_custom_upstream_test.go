@@ -15,7 +15,7 @@ import (
 // content as one text block (empty included) and its block-array content as
 // those blocks. Only a bash execution excluded from context sends nothing. The
 // block form reaches the provider converters, which serialize a string and a
-// block array differently (Anthropic and Completions send a string as a plain
+// block array differently (Example and Completions send a string as a plain
 // string), so the content shape is part of the request bytes.
 func TestConvertToLLMCustomMessagesMatchUpstreamConvertToLlm(t *testing.T) {
 	image := map[string]any{"type": "image", "data": "aGk=", "mimeType": "image/png"}
@@ -167,7 +167,7 @@ func upstreamOrderShape(wire []ai.Message) string {
 
 // The user-message content each custom message puts on the wire, recorded from
 // pinned Pi 0.87.1 (convertToLlm, then the pi-ai openai-completions and
-// anthropic-messages stream functions against a capturing server). Upstream
+// example-messages stream functions against a capturing server). Upstream
 // sends every custom message as a text-block array, never as a plain string.
 // The contents are compared as decoded JSON: Pig's encoder escapes "<" as
 // \u003c where JSON.stringify does not, which is the same JSON value.
@@ -183,7 +183,7 @@ func TestCustomMessagesReachProvidersAsUpstreamContentBlocks(t *testing.T) {
 	}
 	want := map[string]string{
 		"openai-completions": `[[{"type":"text","text":"start"}],[{"type":"text","text":"The following is a summary of a branch that this conversation came back from:\n\n<summary>\nwent elsewhere</summary>"}],[{"type":"text","text":"note"}],[{"type":"text","text":"blocks"}],[{"type":"text","text":"Ran ` + "`ls`" + `\n` + "```" + `\nx\n` + "```" + `"}],[{"type":"text","text":"next"}]]`,
-		"anthropic-messages": `[[{"type":"text","text":"start"}],[{"type":"text","text":"The following is a summary of a branch that this conversation came back from:\n\n<summary>\nwent elsewhere</summary>"}],[{"type":"text","text":"note"}],[{"type":"text","text":"blocks"}],[{"type":"text","text":"Ran ` + "`ls`" + `\n` + "```" + `\nx\n` + "```" + `"}],[{"type":"text","text":"next","cache_control":{"type":"ephemeral"}}]]`,
+		"google-generative-ai": `[[{"type":"text","text":"start"}],[{"type":"text","text":"The following is a summary of a branch that this conversation came back from:\n\n<summary>\nwent elsewhere</summary>"}],[{"type":"text","text":"note"}],[{"type":"text","text":"blocks"}],[{"type":"text","text":"Ran ` + "`ls`" + `\n` + "```" + `\nx\n` + "```" + `"}],[{"type":"text","text":"next","cache_control":{"type":"ephemeral"}}]]`,
 	}
 	for _, builder := range providerBuilders() {
 		expected, ok := want[builder.name]

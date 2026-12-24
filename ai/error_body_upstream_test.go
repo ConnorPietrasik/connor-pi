@@ -24,7 +24,7 @@ func TestNormalizeProviderErrorUpstream(t *testing.T) {
 		// .upstream/v0.87.1/packages/ai/test/error-body.test.ts:53
 		{"extracts status and body from a Bedrock-shaped ServiceException", "UnknownError", new(403), `{"message":"blocked by gateway WAF"}`, new(`{"message":"blocked by gateway WAF"}`), false},
 		// .upstream/v0.87.1/packages/ai/test/error-body.test.ts:67
-		{"ignores a Bedrock response stream instead of serializing its internals", "Invocation of model ID anthropic.claude-opus-5 with on-demand throughput isn't supported.", new(400), strings.NewReader("unread stream internals"), nil, true},
+		{"ignores a Bedrock response stream instead of serializing its internals", "Invocation of model ID example.claude-opus-5 with on-demand throughput isn't supported.", new(400), strings.NewReader("unread stream internals"), nil, true},
 		// .upstream/v0.87.1/packages/ai/test/error-body.test.ts:88
 		{"ignores a class-instance response body without a pipe method instead of serializing it", "Input is too long for requested model.", new(400), struct {
 			Locked bool

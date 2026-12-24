@@ -151,14 +151,14 @@ func TestCompatRegistryOrderReplacementAndReset(t *testing.T) {
 func TestRegisterBuiltInAPIProvidersKeepsAnOverride(t *testing.T) {
 	resetCompatRegistry(t)
 	call := &capturedCall{}
-	RegisterAPIProvider(APIProvider{API: APIAnthropicMessages, Stream: call.stream(false), StreamSimple: call.stream(true)})
-	override := GetAPIProvider(APIAnthropicMessages)
+	RegisterAPIProvider(APIProvider{API: APIGoogleGenerativeAI, Stream: call.stream(false), StreamSimple: call.stream(true)})
+	override := GetAPIProvider(APIGoogleGenerativeAI)
 	RegisterBuiltInAPIProviders()
-	if GetAPIProvider(APIAnthropicMessages) != override {
+	if GetAPIProvider(APIGoogleGenerativeAI) != override {
 		t.Fatal("registerBuiltInApiProviders replaced the override")
 	}
 	// A model of a provider the catalog does not know is served by the registry, so the override is used.
-	if _, err := Complete(t.Context(), compatTestModel("custom", APIAnthropicMessages), compatHello, StreamOptions{APIKey: "k"}); err != nil || len(call.apiKeys) != 1 {
+	if _, err := Complete(t.Context(), compatTestModel("custom", APIGoogleGenerativeAI), compatHello, StreamOptions{APIKey: "k"}); err != nil || len(call.apiKeys) != 1 {
 		t.Fatalf("override was not used: keys = %v, err = %v", call.apiKeys, err)
 	}
 }
@@ -222,7 +222,7 @@ func TestAPIStreamsSendPlainAndSimpleOptions(t *testing.T) {
 	}
 }
 
-// legacy-api-aliases.ts: streamAnthropic and its siblings are the stream and simple stream of one fixed API each. The alias has no
+// legacy-api-aliases.ts: streamExample and its siblings are the stream and simple stream of one fixed API each. The alias has no
 // model.api check (api/lazy.ts lazyApi): it builds its own API's request from the model's fields, so a model that names another api
 // still gets that API's wire request.
 func TestLegacyAPIAliasesSendTheirAPIsRequestWhateverTheModelsApi(t *testing.T) {
@@ -388,7 +388,7 @@ func TestStreamSimpleContextDispatchesTheSimpleFunctionWithTheNormalizedContext(
 	}
 }
 
-// legacy-api-aliases.ts binds each alias to its API module, and the module stamps the reply: the model's api for anthropic-messages.ts:588,
+// legacy-api-aliases.ts binds each alias to its API module, and the module stamps the reply: the model's api for example-messages.ts:588,
 // mistral-conversations.ts:222, openai-completions.ts:316, openai-responses.ts:162 and pi-messages.ts:184,328; its own api for
 // azure-openai-responses.ts:50, google-generative-ai.ts:71, google-vertex.ts:80, bedrock-converse-stream.ts:140.
 func TestLegacyAPIAliasesStampTheReplyLikeTheirModule(t *testing.T) {

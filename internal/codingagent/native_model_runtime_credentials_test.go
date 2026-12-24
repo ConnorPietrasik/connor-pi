@@ -12,17 +12,17 @@ import (
 // Every native credential read goes through registryCredentials.current. It took the registry's exclusive lock on every Read and List, so the availability pass's provider goroutines queued on it and blocked every RLock user (registryAuthConfig, modelProviderIDs, NativeProvider) while they did.
 func TestRegistryCredentialReadsDoNotTakeTheRegistryLock(t *testing.T) {
 	r := NewModelRegistry(t.TempDir())
-	r.SetCredentialStore(ai.NewInMemoryAuthStorage(map[string]ai.Credential{"anthropic": {Type: ai.CredentialAPIKey, Key: "stored"}}))
+	r.SetCredentialStore(ai.NewInMemoryAuthStorage(map[string]ai.Credential{"example": {Type: ai.CredentialAPIKey, Key: "stored"}}))
 	credentials := registryCredentials{r}
 	ctx := t.Context()
 	// The first read after SetCredentialStore creates the overlay under the lock.
-	if _, err := credentials.Read(ctx, "anthropic"); err != nil {
+	if _, err := credentials.Read(ctx, "example"); err != nil {
 		t.Fatal(err)
 	}
 	r.mu.Lock()
 	done := make(chan error, 1)
 	go func() {
-		credential, err := credentials.Read(ctx, "anthropic")
+		credential, err := credentials.Read(ctx, "example")
 		if err == nil && (credential == nil || credential.Key != "stored") {
 			t.Errorf("Read = %+v", credential)
 		}
@@ -48,8 +48,8 @@ func TestRegistryCredentialReadsDoNotTakeTheRegistryLock(t *testing.T) {
 func TestRegistryCredentialOverlayRacesStoreSwapsAndRuntimeKeys(t *testing.T) {
 	r := NewModelRegistry(t.TempDir())
 	stores := []ai.CredentialStore{
-		ai.NewInMemoryAuthStorage(map[string]ai.Credential{"anthropic": {Type: ai.CredentialAPIKey, Key: "a"}}),
-		ai.NewInMemoryAuthStorage(map[string]ai.Credential{"anthropic": {Type: ai.CredentialAPIKey, Key: "b"}}),
+		ai.NewInMemoryAuthStorage(map[string]ai.Credential{"example": {Type: ai.CredentialAPIKey, Key: "a"}}),
+		ai.NewInMemoryAuthStorage(map[string]ai.Credential{"example": {Type: ai.CredentialAPIKey, Key: "b"}}),
 	}
 	r.SetCredentialStore(stores[0])
 	credentials := registryCredentials{r}
@@ -63,14 +63,14 @@ func TestRegistryCredentialOverlayRacesStoreSwapsAndRuntimeKeys(t *testing.T) {
 	})
 	wg.Go(func() {
 		for range rounds {
-			r.SetRuntimeAPIKey("anthropic", "runtime")
-			r.RemoveRuntimeAPIKey("anthropic")
+			r.SetRuntimeAPIKey("example", "runtime")
+			r.RemoveRuntimeAPIKey("example")
 		}
 	})
 	for range 4 {
 		wg.Go(func() {
 			for range rounds {
-				credential, err := credentials.Read(ctx, "anthropic")
+				credential, err := credentials.Read(ctx, "example")
 				if err != nil {
 					t.Error(err)
 					return
@@ -83,21 +83,21 @@ func TestRegistryCredentialOverlayRacesStoreSwapsAndRuntimeKeys(t *testing.T) {
 					t.Error(err)
 					return
 				}
-				if key, ok := r.RuntimeAPIKey("anthropic"); ok && key != "runtime" {
+				if key, ok := r.RuntimeAPIKey("example"); ok && key != "runtime" {
 					t.Errorf("RuntimeAPIKey = %q", key)
 					return
 				}
-				r.GetProviderAuthStatus("anthropic")
+				r.GetProviderAuthStatus("example")
 			}
 		})
 	}
 	wg.Wait()
 	// The last swap discards every runtime key set before it.
 	r.SetCredentialStore(stores[1])
-	if _, ok := r.RuntimeAPIKey("anthropic"); ok {
+	if _, ok := r.RuntimeAPIKey("example"); ok {
 		t.Fatal("SetCredentialStore kept a runtime key")
 	}
-	credential, err := credentials.Read(ctx, "anthropic")
+	credential, err := credentials.Read(ctx, "example")
 	if err != nil || credential == nil || credential.Key != "b" {
 		t.Fatalf("Read after swap = %+v, %v", credential, err)
 	}

@@ -14,7 +14,7 @@ import (
 // Upstream model-resolver.test.ts mock models.
 var (
 	resolverMockModels = []codingagent.RuntimeModel{
-		{Provider: "anthropic", ID: "claude-sonnet-4-6", Name: "Claude Sonnet 4.5"},
+		{Provider: "example", ID: "claude-sonnet-4-6", Name: "Claude Sonnet 4.5"},
 		{Provider: "openai", ID: "gpt-4o", Name: "GPT-4o"},
 	}
 	resolverMockOpenRouterModels = []codingagent.RuntimeModel{
@@ -50,7 +50,7 @@ func TestResolveModelScopeFromModelsMatchesUpstream(t *testing.T) {
 			name:     "returns scoped models and structured diagnostics",
 			patterns: []string{"sonnet:high", "gpt-4o:invalid", "missing"},
 			models:   resolverAllModels,
-			want:     []string{"anthropic/claude-sonnet-4-6:high", "openai/gpt-4o:"},
+			want:     []string{"example/claude-sonnet-4-6:high", "openai/gpt-4o:"},
 			warnings: []string{
 				`Invalid thinking level "invalid" in pattern "gpt-4o:invalid". Using default instead.`,
 				`No models match pattern "missing"`,
@@ -70,9 +70,9 @@ func TestResolveModelScopeFromModelsMatchesUpstream(t *testing.T) {
 		},
 		{
 			name:     "glob matches provider/id or bare id and applies the thinking suffix",
-			patterns: []string{"*gpt-4o*:low", "anthropic/*"},
+			patterns: []string{"*gpt-4o*:low", "example/*"},
 			models:   resolverAllModels,
-			want:     []string{"openai/gpt-4o:low", "anthropic/claude-sonnet-4-6:"},
+			want:     []string{"openai/gpt-4o:low", "example/claude-sonnet-4-6:"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -124,7 +124,7 @@ func TestResolveCliModelMatchesUpstream(t *testing.T) {
 
 // Ports upstream model-resolver.test.ts findInitialModel cases.
 func TestFindInitialModelMatchesUpstream(t *testing.T) {
-	gatewayOpus := codingagent.RuntimeModel{Provider: "vercel-ai-gateway", ID: "anthropic/claude-opus-4-6"}
+	gatewayOpus := codingagent.RuntimeModel{Provider: "vercel-ai-gateway", ID: "example/claude-opus-4-6"}
 	savedDeepSeek := codingagent.RuntimeModel{Provider: "deepseek", ID: "deepseek-v4-flash"}
 	localDeepSeek := codingagent.RuntimeModel{Provider: "spark-two", ID: "deepseek-v4-flash"}
 	xaiModel := codingagent.RuntimeModel{Provider: "xai", ID: "grok-4.7"}
@@ -137,7 +137,7 @@ func TestFindInitialModelMatchesUpstream(t *testing.T) {
 		defaultModel    string
 		want            string
 	}{
-		{name: "selects the ai-gateway default when available", models: []codingagent.RuntimeModel{gatewayOpus}, authenticated: []string{"vercel-ai-gateway"}, want: "vercel-ai-gateway/anthropic/claude-opus-4-6"},
+		{name: "selects the ai-gateway default when available", models: []codingagent.RuntimeModel{gatewayOpus}, authenticated: []string{"vercel-ai-gateway"}, want: "vercel-ai-gateway/example/claude-opus-4-6"},
 		{name: "ignores an unauthenticated saved default", models: []codingagent.RuntimeModel{savedDeepSeek, localDeepSeek}, authenticated: []string{"spark-two"}, defaultProvider: "deepseek", defaultModel: "deepseek-v4-flash", want: "spark-two/deepseek-v4-flash"},
 		{name: "uses an authenticated saved default", models: []codingagent.RuntimeModel{openAIModel, savedDeepSeek}, authenticated: []string{"deepseek", "openai"}, defaultProvider: "deepseek", defaultModel: "deepseek-v4-flash", want: "deepseek/deepseek-v4-flash"},
 		{name: "first available model wins with no saved default", models: []codingagent.RuntimeModel{localDeepSeek, openAIModel, xaiModel}, authenticated: []string{"spark-two", "xai"}, want: "spark-two/deepseek-v4-flash"},
@@ -166,7 +166,7 @@ func isolateProviderAuthEnv(t *testing.T) string {
 	t.Helper()
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
-		if strings.HasSuffix(name, "_API_KEY") || strings.HasSuffix(name, "_TOKEN") || strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "GOOGLE_") {
+		if strings.HasSuffix(name, "_API_KEY") || strings.HasSuffix(name, "_TOKEN") || strings.HasPrefix(name, "EXAMPLE_") || strings.HasPrefix(name, "GOOGLE_") {
 			t.Setenv(name, "")
 		}
 	}
@@ -201,7 +201,7 @@ func TestLazyStartupModelRuntimeLoadsOnFirstReadOnly(t *testing.T) {
 	loads := 0
 	rt := newLazyStartupModelRuntime(func() []codingagent.RuntimeModel {
 		loads++
-		return []codingagent.RuntimeModel{{Provider: "anthropic", ID: "a"}, {Provider: "openai", ID: "b"}}
+		return []codingagent.RuntimeModel{{Provider: "example", ID: "a"}, {Provider: "openai", ID: "b"}}
 	}, func(string) bool { return true }, func(models []codingagent.RuntimeModel) []codingagent.RuntimeModel { return models })
 	if loads != 0 {
 		t.Fatalf("loads before a read = %d, want 0", loads)
@@ -209,7 +209,7 @@ func TestLazyStartupModelRuntimeLoadsOnFirstReadOnly(t *testing.T) {
 	if got := rt.getModel("openai", "b"); got == nil || got.ID != "b" {
 		t.Fatalf("getModel = %+v, want openai/b", got)
 	}
-	if got := rt.GetModels("anthropic"); len(got) != 1 || len(rt.getAvailable()) != 2 || len(rt.GetModels("")) != 2 {
+	if got := rt.GetModels("example"); len(got) != 1 || len(rt.getAvailable()) != 2 || len(rt.GetModels("")) != 2 {
 		t.Fatalf("reads after the first disagree: %+v", got)
 	}
 	if loads != 1 {

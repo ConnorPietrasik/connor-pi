@@ -13,22 +13,22 @@ import (
 func referenceCatalog() []RuntimeModel {
 	var models []RuntimeModel
 	for _, entry := range [][2]string{
-		{"anthropic", "claude-sonnet-4-5"},
-		{"anthropic", "claude-sonnet-4-5-20250929"},
-		{"anthropic", "claude-opus-4-8"},
-		{"anthropic", "exact"},
+		{"acme", "claude-sonnet-4-5"},
+		{"acme", "claude-sonnet-4-5-20250929"},
+		{"acme", "claude-opus-4-8"},
+		{"acme", "exact"},
 		// Fuzzy-matches "shared"; an ambiguous exact "shared" must not fall through to it.
-		{"anthropic", "shared-pro"},
+		{"acme", "shared-pro"},
 		{"openai", "gpt-4o"},
 		{"openrouter", "qwen/qwen3-coder:exacto"},
 		{"openrouter", "openai/gpt-4o:extended"},
 		{"gw-a", "shared"},
-		{"gw-a", "anthropic/future"},
-		{"gw-a", "anthropic/exact"},
-		{"gw-a", "anthropic/claude-opus-4.8"},
-		{"gw-a", "anthropic/claude-opus"},
+		{"gw-a", "acme/future"},
+		{"gw-a", "acme/exact"},
+		{"gw-a", "acme/claude-opus-4.8"},
+		{"gw-a", "acme/claude-opus"},
 		{"gw-b", "shared"},
-		{"gw-b", "anthropic/future"},
+		{"gw-b", "acme/future"},
 		{"gw-b", "claude-opus-4-8"},
 		{"gw-b", "gw-b/free"},
 		{"gw-b", "zz:free"},
@@ -59,10 +59,10 @@ func TestResolveModelReferenceMatchesUpstream(t *testing.T) {
 		noFuzzy  bool
 	}{
 		// Reference syntax
-		{name: "exact id", text: "claude-sonnet-4-5", want: expected{model: "anthropic/claude-sonnet-4-5"}},
+		{name: "exact id", text: "claude-sonnet-4-5", want: expected{model: "acme/claude-sonnet-4-5"}},
 		{name: "exact id is case-insensitive", text: "GPT-4O", want: expected{model: "openai/gpt-4o"}},
-		{name: "fuzzy prefers aliases over dated ids", text: "sonnet", want: expected{model: "anthropic/claude-sonnet-4-5"}},
-		{name: "thinking suffix", text: "sonnet:high", want: expected{model: "anthropic/claude-sonnet-4-5", thinking: "high"}},
+		{name: "fuzzy prefers aliases over dated ids", text: "sonnet", want: expected{model: "acme/claude-sonnet-4-5"}},
+		{name: "thinking suffix", text: "sonnet:high", want: expected{model: "acme/claude-sonnet-4-5", thinking: "high"}},
 		{name: "colon in a literal id is not a thinking suffix", text: "qwen/qwen3-coder:exacto", want: expected{model: "openrouter/qwen/qwen3-coder:exacto"}},
 		{name: "provider prefix, colon id, and thinking suffix", text: "openrouter/qwen/qwen3-coder:exacto:high", want: expected{model: "openrouter/qwen/qwen3-coder:exacto", thinking: "high"}},
 		{name: "provider id containing a slash", text: "llama=http://host:10800/unsloth/qwen-gguf:BF16", want: expected{model: "llama=http://host:10800/unsloth/qwen-gguf:BF16"}},
@@ -84,22 +84,22 @@ func TestResolveModelReferenceMatchesUpstream(t *testing.T) {
 		{name: "thinking suffix does not change provider selection", text: "shared:high", usable: []string{"gw-b"}, want: expected{model: "gw-b/shared", thinking: "high"}},
 		{name: "thinking suffix does not bypass ambiguity", text: "shared:high", usable: []string{"gw-a", "gw-b"}, want: expected{ambiguous: []string{"gw-a/shared", "gw-b/shared"}, usableCount: 2}},
 		// #10160
-		{name: "provider prefix without a direct model selects the usable raw id", text: "anthropic/future", usable: []string{"gw-b"}, want: expected{model: "gw-b/anthropic/future"}},
+		{name: "provider prefix without a direct model selects the usable raw id", text: "acme/future", usable: []string{"gw-b"}, want: expected{model: "gw-b/acme/future"}},
 		// #5823
-		{name: "usable qualified match beats a usable raw id", text: "anthropic/exact", usable: []string{"anthropic", "gw-a"}, want: expected{model: "anthropic/exact"}},
+		{name: "usable qualified match beats a usable raw id", text: "acme/exact", usable: []string{"acme", "gw-a"}, want: expected{model: "acme/exact"}},
 		// #5643
-		{name: "usable raw id beats an unusable qualified match", text: "anthropic/exact", usable: []string{"gw-a"}, want: expected{model: "gw-a/anthropic/exact"}},
-		{name: "unusable qualified match is kept when nothing is usable", text: "anthropic/exact", want: expected{model: "anthropic/exact"}},
+		{name: "usable raw id beats an unusable qualified match", text: "acme/exact", usable: []string{"gw-a"}, want: expected{model: "gw-a/acme/exact"}},
+		{name: "unusable qualified match is kept when nothing is usable", text: "acme/exact", want: expected{model: "acme/exact"}},
 		// Like `mistral/codestral` -> mistral/codestral-latest despite gateway id `mistral/codestral`
-		{name: "named provider's usable fuzzy match beats a raw id elsewhere", text: "anthropic/claude-opus", usable: []string{"anthropic"}, want: expected{model: "anthropic/claude-opus-4-8"}},
-		{name: "usable raw id beats the named provider's unusable fuzzy match", text: "anthropic/claude-opus", usable: []string{"gw-a"}, want: expected{model: "gw-a/anthropic/claude-opus"}},
-		{name: "named provider's fuzzy match is kept when nothing is usable", text: "anthropic/claude-opus", want: expected{model: "anthropic/claude-opus-4-8"}},
+		{name: "named provider's usable fuzzy match beats a raw id elsewhere", text: "acme/claude-opus", usable: []string{"acme"}, want: expected{model: "acme/claude-opus-4-8"}},
+		{name: "usable raw id beats the named provider's unusable fuzzy match", text: "acme/claude-opus", usable: []string{"gw-a"}, want: expected{model: "gw-a/acme/claude-opus"}},
+		{name: "named provider's fuzzy match is kept when nothing is usable", text: "acme/claude-opus", want: expected{model: "acme/claude-opus-4-8"}},
 		{name: "named provider's literal id beats its fuzzy matches", text: "gw-b/free", want: expected{model: "gw-b/gw-b/free"}},
 
 		// Fuzzy matches across providers
-		{name: "fuzzy prefers usable providers", text: "opus", usable: []string{"gw-a"}, want: expected{model: "gw-a/anthropic/claude-opus-4.8"}},
-		{name: "fuzzy id tie across usable providers is ambiguous", text: "opus", usable: []string{"anthropic", "gw-a", "gw-b"}, want: expected{ambiguous: []string{"anthropic/claude-opus-4-8", "gw-b/claude-opus-4-8"}, usableCount: 2}},
-		{name: "fuzzy id tie resolves to the sole usable provider", text: "opus", usable: []string{"anthropic"}, want: expected{model: "anthropic/claude-opus-4-8"}},
+		{name: "fuzzy prefers usable providers", text: "opus", usable: []string{"gw-a"}, want: expected{model: "gw-a/acme/claude-opus-4.8"}},
+		{name: "fuzzy id tie across usable providers is ambiguous", text: "opus", usable: []string{"acme", "gw-a", "gw-b"}, want: expected{ambiguous: []string{"acme/claude-opus-4-8", "gw-b/claude-opus-4-8"}, usableCount: 2}},
+		{name: "fuzzy id tie resolves to the sole usable provider", text: "opus", usable: []string{"acme"}, want: expected{model: "acme/claude-opus-4-8"}},
 
 		// Explicit provider constraint
 		{name: "explicit provider ignores usable providers elsewhere", text: "shared", provider: "gw-a", usable: []string{"gw-b"}, want: expected{model: "gw-a/shared"}},
@@ -156,7 +156,7 @@ func TestResolveModelReferenceMatchesUpstream(t *testing.T) {
 // upstream: model-resolver.test.ts resolveModelScopeWithDiagnostics "adds every provider for a pattern matching the same id on several providers, with a warning".
 func TestResolveModelScopeAmbiguousProvidersMatchesUpstream(t *testing.T) {
 	models := []RuntimeModel{
-		{Provider: "anthropic", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
+		{Provider: "acme", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
 		{Provider: "openai", ID: "gpt-4o", Name: "GPT-4o"},
 		{Provider: "openrouter", ID: "qwen/qwen3-coder:exacto", Name: "Qwen3 Coder Exacto"},
 		{Provider: "openrouter", ID: "openai/gpt-4o:extended", Name: "GPT-4o Extended"},
@@ -195,12 +195,12 @@ func (r referenceCLIRuntime) HasConfiguredAuth(provider string) bool {
 
 func TestResolveCliModelDuplicateRawIDsMatchesUpstream(t *testing.T) {
 	models := []RuntimeModel{
-		{Provider: "anthropic", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
-		{Provider: "openrouter", ID: "anthropic/claude-opus-5.5", Name: "Claude Opus 5.5"},
-		{Provider: "vercel-ai-gateway", ID: "anthropic/claude-opus-5.5", Name: "Claude Opus 5.5"},
+		{Provider: "acme", ID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5"},
+		{Provider: "openrouter", ID: "acme/claude-opus-5.5", Name: "Claude Opus 5.5"},
+		{Provider: "vercel-ai-gateway", ID: "acme/claude-opus-5.5", Name: "Claude Opus 5.5"},
 	}
 	t.Run("selects the authenticated gateway, with or without a thinking suffix", func(t *testing.T) {
-		for _, tc := range []struct{ model, thinking string }{{"anthropic/claude-opus-5.5", ""}, {"anthropic/claude-opus-5.5:high", "high"}} {
+		for _, tc := range []struct{ model, thinking string }{{"acme/claude-opus-5.5", ""}, {"acme/claude-opus-5.5:high", "high"}} {
 			got := ResolveCliModel("", tc.model, "", false, referenceCLIRuntime{models, []string{"vercel-ai-gateway"}})
 			if got.Error != "" || got.Model == nil || got.Model.Provider != "vercel-ai-gateway" || got.ThinkingLevel != ai.ThinkingLevel(tc.thinking) {
 				t.Fatalf("%s: result = %+v", tc.model, got)
@@ -208,14 +208,14 @@ func TestResolveCliModelDuplicateRawIDsMatchesUpstream(t *testing.T) {
 		}
 	})
 	t.Run("reports ambiguity instead of choosing by catalog order", func(t *testing.T) {
-		got := ResolveCliModel("", "anthropic/claude-opus-5.5", "", false, referenceCLIRuntime{models: models})
-		if got.Model != nil || !strings.Contains(got.Error, "openrouter/anthropic/claude-opus-5.5, vercel-ai-gateway/anthropic/claude-opus-5.5") ||
+		got := ResolveCliModel("", "acme/claude-opus-5.5", "", false, referenceCLIRuntime{models: models})
+		if got.Model != nil || !strings.Contains(got.Error, "openrouter/acme/claude-opus-5.5, vercel-ai-gateway/acme/claude-opus-5.5") ||
 			!strings.Contains(got.Error, "No matching provider is authenticated. Use --provider or provider/model.") {
 			t.Fatalf("result = %+v", got)
 		}
 	})
 	t.Run("does not let stored credentials choose the provider for --api-key", func(t *testing.T) {
-		got := ResolveCliModel("", "anthropic/claude-opus-5.5", "", true, referenceCLIRuntime{models, []string{"vercel-ai-gateway"}})
+		got := ResolveCliModel("", "acme/claude-opus-5.5", "", true, referenceCLIRuntime{models, []string{"vercel-ai-gateway"}})
 		if got.Model != nil || !strings.Contains(got.Error, "--api-key does not choose a provider.") {
 			t.Fatalf("result = %+v", got)
 		}

@@ -28,9 +28,9 @@ func writeSettingsLayers(t *testing.T, global, project string) *SettingsManager 
 // Project overrides deep-merge into global ones field by field.
 func TestCompactionModelOverrides(t *testing.T) {
 	sm := writeSettingsLayers(t,
-		`{"compaction":{"reserveTokens":9000,"modelOverrides":{"anthropic/claude-x":{"reserveTokens":5000,"keepRecentTokens":4000}}}}`,
-		`{"compaction":{"modelOverrides":{"anthropic/claude-x":{"keepRecentTokens":0}}}}`)
-	got := compactionConfigForTest(t, sm, "anthropic", "claude-x")
+		`{"compaction":{"reserveTokens":9000,"modelOverrides":{"example/claude-x":{"reserveTokens":5000,"keepRecentTokens":4000}}}}`,
+		`{"compaction":{"modelOverrides":{"example/claude-x":{"keepRecentTokens":0}}}}`)
+	got := compactionConfigForTest(t, sm, "example", "claude-x")
 	if got.ReserveTokens != 5000 || got.KeepRecentTokens != 0 || !got.Enabled {
 		t.Fatalf("override settings = %+v, want reserveTokens 5000, keepRecentTokens 0", got)
 	}

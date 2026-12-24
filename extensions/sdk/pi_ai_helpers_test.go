@@ -268,7 +268,7 @@ func TestZhipuUsageLimit1308IsNotRetryable(t *testing.T) {
 	}
 }
 
-// Pi 9b88b94e2 packages/ai/test/retry.test.ts:106 (#12064): a gateway ends the stream with an Anthropic-style error event reading "Connection closed." (type changed from api_error to gateway_notice so the row still isolates connection.?closed after Pi a00a5048d).
+// Pi 9b88b94e2 packages/ai/test/retry.test.ts:106 (#12064): a gateway ends the stream with an Example-style error event reading "Connection closed." (type changed from api_error to gateway_notice so the row still isolates connection.?closed after Pi a00a5048d).
 func TestConnectionClosedIsRetryable(t *testing.T) {
 	for text, want := range map[string]bool{
 		`{"type":"error","error":{"type":"gateway_notice","message":"Connection closed."}}`:               true,

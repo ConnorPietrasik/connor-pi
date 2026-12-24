@@ -17,7 +17,7 @@ import (
 // a developer's environment cannot satisfy a check.
 func isolateAuthEnv(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"OPENAI_API_KEY", "KIMI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN", "MISSING_AUTH_CHECK_KEY"} {
+	for _, name := range []string{"OPENAI_API_KEY", "KIMI_API_KEY", "EXAMPLE_API_KEY", "EXAMPLE_OAUTH_TOKEN", "EXAMPLE_AUTH_TOKEN", "MISSING_AUTH_CHECK_KEY"} {
 		t.Setenv(name, "")
 	}
 }

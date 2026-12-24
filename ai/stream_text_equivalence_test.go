@@ -44,7 +44,7 @@ func (decoder *referenceWebTextDecoder) decode(data []byte, stream bool) string 
 	return text.String()
 }
 
-// referenceAnthropicLines is the reader's line draining before the line buffer: the decoded text was concatenated onto a string and consumed from its start.
+// referenceExampleLines is the reader's line draining before the line buffer: the decoded text was concatenated onto a string and consumed from its start.
 
 var webTextAlphabet = [][]byte{{'a'}, {'\r'}, {'\n'}, {'\r', '\n'}, {0xef, 0xbb, 0xbf}, {0xff}, {0xc3}, {0xc3, 0xa9}, {0xe4, 0xbd}, {0xe4, 0xbd, 0xa0}, {0xf0, 0x9f, 0x90}, {0xf0, 0x9f, 0x90, 0xb7}, {0xed, 0xa0, 0x80}, {0xf4, 0x90}, {0x80}}
 

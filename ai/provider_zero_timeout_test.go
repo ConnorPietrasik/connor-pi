@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// Pi forwards timeoutMs:0 into the OpenAI/Anthropic SDK timer; Node schedules that timer after one millisecond rather than disabling it.
+// Pi forwards timeoutMs:0 into the OpenAI/Example SDK timer; Node schedules that timer after one millisecond rather than disabling it.
 func TestProviderRequestExplicitZeroTimeoutRemainsArmed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		parent, cancel := context.WithTimeout(t.Context(), time.Second)

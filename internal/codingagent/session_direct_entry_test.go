@@ -23,7 +23,7 @@ func TestDirectMessageEntryMatchesDecode(t *testing.T) {
 	}{
 		{"user text", agent.AgentMessage{User: &agent.UserMessage{Role: "user", Content: ai.UserText("hi <b> &  "), Timestamp: 5}}, true},
 		{"user blocks", agent.AgentMessage{User: &agent.UserMessage{Role: "user", Content: ai.UserContentBlocks{ai.TextContent{Text: "a"}, ai.ImageContent{Data: "xx", MimeType: "image/png"}}, Timestamp: 5}}, true},
-		{"assistant thinking and call", agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Timestamp: 9, Usage: usage, API: "anthropic-messages", Provider: "p", ModelID: "m", StopReason: ai.StopReason("toolUse"),
+		{"assistant thinking and call", agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Timestamp: 9, Usage: usage, API: "google-generative-ai", Provider: "p", ModelID: "m", StopReason: ai.StopReason("toolUse"),
 			Content: []ai.AssistantContentBlock{ai.ThinkingContent{Thinking: "t", ThinkingSignature: "sig"}, ai.TextContent{Text: "x"},
 				ai.ToolCall{ID: "c1", Name: "read", Arguments: ai.JsonObject{"path": "a b", "n": 1.5, "nested": map[string]any{"z": []any{true, nil, "s"}, "a": 2.0}}}}}}, true},
 		{"assistant split usage", agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Timestamp: 9, Usage: &ai.Usage{CacheWrite1h: &one, Reasoning: &one}, Content: []ai.AssistantContentBlock{}}}, true},

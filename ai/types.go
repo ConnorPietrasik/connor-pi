@@ -52,8 +52,6 @@ type API string
 // upstream: types.ts:7-15
 const (
 	APIOpenAICompletions  API = "openai-completions"
-	// APIAnthropicMessages is a stripped-only sentinel: no implementation exists in this fork, and naming it gets a strip refusal. Kept so a models.json entry or test fixture naming the wire string is refused cleanly.
-	APIAnthropicMessages  API = "anthropic-messages"
 	APIOpenAIResponses    API = "openai-responses"
 	APIGoogleGenerativeAI API = "google-generative-ai"
 	APIGoogleInteractions API = "google-interactions"
@@ -646,21 +644,11 @@ type AssistantMessageDiagnostic struct {
 // ─── Provider Compat + Interface ─────────────────────────────────────────────
 
 // ModelCompat is the shared compat bag used by generated model metadata,
-// models.json overrides, and provider configs. It merges the upstream
-// OpenAI-compatible compat fields with the newer Anthropic/OpenAI Responses
-// flags used by specific provider families.
-//
-// Package-local provider code continues to refer to the API-specific aliases
-// below (OpenAICompat, OpenAIResponsesCompat, AnthropicMessagesCompat), but
-// they all share the same underlying shape so generated metadata and registry
-// merge logic can stay simple.
-// ModelCompat is the shared compat bag used by generated model metadata,
 // the provider configs, and the registry. It is identical to OpenAICompat.
 type ModelCompat = OpenAICompat
 
 // ThinkingLevel controls extended-thinking depth (where supported).
 type OpenAIResponsesCompat = OpenAICompat
-type AnthropicMessagesCompat = OpenAICompat
 
 // SessionAffinityFormat selects which session-affinity headers a provider
 // sends from options.SessionID. Mirrors upstream SessionAffinityFormat
@@ -880,9 +868,9 @@ type StreamOptions struct {
 	GoogleThinking       *GoogleThinkingOptions `json:"thinking,omitempty"`
 	ThinkingEnabled      *bool                  `json:"thinkingEnabled,omitempty"`
 	ThinkingBudgetTokens *int                   `json:"thinkingBudgetTokens,omitempty"`
-	Effort               AnthropicEffort        `json:"effort,omitempty"`
-	// ThinkingDisplay controls how Anthropic returns thinking content. Empty means "summarized" when thinking is enabled (anthropic-messages.ts:271, :1238, :1246).
-	ThinkingDisplay     AnthropicThinkingDisplay `json:"thinkingDisplay,omitempty"`
+	Effort           Effort           `json:"effort,omitempty"`
+	// ThinkingDisplay controls how thinking content is returned. Empty means "summarized" when thinking is enabled.
+	ThinkingDisplay ThinkingDisplay `json:"thinkingDisplay,omitempty"`
 	InterleavedThinking *bool                    `json:"interleavedThinking,omitempty"`
 	RequestMetadata     map[string]string        `json:"requestMetadata,omitempty"`
 	// RequestMetadataOrder is the insertion order of RequestMetadata's keys on the wire.
@@ -927,10 +915,10 @@ type StreamOptions struct {
 	CacheRetention CacheRetention
 	// SessionID is passed to the provider for prompt caching (OpenAI prompt_cache_key). When non-empty and the provider supports it, repeated calls with the same session ID can reuse cached prompt processing. Mirrors upstream openai-completions.ts:449.
 	SessionID string
-	// DisableContinuation keeps the request from using or recording server-side continuation state, such as Anthropic message threads. Set it for replays such as cache warming, which must not replace the state of the real conversation. Providers that keep no continuation state ignore it.
+	// DisableContinuation keeps the request from using or recording server-side continuation state, such as message threads. Set it for replays such as cache warming, which must not replace the state of the real conversation. Providers that keep no continuation state ignore it.
 	DisableContinuation bool
 	// ToolChoice selects provider-neutral automatic/no-tool behavior (a ToolChoice or its string) or a
-	// provider-specific choice object. Anthropic also accepts "any" and
+	// provider-specific choice object. Some providers also accept "any" and
 	// {"type":"tool","name":...}. Pi sends the caller's object with its members in the caller's order; a Go map
 	// is written with its keys sorted, so a caller that has an order passes the object's JSON text
 	// (json.RawMessage), as the extension bridge does, or a struct.
@@ -1067,13 +1055,6 @@ type ModelCost struct {
 	Tiers       []CostTier `json:"tiers,omitzero"`
 }
 
-// AnthropicAllowedFallbackModel describes a server-side fallback accepted by Anthropic.
-type AnthropicAllowedFallbackModel struct {
-	Provider string    `json:"provider"`
-	Model    string    `json:"model"`
-	Cost     ModelCost `json:"cost"`
-}
-
 // ModelCatalogProvider preserves provider-routing metadata carried by generated catalogs.
 type ModelCatalogProvider struct {
 	ID         string `json:"id"`
@@ -1193,15 +1174,15 @@ type Model struct {
 	catalogRecord string
 }
 
-// AnthropicEffort is the Anthropic output_config effort level (anthropic-messages.ts:186).
-type AnthropicEffort string
+// Effort is an output_config effort level.
+type Effort string
 
 const (
-	AnthropicEffortLow    AnthropicEffort = "low"
-	AnthropicEffortMedium AnthropicEffort = "medium"
-	AnthropicEffortHigh   AnthropicEffort = "high"
-	AnthropicEffortXHigh  AnthropicEffort = "xhigh"
-	AnthropicEffortMax    AnthropicEffort = "max"
+	EffortLow    Effort = "low"
+	EffortMedium Effort = "medium"
+	EffortHigh   Effort = "high"
+	EffortXHigh  Effort = "xhigh"
+	EffortMax    Effort = "max"
 )
 
 // ThinkingTokenBudgetField is the top-level request field that caps reasoning tokens on OpenAI-compatible servers.
@@ -1221,10 +1202,10 @@ const (
 // upstream: packages/ai/src/types.ts:698
 type GrammarVariants = map[GrammarFormat]string
 
-// AnthropicThinkingDisplay selects whether thinking blocks carry summarized text or an empty field (anthropic-messages.ts:188).
-type AnthropicThinkingDisplay string
+// ThinkingDisplay selects whether thinking blocks carry summarized text or an empty field.
+type ThinkingDisplay string
 
 const (
-	AnthropicThinkingDisplaySummarized AnthropicThinkingDisplay = "summarized"
-	AnthropicThinkingDisplayOmitted    AnthropicThinkingDisplay = "omitted"
+	ThinkingDisplaySummarized ThinkingDisplay = "summarized"
+	ThinkingDisplayOmitted    ThinkingDisplay = "omitted"
 )

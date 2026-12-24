@@ -27,10 +27,10 @@ func isolateAuthReloadState(t *testing.T) {
 // Pi auth-storage.test.ts:116: canceling one reader must not cancel the coalesced reload while a second reader still waits.
 func TestAuthStorageCoalescedReloadSurvivesReaderCancellationUpstream(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		storage, path := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"old"}}`)
-		authReloadRead(t, storage, "anthropic", &Credential{Type: CredentialAPIKey, Key: "old"})
+		storage, path := authReloadFile(t, `{"example":{"type":"api_key","key":"old"}}`)
+		authReloadRead(t, storage, "example", &Credential{Type: CredentialAPIKey, Key: "old"})
 		// Change the file size so the revision changes even with coarse file timestamps (#12190).
-		authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"newer"}}`)
+		authReloadWrite(t, path, `{"example":{"type":"api_key","key":"newer"}}`)
 		grant := make(chan struct{})
 		entered := make(chan struct{})
 		var locks, releases atomic.Int32
@@ -53,11 +53,11 @@ func TestAuthStorageCoalescedReloadSurvivesReaderCancellationUpstream(t *testing
 		defer cancelFirst()
 		first := make(chan error, 1)
 		second := make(chan error, 1)
-		go func() { _, err := storage.Read(firstCtx, "anthropic"); first <- err }()
+		go func() { _, err := storage.Read(firstCtx, "example"); first <- err }()
 		// Pi invokes the first async read before the second. Its body reaches lock acquisition synchronously, so the canceled reader must own the shared reload in this guard.
 		<-entered
 		go func() {
-			got, err := storage.Read(t.Context(), "anthropic")
+			got, err := storage.Read(t.Context(), "example")
 			if err == nil && (got == nil || got.Key != "newer") {
 				err = errors.New("wrong credential")
 			}
@@ -90,9 +90,9 @@ func TestAuthStorageCoalescedReloadSurvivesReaderCancellationUpstream(t *testing
 // Pi auth-storage.test.ts:373: the last canceled reader stops lock acquisition, and the next read starts a fresh reload rather than inheriting its rejection.
 func TestAuthStorageReadCancellationStopsReloadUpstream(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		storage, path := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"old"}}`)
-		authReloadRead(t, storage, "anthropic", &Credential{Type: CredentialAPIKey, Key: "old"})
-		authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"new-value"}}`)
+		storage, path := authReloadFile(t, `{"example":{"type":"api_key","key":"old"}}`)
+		authReloadRead(t, storage, "example", &Credential{Type: CredentialAPIKey, Key: "old"})
+		authReloadWrite(t, path, `{"example":{"type":"api_key","key":"new-value"}}`)
 		acquire := acquireAuthFileLock
 		var locks atomic.Int32
 		stopped := make(chan struct{})
@@ -109,7 +109,7 @@ func TestAuthStorageReadCancellationStopsReloadUpstream(t *testing.T) {
 		defer cancel(nil)
 		cause := errors.New("reader cancelled")
 		done := make(chan error, 1)
-		go func() { _, err := storage.Read(ctx, "anthropic"); done <- err }()
+		go func() { _, err := storage.Read(ctx, "example"); done <- err }()
 		synctest.Wait()
 		cancel(cause)
 		if err := <-done; !errors.Is(err, cause) {
@@ -123,7 +123,7 @@ func TestAuthStorageReadCancellationStopsReloadUpstream(t *testing.T) {
 		if active {
 			t.Fatal("canceled reload remains active")
 		}
-		authReloadRead(t, storage, "anthropic", &Credential{Type: CredentialAPIKey, Key: "new-value"})
+		authReloadRead(t, storage, "example", &Credential{Type: CredentialAPIKey, Key: "new-value"})
 		if locks.Load() != 2 {
 			t.Fatalf("acquisitions=%d want canceled attempt plus fresh read", locks.Load())
 		}
@@ -131,19 +131,19 @@ func TestAuthStorageReadCancellationStopsReloadUpstream(t *testing.T) {
 }
 
 func TestAuthStorageFailedReloadRetainsSnapshotAndRetries(t *testing.T) {
-	storage, path := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"old"}}`)
-	authReloadRead(t, storage, "anthropic", &Credential{Type: CredentialAPIKey, Key: "old"})
+	storage, path := authReloadFile(t, `{"example":{"type":"api_key","key":"old"}}`)
+	authReloadRead(t, storage, "example", &Credential{Type: CredentialAPIKey, Key: "old"})
 	authReloadWrite(t, path, `{invalid-json`)
-	if _, err := storage.Read(t.Context(), "anthropic"); err == nil {
+	if _, err := storage.Read(t.Context(), "example"); err == nil {
 		t.Fatal("signalled read suppressed parse failure")
 	}
 	// Pi readLatestData catches reload failure only for unsignalled readers.
-	got, err := storage.Read(context.Background(), "anthropic")
+	got, err := storage.Read(context.Background(), "example")
 	if err != nil || got == nil || got.Key != "old" {
 		t.Errorf("unsignalled read lost last valid snapshot: %+v, %v", got, err)
 	}
-	authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"repaired"}}`)
-	authReloadRead(t, storage, "anthropic", &Credential{Type: CredentialAPIKey, Key: "repaired"})
+	authReloadWrite(t, path, `{"example":{"type":"api_key","key":"repaired"}}`)
+	authReloadRead(t, storage, "example", &Credential{Type: CredentialAPIKey, Key: "repaired"})
 }
 
 func TestAuthStorageUnsignalledFallbackTracksMutations(t *testing.T) {

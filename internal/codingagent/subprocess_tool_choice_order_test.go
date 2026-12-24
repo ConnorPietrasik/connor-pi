@@ -12,7 +12,7 @@ import (
 )
 
 // The tool choice object an extension sends reaches the wire with its members in the order the extension wrote them: the bridge hands the
-// caller's object on untouched. It was asserted on the Anthropic wire (anthropic-messages.ts:1587-1593), which this fork does not build;
+// caller's object on untouched. It was asserted on the Example wire (example-messages.ts:1587-1593), which this fork does not build;
 // the invariant is about member order, so it is asserted on the completions wire instead.
 // as the JSON text it received.
 func TestSubprocessToolChoiceObjectReachesTheWireInTheOrderSent(t *testing.T) {

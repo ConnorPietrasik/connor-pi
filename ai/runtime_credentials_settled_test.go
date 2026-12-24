@@ -11,13 +11,13 @@ import (
 
 // Pi b2cb62923 test/runtime-credentials.test.ts "settled waits until pending modifications are written": shutdown waits for an OAuth refresh in progress so the rotated token is not lost.
 func TestRuntimeCredentialsSettledWaitsUntilPendingModificationsAreWritten(t *testing.T) {
-	storage := NewInMemoryAuthStorage(map[string]Credential{"anthropic": {Type: CredentialAPIKey, Key: "old"}})
+	storage := NewInMemoryAuthStorage(map[string]Credential{"example": {Type: CredentialAPIKey, Key: "old"}})
 	credentials := NewRuntimeCredentials(storage)
 	respond := make(chan struct{})
 	started := make(chan struct{})
 	modified := make(chan error, 1)
 	go func() {
-		_, err := credentials.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+		_, err := credentials.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 			close(started)
 			<-respond
 			return &Credential{Type: CredentialAPIKey, Key: "rotated"}, nil
@@ -39,7 +39,7 @@ func TestRuntimeCredentialsSettledWaitsUntilPendingModificationsAreWritten(t *te
 		t.Fatalf("Settled = %v", err)
 	}
 	// Settled returns only after the write: the stored credential is already the rotated one.
-	got, err := storage.Read(t.Context(), "anthropic")
+	got, err := storage.Read(t.Context(), "example")
 	if err != nil || got == nil || got.Key != "rotated" {
 		t.Fatalf("stored credential after Settled = %+v, %v; want the rotated key", got, err)
 	}
@@ -56,7 +56,7 @@ func TestRuntimeCredentialsSettledResolvesAfterAPendingModificationFails(t *test
 	started := make(chan struct{})
 	failed := make(chan error, 1)
 	go func() {
-		_, err := credentials.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+		_, err := credentials.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 			close(started)
 			<-release
 			return nil, failure
@@ -86,7 +86,7 @@ func TestRuntimeCredentialsSettledIgnoresLaterModificationsAndHonoursCancellatio
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = credentials.Modify(t.Context(), "anthropic", func(*Credential) (*Credential, error) {
+		_, _ = credentials.Modify(t.Context(), "example", func(*Credential) (*Credential, error) {
 			close(started)
 			<-release
 			return nil, nil

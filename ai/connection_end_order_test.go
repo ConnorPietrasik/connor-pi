@@ -14,7 +14,7 @@ import (
 // What a provider reports when the server ends the first request's connection without a response, by how it ends it and when: order A
 // after it read the request body to its end, order B as soon as the request headers are parsed, while the client still writes a 1 MiB body.
 //
-// Pi's texts are the oracle: Pi 1.5.2 (node v24.22.2, openai 7.19.0, @anthropic-ai/sdk 0.129.0, @google/genai 2.32.0), each API module's
+// Pi's texts are the oracle: Pi 1.5.2 (node v24.22.2, openai 7.19.0, @example-ai/sdk 0.129.0, @google/genai 2.32.0), each API module's
 // real stream() with maxRetries 0 against a node:http server, per shape of connectionEndShapes, order (A, B) and request body (6 KiB,
 // 1 MiB), 100 runs quiet and 40 beside 64 busy loops. Every row gave one text:
 //   - socket.resetAndDestroy(): `Connection error.: read ECONNRESET` 2800 of 2800 over the five SDK shapes, `fetch failed: read ECONNRESET`
@@ -24,7 +24,7 @@ import (
 //
 // Node reports the read's result in both orders because libuv reads a ready socket before it writes to it; socketFailure carries that order.
 //
-// The oracle also probed @anthropic-ai/sdk and @google/genai; those shapes are gone with the APIs this fork strips, so
+// The oracle also probed @example-ai/sdk and @google/genai; those shapes are gone with the APIs this fork strips, so
 // only the Stainless openai shapes below remain.
 type connectionEnd struct {
 	name string
@@ -110,7 +110,7 @@ type connectionEndShape struct {
 	text func(detail string) string
 }
 
-// The Stainless SDKs (openai, @anthropic-ai/sdk) wrap the fetch rejection in "Connection error."; withCauseDetail appends its cause.
+// The Stainless SDKs (openai, @example-ai/sdk) wrap the fetch rejection in "Connection error."; withCauseDetail appends its cause.
 func sdkConnectionError(detail string) string { return "Connection error.: " + detail }
 
 func connectionEndShapes() []connectionEndShape {

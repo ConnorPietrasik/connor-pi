@@ -18,7 +18,6 @@ func oaiToolsForEncoding(count int) []oaiTool {
 			Strict:         &strict,
 		}}
 	}
-	tools[0].CacheControl = &oaiCacheControl{Type: "ephemeral"}
 	return tools
 }
 

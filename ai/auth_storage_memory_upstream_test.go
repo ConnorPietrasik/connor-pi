@@ -41,7 +41,7 @@ func TestAuthStorageInMemoryCancellationAndOrderingUpstream(t *testing.T) {
 			// Upstream packages/coding-agent/test/auth-storage.test.ts:391,418,448.
 			previous := Credential{Type: CredentialType("oauth"), Extra: map[string]json.RawMessage{"access": json.RawMessage(`"expired"`), "refresh": json.RawMessage(`"refresh-token"`), "expires": json.RawMessage("1")}}
 			storage := NewInMemoryAuthStorage(nil)
-			firstID := "anthropic"
+			firstID := "example"
 			if mode == "active" {
 				storage = NewInMemoryAuthStorage(map[string]Credential{"oauth": previous})
 				firstID = "oauth"
@@ -63,7 +63,7 @@ func TestAuthStorageInMemoryCancellationAndOrderingUpstream(t *testing.T) {
 						next.Extra["expires"] = json.RawMessage(strconv.FormatInt(time.Now().Add(time.Minute).UnixMilli(), 10))
 						return &next, nil
 					}
-					return &Credential{Type: CredentialAPIKey, Key: "anthropic-key"}, nil
+					return &Credential{Type: CredentialAPIKey, Key: "example-key"}, nil
 				})
 				first <- err
 			}()
@@ -152,7 +152,7 @@ func TestAuthStorageInMemoryCancellationAndOrderingUpstream(t *testing.T) {
 			if mode == "active" {
 				memoryAuthRead(t, storage, "oauth", &previous)
 			} else {
-				memoryAuthRead(t, storage, "anthropic", &Credential{Type: CredentialAPIKey, Key: "anthropic-key"})
+				memoryAuthRead(t, storage, "example", &Credential{Type: CredentialAPIKey, Key: "example-key"})
 			}
 		})
 	}

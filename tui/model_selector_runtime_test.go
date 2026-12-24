@@ -155,7 +155,7 @@ func TestModelSelectorConstructorShowsTheCatalogRefreshOutcome(t *testing.T) {
 		runtime string
 		want    string
 	}{
-		{"several failed", false, false, []string{"openai", "anthropic"}, "", "Could not refresh 2 model catalogs (openai, anthropic); showing cached models."},
+		{"several failed", false, false, []string{"openai", "example"}, "", "Could not refresh 2 model catalogs (openai, example); showing cached models."},
 		{"one failed", false, false, []string{"openai"}, "", "Could not refresh openai; showing cached models."},
 		{"timed out", true, true, nil, "", "Model refresh timed out; showing cached models."},
 		// result.aborted without the timer is not a timeout (model-selector.ts:195 `result.aborted && timedOut`): the outcome falls through to the success path.

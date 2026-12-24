@@ -12,7 +12,7 @@ import (
 
 // A built-in provider has no native registration, so its chat entry points run on the legacy backend path. Upstream assertChatModel (model-runtime.ts stream, streamSimple, streamDeferred, fetchDeferred, cancelDeferred) rejects a non-chat model there too.
 func TestModelRuntimeRejectsNonChatModelsOnBuiltInProviders(t *testing.T) {
-	for _, provider := range []string{"openrouter", "anthropic", "openai"} {
+	for _, provider := range []string{"openrouter", "example", "openai"} {
 		t.Run(provider, func(t *testing.T) {
 			services, _ := nativeCompatServices(t, "", nil)
 			runtime := services.ModelRuntime()

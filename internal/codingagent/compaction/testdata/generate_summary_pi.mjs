@@ -10,7 +10,7 @@ process.stdin.setEncoding("utf8");
 for await (const chunk of process.stdin) input += chunk;
 const results = [];
 for (const scenario of JSON.parse(input)) {
-  const model = { id: "m", name: "M", api: "anthropic-messages", provider: "anthropic", baseUrl: "https://example.test", reasoning: scenario.reasoning, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: scenario.maxTokens, ...(scenario.reasoning ? { thinkingLevelMap: undefined } : {}) };
+  const model = { id: "m", name: "M", api: "google-generative-ai", provider: "example", baseUrl: "https://example.test", reasoning: scenario.reasoning, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: scenario.maxTokens, ...(scenario.reasoning ? { thinkingLevelMap: undefined } : {}) };
   let seen = null;
   const streamFn = (m, context, options) => {
     const { signal, ...rest } = options;

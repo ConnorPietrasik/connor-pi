@@ -44,12 +44,12 @@ func TestSynchronizeCredentialStateReportsCompositionFailure(t *testing.T) {
 			t.Fatalf("%s: message %q cause %v", op, err, syncErr.Cause)
 		}
 	}
-	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil); err != nil {
+	if err := runtime.SynchronizeCredentialState(t.Context(), "example", CredentialSynchronizationSetRuntimeAPIKey, nil); err != nil {
 		t.Fatalf("a built-in provider without a models.json entry failed to synchronize: %v", err)
 	}
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := runtime.SynchronizeCredentialState(cancelled, "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil); err == nil {
+	if err := runtime.SynchronizeCredentialState(cancelled, "example", CredentialSynchronizationSetRuntimeAPIKey, nil); err == nil {
 		t.Fatal("a cancelled synchronization succeeded")
 	}
 }
@@ -73,8 +73,8 @@ func (s failingReadStore) Read(ctx context.Context, providerID string) (*ai.Cred
 func TestSynchronizeCredentialStateChecksOnlyTheChangedProvider(t *testing.T) {
 	store := failingReadStore{CredentialStore: ai.NewInMemoryAuthStorage(nil), failing: "openai"}
 	runtime := syncRuntime(t, t.TempDir(), "myprov", store)
-	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationRemoveRuntimeAPIKey, nil); err != nil {
-		t.Fatalf("an unrelated provider's credential failed anthropic's synchronization: %v", err)
+	if err := runtime.SynchronizeCredentialState(t.Context(), "example", CredentialSynchronizationRemoveRuntimeAPIKey, nil); err != nil {
+		t.Fatalf("an unrelated provider's credential failed example's synchronization: %v", err)
 	}
 	err := runtime.SynchronizeCredentialState(t.Context(), "openai", CredentialSynchronizationSetRuntimeAPIKey, nil)
 	if syncErr, ok := errors.AsType[*CredentialSynchronizationError](err); !ok || syncErr.Cause.Error() != "credential unreadable" {
@@ -83,13 +83,13 @@ func TestSynchronizeCredentialStateChecksOnlyTheChangedProvider(t *testing.T) {
 	if !strings.Contains(runtime.GetError(), "Availability refresh: credential unreadable") {
 		t.Fatalf("availability error = %q", runtime.GetError())
 	}
-	if err := runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil); err != nil || strings.Contains(runtime.GetError(), "Availability refresh") {
+	if err := runtime.SynchronizeCredentialState(t.Context(), "example", CredentialSynchronizationSetRuntimeAPIKey, nil); err != nil || strings.Contains(runtime.GetError(), "Availability refresh") {
 		t.Fatalf("a later success kept the availability error: %v, %q", err, runtime.GetError())
 	}
 }
 
-// Synchronization runs on the owner loop while the Anthropic subscription warning checks auth off the loop
-// (maybeWarnAboutAnthropicSubscriptionAuthAsync); it must not rewrite the provider maps that check reads. Run with -race.
+// Synchronization runs on the owner loop while the Example subscription warning checks auth off the loop
+// (maybeWarnAboutExampleSubscriptionAuthAsync); it must not rewrite the provider maps that check reads. Run with -race.
 func TestSynchronizeCredentialStateLeavesProvidersForConcurrentAuthChecks(t *testing.T) {
 	runtime := syncRuntime(t, t.TempDir(), "myprov", ai.NewInMemoryAuthStorage(nil))
 	var wg sync.WaitGroup
@@ -100,12 +100,12 @@ func TestSynchronizeCredentialStateLeavesProvidersForConcurrentAuthChecks(t *tes
 			case <-stop:
 				return
 			default:
-				_, _ = runtime.CheckAuth(t.Context(), "anthropic")
+				_, _ = runtime.CheckAuth(t.Context(), "example")
 			}
 		}
 	})
 	for range 50 {
-		_ = runtime.SynchronizeCredentialState(t.Context(), "anthropic", CredentialSynchronizationSetRuntimeAPIKey, nil)
+		_ = runtime.SynchronizeCredentialState(t.Context(), "example", CredentialSynchronizationSetRuntimeAPIKey, nil)
 		_ = runtime.SynchronizeCredentialState(t.Context(), "myprov", CredentialSynchronizationRemoveRuntimeAPIKey, nil)
 	}
 	close(stop)

@@ -22,7 +22,7 @@ const assistant = (text, options = {}) => ({
 				{ type: "toolCall", id: "call-1", name: "read", arguments: { path: "README.md" } },
 			]
 		: [{ type: "text", text }],
-	api: "anthropic-messages",
+	api: "google-generative-ai",
 	provider: "fixture",
 	model: options.model ?? requestedModel,
 	usage: options.usage ?? zeroUsage(),

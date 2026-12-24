@@ -137,13 +137,13 @@ func TestSessionBuildSessionContextAndContextEntriesFollowTheLeaf(t *testing.T) 
 	if _, err := s.AppendThinkingLevelChange("high"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AppendModelChange("anthropic", "claude"); err != nil {
+	if _, err := s.AppendModelChange("example", "claude"); err != nil {
 		t.Fatal(err)
 	}
 	second, _ := s.AppendMessage(contextEditUser("two"))
 
 	context := s.BuildSessionContext()
-	if len(context.Messages) != 2 || context.ThinkingLevel != "high" || context.Model == nil || context.Model.Provider != "anthropic" || context.Model.ModelID != "claude" {
+	if len(context.Messages) != 2 || context.ThinkingLevel != "high" || context.Model == nil || context.Model.Provider != "example" || context.Model.ModelID != "claude" {
 		t.Fatalf("context = %+v", context)
 	}
 	if got := entryIDs(s.BuildContextEntries()); len(got) != 4 || got[0] != first || got[3] != second {

@@ -59,8 +59,8 @@
         "totalTokens": 0
       }
     },
-    "anthropic-messages": {
-      "api": "anthropic-messages",
+    "google-generative-ai": {
+      "api": "google-generative-ai",
       "content": [
         {
           "arguments": {},

@@ -22,7 +22,7 @@ func persistReadonlyIDSession(t *testing.T, session *codingagent.Session, conten
 	for _, message := range []agent.AgentMessage{
 		// The raw carrier preserves the upstream fixture's string-valued user content.
 		{Custom: map[string]any{"role": "user", "content": content, "timestamp": time.Now().UnixMilli()}},
-		{Assistant: &agent.AssistantMessage{Role: agent.RoleAssistant, Content: []ai.AssistantContentBlock{ai.TextContent{Text: "persisted"}}, API: "anthropic-messages", Provider: "anthropic", ModelID: "test", Usage: &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}, StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}},
+		{Assistant: &agent.AssistantMessage{Role: agent.RoleAssistant, Content: []ai.AssistantContentBlock{ai.TextContent{Text: "persisted"}}, API: "google-generative-ai", Provider: "example", ModelID: "test", Usage: &ai.Usage{Input: 1, Output: 1, TotalTokens: 2}, StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}},
 	} {
 		if _, err := session.AppendMessage(message); err != nil {
 			t.Fatal(err)

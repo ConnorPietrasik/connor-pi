@@ -110,8 +110,8 @@ func TestUpstreamFuzzyFilter(t *testing.T) {
 // packages/tui/test/fuzzy.test.ts (#11220): the greedy alignment took o, p, u from "openrouter", so the real "opus" scored worst.
 func TestUpstreamFuzzyContiguousAlignment(t *testing.T) {
 	t.Run("scores a contiguous occurrence instead of an earlier scattered alignment", func(t *testing.T) {
-		opus := FuzzyMatchScore("opus", "openrouter openrouter/anthropic/claude-opus-4.1")
-		sonnet := FuzzyMatchScore("opus", "openrouter openrouter/anthropic/claude-sonnet-4.5")
+		opus := FuzzyMatchScore("opus", "openrouter openrouter/example/claude-opus-4.1")
+		sonnet := FuzzyMatchScore("opus", "openrouter openrouter/example/claude-sonnet-4.5")
 		gptOss := FuzzyMatchScore("opus", "openrouter openrouter/openai/gpt-oss-120b")
 		if !(opus.Score < sonnet.Score) || !(opus.Score < gptOss.Score) {
 			t.Fatalf("opus=%v sonnet=%v gptOss=%v", opus.Score, sonnet.Score, gptOss.Score)

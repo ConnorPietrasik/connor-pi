@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -55,8 +54,7 @@ func (s *completionsWarmServer) requests() ([]map[string]any, []http.Header) {
 }
 
 // A warm request replays the session request byte for byte through the real
-// provider: same system, messages, tools, and cache_control breakpoints, with
-// only max_tokens lowered to 1. Its usage is persisted as
+// provider: same system, messages, and tools, with only max_tokens lowered to 1. Its usage is persisted as
 // a cache_warm entry and reported as entry_appended. Uses a loopback server.
 func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
 	server := &completionsWarmServer{received: make(chan struct{}, 8)}
@@ -71,7 +69,7 @@ func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A 12-second cache lifetime schedules the refresh two seconds out.
-	models := `{"providers":{"warm":{"baseUrl":"` + httpServer.URL + `","api":"openai-completions","apiKey":"test-key","models":[{"id":"warm-model","name":"Warm","input":["text"],"contextWindow":1000000,"maxTokens":128000,"cost":{"input":3,"output":15,"cacheRead":0.3,"cacheWrite":3.75},"promptCache":{"short":12},"compat":{"cacheControlFormat":"anthropic"}}]}}}`
+	models := `{"providers":{"warm":{"baseUrl":"` + httpServer.URL + `","api":"openai-completions","apiKey":"test-key","models":[{"id":"warm-model","name":"Warm","input":["text"],"contextWindow":1000000,"maxTokens":128000,"cost":{"input":3,"output":15,"cacheRead":0.3,"cacheWrite":3.75},"promptCache":{"short":12},"compat":{}}]}}}`
 	for name, body := range map[string]string{"models.json": models, "settings.json": `{"cacheWarming":"idle"}`} {
 		if err := os.WriteFile(filepath.Join(agentDir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -111,17 +109,13 @@ func TestCacheWarmingReplaysTheExactProviderPayload(t *testing.T) {
 	}
 	bodies, headers := server.requests()
 	original, warm := bodies[0], bodies[1]
-	// The field is max_completion_tokens on the OpenAI standard and max_tokens under the compat the
-	// breakpoint format needs; either way the warm request lowers it to 1.
+	// The field is max_completion_tokens on the OpenAI standard and max_tokens under compat; either way the warm request lowers it to 1.
 	lowered := warm["max_tokens"]
 	if lowered == nil {
 		lowered = warm["max_completion_tokens"]
 	}
 	if lowered != float64(1) {
 		t.Fatalf("warm max tokens = %v, want 1", lowered)
-	}
-	if encoded, _ := json.Marshal(original); !strings.Contains(string(encoded), `"cache_control":{"type":"ephemeral"}`) {
-		t.Fatalf("session request carries no cache_control breakpoint: %s", encoded)
 	}
 	delete(original, "max_tokens")
 	delete(warm, "max_tokens")

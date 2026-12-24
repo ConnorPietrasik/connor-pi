@@ -61,7 +61,6 @@ func (k *messageKey) oaiValue(value any) bool {
 		if part.ImageURL != nil {
 			k.text(part.ImageURL.URL)
 		}
-		k.oaiCacheControl(part.CacheControl)
 	}
 	return k.ok()
 }
@@ -86,14 +85,5 @@ func (k *messageKey) oaiTool(t *oaiTool) bool {
 		k.text(custom.Format.Grammar.Syntax)
 		k.text(custom.Format.Grammar.Definition)
 	}
-	k.oaiCacheControl(t.CacheControl)
 	return k.ok()
-}
-
-func (k *messageKey) oaiCacheControl(c *oaiCacheControl) {
-	k.present(c != nil)
-	if c != nil {
-		k.text(c.Type)
-		k.text(c.TTL)
-	}
 }

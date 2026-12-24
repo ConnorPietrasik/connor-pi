@@ -62,8 +62,8 @@ func providerOfAPI(t *testing.T, api ai.API) string {
 func TestBuiltinChatCatalogDoesNotAllocateWhileAnAPIIsStripped(t *testing.T) {
 	undo := pigstrip.Strip(pigstrip.ListAPIs, string(ai.APIOpenAICompletions))
 	defer undo()
-	builtinChatCatalogSink = builtinChatCatalog("anthropic")
-	if allocs := testing.AllocsPerRun(20, func() { builtinChatCatalogSink = builtinChatCatalog("anthropic") }); allocs != 0 {
+	builtinChatCatalogSink = builtinChatCatalog("example")
+	if allocs := testing.AllocsPerRun(20, func() { builtinChatCatalogSink = builtinChatCatalog("example") }); allocs != 0 {
 		t.Fatalf("builtinChatCatalog = %v allocations with an API stripped, want 0", allocs)
 	}
 }

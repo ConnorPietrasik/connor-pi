@@ -43,7 +43,7 @@ func piAssistant(text string, usage *ai.Usage) agent.AgentMessage {
 	if usage == nil {
 		usage = piUsage(100, 50, 0, 0)
 	}
-	return agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: "anthropic-messages", Provider: "anthropic", ModelID: "claude-sonnet-4-5", Usage: usage, StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}}
+	return agent.AgentMessage{Assistant: &agent.AssistantMessage{Role: "assistant", Content: []ai.AssistantContentBlock{ai.TextContent{Text: text}}, API: "google-generative-ai", Provider: "example", ModelID: "claude-sonnet-4-5", Usage: usage, StopReason: ai.StopReasonStop, Timestamp: time.Now().UnixMilli()}}
 }
 func (b *upstreamCompactionBuilder) message(m agent.AgentMessage) codingagent.SessionEntry {
 	return b.add("message", map[string]any{"message": m})

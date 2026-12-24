@@ -19,7 +19,6 @@ import "github.com/Pi-in-Go/PiG/internal/pigstrip"
 
 // removedAPIs are the APIs with no provider built for them in this fork.
 var removedAPIs = []API{
-	APIAnthropicMessages,
 	APIGoogleGenerativeAI,
 	APIGoogleInteractions,
 	APIPiMessages,

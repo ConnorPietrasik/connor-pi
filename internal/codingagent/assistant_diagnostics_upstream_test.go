@@ -11,7 +11,7 @@ import (
 	"github.com/Pi-in-Go/PiG/coding"
 )
 
-const thinkingDropNotice = "Anthropic dropped 3 thinking blocks: prefix_binding_mismatch (details in session)"
+const thinkingDropNotice = "The provider dropped 3 thinking blocks: prefix_binding_mismatch (details in session)"
 
 func openAIReasoningDropReply(timestamp int64, ids, reasons []string) scriptedReply {
 	return func() *ai.AssistantMessage {
@@ -48,7 +48,7 @@ func thinkingDropReply(timestamp int64) scriptedReply {
 		for _, index := range []int{2, 5, 8} {
 			transformations = append(transformations, map[string]any{"type": "thinking_dropped", "path": fmt.Sprintf("messages.%d.content.0", index), "reason": "prefix_binding_mismatch"})
 		}
-		return &ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: "survived"}}, API: "anthropic-messages", Provider: "anthropic", Model: "claude-fable-5-1", Usage: ai.Usage{Input: 1, Output: 1, TotalTokens: 2}, StopReason: ai.StopReasonStop, Timestamp: timestamp, Diagnostics: []ai.AssistantMessageDiagnostic{{Type: "anthropic_input_transformations", Timestamp: 1, Details: map[string]any{"transformations": transformations}}}}
+		return &ai.AssistantMessage{Content: []ai.AssistantContentBlock{ai.TextContent{Text: "survived"}}, API: "google-generative-ai", Provider: "example", Model: "claude-fable-5-1", Usage: ai.Usage{Input: 1, Output: 1, TotalTokens: 2}, StopReason: ai.StopReasonStop, Timestamp: timestamp, Diagnostics: []ai.AssistantMessageDiagnostic{{Type: "thinking_input_transformations", Timestamp: 1, Details: map[string]any{"transformations": transformations}}}}
 	}
 }
 
@@ -114,7 +114,7 @@ func TestAssistantDiagnosticsShowsOpenAIReasoningRemovalsWithReasons(t *testing.
 	)
 	pair.harness.Do(func() { pair.harness.Enter("first") })
 	pair.harness.WaitIdle(t, 10*time.Second)
-	// Previous Anthropic response dropped 3 blocks; that must not hide the 2 OpenAI removals.
+	// Previous response dropped 3 blocks; that must not hide the 2 OpenAI removals.
 	pair.harness.Do(func() { pair.harness.Enter("second") })
 	pair.harness.WaitIdle(t, 10*time.Second)
 	output := pair.harness.Chat()

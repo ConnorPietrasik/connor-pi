@@ -30,7 +30,7 @@ type Contract struct {
 	Cite string
 	// Roles are the roles the request may contain.
 	Roles []string
-	// ResultsInUserTurn means the results of one assistant turn are blocks of the single user turn that follows it (Anthropic, Google). Otherwise each result is its own "tool" turn.
+	// ResultsInUserTurn means the results of one assistant turn are blocks of the single user turn that follows it (some providers). Otherwise each result is its own "tool" turn.
 	ResultsInUserTurn bool
 	// UniqueCallIDs rejects a call id that appears in two assistant turns.
 	UniqueCallIDs bool

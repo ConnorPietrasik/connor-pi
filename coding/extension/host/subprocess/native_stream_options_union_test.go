@@ -11,7 +11,7 @@ import (
 func TestNativeProviderOptionsKeepRawValuesAndNumericPresence(t *testing.T) {
 	options := ai.StreamOptions{
 		APIKey: "request-key", TimeoutMs: new(0), WebSocketConnectTimeoutMs: new(0), MaxRetries: new(0), MaxRetryDelayMs: new(17),
-		ReasoningEffort: "high", ThinkingEnabled: new(false), ThinkingBudgetTokens: new(0), InterleavedThinking: new(false), ThinkingDisplay: ai.AnthropicThinkingDisplayOmitted,
+		ReasoningEffort: "high", ThinkingEnabled: new(false), ThinkingBudgetTokens: new(0), InterleavedThinking: new(false), ThinkingDisplay: ai.ThinkingDisplayOmitted,
 		GoogleThinking: &ai.GoogleThinkingOptions{Enabled: true, BudgetTokens: new(0)}, RequestMetadata: map[string]string{"owner": "request"},
 	}
 	want := map[string]any{

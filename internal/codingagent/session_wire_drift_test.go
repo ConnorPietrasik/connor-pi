@@ -24,7 +24,7 @@ func TestCloneReconstructsLabelsAndRetainedChain(t *testing.T) {
 	}
 	appendRow(`{"type":"message","id":"00000001","parentId":null,"timestamp":"2026-01-01T00:00:00.001Z","message":{"role":"user","content":"hello","timestamp":1}}`)
 	appendRow(`{"type":"label","id":"00000002","parentId":"00000001","timestamp":"2026-01-01T00:00:00.002Z","targetId":"00000001","label":"obsolete"}`)
-	appendRow(`{"type":"model_change","id":"00000003","parentId":"00000002","timestamp":"2026-01-01T00:00:00.003Z","provider":"anthropic","modelId":"claude-test","extra":null}`)
+	appendRow(`{"type":"model_change","id":"00000003","parentId":"00000002","timestamp":"2026-01-01T00:00:00.003Z","provider":"example","modelId":"claude-test","extra":null}`)
 	appendRow(`{"type":"label","id":"00000004","parentId":"00000003","timestamp":"2026-01-01T00:00:00.004Z","targetId":"00000001"}`)
 	appendRow(`{"type":"message","id":"00000005","parentId":"00000004","timestamp":"2026-01-01T00:00:00.005Z","message":{"role":"user","content":"followup","timestamp":2}}`)
 	// These label records are off the selected branch but affect its resolved labels.
@@ -42,7 +42,7 @@ func TestCloneReconstructsLabelsAndRetainedChain(t *testing.T) {
 	}
 	want := []string{
 		`{"type":"message","id":"00000001","parentId":null,"timestamp":"2026-01-01T00:00:00.001Z","message":{"role":"user","content":"hello","timestamp":1}}`,
-		`{"type":"model_change","id":"00000003","parentId":"00000001","timestamp":"2026-01-01T00:00:00.003Z","provider":"anthropic","modelId":"claude-test","extra":null}`,
+		`{"type":"model_change","id":"00000003","parentId":"00000001","timestamp":"2026-01-01T00:00:00.003Z","provider":"example","modelId":"claude-test","extra":null}`,
 		`{"type":"message","id":"00000005","parentId":"00000003","timestamp":"2026-01-01T00:00:00.005Z","message":{"role":"user","content":"followup","timestamp":2}}`,
 	}
 	for i, raw := range want {
@@ -121,7 +121,7 @@ func TestGeneratedEntryWireIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AppendModelChange("anthropic", "test"); err != nil {
+	if _, err := s.AppendModelChange("example", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.AppendThinkingLevelChange("off"); err != nil {
@@ -130,7 +130,7 @@ func TestGeneratedEntryWireIdentity(t *testing.T) {
 	if _, err := s.AppendCustomMessageEntry("probe", "text", true, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AppendUsage("summary", "anthropic", "test", ai.Usage{}, ""); err != nil {
+	if _, err := s.AppendUsage("summary", "example", "test", ai.Usage{}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.AppendCompaction("summary", id, 100, nil, false, nil); err != nil {

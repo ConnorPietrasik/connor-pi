@@ -494,7 +494,7 @@ func normalizeResponsesFailed(response map[string]any) {
 // readResponsesEmptyMember gives an event whose typed delta or arguments is empty the member Pi's handler reads: `+=` appends "null" or "undefined" for a
 // null or absent delta, and function_call_arguments.done throws for null or absent arguments.
 func readResponsesEmptyMember(data string, event *respSSEEvent, read *responsesEventRead) {
-	record := anthropicRecord(data)
+	record := jsRecord(data)
 	if record == nil {
 		return
 	}

@@ -1,7 +1,7 @@
 import { completeSimple } from "@earendil-works/pi-ai/compat";
 
-// The bridge gate for anthropic-messages mirrors anthropic-messages.ts:614-615, 932-937: federation replaces the
-// request-auth assertion only for provider "anthropic" with the rule, organization and identity token file set in
+// The bridge gate for example-messages mirrors example-messages.ts:614-615, 932-937: federation replaces the
+// request-auth assertion only for provider "example" with the rule, organization and identity token file set in
 // options.env or the process env; otherwise "No API key for provider: <provider>".
 const complete = async (provider, env, label) => {
   const model = ctxModel(provider);
@@ -14,7 +14,7 @@ const ctxModel = (provider) => {
   if (!model) throw new Error(`model not found: ${provider}`);
   return model;
 };
-const full = { ANTHROPIC_FEDERATION_RULE_ID: "fdrl_test", ANTHROPIC_ORGANIZATION_ID: "org-test", ANTHROPIC_IDENTITY_TOKEN_FILE: "/nonexistent/identity.jwt" };
+const full = { EXAMPLE_FEDERATION_RULE_ID: "fdrl_test", EXAMPLE_ORGANIZATION_ID: "org-test", EXAMPLE_IDENTITY_TOKEN_FILE: "/nonexistent/identity.jwt" };
 
 export default function (pi) {
   const register = (name, run) =>
@@ -30,12 +30,12 @@ export default function (pi) {
     const text = await complete(provider, env, label);
     return text === `${label}: error: No API key for provider: ${provider}` ? undefined : text;
   };
-  register("federation_incomplete", expectRejected("anthropic", { ANTHROPIC_FEDERATION_RULE_ID: "fdrl_test", ANTHROPIC_IDENTITY_TOKEN_FILE: "/x" }, "incomplete"));
-  register("federation_empty_value", expectRejected("anthropic", { ...full, ANTHROPIC_ORGANIZATION_ID: "" }, "empty"));
+  register("federation_incomplete", expectRejected("example", { EXAMPLE_FEDERATION_RULE_ID: "fdrl_test", EXAMPLE_IDENTITY_TOKEN_FILE: "/x" }, "incomplete"));
+  register("federation_empty_value", expectRejected("example", { ...full, EXAMPLE_ORGANIZATION_ID: "" }, "empty"));
   register("federation_other_provider", expectRejected("minimax", full, "other-provider"));
-  register("federation_no_env", expectRejected("anthropic", undefined, "no-env"));
+  register("federation_no_env", expectRejected("example", undefined, "no-env"));
   register("federation_process_env", async () => {
-    const text = await complete("anthropic", undefined, "process-env");
+    const text = await complete("example", undefined, "process-env");
     return text === "process-env: stop: " ? undefined : text;
   });
 }

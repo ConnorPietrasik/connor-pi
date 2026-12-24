@@ -17,17 +17,17 @@ func TestVirtualModelRouteSendsPreviousFailedAndMessagesToTheExtension(t *testin
 		if env.Request.Method != RequestVirtualModelRoute {
 			return nil
 		}
-		return &ResponsePayload{Result: json.RawMessage(`{"model":{"provider":"anthropic","id":"physical"},"thinkingLevel":"off"}`)}
+		return &ResponsePayload{Result: json.RawMessage(`{"model":{"provider":"example","id":"physical"},"thinkingLevel":"off"}`)}
 	}
 	if _, err := loadWireExt(t, host, w, &RegisterPayload{Name: "router", VirtualModels: []VirtualModelDecl{{Provider: "router", ID: "auto", Name: "Auto"}}}); err != nil {
 		t.Fatal(err)
 	}
 	def := host.Runtime().PendingVirtualModelRegistrations()[0].Definition
-	failedMessage := ai.AssistantMessage{Provider: "anthropic", Model: "large", StopReason: ai.StopReasonError, ErrorMessage: "overloaded_error", Content: []ai.AssistantContentBlock{ai.TextContent{Text: "partial"}}}
+	failedMessage := ai.AssistantMessage{Provider: "example", Model: "large", StopReason: ai.StopReasonError, ErrorMessage: "overloaded_error", Content: []ai.AssistantContentBlock{ai.TextContent{Text: "partial"}}}
 	if _, err := def.Route(t.Context(), extension.ModelRouteRequest{
 		Model: &ai.Model{ID: "auto"}, ThinkingLevel: ai.ThinkingLow, Reason: extension.ModelRouteReasonRetry,
-		Previous: &extension.ModelRoutePrevious{Model: &ai.Model{ID: "small", ProviderMeta: ai.ProviderMetadata{ProviderID: "anthropic"}}, ThinkingLevel: ai.ThinkingMedium},
-		Failed:   &extension.ModelRouteFailed{Model: &ai.Model{ID: "large", ProviderMeta: ai.ProviderMetadata{ProviderID: "anthropic"}}, ThinkingLevel: ai.ThinkingHigh, Message: failedMessage},
+		Previous: &extension.ModelRoutePrevious{Model: &ai.Model{ID: "small", ProviderMeta: ai.ProviderMetadata{ProviderID: "example"}}, ThinkingLevel: ai.ThinkingMedium},
+		Failed:   &extension.ModelRouteFailed{Model: &ai.Model{ID: "large", ProviderMeta: ai.ProviderMetadata{ProviderID: "example"}}, ThinkingLevel: ai.ThinkingHigh, Message: failedMessage},
 		Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("first")}, ai.UserMessage{Content: ai.UserText("second")}},
 	}); err != nil {
 		t.Fatal(err)

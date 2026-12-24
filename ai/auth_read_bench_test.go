@@ -10,7 +10,7 @@ import (
 func newBenchAuthStorage(tb testing.TB) *AuthStorage {
 	tb.Helper()
 	path := filepath.Join(tb.TempDir(), "auth.json")
-	if err := os.WriteFile(path, []byte(`{"anthropic":{"type":"api_key","key":"k"}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"example":{"type":"api_key","key":"k"}}`), 0o600); err != nil {
 		tb.Fatal(err)
 	}
 	storage, err := NewAuthStorage(path)
@@ -24,12 +24,12 @@ func newBenchAuthStorage(tb testing.TB) *AuthStorage {
 func BenchmarkAuthStorageReadUnchanged(b *testing.B) {
 	storage := newBenchAuthStorage(b)
 	ctx := context.Background()
-	if _, err := storage.Read(ctx, "anthropic"); err != nil {
+	if _, err := storage.Read(ctx, "example"); err != nil {
 		b.Fatal(err)
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := storage.Read(ctx, "anthropic"); err != nil {
+		if _, err := storage.Read(ctx, "example"); err != nil {
 			b.Fatal(err)
 		}
 	}

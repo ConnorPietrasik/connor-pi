@@ -63,7 +63,7 @@ func TestMaskEnvSecretShaped(t *testing.T) {
 		key, value, want string
 	}{
 		{"OPENAI_API_KEY", "sk-1234567890abcdef", "sk-123…(masked)"}, // gitleaks:allow -- synthetic masking fixture
-		{"ANTHROPIC_API_KEY", "ak-abcdefgh", "ak-abc…(masked)"},
+		{"EXAMPLE_API_KEY", "ak-abcdefgh", "ak-abc…(masked)"},
 		{"GITHUB_TOKEN", "ghp_xxxxxxxxxxxx", "ghp_xx…(masked)"},
 		{"TOGETHER_API_KEY", "tgt_1234567890abcdef", "tgt_12…(masked)"}, // gitleaks:allow -- synthetic masking fixture
 		{"SOME_SECRET_FOO", "lol", "(set)"},                             // ≤6 chars

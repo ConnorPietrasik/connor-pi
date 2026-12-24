@@ -114,7 +114,7 @@ func TestSessionPreloadedEntriesUpstream(t *testing.T) {
 	t.Run("adopts entries verbatim", func(t *testing.T) {
 		raw := makeEntries(func(s *Session) {
 			message(s, "hello")
-			if _, err := s.AppendModelChange("anthropic", "claude-opus-4-5"); err != nil {
+			if _, err := s.AppendModelChange("example", "claude-opus-4-5"); err != nil {
 				t.Fatal(err)
 			}
 			message(s, "again")

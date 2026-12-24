@@ -64,7 +64,7 @@ func TestSettingsWriteThatFailsKeepsEverySetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(agentDir, "settings.json")
-	before := []byte("{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-sonnet-4-5\",\n  \"defaultThinkingLevel\": \"high\",\n  \"packages\": [\n    \"npm:pi-demo\"\n  ]\n}")
+	before := []byte("{\n  \"defaultProvider\": \"example\",\n  \"defaultModel\": \"claude-sonnet-4-5\",\n  \"defaultThinkingLevel\": \"high\",\n  \"packages\": [\n    \"npm:pi-demo\"\n  ]\n}")
 	if err := os.WriteFile(path, before, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestSettingsWriteThatFailsKeepsEverySetting(t *testing.T) {
 		t.Fatalf("write process: %v\n%s", err, out)
 	}
 	after, _ := os.ReadFile(path)
-	for _, want := range []string{`"defaultProvider": "anthropic"`, `"defaultModel": "claude-sonnet-4-5"`, `"npm:pi-demo"`, `"theme": "light"`} {
+	for _, want := range []string{`"defaultProvider": "example"`, `"defaultModel": "claude-sonnet-4-5"`, `"npm:pi-demo"`, `"theme": "light"`} {
 		if !bytes.Contains(after, []byte(want)) {
 			t.Errorf("settings.json after the failed write and a later change lacks %s:\n%s", want, after)
 		}

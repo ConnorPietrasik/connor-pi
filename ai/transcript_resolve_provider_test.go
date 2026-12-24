@@ -18,7 +18,7 @@ func TestProviderRequestsLeaveAFrozenTranscriptUnchanged(t *testing.T) {
 	}{
 		{APIOpenAICompletions, "http://127.0.0.1:9"},
 		{APIOpenAIResponses, "http://127.0.0.1:9"},
-		{APIAnthropicMessages, "http://127.0.0.1:9"},
+		{APIGoogleGenerativeAI, "http://127.0.0.1:9"},
 		{APIGoogleGenerativeAI, "http://127.0.0.1:9"},
 	}
 	for _, target := range apis {

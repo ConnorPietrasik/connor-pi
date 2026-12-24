@@ -40,7 +40,7 @@ type assistantStreamBuilder struct {
 	requestServiceTier string
 	// errorMessage rewrites the message of a failed stream, or is nil.
 	errorMessage func(string) string
-	// causeDetail appends the deepest cause of a failure to its message (anthropic-messages.ts withCauseDetail).
+	// causeDetail appends the deepest cause of a failure to its message (withCauseDetail).
 	causeDetail bool
 	// transportCauseDetail does the same for a failure that crossed the Node fetch boundary only (formatProviderError(normalizeProviderError(error)) of the OpenAI APIs); an error with a status keeps its own message.
 	transportCauseDetail bool

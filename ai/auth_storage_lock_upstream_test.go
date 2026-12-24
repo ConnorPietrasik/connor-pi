@@ -37,7 +37,7 @@ func TestAuthStoragePreAbortedFileOperationUpstream(t *testing.T) {
 
 // packages/coding-agent/test/auth-storage.test.ts:293. The 10/150ms boundaries are the original test's waits; the held directory lock deterministically prevents callback admission.
 func TestAuthStorageHeldFileLockCancellationUpstream(t *testing.T) {
-	storage, path := authPortFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	storage, path := authPortFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
 	lease, err := pilock.Acquire(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -72,12 +72,12 @@ func TestAuthStorageHeldFileLockCancellationUpstream(t *testing.T) {
 	if calls.Load() != 0 {
 		t.Error("cancelled mutation ran after lock release")
 	}
-	authPortDisk(t, path, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	authPortDisk(t, path, `{"example":{"type":"api_key","key":"stored"}}`)
 }
 
 // packages/coding-agent/test/auth-storage.test.ts:333. The backend's actual lock and write primitives retain callback ownership after cancellation and reject its uncommitted replacement.
 func TestAuthStorageCancelledFileCallbackRetainsOwnershipUpstream(t *testing.T) {
-	storage, path := authPortFile(t, `{"anthropic":{"type":"api_key","key":"stored"}}`)
+	storage, path := authPortFile(t, `{"example":{"type":"api_key","key":"stored"}}`)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	started, finish := make(chan struct{}), make(chan struct{})

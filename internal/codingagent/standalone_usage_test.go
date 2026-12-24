@@ -12,7 +12,7 @@ import (
 func TestStandaloneUsageAccounting(t *testing.T) {
 	s := NewSession("usage", t.TempDir())
 	s.SetPath(filepath.Join(t.TempDir(), "session.jsonl"))
-	raw := json.RawMessage(`{"type":"usage","id":"usage1","parentId":null,"timestamp":"2026-09-23T00:00:00Z","kind":"cache_warm","note":"refresh","provider":"anthropic","model":"model","usage":{"input":100,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":100,"cost":{"input":0.0003,"output":0,"cacheRead":0,"cacheWrite":0,"total":0.0003}}}`)
+	raw := json.RawMessage(`{"type":"usage","id":"usage1","parentId":null,"timestamp":"2026-09-23T00:00:00Z","kind":"cache_warm","note":"refresh","provider":"example","model":"model","usage":{"input":100,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":100,"cost":{"input":0.0003,"output":0,"cacheRead":0,"cacheWrite":0,"total":0.0003}}}`)
 	if err := s.AppendEntry(sessionentry.DecodeSessionEntry(raw)); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestStandaloneUsageAccounting(t *testing.T) {
 		t.Fatal(err)
 	}
 	stats := loaded.Accounting()
-	if len(stats.UsageBreakdown) != 1 || stats.UsageBreakdown[0].Key != "anthropic/model" {
+	if len(stats.UsageBreakdown) != 1 || stats.UsageBreakdown[0].Key != "example/model" {
 		t.Fatalf("breakdown: %+v", stats)
 	}
 	got := loaded.FooterUsageTotals()

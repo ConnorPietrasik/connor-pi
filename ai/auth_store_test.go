@@ -276,7 +276,7 @@ func writeAuthFixture(t *testing.T, path, content string) {
 // auth/credential-store.ts InMemoryCredentialStore.list(options): an aborted signal rejects before reading the store, as read, write and delete do.
 func TestInMemoryCredentialStoreListRejectsACancelledContext(t *testing.T) {
 	store := NewInMemoryCredentialStore()
-	if _, err := store.Modify(context.Background(), "anthropic", func(*Credential) (*Credential, error) {
+	if _, err := store.Modify(context.Background(), "example", func(*Credential) (*Credential, error) {
 		return &Credential{Type: CredentialAPIKey, Key: "k"}, nil
 	}); err != nil {
 		t.Fatal(err)

@@ -15,9 +15,9 @@ const jsDotClass = `[^\n\r\x{2028}\x{2029}]`
 // overflowPatterns detect context overflow errors from different providers.
 // Mirrors upstream OVERFLOW_PATTERNS (packages/ai/src/utils/overflow.ts).
 var overflowPatterns = []*lazyregexp.Regexp{
-	lazyregexp.NewJSIgnoreCase(`prompt (?:is )?too long`),                                                                                     // Anthropic and z.ai token overflow
+	lazyregexp.NewJSIgnoreCase(`prompt (?:is )?too long`),                                                                                     // token overflow
 	lazyregexp.NewJSIgnoreCase(`prompt exceeds max length`),                                                                                   // z.ai CN endpoint token overflow
-	lazyregexp.NewJSIgnoreCase(`(?:^|[^a-z0-9_])request_too_large(?:[^a-z0-9_]|$)`),                                                           // Anthropic request byte-size error code, not a longer identifier
+	lazyregexp.NewJSIgnoreCase(`(?:^|[^a-z0-9_])request_too_large(?:[^a-z0-9_]|$)`),                                                           // request byte-size error code, not a longer identifier
 	lazyregexp.NewJSIgnoreCase(`decoded body exceeds \d+ bytes`),                                                                              // OpenCode Go request byte-size limit, sent as HTTP 400
 	lazyregexp.NewJSIgnoreCase(`input is too long for requested model`),                                                                       // Amazon Bedrock
 	lazyregexp.NewJSIgnoreCase(`exceeds the context window`),                                                                                  // OpenAI (Completions & Responses API)

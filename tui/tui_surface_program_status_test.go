@@ -43,7 +43,7 @@ func TestSurfaceTerminalReportsProgramStatusToTheSession(t *testing.T) {
 	}
 	idle := ProgramStatus{State: ProgramStateIdle, App: "pig"}
 	working := ProgramStatus{State: ProgramStateWorking, App: "pig", Message: "Run"}
-	blocked := ProgramStatus{State: ProgramStateBlocked, App: "pig", Kind: ProgramStatusKindAuth, Message: "Log in to Anthropic"}
+	blocked := ProgramStatus{State: ProgramStateBlocked, App: "pig", Kind: ProgramStatusKindAuth, Message: "Log in to Example"}
 	failed := ProgramStatus{State: ProgramStateError, App: "pig", Message: "boom"}
 	done := ProgramStatus{State: ProgramStateDone, App: "pig", Message: "Run"}
 	clear := ProgramStatus{State: ProgramStateClear}

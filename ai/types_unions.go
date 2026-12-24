@@ -4,9 +4,9 @@ package ai
 
 // VercelGatewayRouting is the Vercel AI Gateway routing preference: which upstream providers the gateway may use and in which order (types.ts VercelGatewayRouting).
 type VercelGatewayRouting struct {
-	// Only lists provider slugs to exclusively use for a request, for example ["bedrock", "anthropic"]. An empty list is set.
+	// Only lists provider slugs to exclusively use for a request, for example ["bedrock", "example"]. An empty list is set.
 	Only []string `json:"only,omitzero"`
-	// Order lists provider slugs to try in order, for example ["anthropic", "openai"]. An empty list is set.
+	// Order lists provider slugs to try in order, for example ["example", "openai"]. An empty list is set.
 	Order []string `json:"order,omitzero"`
 }
 

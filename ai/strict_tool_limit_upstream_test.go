@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Pi 842c7317 (packages/ai/src/api/constrained-sampling.ts): the helpers the Anthropic Messages and Bedrock fallbacks share.
+// Pi 842c7317 (packages/ai/src/api/constrained-sampling.ts): the helpers the Example Messages and Bedrock fallbacks share.
 func TestPrefersJSONSchemaStrictSampling(t *testing.T) {
 	for _, tc := range []struct {
 		name string

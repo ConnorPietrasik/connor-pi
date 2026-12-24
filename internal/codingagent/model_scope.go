@@ -93,7 +93,7 @@ func ResolveModelScopeFromModels(patterns []string, models []RuntimeModel) Resol
 				ambiguous(pattern, matches)
 			default:
 				// Match against "provider/modelId" format OR just model ID
-				// This allows "*sonnet*" to match without requiring "anthropic/*sonnet*"
+				// This allows "*sonnet*" to match without requiring "provider/*sonnet*"
 				for _, model := range models {
 					if modelGlobMatch(globPattern, modelRef(model)) || modelGlobMatch(globPattern, model.ID) {
 						matches = append(matches, model)

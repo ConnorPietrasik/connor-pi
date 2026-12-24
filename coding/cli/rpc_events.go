@@ -341,7 +341,7 @@ func rpcAgentMessage(message agent.AgentMessage) (any, error) {
 			out = append(out, rpcField{"errorMessage", assistant.ErrorMessage})
 		}
 		out = append(out, rpcField{"timestamp", assistant.Timestamp})
-		// anthropic-messages.ts:651 assigns providerThinkingLevel after buildParams (Pi dc939913), so it follows the initial output literal and
+		// The messages API assigns providerThinkingLevel after buildParams (Pi dc939913), so it follows the initial output literal and
 		// precedes the members the stream creates.
 		if assistant.ProviderThinkingLevel != "" {
 			out = append(out, rpcField{"providerThinkingLevel", assistant.ProviderThinkingLevel})
@@ -546,13 +546,13 @@ type RPCUsage struct {
 }
 
 // MarshalJSON writes the members in the order Pi's providers create them. The OpenAI and Google providers build usage as one literal with reasoning
-// before totalTokens (openai-completions.ts:1549-1557, openai-responses-shared.ts:566-574, google-generative-ai.ts:233-249). The Anthropic
-// provider builds input, output, cacheRead, cacheWrite, totalTokens and cost, then assigns cacheWrite1h and reasoning
-// (anthropic-messages.ts:589-596, :684, :851). It is the only provider that reports cacheWrite1h, so its presence
+// before totalTokens (openai-completions.ts:1549-1557, openai-responses-shared.ts:566-574, google-generative-ai.ts:233-249). The messages API
+// builds input, output, cacheRead, cacheWrite, totalTokens and cost, then assigns cacheWrite1h and reasoning
+// (:589-596, :684, :851). It is the only provider that reports cacheWrite1h, so its presence
 // selects the appended order.
 func (u RPCUsage) MarshalJSON() ([]byte, error) {
 	// A usage that came from an ai.Usage writes the order its producer created: combineUsage (usage-totals.ts:31-51) creates the splits
-	// before totalTokens even when it sums Anthropic usages.
+	// before totalTokens even when it sums usages from a provider that writes them last.
 	if u.source != nil {
 		return json.Marshal(u.source)
 	}

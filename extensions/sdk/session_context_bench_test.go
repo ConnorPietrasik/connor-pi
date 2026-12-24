@@ -16,7 +16,7 @@ func benchSessionEntries(n int) []map[string]any {
 		parent = entry["id"]
 		entries = append(entries, entry)
 	}
-	add(map[string]any{"type": "model_change", "provider": "anthropic", "modelId": "claude"})
+	add(map[string]any{"type": "model_change", "provider": "example", "modelId": "claude"})
 	for i := range n {
 		role := "user"
 		if i%2 == 1 {

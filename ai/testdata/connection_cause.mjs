@@ -14,7 +14,7 @@ const out = {};
 const client = new OpenAI({ apiKey: "test", baseURL: `http://127.0.0.1:${port}/v1`, maxRetries: 0 });
 const error = await client.chat.completions.create({ model: "m", messages: [{ role: "user", content: "hi" }] }).catch((e) => e);
 out.sdk = formatProviderError(normalizeProviderError(error));
-for (const [api, file, fn, base] of [["openai-completions", "openai-completions", "openAICompletionsApi", "/v1"], ["openai-responses", "openai-responses", "openAIResponsesApi", "/v1"], ["anthropic-messages", "anthropic-messages", "anthropicMessagesApi", ""]]) {
+for (const [api, file, fn, base] of [["openai-completions", "openai-completions", "openAICompletionsApi", "/v1"], ["openai-responses", "openai-responses", "openAIResponsesApi", "/v1"], ["google-generative-ai", "google-generative-ai", "exampleMessagesApi", ""]]) {
   const mod = await import(pathToFileURL(dist + "api/" + file + ".lazy.js"));
   const model = { id: "m", name: "m", api, provider: "acme", baseUrl: `http://127.0.0.1:${port}${base}`, reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 1000, maxTokens: 100 };
   const s = mod[fn]().stream(model, normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: 1 }] }), { apiKey: "k" });

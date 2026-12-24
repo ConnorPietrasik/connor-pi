@@ -16,13 +16,13 @@ import (
 // Ports packages/coding-agent/test/auth-storage.test.ts:195. The external Google credential keeps its position after deletion, as Object.entries does in auth-storage.ts:485-488.
 func TestAuthStorageDeletePreservesExternalCredentialOrderUpstream(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "auth.json")
-	writeAuthFixture(t, path, `{"anthropic":{"type":"api_key","key":"anthropic-key"},"openai":{"type":"api_key","key":"openai-key"}}`)
+	writeAuthFixture(t, path, `{"example":{"type":"api_key","key":"example-key"},"openai":{"type":"api_key","key":"openai-key"}}`)
 	store, err := NewAuthStorage(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeAuthFixture(t, path, `{"anthropic":{"type":"api_key","key":"anthropic-key"},"openai":{"type":"api_key","key":"openai-key"},"google":{"type":"api_key","key":"external-key"}}`)
-	if err := store.Delete(t.Context(), "anthropic"); err != nil {
+	writeAuthFixture(t, path, `{"example":{"type":"api_key","key":"example-key"},"openai":{"type":"api_key","key":"openai-key"},"google":{"type":"api_key","key":"external-key"}}`)
+	if err := store.Delete(t.Context(), "example"); err != nil {
 		t.Fatal(err)
 	}
 	infos, err := store.List(t.Context())
@@ -34,7 +34,7 @@ func TestAuthStorageDeletePreservesExternalCredentialOrderUpstream(t *testing.T)
 		id   string
 		want *Credential
 	}{
-		{"anthropic", nil},
+		{"example", nil},
 		{"openai", &Credential{Type: CredentialAPIKey, Key: "openai-key"}},
 		{"google", &Credential{Type: CredentialAPIKey, Key: "external-key"}},
 	} {

@@ -225,12 +225,12 @@ func openAIStreamErrorMember(data []byte) (json.RawMessage, error) {
 
 // jsonObjectHasMember reports whether the JSON object data, already validated, has a top-level member named name. A member name matches as a map key of encoding/json matches: exactly, after unescaping, so the answer is whether decoding data into a map would set name. It reads member values only to skip them.
 func jsonObjectHasMember(data, name string) bool {
-	i := anthropicSkipSpace(data, 0)
+	i := jsSkipSpace(data, 0)
 	if i >= len(data) || data[i] != '{' {
 		return false
 	}
-	for i = anthropicSkipSpace(data, i+1); i < len(data) && data[i] == '"'; {
-		end, escaped := anthropicStringEnd(data, i)
+	for i = jsSkipSpace(data, i+1); i < len(data) && data[i] == '"'; {
+		end, escaped := jsStringEnd(data, i)
 		key := data[i+1 : end-1]
 		if escaped {
 			var decoded string
@@ -242,15 +242,15 @@ func jsonObjectHasMember(data, name string) bool {
 		if key == name {
 			return true
 		}
-		i = anthropicSkipSpace(data, end)
+		i = jsSkipSpace(data, end)
 		if i >= len(data) || data[i] != ':' {
 			return true // not reached for valid JSON
 		}
-		i = anthropicSkipSpace(data, anthropicValueEnd(data, anthropicSkipSpace(data, i+1)))
+		i = jsSkipSpace(data, jsValueEnd(data, jsSkipSpace(data, i+1)))
 		if i >= len(data) || data[i] != ',' {
 			return false
 		}
-		i = anthropicSkipSpace(data, i+1)
+		i = jsSkipSpace(data, i+1)
 	}
 	return false
 }

@@ -16,7 +16,7 @@ import (
 // Pi auth-storage.test.ts:72 coalesces one async lock acquisition for each changed revision, including across instances of the first auth path.
 func TestAuthStorageCoalescesReloadReadsUpstream(t *testing.T) {
 	isolateAuthReloadState(t)
-	first, path := authReloadFile(t, `{"anthropic":{"type":"api_key","key":"old"}}`)
+	first, path := authReloadFile(t, `{"example":{"type":"api_key","key":"old"}}`)
 	second, err := NewAuthStorage(path)
 	if err != nil {
 		t.Fatal(err)
@@ -36,13 +36,13 @@ func TestAuthStorageCoalescesReloadReadsUpstream(t *testing.T) {
 		return originalRead(name)
 	}
 	t.Cleanup(func() { readAuthFile = originalRead })
-	authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"new"},"openai":{"type":"api_key","key":"openai-key"}}`)
+	authReloadWrite(t, path, `{"example":{"type":"api_key","key":"new"},"openai":{"type":"api_key","key":"openai-key"}}`)
 	var wg sync.WaitGroup
-	wg.Go(func() { authReloadRead(t, first, "anthropic", &Credential{Type: CredentialAPIKey, Key: "new"}) })
+	wg.Go(func() { authReloadRead(t, first, "example", &Credential{Type: CredentialAPIKey, Key: "new"}) })
 	wg.Go(func() { authReloadRead(t, second, "openai", &Credential{Type: CredentialAPIKey, Key: "openai-key"}) })
 	wg.Go(func() {
 		got, err := first.List(t.Context())
-		want := []CredentialInfo{{ProviderID: "anthropic", Type: CredentialAPIKey}, {ProviderID: "openai", Type: CredentialAPIKey}}
+		want := []CredentialInfo{{ProviderID: "example", Type: CredentialAPIKey}, {ProviderID: "openai", Type: CredentialAPIKey}}
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("list=%v,%v", got, err)
 		}
@@ -51,7 +51,7 @@ func TestAuthStorageCoalescesReloadReadsUpstream(t *testing.T) {
 	if reads.Load() != 1 || locks.Load() != 1 {
 		t.Fatalf("reload reads=%d locks=%d; want one shared acquisition/read", reads.Load(), locks.Load())
 	}
-	authReloadRead(t, second, "anthropic", &Credential{Type: CredentialAPIKey, Key: "new"})
+	authReloadRead(t, second, "example", &Credential{Type: CredentialAPIKey, Key: "new"})
 	if reads.Load() != 1 {
 		t.Fatal("cached read reread the file")
 	}
@@ -80,9 +80,9 @@ func TestAuthStorageCoalescesReloadReadsUpstream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authReloadWrite(t, path, `{"anthropic":{"type":"api_key","key":"newest"}}`)
-	wg.Go(func() { authReloadRead(t, first, "anthropic", &Credential{Type: CredentialAPIKey, Key: "newest"}) })
-	wg.Go(func() { authReloadRead(t, third, "anthropic", &Credential{Type: CredentialAPIKey, Key: "newest"}) })
+	authReloadWrite(t, path, `{"example":{"type":"api_key","key":"newest"}}`)
+	wg.Go(func() { authReloadRead(t, first, "example", &Credential{Type: CredentialAPIKey, Key: "newest"}) })
+	wg.Go(func() { authReloadRead(t, third, "example", &Credential{Type: CredentialAPIKey, Key: "newest"}) })
 	wg.Wait()
 	if reads.Load() != 2 || locks.Load() != 2 {
 		t.Fatalf("reads=%d locks=%d want 2 revisions", reads.Load(), locks.Load())

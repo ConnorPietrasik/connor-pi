@@ -10,13 +10,13 @@ type interleavedModelCase struct{ name, provider, id string }
 func interleavedThinkingCases() []interleavedModelCase {
 	return []interleavedModelCase{
 		// .upstream/v0.87.1/packages/ai/test/interleaved-thinking.test.ts:123
-		{"Amazon Bedrock/should do interleaved thinking on Claude Opus 4.5", "amazon-bedrock", "global.anthropic.claude-opus-4-5-20251101-v1:0"},
+		{"Amazon Bedrock/should do interleaved thinking on Claude Opus 4.5", "amazon-bedrock", "global.example.claude-opus-4-5-20251101-v1:0"},
 		// .upstream/v0.87.1/packages/ai/test/interleaved-thinking.test.ts:128
-		{"Amazon Bedrock/should do interleaved thinking on Claude Opus 4.6", "amazon-bedrock", "global.anthropic.claude-opus-4-6-v1"},
+		{"Amazon Bedrock/should do interleaved thinking on Claude Opus 4.6", "amazon-bedrock", "global.example.claude-opus-4-6-v1"},
 		// .upstream/v0.87.1/packages/ai/test/interleaved-thinking.test.ts:135
-		{"Anthropic/should do interleaved thinking on Claude Opus 4.5", "anthropic", "claude-opus-4-5"},
+		{"Example/should do interleaved thinking on Claude Opus 4.5", "example", "claude-opus-4-5"},
 		// .upstream/v0.87.1/packages/ai/test/interleaved-thinking.test.ts:140
-		{"Anthropic/should do interleaved thinking on Claude Opus 4.6", "anthropic", "claude-opus-4-6"},
+		{"Example/should do interleaved thinking on Claude Opus 4.6", "example", "claude-opus-4-6"},
 	}
 }
 

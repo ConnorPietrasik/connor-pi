@@ -19,7 +19,7 @@ func BenchmarkSessionRegistryMetadataRefresh(b *testing.B) {
 		b.Fatal(err)
 	}
 	b.Cleanup(services.Close)
-	model := services.ModelRuntime().GetModel("anthropic", "claude-sonnet-4-5")
+	model := services.ModelRuntime().GetModel("example", "claude-sonnet-4-5")
 	session, err := NewSession(services, SessionOptions{Model: model, NoSession: true, SkipBuiltinTools: true})
 	if err != nil {
 		b.Fatal(err)
@@ -31,7 +31,7 @@ func BenchmarkSessionRegistryMetadataRefresh(b *testing.B) {
 	})
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := services.Registry().RegisterExtensionProvider("anthropic", extension.ProviderConfig{BaseURL: "https://metadata.test"}); err != nil {
+		if err := services.Registry().RegisterExtensionProvider("example", extension.ProviderConfig{BaseURL: "https://metadata.test"}); err != nil {
 			b.Error(err)
 		}
 	}

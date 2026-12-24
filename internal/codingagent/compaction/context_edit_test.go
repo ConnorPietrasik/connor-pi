@@ -409,7 +409,7 @@ func TestSplitTurnCompactParity(t *testing.T) {
 			prompts = append(prompts, projectedMessageText(messages[0]))
 			return fmt.Sprintf("summary %d", len(prompts)), nil, nil
 		})
-		model := &ai.Model{ID: "test-model", DisplayName: "Test Model", Capabilities: ai.ModelCapabilities{ContextWindow: 200000, MaxOutputTokens: 8192}, ProviderMeta: ai.ProviderMetadata{ProviderID: "anthropic", API: "anthropic-messages", BaseURL: "https://api.anthropic.com"}}
+		model := &ai.Model{ID: "test-model", DisplayName: "Test Model", Capabilities: ai.ModelCapabilities{ContextWindow: 200000, MaxOutputTokens: 8192}, ProviderMeta: ai.ProviderMetadata{ProviderID: "example", API: "google-generative-ai", BaseURL: "https://api.example.com"}}
 		result, err := Compact(context.Background(), CompactionPreparation{
 			FirstKeptEntryID: "keep", MessagesToSummarize: tc.history, TurnPrefixMessages: prefix, IsSplitTurn: true, TokensBefore: 100, PreviousSummary: tc.previous,
 			Settings: CompactionSettings{ReserveTokens: 2000, KeepRecentTokens: 20},

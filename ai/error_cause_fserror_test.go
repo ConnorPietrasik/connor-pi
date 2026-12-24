@@ -48,7 +48,7 @@ type windowsFileNotFound struct{}
 func (windowsFileNotFound) Error() string        { return "The system cannot find the file specified." }
 func (windowsFileNotFound) Is(target error) bool { return target == fs.ErrNotExist }
 
-// readAnthropicIdentityToken builds its error from the *fs.PathError os.ReadFile returns; on Windows that is not Node's text, and
+// readExampleIdentityToken builds its error from the *fs.PathError os.ReadFile returns; on Windows that is not Node's text, and
 // WithCauseDetail must leave Node's message alone (identity-token.mjs:14-16).
 func TestWithCauseDetailOfAWindowsPathErrorReadsAsNode(t *testing.T) {
 	t.Parallel()
