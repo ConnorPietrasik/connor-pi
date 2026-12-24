@@ -5,7 +5,6 @@ package ai
 import (
 	"encoding/json"
 	"maps"
-	"slices"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
@@ -108,7 +107,7 @@ type oaiQwenChatTemplateKwargs struct {
 }
 
 // MergeOpenAICompat merges two compats, a setting of override replacing base's, and returns nil when both are nil. It is Pi's mergeCompat
-// (provider-composer.ts:124-146): `{ ...base, ...override }`, with vercelGatewayRouting, chatTemplateKwargs and
+// (provider-composer.ts:124-146): `{ ...base, ...override }`, with chatTemplateKwargs and
 // chatTemplateArgs merged member by member (`{ ...base.x, ...override.x }`). A spread keeps base's members in base's order, an overridden
 // member in its place, and puts override's new members after them in override's order; the merged compat records that order with the values.
 func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
@@ -184,7 +183,6 @@ func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
 	if ovr.VLLMPriority != nil {
 		merged.VLLMPriority = ovr.VLLMPriority
 	}
-	merged.VercelGatewayRouting = mergeVercelGatewayRouting(base.VercelGatewayRouting, ovr.VercelGatewayRouting)
 	if ovr.SupportsLongCacheRetention != nil {
 		merged.SupportsLongCacheRetention = ovr.SupportsLongCacheRetention
 	}
@@ -202,12 +200,6 @@ func MergeOpenAICompat(base, override *OpenAICompat) *OpenAICompat {
 	}
 	if ovr.SupportsTemperature != nil {
 		merged.SupportsTemperature = ovr.SupportsTemperature
-	}
-	if ovr.ZaiToolStream != nil {
-		merged.ZaiToolStream = ovr.ZaiToolStream
-	}
-	if ovr.DeferredToolsMode != "" {
-		merged.DeferredToolsMode = ovr.DeferredToolsMode
 	}
 	if ovr.SessionAffinityFormat != "" {
 		merged.SessionAffinityFormat = ovr.SessionAffinityFormat
@@ -304,24 +296,4 @@ func compatObjectMemberOf(recorded, path string) (string, bool) {
 	}
 	segment, _, _ := strings.Cut(recorded[len(path)+1:], "/")
 	return strings.ReplaceAll(strings.ReplaceAll(segment, "~1", "/"), "~0", "~"), true
-}
-
-// mergeVercelGatewayRouting merges key by key, as mergeCompatObject does: a list the override sets replaces the base list, and an absent list keeps it.
-func mergeVercelGatewayRouting(base, override *VercelGatewayRouting) *VercelGatewayRouting {
-	if base == nil && override == nil {
-		return nil
-	}
-	merged := VercelGatewayRouting{}
-	if base != nil {
-		merged = VercelGatewayRouting{Only: slices.Clone(base.Only), Order: slices.Clone(base.Order)}
-	}
-	if override != nil {
-		if override.Only != nil {
-			merged.Only = slices.Clone(override.Only)
-		}
-		if override.Order != nil {
-			merged.Order = slices.Clone(override.Order)
-		}
-	}
-	return &merged
 }

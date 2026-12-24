@@ -50,7 +50,7 @@ func TestRequestStringEncoderTypesCarryNoStringFormatOption(t *testing.T) {
 // The encoder sorts the members of a map by the names it writes, so a key long enough to be cached must be written as it is and not as its token.
 func TestRequestStringEncoderLeavesALongMapKeyAlone(t *testing.T) {
 	long := strings.Repeat("z", requestSpliceMinBytes)
-	payload := oaiRequest{Model: "m", ProviderOptions: map[string]any{"q": 1, long: strings.Repeat("v", requestSpliceMinBytes)}}
+	payload := oaiRequest{Model: "m", ChatTemplateKwargs: map[string]ChatTemplateKwargValue{"q": 1, long: strings.Repeat("v", requestSpliceMinBytes)}}
 	want, err := marshalRequestBody(payload)
 	if err != nil {
 		t.Fatal(err)

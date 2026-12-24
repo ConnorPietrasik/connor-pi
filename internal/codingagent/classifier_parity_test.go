@@ -18,7 +18,7 @@ func TestClassifiersMatchPiAI(t *testing.T) {
 		want    bool
 	}{
 		{errorMessage("zai", `400 {"code":"1261","message":"Prompt too long"}`), true},
-		{errorMessage("cerebras", "400 status code (no body)"), true},
+		{errorMessage("cerebras", "400 status code (no body)"), false}, // bodyless 400 is overflow only via a 413; no provider-specific 400
 		{errorMessage("opencode-go", "400 status code (no body)"), false},
 		{errorMessage("opencode-go", "413 status code (no body)"), true}, // Pi 73f8de80: any HTTP 413 is request-size overflow
 	}

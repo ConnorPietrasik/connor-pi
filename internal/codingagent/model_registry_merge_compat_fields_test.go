@@ -16,7 +16,7 @@ import (
 // override supplies a key the base lacks.
 // mutation-checked: the mutant "mergeCompat ignores the override's RequiresToolResultName" (ai/openai_compat_objects.go MergeOpenAICompat) fails it.
 func TestMergeCompatSpreadsEveryScalarCompatField(t *testing.T) {
-	nested := map[string]bool{"OpenRouterRouting": true, "ChatTemplateKwargs": true, "VercelGatewayRouting": true, "ChatTemplateArgs": true}
+	nested := map[string]bool{"OpenRouterRouting": true, "ChatTemplateKwargs": true, "ChatTemplateArgs": true}
 	typ := reflect.TypeFor[ai.OpenAICompat]()
 	// set fills field i of c with a value that depends on salt, so base and override differ.
 	set := func(c *ai.OpenAICompat, i int, salt int) {

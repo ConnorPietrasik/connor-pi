@@ -16,30 +16,12 @@ func buildProviderErrorPattern(patterns []string) *lazyregexp.Regexp {
 }
 
 var nonRetryableProviderLimitErrorPattern = buildProviderErrorPattern([]string{
-	// OpenCode Go/free-tier limits returned as 429 JSON error types by
-	// OpenCode's Zen API are subscription/account limits.
-	"GoUsageLimitError",
-	"FreeUsageLimitError",
-	"Monthly usage limit reached",
-	"available balance",
 	// Generic quota/budget/billing exhaustion.
 	"insufficient_quota",
 	"out of budget",
 	"quota exceeded",
 	"billing",
-	// Sign in with ChatGPT: the subscription's shared usage limit, which resets after hours rather than seconds (utils/retry.ts).
-	"subscription_sharing_usage_limit_exceeded",
-	// Sign in with ChatGPT on a ChatGPT Business plan: a usage limit set by the workspace admin. Only the admin can raise it (utils/retry.ts, Pi cedefc5326).
-	"subscription_sharing_workplace_individual_usage_limit_exceeded",
-	// Zhipu/Z.ai (open.bigmodel.cn) error code 1308: the plan's usage limit is reached, sent as HTTP 429. It resets after hours, not seconds (utils/retry.ts, #11537).
-	// Upstream's `(?![0-9])` lookahead is `([^0-9]|$)` under RE2; \s is the JavaScript class (Go's is ASCII-only).
-	`"code"` + jsSpaceClass + `*:` + jsSpaceClass + `*"?1308([^0-9]|$)`,
-	// Google AI Ultra plan: the monthly allowance shared by all plan models, and a model the plan does not
-	// include (a 429 with a limit of zero). The first is Google's own allowance text; the others are hints
-	// google_interactions_errors.go adds to Google's text, which may read "429 ... rate limit exceeded".
-	"reached (?:your monthly|today's) .*?(?:allowance|limit)",
-	"Monthly Google AI Ultra allowance reached",
-	"is not available on the Google AI Ultra plan",
+	"available balance",
 })
 
 var retryableProviderErrorPattern = buildProviderErrorPattern([]string{
@@ -168,13 +150,6 @@ var retryableProviderErrorPattern = buildProviderErrorPattern([]string{
 	"repeat the request later",
 	// gRPC based providers.
 	"ResourceExhausted",
-	// Sign in with ChatGPT: usage or user data temporarily unavailable. Usage failures can arrive mid-stream without an HTTP 503 in the message (utils/retry.ts).
-	"subscription_sharing_usage_unavailable",
-	"subscription_sharing_user_unavailable",
-	// Mistral's `finish_reason: "error"` for a transient server failure; see `mapMistralStopReason` in mistral.go (#10487, #12455).
-	"provider stopped with: error",
-	// Gemini's transient `MALFORMED_RESPONSE` stop on native google-generative-ai and google-vertex adapters (#12622, Pi db5ee1b18e).
-	"provider stopped with: malformed_response",
 })
 
 // RetryDecision is what a custom RetryDecider chooses for one failed assistant call.

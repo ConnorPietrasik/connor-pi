@@ -25,15 +25,11 @@ func TestIsContextOverflowUpstreamCases(t *testing.T) {
 	}{
 		{"explicit Ollama prompt-too-long", overflowErrorMessage("400 `prompt too long; exceeded max context length by 100918 tokens`", "ollama"), 32768, true},
 		{"z.ai prompt-too-long", overflowErrorMessage(`400 {"code":"1261","message":"Prompt too long"}`, "zai"), 1048576, true},
-		{"Together AI context length", overflowErrorMessage("400 The input (516368 tokens) is longer than the model's context length (262144 tokens).", "ollama"), 262144, true},
 		{"LiteLLM-wrapped maximum context length", overflowErrorMessage("Error: 503 litellm.ServiceUnavailableError: litellm.MidStreamFallbackError: litellm.APIConnectionError: APIConnectionError: OpenAIException - Requested token count exceeds the model's maximum context length of 131072 tokens.", "ollama"), 131072, true},
 		{"parenthesized maximum context length", overflowErrorMessage("Error: 400 Input length (265330) exceeds model's maximum context length (262144).", "ollama"), 262144, true},
-		{"OpenRouter Poolside maximum allowed input length", overflowErrorMessage("Provider returned error: Input length 131393 exceeds the maximum allowed input length of 131040 tokens.", "ollama"), 131072, true},
 		{"DS4 configured context size", overflowErrorMessage("400 Prompt has 256468 tokens, but the configured context size is 256000 tokens", "ollama"), 256000, true},
 		{"DS4 configured context size with commas", overflowErrorMessage("Prompt has 5,958,968 tokens, but the configured context size is 256,000 tokens", "ollama"), 256000, true},
 		{"generic non-overflow Ollama error", overflowErrorMessage("500 `model runner crashed unexpectedly`", "ollama"), 32768, false},
-		{"Cerebras bodyless 400", overflowErrorMessage("400 status code (no body)", "cerebras"), 131072, true},
-		{"Cerebras bodyless 413", overflowErrorMessage("413 status code (no body)", "cerebras"), 131072, true},
 		{"bodyless 400 from another provider", overflowErrorMessage("400 status code (no body)", "opencode-go"), 1000000, false},
 		// Pi 73f8de80: any HTTP 413 is request-size overflow, so a bodyless 413 is one for every provider.
 		{"bodyless 413 from another provider", overflowErrorMessage("413 status code (no body)", "opencode-go"), 1000000, true},

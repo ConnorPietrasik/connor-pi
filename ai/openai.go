@@ -1,8 +1,8 @@
 package ai
 
 // Ports packages/ai/src/api/openai-completions.ts.
-// Covers OpenAI, Groq, Cerebras, Fireworks, xAI, Ollama, vLLM, llama.cpp,
-// and any other OpenAI-compatible endpoint.
+// Covers any OpenAI-compatible endpoint, including local servers (Ollama,
+// vLLM, llama.cpp) and the OpenAI API itself.
 
 import (
 	"bytes"
@@ -98,16 +98,14 @@ type OpenAICompat struct {
 	// - "deepseek": thinking: {type:"enabled"|"disabled"} plus reasoning_effort
 	// - "zai": zai-specific thinking format
 	// - "qwen": QwenThinkingType with content_type: "thinking"
-	ThinkingFormat string `json:"thinkingFormat,omitempty"`
-	SendSessionAffinityHeaders *bool                             `json:"sendSessionAffinityHeaders,omitempty"`
-	SupportsStrictMode         *bool                             `json:"supportsStrictMode,omitempty"`
-	ChatTemplateKwargs         map[string]ChatTemplateKwargValue `json:"chatTemplateKwargs,omitempty"`
-	VLLMPriority               *float64                          `json:"vllmPriority,omitempty"`
-	// VercelGatewayRouting contains Vercel AI Gateway routing preferences.
-	VercelGatewayRouting            *VercelGatewayRouting `json:"vercelGatewayRouting,omitempty"`
-	SupportsLongCacheRetention      *bool                 `json:"supportsLongCacheRetention,omitempty"`
-	SendSessionIdHeader             *bool                 `json:"sendSessionIdHeader,omitempty"`
-	SupportsEagerToolInputStreaming *bool                 `json:"supportsEagerToolInputStreaming,omitempty"`
+	ThinkingFormat                  string                            `json:"thinkingFormat,omitempty"`
+	SendSessionAffinityHeaders      *bool                             `json:"sendSessionAffinityHeaders,omitempty"`
+	SupportsStrictMode              *bool                             `json:"supportsStrictMode,omitempty"`
+	ChatTemplateKwargs              map[string]ChatTemplateKwargValue `json:"chatTemplateKwargs,omitempty"`
+	VLLMPriority                    *float64                          `json:"vllmPriority,omitempty"`
+	SupportsLongCacheRetention      *bool                             `json:"supportsLongCacheRetention,omitempty"`
+	SendSessionIdHeader             *bool                             `json:"sendSessionIdHeader,omitempty"`
+	SupportsEagerToolInputStreaming *bool                             `json:"supportsEagerToolInputStreaming,omitempty"`
 	// ForceAdaptiveThinking forces adaptive thinking (type: "adaptive"
 	// + output_config.effort) regardless of model ID. Custom providers
 	// can set it for any model requiring adaptive format.
@@ -118,11 +116,6 @@ type OpenAICompat struct {
 	// SupportsTemperature indicates whether the model accepts temperature.
 	// Some models reject non-default temperature values.
 	SupportsTemperature *bool `json:"supportsTemperature,omitempty"`
-	ZaiToolStream       *bool `json:"zaiToolStream,omitempty"`
-	// DeferredToolsMode selects provider-specific deferred-tool
-	// serialization on OpenAI Completions. Only "kimi" is defined
-	// (Moonshot Kimi). Empty = no deferred-tool handling.
-	DeferredToolsMode string `json:"deferredToolsMode,omitempty"`
 	// SessionAffinityFormat selects which session-affinity headers are sent
 	// from options.SessionID. "openai" sends session_id + x-client-request-id
 	// + x-session-affinity (Completions) / session-id + x-client-request-id
@@ -315,7 +308,6 @@ type oaiMessage struct {
 	ReasoningText    string               `json:"reasoning_text,omitempty"`
 	ToolCalls        []oaiRequestToolCall `json:"tool_calls,omitempty"`
 	ReasoningDetails []json.RawMessage    `json:"reasoning_details,omitempty"`
-	ReasoningOpaque  string               `json:"reasoning_opaque,omitempty"`
 	// Tools makes a tool-bearing system message that loads tools in place
 	// (Kimi mid-conversation tool additions).
 	Tools []oaiTool `json:"tools,omitempty"`
@@ -351,9 +343,8 @@ func (message oaiMessage) wire() any {
 			ReasoningText    string               `json:"reasoning_text,omitempty"`
 			ToolCalls        []oaiRequestToolCall `json:"tool_calls,omitempty"`        //portlint:allow emptydrop Pi sets tool_calls only when the message has calls (openai-completions.ts:1355)
 			ReasoningDetails []json.RawMessage    `json:"reasoning_details,omitempty"` //portlint:allow emptydrop Pi sets reasoning_details only when it kept some (openai-completions.ts:1378)
-			ReasoningOpaque  string               `json:"reasoning_opaque,omitempty"`
 			ReasoningContent *string              `json:"reasoning_content,omitempty"`
-		}{message.Role, message.Content, message.Reasoning, message.ReasoningText, message.ToolCalls, message.ReasoningDetails, message.ReasoningOpaque, message.ReasoningContent}
+		}{message.Role, message.Content, message.Reasoning, message.ReasoningText, message.ToolCalls, message.ReasoningDetails, message.ReasoningContent}
 	}
 	return wire(message)
 }
@@ -499,7 +490,6 @@ type oaiRequest struct {
 	// carries tool history, and the omitted field. A plain slice with omitempty
 	// cannot represent the empty-but-present case.
 	Tools      *[]oaiTool `json:"tools,omitempty"`
-	ToolStream *bool      `json:"tool_stream,omitempty"`
 	ToolChoice any        `json:"tool_choice,omitempty"`
 	Priority   *float64   `json:"priority,omitempty"`
 	Thinking   any        `json:"thinking,omitempty"`
@@ -517,9 +507,6 @@ type oaiRequest struct {
 	ThinkingTokenBudget  int `json:"thinking_token_budget,omitempty"`
 	ThinkingBudget       int `json:"thinking_budget,omitempty"`
 	ThinkingBudgetTokens int `json:"thinking_budget_tokens,omitempty"`
-	// ProviderOptions carry Vercel AI Gateway routing preferences.
-	// Mirrors openai-completions.ts:988-1000.
-	ProviderOptions any `json:"providerOptions,omitempty"`
 }
 
 // oaiThinkingToggle is the `thinking` member of the zai and deepseek formats, with the members in the order of Pi's literals
@@ -538,7 +525,6 @@ type oaiDelta struct {
 	ReasoningContent string            `json:"reasoning_content,omitempty"`
 	Reasoning        string            `json:"reasoning,omitempty"`
 	ReasoningText    string            `json:"reasoning_text,omitempty"`
-	ReasoningOpaque  string            `json:"reasoning_opaque,omitempty"`
 }
 
 type oaiChunkChoice struct {
@@ -847,8 +833,6 @@ func convertCompletionsMessages(messages []Message, options completionsConvertOp
 				switch reasoningReplay.kind {
 				case completionsThinkingSignatureDetails:
 					converted.ReasoningDetails = reasoningReplay.details
-				case completionsThinkingSignatureOpaque:
-					converted.ReasoningOpaque = reasoningReplay.opaque
 				}
 			}
 			if options.reasoningContentOnAssistant && converted.ReasoningContent == nil {
@@ -1502,9 +1486,6 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 	if name, ok := toolChoiceName(opts.ToolChoice); !ok || name != "" {
 		req.ToolChoice = opts.ToolChoice
 	}
-	if len(tools) > 0 && p.compat().ZaiToolStream != nil && *p.compat().ZaiToolStream {
-		req.ToolStream = new(true)
-	}
 	// Diagnostic: log tool count for debugging.
 	if os.Getenv("PIG_DEBUG_TOOLS") == "1" {
 		sent := 0
@@ -1681,18 +1662,6 @@ func (p *openAIProvider) Stream(ctx context.Context, transcript TranscriptContex
 				req.ThinkingBudgetTokens = thinkingBudget
 			}
 		}
-	}
-	// Vercel AI Gateway provider routing preferences. Pi applies them to every request whose compat sets them, with no base URL gate (openai-completions.ts:992-1001).
-	if p.compat().VercelGatewayRouting != nil && (p.compat().VercelGatewayRouting.Only != nil || p.compat().VercelGatewayRouting.Order != nil) {
-		routing := p.compat().VercelGatewayRouting
-		gatewayOptions := map[string]any{}
-		if routing.Only != nil {
-			gatewayOptions["only"] = routing.Only
-		}
-		if routing.Order != nil {
-			gatewayOptions["order"] = routing.Order
-		}
-		req.ProviderOptions = map[string]any{"gateway": gatewayOptions}
 	}
 	// Prompt-cache body fields and session-affinity headers have independent provider gates.
 	cacheRetention := resolveCompletionsCacheRetention(opts.CacheRetention, mergeProviderEnv(p.cfg.Env, opts.Env))
@@ -1935,8 +1904,6 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 	partialsByID := map[string]*partialTool{}
 	nextStreamIndex := 0
 	var streamedReasoningDetails []*openAIReasoningDetail
-	var streamedReasoningField string
-	var streamedReasoningOpaque string
 	thinkingContentIndex := -1
 	textContentIndex := -1
 	ensureThinkingBlock := func(signature string) int {
@@ -1947,7 +1914,7 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 		}
 		return thinkingContentIndex
 	}
-	// reasoning_details and reasoning_opaque are replay metadata: they accumulate in memory and are serialized once,
+	// reasoning_details is replay metadata: it accumulates in memory and is serialized once,
 	// when the thinking block ends or the stream fails (openai-completions.ts applyStreamedReplayData).
 	applyStreamedReasoningDetails := func() {
 		if thinkingContentIndex < 0 {
@@ -1955,12 +1922,6 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 		}
 		if streamedReasoningDetails != nil {
 			builder.thinkingBlockSignature(thinkingContentIndex, marshalOpenAIReasoningDetails(streamedReasoningDetails))
-		} else if streamedReasoningOpaque != "" {
-			builder.thinkingBlockSignature(thinkingContentIndex, encodeCompletionsThinkingSignature(completionsThinkingSignature{
-				kind:   completionsThinkingSignatureOpaque,
-				field:  streamedReasoningField,
-				opaque: streamedReasoningOpaque,
-			}))
 		}
 	}
 	finishStreamedBlocks := func() {
@@ -2101,17 +2062,10 @@ func (p *openAIProvider) parseSSE(ctx context.Context, r io.Reader, builder *ass
 				{field: "reasoning_text", value: delta.ReasoningText},
 			} {
 				if reasoning.value != "" {
-					signature := reasoning.field
-					streamedReasoningField = signature
-					contentIndex := ensureThinkingBlock(signature)
+					contentIndex := ensureThinkingBlock(reasoning.field)
 					builder.thinkingBlockDelta(contentIndex, reasoning.value)
 					break
 				}
-			}
-			if delta.ReasoningOpaque != "" {
-				ensureThinkingBlock("")
-				streamedReasoningOpaque = delta.ReasoningOpaque
-				builder.touch()
 			}
 			for _, raw := range delta.ReasoningDetails {
 				var appended bool

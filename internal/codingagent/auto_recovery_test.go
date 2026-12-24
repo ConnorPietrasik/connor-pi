@@ -28,9 +28,6 @@ func TestIsContextOverflow(t *testing.T) {
 		{"openai-compat parenthesized max context length overflow (#5677)", &agent.AssistantMessage{
 			StopReason: "error", ErrorMessage: "Input length (265330) exceeds model's maximum context length (262144).",
 		}, 262144, true},
-		{"copilot overflow", &agent.AssistantMessage{
-			StopReason: "error", ErrorMessage: "prompt token count of 150000 exceeds the limit of 128000",
-		}, 128000, true},
 		{"rate limit NOT overflow", &agent.AssistantMessage{
 			StopReason: "error", ErrorMessage: "rate limit exceeded, too many tokens per minute",
 		}, 128000, false},
@@ -51,18 +48,9 @@ func TestIsContextOverflow(t *testing.T) {
 		{"ollama overflow", &agent.AssistantMessage{
 			StopReason: "error", ErrorMessage: "prompt too long; exceeded max context length by 5000 tokens",
 		}, 128000, true},
-		{"together overflow", &agent.AssistantMessage{
-			StopReason: "error", ErrorMessage: "The input (500 tokens) is longer than the model's context length (128000 tokens).",
-		}, 128000, true},
-		{"openrouter/poolside max allowed input length overflow", &agent.AssistantMessage{
-			StopReason: "error", ErrorMessage: "Input length 200000 exceeds the maximum allowed input length of 128000 tokens.",
-		}, 128000, true},
 		{"DS4 configured context size overflow", &agent.AssistantMessage{
 			StopReason: "error", ErrorMessage: "Prompt has 5,958,968 tokens, but the configured context size is 256,000 tokens",
 		}, 256000, true},
-		{"DashScope input range overflow", &agent.AssistantMessage{
-			StopReason: "error", ErrorMessage: "Range of input length should be [1, 131072]",
-		}, 131072, true},
 		{"length-stop overflow via filled context", &agent.AssistantMessage{
 			StopReason: "length",
 			Usage:      &ai.Usage{Input: 126800, CacheRead: 200, Output: 0},

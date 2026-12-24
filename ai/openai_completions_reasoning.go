@@ -1,14 +1,13 @@
 package ai
 
 // Ports packages/ai/src/api/openai-completions-reasoning.ts:
-// Reasoning replay data of the openai-completions API: the reasoning fields, OpenRouter's `reasoning_details`,
-// GitHub Copilot's `reasoning_opaque`, and how they are stored in a thinking block's `thinkingSignature`.
+// Reasoning replay data of the openai-completions API: the reasoning fields and `reasoning_details`,
+// and how they are stored in a thinking block's `thinkingSignature`.
 
 import (
 	"encoding/json"
 	"slices"
 
-	"github.com/Pi-in-Go/PiG/internal/jsonwire"
 	"github.com/Pi-in-Go/PiG/internal/jsstring"
 )
 
@@ -21,7 +20,6 @@ type completionsThinkingSignatureKind string
 const (
 	completionsThinkingSignatureField   completionsThinkingSignatureKind = "field"
 	completionsThinkingSignatureDetails completionsThinkingSignatureKind = "details"
-	completionsThinkingSignatureOpaque  completionsThinkingSignatureKind = "opaque"
 )
 
 // completionsThinkingSignature is the decoded replay data stored in a thinking block's `thinkingSignature`.
@@ -29,7 +27,6 @@ type completionsThinkingSignature struct {
 	kind    completionsThinkingSignatureKind
 	field   string
 	details []json.RawMessage
-	opaque  string
 }
 
 func isOpenAICompletionsReasoningField(field string) bool {
@@ -45,53 +42,14 @@ func decodeCompletionsThinkingSignature(signature string) *completionsThinkingSi
 	if isOpenAICompletionsReasoningField(signature) {
 		return &completionsThinkingSignature{kind: completionsThinkingSignatureField, field: signature}
 	}
-	switch signature[0] {
-	case '[':
+	if signature[0] == '[' {
 		details := parseOpenAIReasoningDetails(signature)
 		if len(details) == 0 {
 			return nil
 		}
 		return &completionsThinkingSignature{kind: completionsThinkingSignatureDetails, details: details}
-	case '{':
-		return decodeOpaqueThinkingSignature(signature)
-	default:
-		return nil
 	}
-}
-
-func decodeOpaqueThinkingSignature(signature string) *completionsThinkingSignature {
-	if !jsonwire.Valid(signature) {
-		return nil
-	}
-	var parsed map[string]json.RawMessage
-	if json.Unmarshal([]byte(signature), &parsed) != nil {
-		return nil
-	}
-	opaqueRaw, hasOpaque := parsed["reasoning_opaque"]
-	if !hasOpaque || len(opaqueRaw) == 0 || opaqueRaw[0] != '"' {
-		return nil
-	}
-	var opaque string
-	if json.Unmarshal(opaqueRaw, &opaque) != nil || opaque == "" {
-		return nil
-	}
-	fieldRaw, hasField := parsed["field"]
-	if !hasField {
-		return &completionsThinkingSignature{kind: completionsThinkingSignatureOpaque, opaque: opaque}
-	}
-	if len(fieldRaw) == 0 || fieldRaw[0] != '"' {
-		return nil
-	}
-	var field string
-	if json.Unmarshal(fieldRaw, &field) != nil || !isOpenAICompletionsReasoningField(field) {
-		return nil
-	}
-	return &completionsThinkingSignature{kind: completionsThinkingSignatureOpaque, field: field, opaque: opaque}
-}
-
-type opaqueThinkingSignatureWire struct {
-	Field           string `json:"field,omitempty"`
-	ReasoningOpaque string `json:"reasoning_opaque"`
+	return nil
 }
 
 // encodeCompletionsThinkingSignature encodes replay data for `thinkingSignature`,
@@ -106,15 +64,6 @@ func encodeCompletionsThinkingSignature(sig completionsThinkingSignature) string
 			details = []json.RawMessage{}
 		}
 		encoded, err := jsstring.MarshalJSON(details)
-		if err != nil {
-			return ""
-		}
-		return string(encoded)
-	case completionsThinkingSignatureOpaque:
-		encoded, err := jsstring.MarshalJSON(opaqueThinkingSignatureWire{
-			Field:           sig.field,
-			ReasoningOpaque: sig.opaque,
-		})
 		if err != nil {
 			return ""
 		}
@@ -135,7 +84,7 @@ func decodeLegacyToolCallReasoningDetail(thoughtSignature string) json.RawMessag
 
 // resolveOpenAICompletionsReasoningReplay resolves the reasoning replay data of one assistant message:
 // the first `reasoning_details` (or, for older sessions, the encrypted details on its tool calls),
-// else the latest Copilot `reasoning_opaque`, else the reasoning field of the first thinking block with text.
+// else the reasoning field of the first thinking block with text.
 func resolveOpenAICompletionsReasoningReplay(thinkingBlocks []ThinkingContent, legacyDetails []json.RawMessage) *completionsThinkingSignature {
 	signatures := make([]*completionsThinkingSignature, len(thinkingBlocks))
 	for i, block := range thinkingBlocks {
@@ -148,11 +97,6 @@ func resolveOpenAICompletionsReasoningReplay(thinkingBlocks []ThinkingContent, l
 	}
 	if len(legacyDetails) > 0 {
 		return &completionsThinkingSignature{kind: completionsThinkingSignatureDetails, details: legacyDetails}
-	}
-	for _, signature := range slices.Backward(signatures) {
-		if signature != nil && signature.kind == completionsThinkingSignatureOpaque {
-			return signature
-		}
 	}
 	for i, block := range thinkingBlocks {
 		if trimJSWhitespace(block.Thinking) != "" {

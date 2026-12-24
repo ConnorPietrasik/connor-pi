@@ -41,7 +41,6 @@ var shippedPaths = []string{
 	"Compat.supportsToolSearch",
 	"Compat.supportsUsageInStreaming",
 	"Compat.thinkingFormat",
-	"Compat.zaiToolStream",
 	"Compat=null",
 	"ContextWindow",
 	"DisplayName",

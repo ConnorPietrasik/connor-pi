@@ -1807,7 +1807,7 @@ func TestCheckCompactionOverflow(t *testing.T) {
 	overflowMsg := &agent.AssistantMessage{
 		Role:         "assistant",
 		StopReason:   "error",
-		ErrorMessage: "prompt token count of 9000 exceeds the limit of 8000",
+		ErrorMessage: "prompt is too long: 9000 tokens > 8000 maximum",
 		Provider:     "fake",
 		ModelID:      "fake-1",
 		Timestamp:    time.Now().UnixMilli(),
@@ -1887,7 +1887,7 @@ func TestOverflowNoDoubleRetry(t *testing.T) {
 	overflowMsg := &agent.AssistantMessage{
 		Role:         "assistant",
 		StopReason:   "error",
-		ErrorMessage: "prompt token count of 9000 exceeds the limit of 8000",
+		ErrorMessage: "prompt is too long: 9000 tokens > 8000 maximum",
 		Provider:     "fake",
 		ModelID:      "fake-1",
 	}

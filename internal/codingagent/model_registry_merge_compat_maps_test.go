@@ -7,7 +7,7 @@ import (
 	"github.com/Pi-in-Go/PiG/ai"
 )
 
-// Pi packages/coding-agent/src/core/provider-composer.ts:131-141 mergeCompat: for chatTemplateKwargs and chatTemplateArgs (vercelGatewayRouting merges the same way)
+// Pi packages/coding-agent/src/core/provider-composer.ts:131-141 mergeCompat: for chatTemplateKwargs and chatTemplateArgs
 // an override object merges key by key over the base object (`{ ...base, ...override }`), so the base keys the override leaves out
 // stay and a shared key takes the override's value. An override object with no keys over a missing base is still an object
 // (`{}`), and when neither side carries the key it stays absent.

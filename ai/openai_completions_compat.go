@@ -21,7 +21,6 @@ func defaultOpenAICompletionsCompat() OpenAICompat {
 		RequiresThinkingAsText:                      new(false),
 		RequiresReasoningContentOnAssistantMessages: new(false),
 		ThinkingFormat:                              "openai",
-		ZaiToolStream:                               new(false),
 		SupportsThinkingTokenBudget:                 new(false),
 		// OpenAI compatibility alone does not imply strict JSON-schema tool support.
 		SupportsStrictMode:             new(false),

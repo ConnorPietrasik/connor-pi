@@ -46,13 +46,6 @@ func optionalPromptCacheKeyMode(opts ...Opt) Prop {
 	return Optional("promptCacheKeyMode", Union([]*Schema{StringLiteral("auto"), StringLiteral("enabled"), StringLiteral("disabled")}, opts...))
 }
 
-func VercelGatewayRoutingSchema() *Schema {
-	return OpenObject([]Prop{
-		Optional("only", Array(String(), D(`List of provider slugs to exclusively use for this request, for example ["example", "openai"].`))),
-		Optional("order", Array(String(), D(`List of provider slugs to try in order, for example ["example", "openai"].`))),
-	}, D("Vercel AI Gateway routing preferences. Controls which upstream providers the gateway routes requests to. See https://vercel.com/docs/ai-gateway/models-and-providers/provider-options."))
-}
-
 func OpenAICompletionsCompatSchema() *Schema {
 	kwargs := ChatTemplateKwargValueSchema()
 	return OpenObject([]Prop{
@@ -72,8 +65,6 @@ func OpenAICompletionsCompatSchema() *Schema {
 			D(`Format for reasoning or thinking parameters. When omitted, Pi auto-detects the format from the provider URL. "openai" uses reasoning_effort, "deepseek" (deprecated alias: "ant-ling") uses thinking.type plus reasoning_effort when supported, "together" uses reasoning.enabled plus reasoning_effort when supported, "baseten" uses configurable chat_template_args plus reasoning_effort when supported, "zai" uses thinking.type, "qwen" uses top-level enable_thinking, "qwen-chat-template" uses chat_template_kwargs.enable_thinking and preserve_thinking, "chat-template" uses configurable chat_template_kwargs, and "string-thinking" uses top-level thinking.`))),
 		Optional("chatTemplateKwargs", StringRecord(kwargs, D(`Kwargs sent as chat_template_kwargs when thinkingFormat is "chat-template". Use $var with "thinking.enabled", "thinking.effort", or "thinking.budget" for pi-controlled values.`))),
 		Optional("chatTemplateArgs", StringRecord(kwargs, D(`Arguments sent as chat_template_args when thinkingFormat is "baseten". Use $var with "thinking.enabled", "thinking.effort", or "thinking.budget" for pi-controlled values.`))),
-		Optional("vercelGatewayRouting", VercelGatewayRoutingSchema()),
-		Optional("zaiToolStream", Boolean(D("Whether z.ai supports top-level tool_stream for streaming tool call deltas."), Default(false))),
 		Optional("thinkingTokenBudgetField", thinkingTokenBudgetField(D(`Top-level request field used to cap reasoning tokens from thinkingBudgets. Reasoning and the answer share max_tokens on these endpoints. "thinking_token_budget" is vLLM, "thinking_budget" is Qwen, DashScope, or SGLang, and "thinking_budget_tokens" is llama.cpp. Off by default and not set on the generated catalog.`))),
 		Optional("supportsThinkingTokenBudget", Boolean(D(`Alias for thinkingTokenBudgetField: "thinking_token_budget" (vLLM). Prefer thinkingTokenBudgetField.`), Default(false))),
 		optionalCompatBoolean("supportsOpenAIGrammarTools", D("Whether the provider supports OpenAI custom tools with Lark or regex grammar formats. When false, grammar-constrained tools fall back to normal function tools. The generated catalog enables this for capable models."), Default(false)),

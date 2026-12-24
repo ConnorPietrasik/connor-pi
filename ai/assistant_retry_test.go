@@ -80,8 +80,6 @@ func TestIsRetryableAssistantErrorClassification(t *testing.T) {
 		{"classifies assistant error messages/520", "520 status code (no body)"},
 		{"classifies assistant error messages/524", "524 status code (no body)"},
 		// .upstream/v0.99.1/packages/ai/test/retry.test.ts:97 (both rows)
-		{"retries temporary ChatGPT subscription errors/usage_unavailable", "subscription_sharing_usage_unavailable: Usage cannot be checked."},
-		{"retries temporary ChatGPT subscription errors/user_unavailable", "subscription_sharing_user_unavailable: User cannot be loaded."},
 		// Pi 29057ece (#11057): the Codex CLI mid-stream disconnect, relayed by a proxy.
 		{"matches Codex CLI stream disconnects relayed by proxies", "stream disconnected before completion: stream closed before response.completed"},
 		// .upstream/current/packages/ai/test/retry.test.ts:100 (#11879)
@@ -102,14 +100,6 @@ func TestIsRetryableAssistantErrorClassification(t *testing.T) {
 	if IsRetryableAssistantError(errorFaux("429 quota exceeded")) {
 		t.Error("provider limit error must stay non-retryable")
 	}
-	// .upstream/v0.99.1/packages/ai/test/retry.test.ts:88
-	if IsRetryableAssistantError(errorFaux(`OpenAI API error (429): {"code":"subscription_sharing_usage_limit_exceeded","message":"Usage limit reached."}`)) {
-		t.Error("the ChatGPT subscription usage limit must stay non-retryable")
-	}
-	// Pi cedefc5326 retry.test.ts: the ChatGPT Business workspace usage limit is not retried.
-	if IsRetryableAssistantError(errorFaux(`OpenAI API error (429): {"code":"subscription_sharing_workplace_individual_usage_limit_exceeded","message":"Usage limit reached."}`)) {
-		t.Error("the ChatGPT Business workspace usage limit must stay non-retryable")
-	}
 	// Pi 9b88b94e2 (#12064): the quota/limit pattern is still checked first, so a closed connection that carries quota wording stays non-retryable.
 	if IsRetryableAssistantError(errorFaux(`{"type":"error","error":{"type":"api_error","message":"Connection closed. insufficient_quota"}}`)) {
 		t.Error("a closed connection with quota exhaustion wording must stay non-retryable")
@@ -117,18 +107,6 @@ func TestIsRetryableAssistantErrorClassification(t *testing.T) {
 	// Pi's pattern is connection.?closed, not every wording of a closed connection.
 	if IsRetryableAssistantError(errorFaux("The connection was closed by the user")) {
 		t.Error("\"connection was closed\" is not Pi's closed-connection pattern")
-	}
-	// Pi c719d5b0 (#11572, #11537): Zhipu/Z.ai usage limit code 1308 arrives as HTTP 429 and resets after hours.
-	for _, message := range []string{
-		`429 {"error":{"code":"1308","message":"Usage limit reached for 5 hour. Your limit will reset at 2026-10-29 18:00:00"}}`,
-		`429 {"error":{"code":1308,"message":"Usage limit reached"}}`,
-	} {
-		if IsRetryableAssistantError(errorFaux(message)) {
-			t.Errorf("Zhipu usage limit code 1308 must stay non-retryable: %s", message)
-		}
-	}
-	if !IsRetryableAssistantError(errorFaux(`429 {"error":{"code":"13081","message":"Too many requests"}}`)) {
-		t.Error("a code that merely starts with 1308 must stay retryable")
 	}
 	// Pi 6e491cfa retry.test.ts (#11057): status codes inside ids or longer numbers are not status codes.
 	for _, message := range []string{

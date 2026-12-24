@@ -31,9 +31,9 @@ func TestProviderRetryPatternsMatchLikeJavaScript(t *testing.T) {
 			t.Errorf("IsRetryableAssistantError(%q) = %v, want %v", text, got, want)
 		}
 	}
-	// The non-retryable limit pattern folds ASCII only too: with a long s the subscription limit is not recognized and the retryable 429
-	// wins (Node 24: true for "Monthly uſage limit reached 429", false for "Monthly usage limit reached 429").
-	if !retryable("Monthly uſage limit reached 429") || retryable("MONTHLY USAGE LIMIT REACHED 429") {
+	// The non-retryable limit pattern folds ASCII only too: with a long s the quota limit is not recognized and the retryable 429
+	// wins (Node 24: true for "quota exceeſded 429", false for "quota exceeded 429").
+	if !retryable("quota exceeſded 429") || retryable("QUOTA EXCEEDED 429") {
 		t.Error("the non-retryable limit pattern must fold ASCII letters only")
 	}
 }

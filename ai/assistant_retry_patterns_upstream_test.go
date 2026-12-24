@@ -89,8 +89,6 @@ func TestIsRetryableAssistantErrorMoreTemporaryProviderFailures(t *testing.T) {
 		"waited 73.4s in queue, reaching this model's admission ceiling of 60s; retry after the hinted delay",
 		`{"type":"error","error":{"details":null,"type":"api_error","message":"Unable to complete this request right now. Please try again."},"request_id":"req_test_001"}`,
 		"Provider finish_reason: error",
-		// Pi db5ee1b18e (#12622): transient Gemini malformed-response stops on native Google adapters.
-		"Provider stopped with: MALFORMED_RESPONSE",
 		"Provider returned an empty response",
 		"Upstream error from Relace: The model stopped before completing the response.",
 		// Case-insensitivity and JS \s whitespace around `:` in `"type"\s*:\s*"api_error"`.
